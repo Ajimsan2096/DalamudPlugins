@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Ipc;
+
+namespace ModCurator.Ipc;
+
+/// <summary>Effective settings of one mod in one collection, as Penumbra reports them.</summary>
+public sealed record ModSetting(bool Enabled, int Priority, Dictionary<string, List<string>> Options, bool Inherited);
+
+/// <summary>
+/// Penumbra's public IPC (labels and types copied from Penumbra.Api 5.19). Only reads, plus moving a mod to another
+/// folder (SetModPath) and opening Penumbra's window, which the user triggers by hand.
+/// Every call must run on the framework thread.
+/// </summary>
+public sealed class PenumbraIpc : IDisposable
+{
+    public const byte CollectionYourself = 0;
+    public const byte CollectionDefault = 224;
+    public const byte CollectionInterface = 225;
+    public const byte CollectionCurrent = 226;
+    public const int TabMods = 1;
+
+    private readonly ICallGateSubscriber<(int, int)> apiVersion;
+    private readonly ICallGateSubscriber<string> modDirectory;
+    private readonly ICallGateSubscriber<Dictionary<string, string>> modList;
+    private readonly ICallGateSubscriber<string, string, (int, string, bool, bool)> getModPath;
+    private readonly ICallGateSubscriber<string, string, string, int> setModPath;
+    private readonly ICallGateSubscriber<Dictionary<Guid, string>> collections;
+    private readonly ICallGateSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)> allModSettings;
+    private readonly ICallGateSubscriber<byte, (Guid, string)?> getCollection;
+    private readonly ICallGateSubscriber<int, (bool, bool, (Guid, string))> collectionForObject;
+    private readonly ICallGateSubscriber<int, string, string, int> openMainWindow;
+
+    private readonly ICallGateSubscriber<string, object> modAdded;
+    private readonly ICallGateSubscriber<string, object> modDeleted;
+    private readonly ICallGateSubscriber<string, string, object> modMoved;
+    private readonly ICallGateSubscriber<int, Guid, string, bool, object> settingChanged;
+    private readonly ICallGateSubscriber<string, bool, object> directoryChanged;
+    private readonly ICallGateSubscriber<object> initialized;
+    private readonly ICallGateSubscriber<object> disposed;
+
+    /// <summary>Something changed in Penumbra that can change the analysis.</summary>
+    public event Action? Changed;
+    /// <summary>A mod was installed or created (its directory name).</summary>
+    public event Action<string>? ModAdded;
+
+    public PenumbraIpc(IDalamudPluginInterface pi)
+    {
+        apiVersion = pi.GetIpcSubscriber<(int, int)>("Penumbra.ApiVersion.V5");
+        modDirectory = pi.GetIpcSubscriber<string>("Penumbra.GetModDirectory");
+        modList = pi.GetIpcSubscriber<Dictionary<string, string>>("Penumbra.GetModList");
+        getModPath = pi.GetIpcSubscriber<string, string, (int, string, bool, bool)>("Penumbra.GetModPath.V5");
+        setModPath = pi.GetIpcSubscriber<string, string, string, int>("Penumbra.SetModPath.V5");
+        collections = pi.GetIpcSubscriber<Dictionary<Guid, string>>("Penumbra.GetCollections.V5");
+        allModSettings = pi.GetIpcSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)>("Penumbra.GetAllModSettings");
+        getCollection = pi.GetIpcSubscriber<byte, (Guid, string)?>("Penumbra.GetCollection");
+        collectionForObject = pi.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5");
+        openMainWindow = pi.GetIpcSubscriber<int, string, string, int>("Penumbra.OpenMainWindow.V5");
+
+        modAdded = pi.GetIpcSubscriber<string, object>("Penumbra.ModAdded");
+        modDeleted = pi.GetIpcSubscriber<string, object>("Penumbra.ModDeleted");
+        modMoved = pi.GetIpcSubscriber<string, string, object>("Penumbra.ModMoved");
+        settingChanged = pi.GetIpcSubscriber<int, Guid, string, bool, object>("Penumbra.ModSettingChanged.V5");
+        directoryChanged = pi.GetIpcSubscriber<string, bool, object>("Penumbra.ModDirectoryChanged");
+        initialized = pi.GetIpcSubscriber<object>("Penumbra.Initialized");
+        disposed = pi.GetIpcSubscriber<object>("Penumbra.Disposed");
+
+        modAdded.Subscribe(OnModAdded);
+        modDeleted.Subscribe(OnModString);
+        modMoved.Subscribe(OnModMoved);
+        settingChanged.Subscribe(OnSettingChanged);
+        directoryChanged.Subscribe(OnDirectoryChanged);
+        initialized.Subscribe(OnStateChanged);
+        disposed.Subscribe(OnStateChanged);
+    }
+
+    public void Dispose()
+    {
+        modAdded.Unsubscribe(OnModAdded);
+        modDeleted.Unsubscribe(OnModString);
+        modMoved.Unsubscribe(OnModMoved);
+        settingChanged.Unsubscribe(OnSettingChanged);
+        directoryChanged.Unsubscribe(OnDirectoryChanged);
+        initialized.Unsubscribe(OnStateChanged);
+        disposed.Unsubscribe(OnStateChanged);
+    }
+
+    private void OnModAdded(string dir)
+    {
+        ModAdded?.Invoke(dir);
+        Changed?.Invoke();
+    }
+
+    private void OnModString(string _) => Changed?.Invoke();
+    private void OnModMoved(string a, string b) => Changed?.Invoke();
+    private void OnDirectoryChanged(string a, bool b) => Changed?.Invoke();
+    private void OnStateChanged() => Changed?.Invoke();
+
+    // ModSettingChange: 7 = TemporaryMod, 9 = TemporarySetting. Temporary changes (made by other plugins, e.g.
+    // sync or Glamourer) are not part of the user's organisation, so they don't trigger a new analysis.
+    private void OnSettingChanged(int type, Guid collection, string mod, bool inherited)
+    {
+        if (type is 7 or 9)
+            return;
+        Changed?.Invoke();
+    }
+
+    /// <summary>API version, or null when Penumbra is not loaded or too old.</summary>
+    public (int Breaking, int Features)? Version()
+    {
+        try
+        {
+            var v = apiVersion.InvokeFunc();
+            return v.Item1 == 5 ? v : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public string ModDirectory() => modDirectory.InvokeFunc();
+    public Dictionary<string, string> ModList() => modList.InvokeFunc();
+
+    /// <summary>Full sort-order path ("Folder/Sub/Name"), or null if the mod is missing.</summary>
+    public string? ModPath(string dir, string name)
+    {
+        var (ec, path, _, _) = getModPath.InvokeFunc(dir, name);
+        return ec == 0 ? path : null;
+    }
+
+    /// <summary>Moves a mod in Penumbra's mod list. Returns Penumbra's error code (0 = success).</summary>
+    public int SetModPath(string dir, string name, string newPath) => setModPath.InvokeFunc(dir, name, newPath);
+
+    public Dictionary<Guid, string> Collections() => collections.InvokeFunc();
+
+    /// <summary>Effective settings (inheritance applied, temporary settings ignored) of every mod with settings in a collection.</summary>
+    public Dictionary<string, ModSetting> Settings(Guid collection)
+    {
+        var result = new Dictionary<string, ModSetting>(StringComparer.OrdinalIgnoreCase);
+        var (ec, dict) = allModSettings.InvokeFunc(collection, false, true, 0);
+        if (ec != 0 || dict == null)
+            return result;
+        foreach (var (dir, s) in dict)
+            result[dir] = new ModSetting(s.Item1, s.Item2, s.Item3, s.Item4);
+        return result;
+    }
+
+    public (Guid Id, string Name)? Assigned(byte type)
+    {
+        var c = getCollection.InvokeFunc(type);
+        return c is { } v && v.Item1 != Guid.Empty ? v : null;
+    }
+
+    public (Guid Id, string Name)? ForObject(int index)
+    {
+        var (valid, _, coll) = collectionForObject.InvokeFunc(index);
+        return valid ? coll : null;
+    }
+
+    public void OpenMod(string dir, string name)
+    {
+        try { openMainWindow.InvokeFunc(TabMods, dir, name); }
+        catch (Exception ex) { Plugin.Log.Debug(ex, "Penumbra.OpenMainWindow failed"); }
+    }
+}

@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Plugin.Services;
+using ModCurator.Analysis;
+using ModCurator.Data;
+using Newtonsoft.Json.Linq;
+
+namespace ModCurator;
+
+/// <summary>
+/// Builds a <see cref="Report"/>: asks Penumbra and Glamourer for their state on the framework thread (their IPC is
+/// not thread-safe), then reads the json files and runs the rules on a background thread. Changes in either plugin
+/// schedule a new scan, grouped so a burst of changes runs only one.
+/// </summary>
+public sealed class Scanner : IDisposable
+{
+    private const int DebounceMs = 1500;
+
+    private readonly Plugin plugin;
+    private readonly DiskReader disk = new();
+    private readonly string penumbraConfigDir;
+    private readonly string glamourerConfigDir;
+    private readonly List<FileSystemWatcher> watchers = new();
+    private readonly ConcurrentQueue<string> newMods = new();
+
+    private long dueAt;          // Environment.TickCount64 of the next scan; 0 = none
+    private int running;         // 1 while a scan runs
+    private volatile Report? latest;
+
+    public Report? Latest => latest;
+    public bool Busy => running == 1 || Interlocked.Read(ref dueAt) != 0;
+    public string? LastError { get; private set; }
+
+    /// <summary>A scan finished; the report and the mods installed since the previous one.</summary>
+    public event Action<Report, IReadOnlyList<string>>? Completed;
+
+    public Scanner(Plugin plugin)
+    {
+        this.plugin = plugin;
+        var configs = Plugin.PluginInterface.ConfigDirectory.Parent?.FullName ?? string.Empty;
+        penumbraConfigDir = Path.Combine(configs, "Penumbra");
+        glamourerConfigDir = Path.Combine(configs, "Glamourer");
+
+        plugin.Penumbra.Changed += OnChanged;
+        plugin.Penumbra.ModAdded += OnModAdded;
+        plugin.Glamourer.Changed += OnChanged;
+        Watch(glamourerConfigDir, true, _ => true);
+        Watch(penumbraConfigDir, true, path =>
+            path.Contains($"{Path.DirectorySeparatorChar}collections{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("active_collections.json", StringComparison.OrdinalIgnoreCase));
+        Plugin.Framework.Update += OnUpdate;
+        Request(3000);
+    }
+
+    public void Dispose()
+    {
+        Plugin.Framework.Update -= OnUpdate;
+        plugin.Penumbra.Changed -= OnChanged;
+        plugin.Penumbra.ModAdded -= OnModAdded;
+        plugin.Glamourer.Changed -= OnChanged;
+        foreach (var w in watchers)
+            w.Dispose();
+    }
+
+    private void Watch(string dir, bool subdirs, Func<string, bool> relevant)
+    {
+        try
+        {
+            if (!Directory.Exists(dir))
+                return;
+            var w = new FileSystemWatcher(dir, "*.json") { IncludeSubdirectories = subdirs, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName };
+            FileSystemEventHandler h = (_, e) =>
+            {
+                if (relevant(e.FullPath))
+                    Request();
+            };
+            w.Changed += h;
+            w.Created += h;
+            w.Deleted += h;
+            w.Renamed += (_, e) => Request();
+            w.EnableRaisingEvents = true;
+            watchers.Add(w);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, $"Could not watch {dir}");
+        }
+    }
+
+    private void OnChanged() => Request();
+
+    private void OnModAdded(string dir) => newMods.Enqueue(dir);
+
+    /// <summary>Schedules a scan in <paramref name="delayMs"/> ms (later calls push it back, so bursts run one scan).</summary>
+    public void Request(int delayMs = DebounceMs) => Interlocked.Exchange(ref dueAt, Environment.TickCount64 + delayMs);
+
+    private void OnUpdate(IFramework framework)
+    {
+        var due = Interlocked.Read(ref dueAt);
+        if (due == 0 || Environment.TickCount64 < due || Interlocked.CompareExchange(ref running, 1, 0) != 0)
+            return;
+        Interlocked.Exchange(ref dueAt, 0);
+
+        var sw = Stopwatch.StartNew();
+        Snapshot snap;
+        try
+        {
+            snap = Gather();
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Mod Curator: reading Penumbra/Glamourer failed");
+            LastError = ex.Message;
+            Interlocked.Exchange(ref running, 0);
+            return;
+        }
+
+        var added = new List<string>();
+        while (newMods.TryDequeue(out var d))
+            added.Add(d);
+        var cfg = plugin.Configuration.CopyForAnalysis();
+        Task.Run(() =>
+        {
+            try
+            {
+                ReadFiles(snap);
+                var report = Analyzer.Run(snap, cfg);
+                snap.Duration = sw.Elapsed;
+                latest = report;
+                LastError = null;
+                Plugin.Framework.RunOnFrameworkThread(() => Completed?.Invoke(report, added));
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Warning(ex, "Mod Curator: analysis failed");
+                LastError = ex.Message;
+            }
+            finally
+            {
+                Interlocked.Exchange(ref running, 0);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ framework thread
+
+    private Snapshot Gather()
+    {
+        var snap = new Snapshot();
+        TrackPlayer(snap);
+
+        if (plugin.Penumbra.Version() is { } pv)
+        {
+            var p = new PenumbraState { Version = pv, ModDirectory = plugin.Penumbra.ModDirectory() };
+            foreach (var (dir, name) in plugin.Penumbra.ModList())
+                p.Mods.Add(new ModEntry { Dir = dir, Name = name, Path = plugin.Penumbra.ModPath(dir, name) ?? name });
+            p.Mods.Sort((a, b) => string.Compare(a.Path, b.Path, StringComparison.OrdinalIgnoreCase));
+            foreach (var (id, name) in plugin.Penumbra.Collections())
+                p.Collections.Add(new CollectionEntry { Id = id, Name = name, Settings = plugin.Penumbra.Settings(id) });
+            p.Yourself = plugin.Penumbra.Assigned(Ipc.PenumbraIpc.CollectionYourself)?.Id;
+            p.Default = plugin.Penumbra.Assigned(Ipc.PenumbraIpc.CollectionDefault)?.Id;
+            p.Interface = plugin.Penumbra.Assigned(Ipc.PenumbraIpc.CollectionInterface)?.Id;
+            p.Current = plugin.Penumbra.Assigned(Ipc.PenumbraIpc.CollectionCurrent)?.Id;
+            if (Plugin.ObjectTable.LocalPlayer != null)
+                p.PlayerEffective = plugin.Penumbra.ForObject(0)?.Id;
+            snap.Penumbra = p;
+        }
+
+        if (plugin.Glamourer.Version() is { } gv)
+        {
+            var g = new GlamourerState { Version = gv };
+            foreach (var (id, (name, path)) in plugin.Glamourer.Designs())
+            {
+                var d = new DesignEntry { Id = id, Name = name, Path = path };
+                // The design files are read later, off this thread; only designs without a file are asked for here.
+                if (!File.Exists(DiskReader.DesignFile(glamourerConfigDir, id)) && plugin.Glamourer.Design(id) is { } j)
+                    DiskReader.ParseDesign(j, d);
+                g.Designs.Add(d);
+            }
+            g.Designs.Sort((a, b) => string.Compare(a.Path, b.Path, StringComparison.OrdinalIgnoreCase));
+            snap.Glamourer = g;
+        }
+        return snap;
+    }
+
+    private void TrackPlayer(Snapshot snap)
+    {
+        var cfg = plugin.Configuration;
+        if (Plugin.ObjectTable.LocalPlayer is { } me)
+        {
+            var c = me.Customize;
+            var code = GamePaths.RaceCode(c[(int)CustomizeIndex.Race], c[(int)CustomizeIndex.Tribe], c[(int)CustomizeIndex.Gender]);
+            snap.PlayerRace = code;
+            if (code != null && cfg.TrackPlayedRaces)
+            {
+                var name = me.Name.TextValue;
+                if (!cfg.PlayedRaces.TryGetValue(code, out var names))
+                {
+                    cfg.PlayedRaces[code] = name;
+                    plugin.SaveConfig();
+                }
+                else if (!names.Split(", ").Contains(name))
+                {
+                    cfg.PlayedRaces[code] = names.Length == 0 ? name : $"{names}, {name}";
+                    plugin.SaveConfig();
+                }
+            }
+        }
+        snap.PlayedRaces = cfg.PlayedRaces.Keys.ToHashSet();
+    }
+
+    // ------------------------------------------------------------------ background
+
+    private void ReadFiles(Snapshot snap)
+    {
+        if (snap.Penumbra is { } p)
+        {
+            if (p.ModDirectory.Length > 0)
+                foreach (var m in p.Mods)
+                    m.Files = disk.ReadMod(p.ModDirectory, m.Dir);
+            disk.ForgetMissing(p.Mods.Select(m => m.Dir));
+            p.CollectionFilesRead = disk.ReadCollectionFiles(penumbraConfigDir, p);
+        }
+        if (snap.Glamourer is { } g)
+        {
+            foreach (var d in g.Designs.Where(d => !d.DataRead))
+                if (DiskReader.ReadDesignFile(glamourerConfigDir, d.Id) is JObject j)
+                    DiskReader.ParseDesign(j, d);
+            g.Automation = DiskReader.ReadAutomation(glamourerConfigDir);
+        }
+    }
+}

@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using static ModCurator.Text;
+
+namespace ModCurator.Data;
+
+/// <summary>What a game file is for, worked out from its path inside the game data.</summary>
+public enum ContentKind
+{
+    Unknown,
+    Body,
+    Face,
+    Eyes,
+    FacePaint,
+    Hair,
+    Ears,
+    Tail,
+    Skeleton,
+    GearHead,
+    GearBody,
+    GearHands,
+    GearLegs,
+    GearFeet,
+    Accessory,
+    Weapon,
+    Animation,
+    Vfx,
+    Sound,
+    Ui,
+    World,
+    Creature,
+    Shader,
+}
+
+/// <summary>Reads FFXIV game paths: content kind, race code (cXXXX) and legacy (pre-Dawntrail) texture names.</summary>
+public static partial class GamePaths
+{
+    [GeneratedRegex(@"^chara/human/(c\d{4})/obj/(body|face|hair|tail|zear)/", RegexOptions.CultureInvariant)]
+    private static partial Regex HumanPart();
+
+    [GeneratedRegex(@"^chara/human/(c\d{4})/", RegexOptions.CultureInvariant)]
+    private static partial Regex HumanAny();
+
+    [GeneratedRegex(@"_(met|top|glv|dwn|sho)(_[a-z0-9]+)?\.(mdl|mtrl)$|_(met|top|glv|dwn|sho)_", RegexOptions.CultureInvariant)]
+    private static partial Regex GearSlot();
+
+    [GeneratedRegex(@"(^|/)c\d{4}e\d{4}_(met|top|glv|dwn|sho)", RegexOptions.CultureInvariant)]
+    private static partial Regex GearSlotStrict();
+
+    /// <summary>Endwalker-era hair texture names (_n / _s / _d / _m). Dawntrail hair uses _norm / _mask.</summary>
+    [GeneratedRegex(@"^chara/human/c\d{4}/obj/hair/h\d{4}/texture/.*_(n|s|d|m)\.tex$", RegexOptions.CultureInvariant)]
+    private static partial Regex LegacyHairTexture();
+
+    /// <summary>Endwalker-era equipment texture names.</summary>
+    [GeneratedRegex(@"^chara/(equipment|accessory)/.*_(d|s|m)\.tex$", RegexOptions.CultureInvariant)]
+    private static partial Regex LegacyGearTexture();
+
+    [GeneratedRegex(@"^chara/(equipment|accessory)/.*_id\.tex$", RegexOptions.CultureInvariant)]
+    private static partial Regex GearIdTexture();
+
+    public static string Normalize(string path) => path.Replace('\\', '/').Trim().ToLowerInvariant();
+
+    public static ContentKind Classify(string path)
+    {
+        var p = Normalize(path);
+        if (p.EndsWith(".pap") || p.EndsWith(".tmb") || p.Contains("/animation/"))
+            return ContentKind.Animation;
+        if (p.EndsWith(".avfx") || p.EndsWith(".atex") || p.StartsWith("vfx/"))
+            return ContentKind.Vfx;
+        if (p.EndsWith(".scd") || p.StartsWith("sound/"))
+            return ContentKind.Sound;
+        if (p.StartsWith("ui/") || p.StartsWith("common/font"))
+            return ContentKind.Ui;
+        if (p.StartsWith("bg/") || p.StartsWith("bgcommon/"))
+            return ContentKind.World;
+        if (p.StartsWith("shader/"))
+            return ContentKind.Shader;
+        if (p.EndsWith(".sklb") || p.EndsWith(".skp") || p.EndsWith(".phyb") || p.EndsWith(".eid") || p.Contains("/skeleton/"))
+            return ContentKind.Skeleton;
+
+        var human = HumanPart().Match(p);
+        if (human.Success)
+            return human.Groups[2].Value switch
+            {
+                "body" => ContentKind.Body,
+                "face" => p.Contains("_iri_") || p.Contains("/iris") ? ContentKind.Eyes : ContentKind.Face,
+                "hair" => ContentKind.Hair,
+                "tail" => ContentKind.Tail,
+                _ => ContentKind.Ears,
+            };
+        if (p.StartsWith("chara/common/texture/"))
+        {
+            if (p.Contains("decal_face") || p.Contains("decal_equip"))
+                return ContentKind.FacePaint;
+            if (p.Contains("eye") || p.Contains("iri"))
+                return ContentKind.Eyes;
+            return ContentKind.Body; // skin / shared character textures
+        }
+        if (p.StartsWith("chara/human/"))
+            return ContentKind.Body;
+        if (p.StartsWith("chara/equipment/"))
+        {
+            var m = GearSlotStrict().Match(p);
+            var slot = m.Success ? m.Groups[2].Value : GearSlot().Match(p) is { Success: true } g ? (g.Groups[1].Success ? g.Groups[1].Value : g.Groups[4].Value) : "";
+            return slot switch
+            {
+                "met" => ContentKind.GearHead,
+                "top" => ContentKind.GearBody,
+                "glv" => ContentKind.GearHands,
+                "dwn" => ContentKind.GearLegs,
+                "sho" => ContentKind.GearFeet,
+                _ => ContentKind.GearBody, // shared textures of a set: count them as body, the most common piece
+            };
+        }
+        if (p.StartsWith("chara/accessory/"))
+            return ContentKind.Accessory;
+        if (p.StartsWith("chara/weapon/"))
+            return ContentKind.Weapon;
+        if (p.StartsWith("chara/monster/") || p.StartsWith("chara/demihuman/"))
+            return ContentKind.Creature;
+        return ContentKind.Unknown;
+    }
+
+    /// <summary>Race code of a race-specific human part (body, face, hair, tail, ears), or null.</summary>
+    public static string? HumanRaceCode(string path)
+    {
+        var m = HumanPart().Match(Normalize(path));
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    /// <summary>Race code of any chara/human path (also skeletons and animations), or null.</summary>
+    public static string? AnyHumanRaceCode(string path)
+    {
+        var m = HumanAny().Match(Normalize(path));
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    public static bool IsLegacyHairTexture(string path) => LegacyHairTexture().IsMatch(Normalize(path));
+    public static bool IsLegacyGearTexture(string path) => LegacyGearTexture().IsMatch(Normalize(path));
+    public static bool IsGearIdTexture(string path) => GearIdTexture().IsMatch(Normalize(path));
+
+    public static bool IsGear(ContentKind k) => k is >= ContentKind.GearHead and <= ContentKind.GearFeet;
+
+    public static bool IsRaceSpecific(ContentKind k) => k is ContentKind.Body or ContentKind.Face or ContentKind.Eyes or ContentKind.Hair
+        or ContentKind.Ears or ContentKind.Tail;
+
+    // ------------------------------------------------------------------ races
+
+    private static readonly Dictionary<string, (string En, string Es)> Races = new()
+    {
+        ["c0101"] = ("Hyur Midlander ♂", "Hyur Midlander ♂"), ["c0201"] = ("Hyur Midlander ♀", "Hyur Midlander ♀"),
+        ["c0301"] = ("Hyur Highlander ♂", "Hyur Highlander ♂"), ["c0401"] = ("Hyur Highlander ♀", "Hyur Highlander ♀"),
+        ["c0501"] = ("Elezen ♂", "Elezen ♂"), ["c0601"] = ("Elezen ♀", "Elezen ♀"),
+        ["c0701"] = ("Miqo'te ♂", "Miqo'te ♂"), ["c0801"] = ("Miqo'te ♀", "Miqo'te ♀"),
+        ["c0901"] = ("Roegadyn ♂", "Roegadyn ♂"), ["c1001"] = ("Roegadyn ♀", "Roegadyn ♀"),
+        ["c1101"] = ("Lalafell ♂", "Lalafell ♂"), ["c1201"] = ("Lalafell ♀", "Lalafell ♀"),
+        ["c1301"] = ("Au Ra ♂", "Au Ra ♂"), ["c1401"] = ("Au Ra ♀", "Au Ra ♀"),
+        ["c1501"] = ("Hrothgar ♂", "Hrothgar ♂"), ["c1601"] = ("Hrothgar ♀", "Hrothgar ♀"),
+        ["c1701"] = ("Viera ♂", "Viera ♂"), ["c1801"] = ("Viera ♀", "Viera ♀"),
+    };
+
+    public static string RaceName(string code) =>
+        Races.TryGetValue(code, out var n) ? T(n.En, n.Es) : code.StartsWith("c9") ? T("NPC", "NPC") : code;
+
+    /// <summary>Short folder-safe race name (no gender symbol), e.g. "Viera M".</summary>
+    public static string RaceFolder(string code)
+    {
+        if (!Races.TryGetValue(code, out var n))
+            return code;
+        var male = n.En.EndsWith('♂');
+        return n.En[..^2] + (male ? " M" : " F");
+    }
+
+    /// <summary>
+    /// Model race code of a character from its customize data. race: 1 Hyur, 2 Elezen, 3 Lalafell, 4 Miqo'te,
+    /// 5 Roegadyn, 6 Au Ra, 7 Hrothgar, 8 Viera; tribe 1/2 tells Midlander/Highlander apart; gender 0 male, 1 female.
+    /// </summary>
+    public static string? RaceCode(byte race, byte tribe, byte gender)
+    {
+        int baseCode = race switch
+        {
+            1 => tribe == 2 ? 3 : 1,
+            2 => 5,
+            3 => 11,
+            4 => 7,
+            5 => 9,
+            6 => 13,
+            7 => 15,
+            8 => 17,
+            _ => 0,
+        };
+        if (baseCode == 0)
+            return null;
+        return $"c{baseCode + (gender == 1 ? 1 : 0):00}01";
+    }
+
+    // ------------------------------------------------------------------ labels
+
+    public static string KindName(ContentKind k) => k switch
+    {
+        ContentKind.Body => T("Body / skin", "Cuerpo / piel"),
+        ContentKind.Face => T("Face", "Cara"),
+        ContentKind.Eyes => T("Eyes", "Ojos"),
+        ContentKind.FacePaint => T("Face paint / tattoo", "Pintura facial / tatuaje"),
+        ContentKind.Hair => T("Hair", "Pelo"),
+        ContentKind.Ears => T("Ears (Viera)", "Orejas (Viera)"),
+        ContentKind.Tail => T("Tail", "Cola"),
+        ContentKind.Skeleton => T("Skeleton / physics", "Esqueleto / física"),
+        ContentKind.GearHead => T("Gear: head", "Equipo: cabeza"),
+        ContentKind.GearBody => T("Gear: body", "Equipo: cuerpo"),
+        ContentKind.GearHands => T("Gear: hands", "Equipo: manos"),
+        ContentKind.GearLegs => T("Gear: legs", "Equipo: piernas"),
+        ContentKind.GearFeet => T("Gear: feet", "Equipo: pies"),
+        ContentKind.Accessory => T("Accessory", "Accesorio"),
+        ContentKind.Weapon => T("Weapon", "Arma"),
+        ContentKind.Animation => T("Animation", "Animación"),
+        ContentKind.Vfx => T("Visual effects", "Efectos visuales"),
+        ContentKind.Sound => T("Sound", "Sonido"),
+        ContentKind.Ui => T("Interface", "Interfaz"),
+        ContentKind.World => T("World / housing", "Mundo / casa"),
+        ContentKind.Creature => T("Mount / minion / monster", "Montura / minion / monstruo"),
+        ContentKind.Shader => T("Shaders", "Shaders"),
+        _ => T("Other", "Otro"),
+    };
+}
