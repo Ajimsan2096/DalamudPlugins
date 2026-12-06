@@ -1,0 +1,59 @@
+# Mod Curator: estructura del código
+
+Un mapa para orientarse. Cada carpeta tiene una sola responsabilidad y cada archivo un solo tipo. Las clases grandes
+(`Plugin`, `Analyzer`, `MainWindow`) son `partial`: un archivo por zona, todos en el mismo namespace.
+
+```
+src/ModCurator/
+├─ Plugin/                     Punto de entrada (IDalamudPlugin), repartido por responsabilidad
+│  ├─ Plugin.cs                Servicios de Dalamud, arranque y cierre, ventanas, comandos, análisis
+│  ├─ Plugin.Changes.cs        Cola de movimientos/renombrados (4 ms por frame), deshacer, desactivar mods
+│  ├─ Plugin.Preview.cs        Abre la ventana de vista previa con los cambios de una acción
+│  ├─ Plugin.Ignore.cs         Avisos ignorados
+│  └─ Plugin.Feedback.cs       Notificaciones de mods nuevos y entrada de la barra del servidor (DTR)
+├─ Config/                     Configuración guardada (¡no cambiar nombres ni namespace de estos tipos!)
+│  ├─ Configuration.cs         Ajustes del usuario
+│  ├─ HairBackup.cs            Copias de seguridad del arreglo de pelo
+│  └─ ConfigurationExtensions.cs  Copia de los ajustes para el análisis en segundo plano
+├─ Localization/Text.cs        T() / TF(): cada texto visible en inglés y en español
+├─ Ipc/                        Hablar con Penumbra y Glamourer (solo IPC, sin lógica)
+├─ Services/Scanner.cs         Lee Penumbra + Glamourer + disco en segundo plano y lanza el análisis
+├─ Data/                       Lo que se lee, sin nada de interfaz
+│  ├─ Model/                   Snapshot, PenumbraState, ModEntry, ModFiles, CollectionEntry, DesignEntry…
+│  ├─ Paths/                   GamePaths (qué cambia cada ruta del juego), ContentKind, HairRole
+│  └─ DiskReader.cs            Lee los mods del disco (con caché por fecha) y resume su contenido
+├─ Analysis/                   Qué está mal y cómo ordenarlo (se puede probar fuera del juego)
+│  ├─ Finding.cs, Report.cs, Rules.cs, Severity.cs, Area.cs
+│  ├─ Analyzer/                Las reglas, un archivo por zona: Mods, Conflicts, Folders, Collections, Designs
+│  └─ Organize/                Organizer (dónde va cada mod), FolderScheme (claves y familias), Splitter (dividir
+│                              carpetas por pieza/tipo/raza), Names (limpiar nombres), FolderMap, PlannedMove…
+├─ Fixes/Hair/                 Pelo pre-Dawntrail: comprobar (HairChecks, HairPairs), convertir (HairMath),
+│                              leer .tex (TexReader) y aplicar con copia de seguridad (HairFixer)
+└─ Windows/
+   ├─ Main/                    Ventana principal: un archivo por pestaña (Overview, Issues, Mods, Designs,
+   │                           Organize, Guide, Settings, Diagnostics) + Actions (botones de cada aviso)
+   └─ Preview/                 Ventana de vista previa paginada (PreviewWindow, PreviewItem, PreviewRequest)
+
+tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pelo, lector de texturas
+```
+
+## Flujo de un análisis
+
+1. `Plugin` pide un análisis (al abrir, al cambiar mods o a mano) y `Scanner` lo hace en segundo plano.
+2. `Scanner` lee Penumbra y Glamourer por IPC, y `DiskReader` lee los archivos de cada mod (con caché).
+3. `Analyzer.Run` aplica las reglas y devuelve un `Report` con los `Finding`, cada uno con su explicación y arreglo.
+   `Organizer.Plan` calcula dónde debería ir cada mod; `Splitter.Plan` cómo dividir una carpeta.
+4. `MainWindow` lo muestra. Cada acción pasa por `PreviewWindow` antes de aplicarse.
+5. `Plugin.Changes` aplica los cambios poco a poco (sin congelar el juego) y guarda cómo deshacerlos.
+
+## Reglas
+
+- Todo texto visible pasa por `T()` / `TF()` con inglés y español. `scripts/check_modcurator_text.py` comprueba en CI
+  que los dos idiomas usan los mismos `{0}`, `{1}`…
+- `Data/` y `Analysis/` no usan ImGui ni servicios de Dalamud: `tests/ModCurator.Tests` los compila tal cual.
+  Ejecutar con `dotnet run -c Release --project tests/ModCurator.Tests` (necesita `DALAMUD_HOME`).
+- El namespace es el de la carpeta de primer nivel (`ModCurator.Analysis`, `ModCurator.Windows`…). `Plugin/`,
+  `Config/`, `Localization/` y `Services/` están en `ModCurator`.
+- Los tipos de `Config/` se guardan en el archivo de configuración: renombrarlos o moverlos de namespace rompe la
+  configuración de los usuarios.
+- Ningún cambio se aplica sin vista previa, y todo se puede deshacer (movimientos, nombres, desactivar, pelo).

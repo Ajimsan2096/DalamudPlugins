@@ -6,9 +6,6 @@ using Dalamud.Plugin.Ipc;
 
 namespace ModCurator.Ipc;
 
-/// <summary>Effective settings of one mod in one collection, as Penumbra reports them.</summary>
-public sealed record ModSetting(bool Enabled, int Priority, Dictionary<string, List<string>> Options, bool Inherited);
-
 /// <summary>
 /// Penumbra's public IPC (labels and types copied from Penumbra.Api 5.19). Mostly reads; the changes (moving or
 /// renaming a mod in the list, disabling a mod in a collection, reloading a mod after fixing its textures, texture

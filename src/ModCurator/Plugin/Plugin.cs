@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using Dalamud.Game.Command;
+using Dalamud.Game.Gui.Dtr;
+using Dalamud.Interface.ImGuiNotification;
+using Dalamud.Interface.Windowing;
+using Dalamud.IoC;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
+using ModCurator.Data;
+using ModCurator.Fixes;
+using ModCurator.Ipc;
+using ModCurator.Windows;
+
+namespace ModCurator;
+
+public sealed partial class Plugin : IDalamudPlugin
+{
+    private const string Command = "/curator";
+    private const string LongCommand = "/modcurator";
+
+    [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
+    [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
+    [PluginService] internal static IFramework Framework { get; private set; } = null!;
+    [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
+    [PluginService] internal static IClientState ClientState { get; private set; } = null!;
+    [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
+    [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
+
+    public Configuration Configuration { get; }
+    public string Version { get; } = typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "?";
+    public PenumbraIpc Penumbra { get; }
+    public GlamourerIpc Glamourer { get; }
+    public Scanner Scanner { get; }
+    public HairFixer Hair { get; }
+
+    private readonly WindowSystem windows = new("ModCurator");
+    private readonly MainWindow mainWindow;
+    private readonly PreviewWindow previewWindow = new();
+    private IDtrBarEntry? dtr;
+
+    private const int MaxUndoSteps = 30;
+
+    /// <summary>Moves done by Mod Curator, newest batch last, so they can be undone: (dir, name, old path, new path).</summary>
+    private readonly List<List<(string Dir, string Name, string From, string To)>> undo = new();
+
+    /// <summary>Moves in progress. They run a few per frame so a big reorganisation never freezes the game.</summary>
+    private sealed class MoveJob
+    {
+        public required List<(string Dir, string Name, string From, string To)> Items;
+        public required bool IsUndo;
+        public int Next;
+        public int Moved;
+        public string? Error;
+        public readonly List<(string, string, string, string)> Done = new();
+    }
+
+    private MoveJob? job;
+
+    /// <summary>A batch of moves finished: how many moved and the first error, if any.</summary>
+    public event Action<int, string?>? MovesFinished;
+
+    public bool Moving => job != null;
+    public (int Done, int Total) MoveProgress => job is { } j ? (j.Next, j.Items.Count) : (0, 0);
+
+    public Plugin()
+    {
+        if (PluginInterface.GetPluginConfig() is Configuration saved)
+        {
+            Configuration = saved;
+        }
+        else
+        {
+            // First run: the interface language follows Dalamud's (Spanish only for Spanish, English otherwise).
+            Configuration = new Configuration { Spanish = PluginInterface.UiLanguage.StartsWith("es", StringComparison.OrdinalIgnoreCase) };
+        }
+        Text.Spanish = Configuration.Spanish;
+        Penumbra = new PenumbraIpc(PluginInterface);
+        Glamourer = new GlamourerIpc(PluginInterface);
+        Hair = new HairFixer(this);
+        Scanner = new Scanner(this);
+        Scanner.Completed += OnScanCompleted;
+
+        mainWindow = new MainWindow(this);
+        windows.AddWindow(mainWindow);
+        windows.AddWindow(previewWindow);
+
+        CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
+        {
+            HelpMessage = "Open Mod Curator (Penumbra & Glamourer organisation). Add: scan | settings | guide.",
+        });
+        CommandManager.AddHandler(LongCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
+        PluginInterface.UiBuilder.Draw += windows.Draw;
+        PluginInterface.UiBuilder.OpenMainUi += ToggleMain;
+        PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
+        ClientState.Login += OnLogin;
+        Framework.Update += ProcessMoves;
+    }
+
+    public void Dispose()
+    {
+        ClientState.Login -= OnLogin;
+        Framework.Update -= ProcessMoves;
+        PluginInterface.UiBuilder.Draw -= windows.Draw;
+        PluginInterface.UiBuilder.OpenMainUi -= ToggleMain;
+        PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
+        CommandManager.RemoveHandler(Command);
+        CommandManager.RemoveHandler(LongCommand);
+        Scanner.Completed -= OnScanCompleted;
+        Scanner.Dispose();
+        Penumbra.Dispose();
+        Glamourer.Dispose();
+        dtr?.Remove();
+        windows.RemoveAllWindows();
+    }
+
+    public void SaveConfig()
+    {
+        Text.Spanish = Configuration.Spanish;
+        PluginInterface.SavePluginConfig(Configuration);
+    }
+
+    private void ToggleMain() => mainWindow.Toggle();
+    private void OpenSettings() => mainWindow.Open(MainWindow.Tab.Settings);
+
+    private void OnLogin() => Scanner.RequestAuto(5000);
+
+    private void OnCommand(string command, string args)
+    {
+        switch (args.Trim().ToLowerInvariant())
+        {
+            case "scan":
+                Scanner.Request(0);
+                mainWindow.IsOpen = true;
+                break;
+            case "settings" or "config":
+                mainWindow.Open(MainWindow.Tab.Settings);
+                break;
+            case "guide":
+                mainWindow.Open(MainWindow.Tab.Guide);
+                break;
+            default:
+                mainWindow.Toggle();
+                break;
+        }
+    }
+}
