@@ -166,6 +166,32 @@ public static class Organizer
         return null;
     }
 
+    /// <summary>
+    /// For a gear mod inside a folder split by piece (a parent with at least two of Head, Body, Hands, Legs, Feet,
+    /// Outfits… as subfolders): the right sibling folder when it is in the wrong one, else null.
+    /// </summary>
+    private static string? WrongPieceFolder(ModEntry m, FolderMap map)
+    {
+        var folder = m.Folder;
+        var cut = folder.LastIndexOf('/');
+        if (cut <= 0)
+            return null;
+        var leaf = folder[(cut + 1)..];
+        var parent = folder[..cut];
+        if (!Splitter.GearFolders.Contains(leaf) || FolderScheme.Key(m.Files) is not { } key || FolderScheme.Family(key) != "Gear")
+            return null;
+        var siblings = map.Existing.Count(e => e.Length > parent.Length + 1 && e.StartsWith(parent + "/", StringComparison.OrdinalIgnoreCase)
+                                               && !e[(parent.Length + 1)..].Contains('/') && Splitter.GearFolders.Contains(e[(parent.Length + 1)..]));
+        if (siblings < 2)
+            return null;
+        var wanted = Splitter.TypeName(m.Files, Splitter.IsAccessoryFolder(leaf));
+        if (wanted == null || wanted.Equals(leaf, StringComparison.OrdinalIgnoreCase))
+            return null;
+        // Reuse the existing spelling of the sibling folder if there is one.
+        var existing = map.Existing.FirstOrDefault(e => e.Equals($"{parent}/{wanted}", StringComparison.OrdinalIgnoreCase));
+        return existing ?? $"{parent}/{wanted}";
+    }
+
     /// <summary>Scheme key a folder is named after (e.g. "Hair", "Gear/Body"), or null.</summary>
     private static string? NamedFor(string folder, Configuration cfg)
     {
@@ -197,7 +223,13 @@ public static class Organizer
 
             string? reason = null;
             var folder = m.Folder;
-            if (folder.Length == 0)
+            if (scope >= OrganizeScope.Misplaced && WrongPieceFolder(m, map) is { } sibling)
+            {
+                // Inside a split gear folder (Head, Body, Legs, Outfits…) but in the subfolder of another piece.
+                target = sibling;
+                reason = T("In the subfolder of another piece", "En la subcarpeta de otra pieza");
+            }
+            else if (folder.Length == 0)
             {
                 reason = T("In the root", "En la raíz");
             }

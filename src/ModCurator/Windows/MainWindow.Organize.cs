@@ -403,7 +403,7 @@ public sealed partial class MainWindow
             }
             ImGui.TextUnformatted(m.Mod.Name);
             if (ImGui.IsItemHovered())
-                Tooltip($"{m.Reason}. {TF("Changes: {0}", "Cambia: {0}", string.Join(", ", m.Mod.Files.Kinds.Select(GamePaths.KindName)))}"
+                Tooltip($"{m.Reason}. {TF("Changes: {0}", "Cambia: {0}", GamePaths.Describe(m.Mod.Files))}"
                         + (m.Mod.Files.Races.Count > 0 ? " · " + string.Join(", ", m.Mod.Files.Races.Select(GamePaths.RaceName)) : string.Empty)
                         + (m.Clash ? "\n" + T("Another mod already has this name in that folder: Penumbra may refuse it. Rename one first or pick another folder.",
                                              "Otro mod ya tiene este nombre en esa carpeta: Penumbra puede rechazarlo. Renombra uno antes o elige otra carpeta.") : string.Empty));

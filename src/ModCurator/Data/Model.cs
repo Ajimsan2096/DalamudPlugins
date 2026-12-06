@@ -43,6 +43,12 @@ public sealed class ModFiles
     public ContentKind Kind = ContentKind.Unknown;
     /// <summary>Kinds that make up at least 15 % of the files, largest first.</summary>
     public readonly List<ContentKind> Kinds = new();
+    /// <summary>Equipment pieces the mod changes (head, body, hands, legs, feet), from any file that names its piece.</summary>
+    public readonly HashSet<ContentKind> GearSlots = new();
+    /// <summary>Accessory pieces the mod changes (Earrings, Necklace, Bracelets, Ring).</summary>
+    public readonly HashSet<string> AccessorySlots = new(StringComparer.Ordinal);
+    /// <summary>Number of equipment and accessory pieces: 2 or more is a set / outfit.</summary>
+    public int Pieces => GearSlots.Count + AccessorySlots.Count;
     /// <summary>Race codes of race-specific parts (hair, face, body, tail, ears).</summary>
     public readonly HashSet<string> Races = new(StringComparer.Ordinal);
     public bool LegacyHair;

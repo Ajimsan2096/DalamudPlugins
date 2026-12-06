@@ -35,7 +35,8 @@ public sealed class HairFixer
         var dir = Plugin.PluginInterface.ConfigDirectory.FullName;
         tempDir = Path.Combine(dir, "temp");
         backupRoot = Path.Combine(dir, "hair-backups");
-        HairChecks.Load(Path.Combine(dir, "hair-checks.json"));
+        // v2: results now come from Mod Curator's own texture reader; the old file (Penumbra's converter) is ignored.
+        HairChecks.Load(Path.Combine(dir, "hair-checks-v2.json"));
         try
         {
             if (Directory.Exists(tempDir))
@@ -51,7 +52,20 @@ public sealed class HairFixer
 
     public static List<HairPair> Pairs(string modDirectory, ModEntry m) => HairPairs.Find(modDirectory, m);
 
+    /// <summary>Reads a texture with Mod Curator's own reader; only formats it doesn't know go through Penumbra.</summary>
     private async Task<RgbaImage> Decode(string tex)
+    {
+        try
+        {
+            return TexReader.Read(await File.ReadAllBytesAsync(tex));
+        }
+        catch (NotSupportedException)
+        {
+            return await DecodeWithPenumbra(tex);
+        }
+    }
+
+    private async Task<RgbaImage> DecodeWithPenumbra(string tex)
     {
         Directory.CreateDirectory(tempDir);
         var tmp = Path.Combine(tempDir, Guid.NewGuid().ToString("N") + ".dds");
@@ -112,7 +126,7 @@ public sealed class HairFixer
                     catch (Exception ex)
                     {
                         Plugin.Log.Warning(ex, $"Mod Curator could not check {todo[i]}");
-                        HairChecks.Set(todo[i], HairChecks.Failed);
+                        HairChecks.SetError(todo[i], $"{ex.GetType().Name}: {ex.Message}");
                     }
                     Progress = (i + 1, todo.Count);
                 }

@@ -60,7 +60,7 @@ public static partial class GamePaths
     [GeneratedRegex(@"^chara/human/c\d{4}/obj/hair/h\d{4}/texture/.*_(n|s|d|m)\.tex$", RegexOptions.CultureInvariant)]
     private static partial Regex LegacyHairTexture();
 
-    [GeneratedRegex(@"^chara/human/c\d{4}/obj/hair/h\d{4}/texture/.*_(n|s)\.tex$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^chara/human/c\d{4}/obj/hair/h\d{4}/texture/.*_(n|s|m)\.tex$", RegexOptions.CultureInvariant)]
     private static partial Regex LegacyHairPair();
 
     [GeneratedRegex(@"^chara/human/c\d{4}/obj/hair/h\d{4}/texture/.*_(norm|mask)\.tex$", RegexOptions.CultureInvariant)]
@@ -163,7 +163,7 @@ public static partial class GamePaths
     public static HairRole HairTextureRole(string path)
     {
         var m = LegacyHairPair().Match(Normalize(path));
-        return !m.Success ? HairRole.None : m.Groups[1].Value == "s" ? HairRole.Mask : HairRole.Normal;
+        return !m.Success ? HairRole.None : m.Groups[1].Value == "n" ? HairRole.Normal : HairRole.Mask;
     }
 
     /// <summary>Game path of a hair texture without its _n/_s ending, to pair a mask with its normal map.</summary>
@@ -178,6 +178,73 @@ public static partial class GamePaths
     {
         var p = Normalize(path);
         return p.Contains("emote") || p.Contains("/emt_") || p.Contains("/emj_");
+    }
+
+    [GeneratedRegex(@"_(ear|nek|wrs|rir|ril)(_[a-z0-9]+)?\.(mdl|mtrl|tex)$|_(ear|nek|wrs|rir|ril)_", RegexOptions.CultureInvariant)]
+    private static partial Regex AccessorySlotRegex();
+
+    /// <summary>
+    /// The equipment piece a file belongs to (head, body, hands, legs, feet), or null when the path doesn't say
+    /// (e.g. a texture shared by the whole set). Used to know which pieces a mod changes, whatever the file counts.
+    /// </summary>
+    public static ContentKind? GearSlotOf(string path)
+    {
+        var p = Normalize(path);
+        if (!p.StartsWith("chara/equipment/"))
+            return null;
+        var m = GearSlotStrict().Match(p);
+        var slot = m.Success ? m.Groups[2].Value : GearSlot().Match(p) is { Success: true } g ? (g.Groups[1].Success ? g.Groups[1].Value : g.Groups[4].Value) : "";
+        return slot switch
+        {
+            "met" => ContentKind.GearHead,
+            "top" => ContentKind.GearBody,
+            "glv" => ContentKind.GearHands,
+            "dwn" => ContentKind.GearLegs,
+            "sho" => ContentKind.GearFeet,
+            _ => null,
+        };
+    }
+
+    /// <summary>Accessory piece of a file: Earrings, Necklace, Bracelets or Ring; null if not an accessory or unknown.</summary>
+    public static string? AccessorySlotOf(string path)
+    {
+        var p = Normalize(path);
+        if (!p.StartsWith("chara/accessory/"))
+            return null;
+        var m = AccessorySlotRegex().Match(p);
+        if (!m.Success)
+            return null;
+        return (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[4].Value) switch
+        {
+            "ear" => "Earrings",
+            "nek" => "Necklace",
+            "wrs" => "Bracelets",
+            _ => "Ring",
+        };
+    }
+
+    public static string AccessoryName(string slot) => slot switch
+    {
+        "Earrings" => T("Earrings", "Pendientes"),
+        "Necklace" => T("Necklace", "Collar"),
+        "Bracelets" => T("Bracelets", "Pulseras"),
+        _ => T("Ring", "Anillo"),
+    };
+
+    /// <summary>What a mod changes, piece by piece for gear: "Gear: body, Gear: legs, Earrings, Hair".</summary>
+    public static string Describe(ModFiles f)
+    {
+        var parts = new List<string>();
+        foreach (var k in new[] { ContentKind.GearHead, ContentKind.GearBody, ContentKind.GearHands, ContentKind.GearLegs, ContentKind.GearFeet })
+            if (f.GearSlots.Contains(k))
+                parts.Add(KindName(k));
+        foreach (var a in new[] { "Earrings", "Necklace", "Bracelets", "Ring" })
+            if (f.AccessorySlots.Contains(a))
+                parts.Add(AccessoryName(a));
+        foreach (var k in f.Kinds)
+            if (!IsGear(k) && !(k == ContentKind.Accessory && f.AccessorySlots.Count > 0))
+                parts.Add(KindName(k));
+        return parts.Count == 0 ? T("nothing recognisable", "nada reconocible") : string.Join(", ", parts);
     }
 
     public static bool IsLegacyGearTexture(string path) => LegacyGearTexture().IsMatch(Normalize(path));

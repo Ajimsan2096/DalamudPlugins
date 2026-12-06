@@ -15,16 +15,36 @@ public static class Splitter
 {
     public const int MinPerSubfolder = 2;
 
-    /// <summary>English subfolder name for a mod's type, or null when its type is unclear.</summary>
-    private static string? TypeName(ModFiles f)
+    /// <summary>Subfolder names used for equipment, so a mod in the wrong one can be spotted later.</summary>
+    public static readonly HashSet<string> GearFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Head", "Body", "Hands", "Legs", "Feet", "Accessories", "Outfits", "Weapons", "Earrings", "Necklaces", "Bracelets", "Rings", "Accessory sets",
+    };
+
+    public static bool IsAccessoryFolder(string name) =>
+        name is "Earrings" or "Necklaces" or "Bracelets" or "Rings" or "Accessory sets";
+
+    /// <summary>
+    /// English subfolder name for a mod's type, or null when its type is unclear. Equipment goes by the pieces it
+    /// changes: one piece → that piece, two or more → Outfits. With <paramref name="accessoryDetail"/>, accessories
+    /// are split by piece too (inside an accessories folder).
+    /// </summary>
+    public static string? TypeName(ModFiles f, bool accessoryDetail = false)
     {
         if (!f.MetaFound || f.IsEmpty)
             return null;
         var key = FolderScheme.Key(f);
         if (key == "Outfit")
-            return "Outfits";
+            return f.GearSlots.Count == 0 ? "Accessory sets" : "Outfits";
         if (key == "Pack")
             return "Packs";
+        if (f.Kind == ContentKind.Accessory && accessoryDetail)
+            return f.AccessorySlots.Count switch
+            {
+                0 => null,
+                1 => f.AccessorySlots.First() switch { "Earrings" => "Earrings", "Necklace" => "Necklaces", "Bracelets" => "Bracelets", _ => "Rings" },
+                _ => "Accessory sets",
+            };
         return f.Kind switch
         {
             ContentKind.GearHead => "Head",
@@ -67,7 +87,9 @@ public static class Splitter
         var paths = p.Mods.Select(m => m.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // By type first; if that puts (nearly) everything in one group, split that type by race instead.
-        var byType = inside.Select(m => (Mod: m, Sub: TypeName(m.Files))).ToList();
+        // A folder of accessories is split by piece (earrings, necklaces…).
+        var accessories = inside.Count(m => m.Files.Kind == ContentKind.Accessory) * 100 >= inside.Count * 85;
+        var byType = inside.Select(m => (Mod: m, Sub: TypeName(m.Files, accessories))).ToList();
         var groups = byType.Where(x => x.Sub != null).GroupBy(x => x.Sub!, StringComparer.OrdinalIgnoreCase).ToList();
         List<(ModEntry Mod, string? Sub)> chosen;
         string reason;

@@ -327,6 +327,10 @@ public sealed class DiskReader
             counts[k] = counts.GetValueOrDefault(k) + 1;
             if (GamePaths.HumanRaceCode(p) is { } race && GamePaths.IsRaceSpecific(k))
                 f.Races.Add(race);
+            if (GamePaths.GearSlotOf(p) is { } slot)
+                f.GearSlots.Add(slot);
+            if (GamePaths.AccessorySlotOf(p) is { } acc)
+                f.AccessorySlots.Add(acc);
             hairTex |= GamePaths.IsLegacyHairTexture(p);
             hairNew |= GamePaths.IsDawntrailHairTexture(p);
             gearOld |= GamePaths.IsLegacyGearTexture(p);
@@ -345,6 +349,15 @@ public sealed class DiskReader
             var known = counts.Where(c => c.Key != ContentKind.Unknown).OrderByDescending(c => c.Value).ToList();
             f.Kind = known.Count > 0 ? known[0].Key : ContentKind.Unknown;
             f.Kinds.AddRange(known.Where(c => c.Value * 100 >= total * 15).Select(c => c.Key));
+            // Gear: the piece comes from which pieces are touched, not from file counts (shoes often ship a model per
+            // race, and textures shared by a set name no piece). One piece → that piece.
+            if (f.GearSlots.Count == 1 && (GamePaths.IsGear(f.Kind) || f.Kind == ContentKind.Accessory && f.AccessorySlots.Count == 0))
+            {
+                var only = f.GearSlots.First();
+                f.Kind = only;
+                f.Kinds.RemoveAll(GamePaths.IsGear);
+                f.Kinds.Insert(0, only);
+            }
         }
 
         // Same game paths AND same file sizes: two mods that merely replace the same item have different files.
