@@ -33,6 +33,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Last scope picked in the Organize tab (see OrganizeScope).</summary>
     public int OrganizeScope { get; set; } = 1;
 
+    /// <summary>Analyse again by itself when Penumbra or Glamourer change. Off: only when the user asks.</summary>
+    public bool AutoAnalyze { get; set; } = true;
+
     public bool NotifyNewMods { get; set; } = true;
     public bool ShowDtr { get; set; } = true;
     public bool ShowInfo { get; set; } = true;

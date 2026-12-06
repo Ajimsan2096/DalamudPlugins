@@ -32,6 +32,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
 
     public Configuration Configuration { get; }
+    public string Version { get; } = typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "?";
     public PenumbraIpc Penumbra { get; }
     public GlamourerIpc Glamourer { get; }
     public Scanner Scanner { get; }
@@ -112,7 +113,7 @@ public sealed class Plugin : IDalamudPlugin
     private void ToggleMain() => mainWindow.Toggle();
     private void OpenSettings() => mainWindow.Open(MainWindow.Tab.Settings);
 
-    private void OnLogin() => Scanner.Request(5000);
+    private void OnLogin() => Scanner.RequestAuto(5000);
 
     private void OnCommand(string command, string args)
     {

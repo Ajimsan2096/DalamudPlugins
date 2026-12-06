@@ -5,7 +5,9 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using Newtonsoft.Json.Linq;
+using static ModCurator.Text;
 
 namespace ModCurator.Data;
 
@@ -46,9 +48,10 @@ public sealed class DiskReader
 
         var files = new ModFiles();
         var content = new List<string>();
+        var notes = files.ReadNotes;
         try
         {
-            var meta = Load(Path.Combine(path, "meta.json"));
+            var meta = Load(Path.Combine(path, "meta.json"), notes);
             if (meta != null)
             {
                 files.MetaFound = true;
@@ -56,11 +59,17 @@ public sealed class DiskReader
                 files.Author = Str(meta, "Author");
                 files.Version = Str(meta, "Version");
             }
-            if (Load(Path.Combine(path, "default_mod.json")) is { } def)
+            else
+            {
+                notes.Add(T("meta.json missing or unreadable", "meta.json no existe o no se puede leer"));
+            }
+            if (Load(Path.Combine(path, "default_mod.json"), notes) is { } def)
                 ReadOption(def, files.Default, path, content);
+            else if (!File.Exists(Path.Combine(path, "default_mod.json")))
+                notes.Add(T("no default_mod.json", "no hay default_mod.json"));
             foreach (var gf in groupFiles)
             {
-                if (Load(gf) is not { } g)
+                if (Load(gf, notes) is not { } g)
                     continue;
                 var group = new ModGroup { Name = Str(g, "Name"), Type = Str(g, "Type") is { Length: > 0 } t ? t : "Single" };
                 if (Get(g, "Options") is JArray opts)
@@ -77,12 +86,25 @@ public sealed class DiskReader
                         ReadOption(o, opt, path, content);
                         group.Containers.Add(opt);
                     }
+                if (group.Options.Count == 0 && group.Containers.Count == 0 && !group.Type.Equals("Imc", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Unknown layout: read the whole group as one option so its files still count.
+                    var opt = new ModOption { Name = group.Name };
+                    ReadOption(g, opt, path, content);
+                    if (opt.Paths.Count > 0 || opt.Manipulations.Count > 0)
+                    {
+                        group.Options.Add(opt);
+                        notes.Add($"{Path.GetFileName(gf)}: {T("no Options list, read as a whole", "sin lista Options, leído entero")}");
+                    }
+                }
                 files.Groups.Add(group);
             }
+            files.GroupFiles = groupFiles.Length;
         }
         catch (Exception ex)
         {
-            Plugin.Log.Debug(ex, $"Could not read mod {dir}");
+            notes.Add($"{ex.GetType().Name}: {ex.Message}");
+            Plugin.Log.Warning(ex, $"Mod Curator could not read mod {dir}");
         }
 
         Summarize(files, content);
@@ -103,33 +125,109 @@ public sealed class DiskReader
     {
         if (Get(o, "Files") is JObject f)
             foreach (var p in f.Properties())
-            {
-                var game = GamePaths.Normalize(p.Name);
-                opt.Paths.Add(game);
-                long size = -1;
-                try
-                {
-                    var file = new FileInfo(Path.Combine(modPath, p.Value.ToString()));
-                    if (file.Exists)
-                        size = file.Length;
-                }
-                catch (Exception)
-                {
-                    // invalid path in the json: leave the size unknown
-                }
-                content.Add($"{game}={size}");
-            }
+                AddFile(opt, p.Name, p.Value, modPath, content);
         if (Get(o, "FileSwaps") is JObject s)
             foreach (var p in s.Properties())
-            {
-                var game = GamePaths.Normalize(p.Name);
-                opt.Paths.Add(game);
-                content.Add($"{game}>{GamePaths.Normalize(p.Value.ToString())}");
-            }
+                AddSwap(opt, p.Name, p.Value.ToString(), content);
         if (Get(o, "Manipulations") is JArray m)
             foreach (var x in m.OfType<JObject>())
                 if (Str(x, "Type") is { Length: > 0 } t)
                     opt.Manipulations.Add(t);
+        if (opt.Paths.Count == 0 && opt.Manipulations.Count == 0)
+            ScanGeneric(o, opt, modPath, content);
+    }
+
+    /// <summary>
+    /// Fallback for layouts this version doesn't know: any property whose name is a game path is a replaced file,
+    /// any object with "Type" and "Manipulation" is a metadata change. Nested option lists are skipped (they belong
+    /// to their own option).
+    /// </summary>
+    private static void ScanGeneric(JToken token, ModOption opt, string modPath, List<string> content)
+    {
+        switch (token)
+        {
+            case JObject obj:
+                if (obj["Manipulation"] != null && obj.GetValue("Type", StringComparison.OrdinalIgnoreCase) is { Type: JTokenType.String } type)
+                    opt.Manipulations.Add(type.ToString());
+                if (obj.GetValue("GamePath", StringComparison.OrdinalIgnoreCase) is { Type: JTokenType.String } gp && GamePaths.LooksLikeGamePath(gp.ToString()))
+                    AddFile(opt, gp.ToString(), obj.GetValue("Path", StringComparison.OrdinalIgnoreCase) ?? JValue.CreateNull(), modPath, content);
+                foreach (var p in obj.Properties())
+                {
+                    if (GamePaths.LooksLikeGamePath(p.Name))
+                    {
+                        if (p.Value.Type == JTokenType.String && GamePaths.LooksLikeGamePath(p.Value.ToString()))
+                            AddSwap(opt, p.Name, p.Value.ToString(), content);
+                        else
+                            AddFile(opt, p.Name, p.Value, modPath, content);
+                    }
+                    else if (!p.Name.Equals("Options", StringComparison.OrdinalIgnoreCase) && !p.Name.Equals("Containers", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ScanGeneric(p.Value, opt, modPath, content);
+                    }
+                }
+                break;
+            case JArray arr:
+                foreach (var t in arr)
+                    ScanGeneric(t, opt, modPath, content);
+                break;
+        }
+    }
+
+    private static void AddFile(ModOption opt, string gamePath, JToken source, string modPath, List<string> content)
+    {
+        var game = GamePaths.Normalize(gamePath);
+        opt.Paths.Add(game);
+        long size = -1;
+        if (source.Type == JTokenType.String)
+        {
+            try
+            {
+                var file = new FileInfo(Path.Combine(modPath, source.ToString().Replace('\\', Path.DirectorySeparatorChar)));
+                if (file.Exists)
+                    size = file.Length;
+            }
+            catch (Exception)
+            {
+                // invalid path in the json: leave the size unknown
+            }
+        }
+        content.Add($"{game}={size}");
+    }
+
+    private static void AddSwap(ModOption opt, string gamePath, string target, List<string> content)
+    {
+        var game = GamePaths.Normalize(gamePath);
+        opt.Paths.Add(game);
+        content.Add($"{game}>{GamePaths.Normalize(target)}");
+    }
+
+    /// <summary>What is on disk for one mod, for the diagnostics: file names and the start of its json files.</summary>
+    public static string Describe(string modDirectory, string dir)
+    {
+        var path = Path.Combine(modDirectory, dir);
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"Mod folder: {path}");
+        try
+        {
+            if (!Directory.Exists(path))
+                return sb.AppendLine("(folder does not exist)").ToString();
+            var entries = Directory.GetFileSystemEntries(path).Select(Path.GetFileName).OrderBy(x => x).ToList();
+            sb.AppendLine($"Entries ({entries.Count}): {string.Join(", ", entries.Take(30))}{(entries.Count > 30 ? ", …" : "")}");
+            foreach (var name in new[] { "default_mod.json" }.Concat(Directory.GetFiles(path, "group_*.json").Select(Path.GetFileName).OrderBy(x => x).Take(2)))
+            {
+                var f = Path.Combine(path, name!);
+                if (!File.Exists(f))
+                    continue;
+                var text = File.ReadAllText(f);
+                sb.AppendLine($"--- {name} ({text.Length} chars)");
+                sb.AppendLine(text.Length > 700 ? text[..700] + " …" : text);
+            }
+        }
+        catch (Exception ex)
+        {
+            sb.AppendLine($"{ex.GetType().Name}: {ex.Message}");
+        }
+        return sb.ToString();
     }
 
     private static void Summarize(ModFiles f, List<string> content)
@@ -282,15 +380,28 @@ public sealed class DiskReader
 
     // ------------------------------------------------------------------ json helpers
 
-    private static JObject? Load(string file)
+    private static JObject? Load(string file) => Load(file, null);
+
+    private static int loggedErrors;
+
+    /// <summary>Parses a json file. Problems go to <paramref name="notes"/> (shown in the diagnostics) and the first ones to the log.</summary>
+    private static JObject? Load(string file, List<string>? notes)
     {
         try
         {
-            return File.Exists(file) ? JObject.Parse(File.ReadAllText(file)) : null;
+            if (!File.Exists(file))
+                return null;
+            var token = JToken.Parse(File.ReadAllText(file));
+            if (token is JObject o)
+                return o;
+            notes?.Add($"{Path.GetFileName(file)}: {T("not a json object", "no es un objeto json")} ({token.Type})");
+            return null;
         }
         catch (Exception ex)
         {
-            Plugin.Log.Debug(ex, $"Could not parse {file}");
+            notes?.Add($"{Path.GetFileName(file)}: {ex.GetType().Name}: {ex.Message}");
+            if (Interlocked.Increment(ref loggedErrors) <= 5)
+                Plugin.Log.Warning(ex, $"Mod Curator could not read {file}");
             return null;
         }
     }
