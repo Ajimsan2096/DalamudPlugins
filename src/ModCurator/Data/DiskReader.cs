@@ -26,13 +26,16 @@ public sealed class DiskReader
         var path = Path.Combine(modDirectory, dir);
         long stamp;
         string[] groupFiles;
+        string[] bakFiles = Array.Empty<string>();
         try
         {
             if (!Directory.Exists(path))
                 return new ModFiles();
             groupFiles = Directory.GetFiles(path, "group_*.json");
+            if (groupFiles.Length == 0 && !File.Exists(Path.Combine(path, "default_mod.json")))
+                bakFiles = Directory.GetFiles(path, "*.json.bak");
             Array.Sort(groupFiles, StringComparer.OrdinalIgnoreCase);
-            stamp = groupFiles.Length;
+            stamp = groupFiles.Length * 7919 + bakFiles.Length;
             foreach (var f in groupFiles.Append(Path.Combine(path, "meta.json")).Append(Path.Combine(path, "default_mod.json")))
                 if (File.Exists(f))
                     stamp = unchecked(stamp * 31 + File.GetLastWriteTimeUtc(f).Ticks);
@@ -65,8 +68,18 @@ public sealed class DiskReader
             }
             if (Load(Path.Combine(path, "default_mod.json"), notes) is { } def)
                 ReadOption(def, files.Default, path, content);
-            else if (!File.Exists(Path.Combine(path, "default_mod.json")))
-                notes.Add(T("no default_mod.json", "no hay default_mod.json"));
+            else if (groupFiles.Length == 0 && meta != null)
+                ReadSingleFile(meta, files, path, content, notes);
+            if (files.Default.Paths.Count == 0 && files.Default.Manipulations.Count == 0 && files.Groups.Count == 0 && groupFiles.Length == 0 && bakFiles.Length > 0)
+            {
+                // Last resort: the copies Penumbra kept when it changed its file layout. They can be outdated.
+                notes.Add(T("read from the .bak copies (may be outdated)", "leído de las copias .bak (pueden estar desactualizadas)"));
+                if (bakFiles.FirstOrDefault(f => Path.GetFileName(f).Equals("default_mod.json.bak", StringComparison.OrdinalIgnoreCase)) is { } db
+                    && Load(db, notes) is { } bdef)
+                    ReadOption(bdef, files.Default, path, content);
+                groupFiles = bakFiles.Where(f => Path.GetFileName(f).StartsWith("group_", StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToArray();
+            }
             foreach (var gf in groupFiles)
             {
                 if (Load(gf, notes) is not { } g)
@@ -99,7 +112,7 @@ public sealed class DiskReader
                 }
                 files.Groups.Add(group);
             }
-            files.GroupFiles = groupFiles.Length;
+            files.GroupFiles = Math.Max(files.GroupFiles, groupFiles.Length);
         }
         catch (Exception ex)
         {
@@ -118,6 +131,59 @@ public sealed class DiskReader
         foreach (var key in modCache.Keys)
             if (!keep.Contains(key))
                 modCache.TryRemove(key, out _);
+    }
+
+    private static bool IsGroupList(JArray arr) =>
+        arr.Count > 0 && arr.All(t => t is JObject o && (o["Options"] is JArray || o["Containers"] is JArray
+                                                        || o.GetValue("Type", StringComparison.OrdinalIgnoreCase)?.ToString() is "Single" or "Multi" or "Imc" or "Combining"));
+
+    private static ModGroup ReadGroup(JObject g, string path, List<string> content)
+    {
+        var group = new ModGroup { Name = Str(g, "Name"), Type = Str(g, "Type") is { Length: > 0 } t ? t : "Single" };
+        if (Get(g, "Options") is JArray opts)
+            foreach (var o in opts.OfType<JObject>())
+            {
+                var opt = new ModOption { Name = Str(o, "Name") };
+                ReadOption(o, opt, path, content);
+                group.Options.Add(opt);
+            }
+        if (Get(g, "Containers") is JArray conts)
+            foreach (var o in conts.OfType<JObject>())
+            {
+                var opt = new ModOption { Name = Str(o, "Name") };
+                ReadOption(o, opt, path, content);
+                group.Containers.Add(opt);
+            }
+        return group;
+    }
+
+    /// <summary>
+    /// Newer Penumbra versions keep everything in meta.json (the old default_mod.json and group files are left as .bak).
+    /// Finds the option groups (any list of objects with Options/Containers or a group Type) and the default option
+    /// (a "Default…" object, or else every file listed outside the groups), whatever the exact names.
+    /// </summary>
+    private static void ReadSingleFile(JObject meta, ModFiles files, string path, List<string> content, List<string> notes)
+    {
+        var groupLists = meta.Descendants().OfType<JArray>().Where(IsGroupList).ToList();
+        foreach (var list in groupLists)
+            foreach (var g in list.OfType<JObject>())
+                files.Groups.Add(ReadGroup(g, path, content));
+        files.GroupFiles = files.Groups.Count;
+
+        var def = meta.Properties().FirstOrDefault(p => p.Name.StartsWith("Default", StringComparison.OrdinalIgnoreCase) && p.Value is JObject)?.Value as JObject;
+        if (def != null)
+        {
+            ReadOption(def, files.Default, path, content);
+        }
+        else
+        {
+            // Everything that is not inside a group list belongs to the default option.
+            var copy = (JObject)meta.DeepClone();
+            foreach (var list in copy.Descendants().OfType<JArray>().Where(IsGroupList).ToList())
+                list.Parent?.Remove();
+            ReadOption(copy, files.Default, path, content);
+        }
+        notes.Add(TF("new layout: everything in meta.json ({0} option groups)", "formato nuevo: todo en meta.json ({0} grupos de opciones)", files.Groups.Count));
     }
 
     /// <summary>Reads one option. <paramref name="content"/> collects "game path = file size" lines for the fingerprint.</summary>
@@ -213,14 +279,14 @@ public sealed class DiskReader
                 return sb.AppendLine("(folder does not exist)").ToString();
             var entries = Directory.GetFileSystemEntries(path).Select(Path.GetFileName).OrderBy(x => x).ToList();
             sb.AppendLine($"Entries ({entries.Count}): {string.Join(", ", entries.Take(30))}{(entries.Count > 30 ? ", …" : "")}");
-            foreach (var name in new[] { "default_mod.json" }.Concat(Directory.GetFiles(path, "group_*.json").Select(Path.GetFileName).OrderBy(x => x).Take(2)))
+            foreach (var name in new[] { "meta.json", "default_mod.json" }.Concat(Directory.GetFiles(path, "group_*.json").Select(Path.GetFileName).OrderBy(x => x).Take(2)))
             {
                 var f = Path.Combine(path, name!);
                 if (!File.Exists(f))
                     continue;
                 var text = File.ReadAllText(f);
                 sb.AppendLine($"--- {name} ({text.Length} chars)");
-                sb.AppendLine(text.Length > 700 ? text[..700] + " …" : text);
+                sb.AppendLine(text.Length > 1500 ? text[..1500] + " …" : text);
             }
         }
         catch (Exception ex)
