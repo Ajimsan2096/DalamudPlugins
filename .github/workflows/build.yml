@@ -3,7 +3,7 @@ name: Build plugins
 on:
   push:
     branches: [main]
-    paths: ["src/**", "scripts/**", ".github/workflows/build.yml"]
+    paths: ["src/**", "tests/**", "scripts/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -33,12 +33,20 @@ jobs:
           rm dalamud.zip
 
       - name: Check interface translations
-        run: python3 scripts/check_localization.py
+        run: |
+          python3 scripts/check_localization.py
+          python3 scripts/check_modcurator_text.py
 
       - name: Build
         run: |
           for proj in src/*/*.csproj; do
             dotnet build "$proj" -c Release
+          done
+
+      - name: Test
+        run: |
+          for proj in tests/*/*.csproj; do
+            dotnet run -c Release --project "$proj"
           done
 
       - name: Update repo.json

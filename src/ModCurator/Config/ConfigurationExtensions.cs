@@ -1,0 +1,19 @@
+using Dalamud.Configuration;
+
+namespace ModCurator;
+
+public static class ConfigurationExtensions
+{
+    /// <summary>Copy of the settings the analysis reads, so the background scan never sees a collection being edited.</summary>
+    public static Configuration CopyForAnalysis(this Configuration c) => new()
+    {
+        Spanish = c.Spanish,
+        RaceSubfolders = c.RaceSubfolders,
+        ArchiveFolder = c.ArchiveFolder.Trim().Trim('/'),
+        FolderNames = new(c.FolderNames),
+        Ignored = new(c.Ignored),
+        PlayedRaces = new(c.PlayedRaces),
+        BigFolderSize = c.BigFolderSize,
+        UseOwnFolders = c.UseOwnFolders,
+    };
+}
