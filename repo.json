@@ -37,5 +37,39 @@
     "IsTestingExclusive": false,
     "LastUpdate": 1795688162,
     "DownloadCount": 0
+  },
+  {
+    "Author": "Ajimsan2096",
+    "Name": "Mod Curator",
+    "InternalName": "ModCurator",
+    "AssemblyVersion": "0.2.0.0",
+    "Description": "Reads the current state of Penumbra and Glamourer (read-only) and points out what makes them hard to maintain, with an explanation and a fix for each item.\n\n- Penumbra: mods outside folders (with a suggested folder you can apply in one click, and undo), duplicate mods, noisy names, mods not enabled anywhere, race-specific mods for races you don't play, pre-Dawntrail hair textures, hidden race-scaling (RSP) changes, file conflicts with equal priority, mods fully overridden by others.\n- Collections: leftovers that nothing uses, a crowded Base collection, deep inheritance.\n- Glamourer: designs outside folders, default or duplicate names, mod associations pointing to mods that no longer exist or to options that were renamed, advanced hair colour that overrides the normal one, automation using deleted designs.\n- Organize: learns your own folders, creates only the missing ones, previews the resulting folder tree and lets you accept, edit or reject every move before applying (undo included).\n- Updates by itself when you install, move or change mods, or edit designs; notifies you about new mods.\n- Good-practice guide inside the plugin.\n- Interface in English and Spanish.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
+    "Tags": [
+      "penumbra",
+      "glamourer",
+      "mods",
+      "organize",
+      "cleanup",
+      "collections",
+      "designs"
+    ],
+    "CategoryTags": [
+      "utility"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "Keeps your Penumbra mods, collections and Glamourer designs tidy, with live suggestions.",
+    "AcceptsFeedback": true,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/ModCurator/latest.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/ModCurator/latest.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/ModCurator/latest.zip",
+    "IsTestingExclusive": false,
+    "LastUpdate": 1796596047,
+    "DownloadCount": 0
   }
 ]
