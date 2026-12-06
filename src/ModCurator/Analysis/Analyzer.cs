@@ -260,7 +260,10 @@ public static partial class Analyzer
                        "Sus texturas de pelo usan nombres de Endwalker (_n/_s). Mod Curator está comprobando si de verdad son texturas de Endwalker…");
         else
             detail = T("Its hair textures use Endwalker names (_n/_s), but they could not be checked automatically.",
-                       "Sus texturas de pelo usan nombres de Endwalker (_n/_s), pero no se pudieron comprobar automáticamente.");
+                       "Sus texturas de pelo usan nombres de Endwalker (_n/_s), pero no se pudieron comprobar automáticamente.")
+                     + (pairs.Select(x => Fixes.HairChecks.Error(x.MaskFull)).FirstOrDefault(e => e != null) is { } err
+                         ? TF(" Reason: {0}", " Motivo: {0}", err) : string.Empty)
+                     + (pairs.Count == 0 ? T(" (no mask file found on disk)", " (no se encontró ningún archivo de máscara en el disco)") : string.Empty);
         var unpaired = bad.Count - fixable.Count;
         Add(r, "mod.legacyhair", bad.Count > 0 ? Severity.Warning : Severity.Info, Area.Mods, m.Name, m.Dir, mod: m,
             hair: fixable.Count > 0 ? fixable : null,
@@ -281,7 +284,7 @@ public static partial class Analyzer
     }
 
     private static string KindList(ModFiles f) =>
-        f.Kinds.Count == 0 ? T("nothing recognisable", "nada reconocible") : string.Join(", ", f.Kinds.Select(GamePaths.KindName));
+        GamePaths.Describe(f);
 
     // ================================================================== conflicts
 

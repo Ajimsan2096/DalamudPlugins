@@ -36,7 +36,8 @@ public static class HairPairs
                      .DistinctBy(x => x.Local, StringComparer.OrdinalIgnoreCase))
         {
             string? normal = null;
-            if (mask.Local.EndsWith("_s.tex", StringComparison.OrdinalIgnoreCase) && mask.Local[..^6] + "_n.tex" is var byName
+            if ((mask.Local.EndsWith("_s.tex", StringComparison.OrdinalIgnoreCase) || mask.Local.EndsWith("_m.tex", StringComparison.OrdinalIgnoreCase))
+                && mask.Local[..^6] + "_n.tex" is var byName
                 && normalLocals.FirstOrDefault(n => n.Equals(byName, StringComparison.OrdinalIgnoreCase)) is { } found)
                 normal = found;
             else if (normals.Where(n => GamePaths.HairPairKey(n.Game) == GamePaths.HairPairKey(mask.Game)).Select(n => n.Local)

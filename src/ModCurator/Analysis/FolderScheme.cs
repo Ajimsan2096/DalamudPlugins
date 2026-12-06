@@ -51,8 +51,9 @@ public static class FolderScheme
     /// <summary>Scheme key for a mod, or null when its content is unclear.</summary>
     public static string? Key(ModFiles f)
     {
-        var gear = f.Kinds.Count(GamePaths.IsGear);
-        if (gear >= 3)
+        // Two or more pieces of equipment (e.g. halter + bottoms, coat + trousers + boots, top + necklace) is a set.
+        var gearMod = GamePaths.IsGear(f.Kind) || f.Kind == ContentKind.Accessory;
+        if (gearMod && f.GearSlots.Count >= 1 && f.Pieces >= 2 || f.Kinds.Count(GamePaths.IsGear) >= 3)
             return "Outfit";
         // Animations, effects and sounds go together (an emote with its effect and sound is not a pack).
         var tops = f.Kinds.Select(Top).Distinct().Count();
@@ -95,6 +96,8 @@ public static class FolderScheme
     public static HashSet<string> Families(ModFiles f)
     {
         var set = f.Kinds.Where(k => k != ContentKind.Unknown).Select(k => Family(k.ToString())).ToHashSet();
+        if (f.Pieces > 0)
+            set.Add("Gear");
         if (Key(f) is { } key)
             set.Add(Family(key));
         return set;

@@ -354,7 +354,7 @@ public sealed partial class MainWindow
                 ImGui.TextUnformatted(TF("meta.json: {0} · group files: {1} · option groups read: {2} · game files: {3} · metadata: {4}",
                                          "meta.json: {0} · archivos de grupo: {1} · grupos leídos: {2} · archivos del juego: {3} · metadatos: {4}",
                                          f.MetaFound ? "ok" : "—", f.GroupFiles, f.Groups.Count, f.AllPaths.Count, string.Join(", ", f.AllManipulations)));
-                ImGui.TextUnformatted(TF("Detected: {0}", "Detectado: {0}", f.Kinds.Count == 0 ? "—" : string.Join(", ", f.Kinds.Select(GamePaths.KindName))));
+                ImGui.TextUnformatted(TF("Detected: {0}", "Detectado: {0}", GamePaths.Describe(f)));
                 foreach (var n in f.ReadNotes)
                     ImGui.TextColored(Orange, n);
                 foreach (var path in f.AllPaths.Take(6))

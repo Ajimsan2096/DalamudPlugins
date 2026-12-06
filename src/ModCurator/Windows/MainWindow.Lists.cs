@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     private Dictionary<Guid, int> designIssues = new();
 
     private static string KindsOf(ModEntry m) =>
-        TF("Changes: {0}", "Cambia: {0}", string.Join(", ", m.Files.Kinds.Select(GamePaths.KindName)));
+        TF("Changes: {0}", "Cambia: {0}", GamePaths.Describe(m.Files));
 
     private static string FolderOf(string path) => path.LastIndexOf('/') is var i and > 0 ? path[..i] : path;
 
@@ -290,7 +290,7 @@ public sealed partial class MainWindow
             ImGui.TableNextColumn();
             ImGui.TextColored(m.Folder.Length == 0 ? Orange : Muted, m.Folder.Length == 0 ? T("(root)", "(raíz)") : m.Folder);
             ImGui.TableNextColumn();
-            var kinds = m.Files.Kinds.Count == 0 ? "—" : string.Join(", ", m.Files.Kinds.Select(GamePaths.KindName));
+            var kinds = m.Files.Kinds.Count == 0 && m.Files.Pieces == 0 ? "—" : GamePaths.Describe(m.Files);
             if (m.Files.Races.Count > 0)
                 kinds += " · " + string.Join(", ", m.Files.Races.Select(GamePaths.RaceName));
             ImGui.TextUnformatted(kinds);

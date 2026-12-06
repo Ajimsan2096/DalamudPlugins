@@ -55,7 +55,7 @@ public sealed partial class MainWindow
 
     private void PreviewPlan(IEnumerable<PlannedMove> moves, string title, string intro) =>
         PreviewMoves(title, intro, moves.Select(m => (m.Mod, m.To,
-            $"{m.Reason}. {TF("Changes: {0}", "Cambia: {0}", string.Join(", ", m.Mod.Files.Kinds.Select(GamePaths.KindName)))}"
+            $"{m.Reason}. {TF("Changes: {0}", "Cambia: {0}", GamePaths.Describe(m.Mod.Files))}"
             + (m.Clash ? "\n" + T("Another mod already has this name there: Penumbra may refuse it.", "Otro mod ya tiene este nombre ahí: Penumbra puede rechazarlo.") : string.Empty),
             m.Clash)));
 

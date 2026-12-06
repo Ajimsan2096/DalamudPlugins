@@ -70,4 +70,16 @@ public static class HairChecks
     }
 
     public static bool Exists(string fullPath) => Key(fullPath) != null;
+
+    private static readonly ConcurrentDictionary<string, string> Errors = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Why a texture could not be checked (kept until the texture changes or the game restarts).</summary>
+    public static void SetError(string fullPath, string message)
+    {
+        if (Key(fullPath) is { } k)
+            Errors[k] = message;
+        Set(fullPath, Failed);
+    }
+
+    public static string? Error(string fullPath) => Key(fullPath) is { } k && Errors.TryGetValue(k, out var e) ? e : null;
 }
