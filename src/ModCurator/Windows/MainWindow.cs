@@ -190,6 +190,17 @@ public sealed partial class MainWindow : Window
                 plugin.Scanner.Request(0);
         }
         ImGui.SameLine();
+        var auto = plugin.Configuration.AutoAnalyze;
+        if (ImGui.Checkbox(T("Automatic", "Automático"), ref auto))
+        {
+            plugin.Configuration.AutoAnalyze = auto;
+            plugin.SaveConfig();
+            if (auto && plugin.Scanner.ChangesPending)
+                plugin.Scanner.Request(200);
+        }
+        Tooltip(T("On: analyses again by itself a moment after you install, move or change mods, or edit designs. Off: only when you press “Analyse again” (or /curator scan). Your own actions here (moving, ignoring, settings) always refresh the results.",
+                  "Activado: vuelve a analizar solo poco después de instalar, mover o cambiar mods o editar diseños. Desactivado: solo cuando pulsas “Volver a analizar” (o /curator scan). Lo que haces aquí (mover, ignorar, ajustes) siempre actualiza los resultados."));
+        ImGui.SameLine();
         using (ImRaii.Disabled(plugin.UndoSteps == 0 || plugin.Moving))
         {
             if (ImGui.Button(plugin.UndoSteps == 0 ? T("Undo move", "Deshacer movimiento")
@@ -212,6 +223,8 @@ public sealed partial class MainWindow : Window
                        "Lectura de Penumbra/Glamourer en el hilo del juego: {0:0} ms. Archivos y reglas en segundo plano: {1:0} ms.",
                        s.GatherTime.TotalMilliseconds, (s.Duration - s.GatherTime).TotalMilliseconds));
         }
+        if (!plugin.Configuration.AutoAnalyze && plugin.Scanner.ChangesPending)
+            ImGui.TextColored(Orange, T("Penumbra or Glamourer changed since the last analysis.", "Penumbra o Glamourer han cambiado desde el último análisis."));
         if (plugin.Scanner.LastError is { } e)
             ImGui.TextColored(Red, TF("Error: {0}", "Error: {0}", e));
         if (status.Length > 0)
@@ -233,7 +246,10 @@ public sealed partial class MainWindow : Window
     {
         if (report == null)
         {
-            ImGui.TextWrapped(T("Reading Penumbra and Glamourer…", "Leyendo Penumbra y Glamourer…"));
+            if (plugin.Scanner.Busy)
+                ImGui.TextWrapped(T("Reading Penumbra and Glamourer…", "Leyendo Penumbra y Glamourer…"));
+            else
+                ImGui.TextWrapped(T("No analysis yet. Press “Analyse again”.", "Aún no hay análisis. Pulsa “Volver a analizar”."));
             return;
         }
         var s = report.Snapshot;

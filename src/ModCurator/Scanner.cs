@@ -51,12 +51,16 @@ public sealed class Scanner : IDisposable
         plugin.Penumbra.Changed += OnChanged;
         plugin.Penumbra.ModAdded += OnModAdded;
         plugin.Glamourer.Changed += OnChanged;
-        Watch(glamourerConfigDir, true, _ => true);
+        // Only the files that hold designs and automation; Glamourer also saves other state (e.g. actors) very often.
+        Watch(glamourerConfigDir, true, path =>
+            path.Contains($"{Path.DirectorySeparatorChar}designs{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("automation.json", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("sort_order.json", StringComparison.OrdinalIgnoreCase));
         Watch(penumbraConfigDir, true, path =>
             path.Contains($"{Path.DirectorySeparatorChar}collections{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith("active_collections.json", StringComparison.OrdinalIgnoreCase));
         Plugin.Framework.Update += OnUpdate;
-        Request(3000);
+        RequestAuto(3000);
     }
 
     public void Dispose()
@@ -79,12 +83,16 @@ public sealed class Scanner : IDisposable
             FileSystemEventHandler h = (_, e) =>
             {
                 if (relevant(e.FullPath))
-                    Request();
+                    RequestAuto();
             };
             w.Changed += h;
             w.Created += h;
             w.Deleted += h;
-            w.Renamed += (_, e) => Request();
+            w.Renamed += (_, e) =>
+            {
+                if (relevant(e.FullPath))
+                    RequestAuto();
+            };
             w.EnableRaisingEvents = true;
             watchers.Add(w);
         }
@@ -94,9 +102,21 @@ public sealed class Scanner : IDisposable
         }
     }
 
-    private void OnChanged() => Request();
+    private void OnChanged() => RequestAuto();
 
     private void OnModAdded(string dir) => newMods.Enqueue(dir);
+
+    /// <summary>Penumbra or Glamourer changed while automatic analysis was off.</summary>
+    public bool ChangesPending { get; private set; }
+
+    /// <summary>A change happened: analyse again if automatic analysis is on, otherwise just remember it.</summary>
+    public void RequestAuto(int delayMs = DebounceMs)
+    {
+        if (plugin.Configuration.AutoAnalyze)
+            Request(delayMs);
+        else
+            ChangesPending = true;
+    }
 
     /// <summary>Schedules a scan in <paramref name="delayMs"/> ms (later calls push it back, so bursts run one scan).</summary>
     public void Request(int delayMs = DebounceMs) => Interlocked.Exchange(ref dueAt, Environment.TickCount64 + delayMs);
@@ -107,6 +127,7 @@ public sealed class Scanner : IDisposable
         if (due == 0 || Environment.TickCount64 < due || Interlocked.CompareExchange(ref running, 1, 0) != 0)
             return;
         Interlocked.Exchange(ref dueAt, 0);
+        ChangesPending = false;
 
         var sw = Stopwatch.StartNew();
         Snapshot snap;

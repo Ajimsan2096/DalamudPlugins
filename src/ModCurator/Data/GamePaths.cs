@@ -59,6 +59,12 @@ public static partial class GamePaths
     [GeneratedRegex(@"^chara/(equipment|accessory)/.*_id\.tex$", RegexOptions.CultureInvariant)]
     private static partial Regex GearIdTexture();
 
+    [GeneratedRegex(@"^(chara|vfx|ui|sound|bg|bgcommon|shader|common|music|cut|exd|game_script)/[^\s]+\.[a-z0-9]{2,5}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex GamePathShape();
+
+    /// <summary>True for strings shaped like a game file path (e.g. chara/human/c1701/...mdl).</summary>
+    public static bool LooksLikeGamePath(string s) => s.Length > 6 && GamePathShape().IsMatch(s.Replace('\\', '/').Trim());
+
     public static string Normalize(string path) => path.Replace('\\', '/').Trim().ToLowerInvariant();
 
     public static ContentKind Classify(string path)

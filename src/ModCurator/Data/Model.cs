@@ -26,6 +26,9 @@ public sealed class ModGroup
 public sealed class ModFiles
 {
     public bool MetaFound;
+    public int GroupFiles;
+    /// <summary>Problems found while reading the mod's json files (for the diagnostics).</summary>
+    public readonly List<string> ReadNotes = new();
     public string Name = string.Empty;
     public string Author = string.Empty;
     public string Version = string.Empty;

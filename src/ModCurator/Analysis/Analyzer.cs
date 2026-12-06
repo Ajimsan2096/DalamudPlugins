@@ -87,6 +87,17 @@ public static partial class Analyzer
                 if (set.Enabled)
                     r.EnabledSomewhere.Add(dir);
 
+        // If a large share of mods reads as empty, the reading failed (e.g. a new Penumbra file layout), not the mods.
+        var withMeta = p.Mods.Count(m => m.Files.MetaFound);
+        var emptyCount = p.Mods.Count(m => m.Files.MetaFound && m.Files.IsEmpty);
+        var readProblem = withMeta >= 10 && emptyCount * 100 >= withMeta * 30;
+        if (readProblem)
+            Add(r, "mod.read", Severity.Error, Area.Mods, TF("{0} of {1} mods", "{0} de {1} mods", emptyCount, withMeta), "read",
+                detail: T("Mod Curator found the mods but could not read what they change, so it can't classify or organise them. The mods themselves are most likely fine.",
+                          "Mod Curator encuentra los mods pero no puede leer qué cambian, así que no puede clasificarlos ni ordenarlos. Lo más probable es que los mods estén bien."),
+                fix: T("Settings → Diagnostics → Copy report, and send it so the reading can be fixed for your Penumbra version.",
+                       "Ajustes → Diagnóstico → Copiar informe, y envíalo para que se pueda arreglar la lectura para tu versión de Penumbra."));
+
         var plan = Organizer.Plan(p, cfg, OrganizeScope.Misplaced, cfg.UseOwnFolders);
         r.Plan = plan;
         var planned = plan.Moves.ToDictionary(x => x.Mod.Dir, StringComparer.OrdinalIgnoreCase);
@@ -106,7 +117,7 @@ public static partial class Analyzer
                            "En Penumbra, selecciona el mod y usa Reload Mod (o vuelve a buscar los mods en Settings). Si ya no existe, bórralo de la lista."));
                 continue;
             }
-            if (f.IsEmpty)
+            if (f.IsEmpty && !readProblem)
                 Add(r, "mod.empty", Severity.Warning, Area.Mods, m.Name, m.Dir, mod: m,
                     detail: T("The mod has no files, file swaps or metadata changes in any option: it does nothing.",
                               "El mod no tiene archivos, file swaps ni cambios de metadatos en ninguna opción: no hace nada."),
@@ -158,11 +169,11 @@ public static partial class Analyzer
             var enabled = r.EnabledSomewhere.Contains(m.Dir);
             if (!enabled && !archived && p.Collections.Count > 0)
                 Add(r, "mod.unused", Severity.Info, Area.Mods, m.Name, m.Dir, mod: m,
-                    moveTo: $"{cfg.ArchiveFolder}/{m.Leaf}",
+                    moveTo: $"{cfg.ArchiveFolder}/{m.Path}",
                     detail: T("Not enabled in any collection (including through inheritance).",
                               "No está activado en ninguna colección (tampoco por herencia)."),
-                    fix: TF("If you keep it for later, move it to {0}; if not, delete it. Mods in {0} are not reported.",
-                            "Si lo guardas para más adelante, muévelo a {0}; si no, bórralo. Los mods en {0} no se avisan.", Quote(cfg.ArchiveFolder)));
+                    fix: TF("If you keep it for later, move it to {0} (it keeps its folders inside, so it is easy to bring back); if not, delete it. Mods in {0} are not reported.",
+                            "Si lo guardas para más adelante, muévelo a {0} (conserva sus carpetas dentro, así es fácil recuperarlo); si no, bórralo. Los mods en {0} no se avisan.", Quote(cfg.ArchiveFolder)));
 
             if (enabled && !archived && s.PlayedRaces.Count > 0 && f.Races.Count > 0 && GamePaths.IsRaceSpecific(f.Kind)
                 && !f.Races.Overlaps(s.PlayedRaces))
