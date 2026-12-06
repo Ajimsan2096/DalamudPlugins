@@ -45,6 +45,7 @@ public sealed partial class MainWindow : Window
         Size = new Vector2(860, 640);
         SizeCondition = ImGuiCond.FirstUseEver;
         plugin.MovesFinished += OnMovesFinished;
+        plugin.Hair.Finished += (text, error) => SetStatus(text, error);
     }
 
     private void OnMovesFinished(int moved, string? error) =>
@@ -207,7 +208,23 @@ public sealed partial class MainWindow : Window
                                                    : TF("Undo last move ({0})", "Deshacer último movimiento ({0})", plugin.LastUndoSize)))
                 plugin.Undo();
         }
+        if (plugin.LastDisabledCount > 0)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button(TF("Undo disable ({0})", "Deshacer desactivar ({0})", plugin.LastDisabledCount)))
+            {
+                var (done, error) = plugin.UndoDisable();
+                SetStatus(error == null ? TF("{0} mods enabled again.", "{0} mods activados de nuevo.", done) : error, error != null);
+            }
+        }
         ImGui.SameLine();
+        if (plugin.Hair.Checking || plugin.Hair.Fixing)
+        {
+            var (done, total) = plugin.Hair.Progress;
+            ImGui.ProgressBar(total == 0 ? 0 : (float)done / total, new Vector2(S(190), 0),
+                              plugin.Hair.Fixing ? TF("Hair {0}/{1}", "Pelo {0}/{1}", done, total) : TF("Checking hair {0}/{1}", "Comprobando pelo {0}/{1}", done, total));
+            ImGui.SameLine();
+        }
         if (plugin.Moving)
         {
             var (done, total) = plugin.MoveProgress;
@@ -257,8 +274,8 @@ public sealed partial class MainWindow : Window
         ImGui.TextUnformatted(T("Plugins", "Plugins"));
         PluginLine("Penumbra", s.Penumbra?.Version);
         PluginLine("Glamourer", s.Glamourer?.Version);
-        Hint(T("Mod Curator only reads them. The only change it can make is moving a mod to another folder in Penumbra, when you press “Move” (and it can be undone).",
-               "Mod Curator solo los lee. Lo único que puede cambiar es mover un mod a otra carpeta de Penumbra, cuando pulsas “Mover” (y se puede deshacer)."));
+        Hint(T("Mod Curator only reads them by itself. It changes something only when you apply it from a preview: moving or renaming mods in Penumbra's list, disabling mods that do nothing, or converting pre-Dawntrail hair textures (originals saved). All of it can be undone.",
+               "Mod Curator por sí solo solo los lee. Solo cambia algo cuando lo aplicas desde una vista previa: mover o renombrar mods en la lista de Penumbra, desactivar mods que no hacen nada o convertir texturas de pelo pre-Dawntrail (con copia de los originales). Todo se puede deshacer."));
         ImGui.Spacing();
 
         ImGui.TextUnformatted(T("Tidiness", "Orden"));

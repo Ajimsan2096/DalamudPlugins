@@ -184,13 +184,11 @@ public sealed partial class MainWindow
             using (ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.20f, 0.45f, 0.25f, 1f), accepted > 0))
             {
                 if (ImGui.Button(TF("Apply {0} accepted changes…", "Aplicar {0} cambios aceptados…", accepted)))
-                {
-                    pendingMoves = pl.Moves.Where(Accepted).Select(m => (m.Mod, $"{TargetOf(m)}/{m.Mod.Leaf}")).ToList();
-                    ImGui.OpenPopup("confirmmove");
-                }
+                    PreviewMoves(T("Apply the organisation", "Aplicar la organización"),
+                                 T("These are all the moves you accepted in the Organize tab.", "Estos son todos los movimientos que aceptaste en la pestaña Ordenar."),
+                                 pl.Moves.Where(Accepted).Select(m => (m.Mod, TargetOf(m), m.Reason, m.Clash)));
             }
         }
-        DrawConfirmMove();
         if (emptied.Count > 0)
         {
             ImGui.SameLine();

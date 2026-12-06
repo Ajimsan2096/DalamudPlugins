@@ -40,6 +40,23 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowDtr { get; set; } = true;
     public bool ShowInfo { get; set; } = true;
     public int BigFolderSize { get; set; } = 60;
+
+    /// <summary>Shine of converted hair: 0 Soft, 1 Matte, 2 Natural (see the guide, part A4).</summary>
+    public int HairShine { get; set; }
+
+    /// <summary>Original textures saved before each hair conversion, so it can be undone.</summary>
+    public List<HairBackup> HairBackups { get; set; } = new();
+}
+
+public sealed class HairBackup
+{
+    public System.DateTime Time { get; set; }
+    public string Dir { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    /// <summary>Folder (under the plugin's config folder) holding the original files.</summary>
+    public string Folder { get; set; } = string.Empty;
+    /// <summary>Mod files that were replaced, relative to the mod folder ('/' separators).</summary>
+    public List<string> Files { get; set; } = new();
 }
 
 public static class ConfigurationExtensions

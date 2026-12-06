@@ -125,6 +125,15 @@ public static class Organizer
         var race = Race(f);
         if (race != null && map.RaceHome.TryGetValue($"{key}|{race}", out var rh))
             return rh;
+        if (key == "Emote" && !map.Home.ContainsKey(key))
+        {
+            // No emote folder yet: put them under the user's folder for that kind of content (e.g. Animations/Emotes, VFX/Emotes).
+            var kindKey = f.Kind.ToString();
+            if (map.Home.TryGetValue(kindKey, out var kindHome))
+                return $"{kindHome}/Emotes";
+            if (map.Home.TryGetValue("Animation", out var animHome))
+                return $"{animHome}/Emotes";
+        }
         if (map.Home.TryGetValue(key, out var home))
         {
             // The user's folder for this type is really for one race (e.g. Viera hair): don't put another race's mods in it.
@@ -142,6 +151,19 @@ public static class Organizer
             if (map.FolderKey.TryGetValue(f, out var k))
                 return k == key;
         return false;
+    }
+
+    /// <summary>Family (see FolderScheme.Family) of the closest folder, itself or a parent, whose type is known.</summary>
+    private static string? FolderFamily(string folder, FolderMap map, Configuration cfg)
+    {
+        for (var f = folder; f.Length > 0; f = f.LastIndexOf('/') is var i and > 0 ? f[..i] : string.Empty)
+        {
+            if (map.FolderKey.TryGetValue(f, out var k))
+                return FolderScheme.Family(k);
+            if (NamedFor(f, cfg) is { } named)
+                return FolderScheme.Family(named);
+        }
+        return null;
     }
 
     /// <summary>Scheme key a folder is named after (e.g. "Hair", "Gear/Body"), or null.</summary>
@@ -184,8 +206,8 @@ public static class Organizer
             {
                 // Already in a folder for its type: respect the user's own subdivisions.
             }
-            else if (scope >= OrganizeScope.Misplaced
-                     && (map.FolderKey.TryGetValue(folder, out var other) && other != key || NamedFor(folder, cfg) is { } named && named != key))
+            else if (scope >= OrganizeScope.Misplaced && FolderFamily(folder, map, cfg) is { } family
+                     && !FolderScheme.Families(m.Files).Contains(family))
             {
                 reason = T("In a folder for another type", "En una carpeta de otro tipo");
             }

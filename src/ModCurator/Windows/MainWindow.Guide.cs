@@ -251,6 +251,7 @@ public sealed partial class MainWindow
             }
         }
 
+        DrawHairBackups();
         DrawDiagnostics();
 
         if (changed)
@@ -260,6 +261,37 @@ public sealed partial class MainWindow
         }
         if (rescan)
             plugin.Scanner.Request(300);
+    }
+
+    private void DrawHairBackups()
+    {
+        ImGui.Spacing();
+        var list = plugin.Configuration.HairBackups;
+        if (!ImGui.CollapsingHeader(TF("Hair backups ({0})###hairbackups", "Copias del pelo ({0})###hairbackups", list.Count)))
+            return;
+        Hint(T("Original textures saved before each “Fix hair”. Restore puts them back (Penumbra reloads the mod); Delete keeps the fix and frees the space.",
+               "Texturas originales guardadas antes de cada “Arreglar pelo”. Restaurar las vuelve a poner (Penumbra recarga el mod); Borrar mantiene el arreglo y libera el espacio."));
+        if (list.Count == 0)
+        {
+            ImGui.TextColored(Muted, T("No backups.", "No hay copias."));
+            return;
+        }
+        foreach (var b in list.OrderByDescending(x => x.Time).ToList())
+        {
+            using var id = ImRaii.PushId(b.Folder);
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted($"{b.Time:yyyy-MM-dd HH:mm}  ·  {b.Name}");
+            Tooltip(string.Join("\n", b.Files));
+            ImGui.SameLine();
+            using (ImRaii.Disabled(plugin.Hair.Fixing))
+            {
+                if (ImGui.SmallButton(T("Restore", "Restaurar")))
+                    plugin.Hair.Restore(b);
+                ImGui.SameLine();
+                if (ImGui.SmallButton(T("Delete", "Borrar")))
+                    plugin.Hair.Forget(b);
+            }
+        }
     }
 
     private string diagFilter = string.Empty;

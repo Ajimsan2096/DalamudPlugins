@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ModCurator.Data;
 using static ModCurator.Text;
 
@@ -37,6 +38,12 @@ public sealed class Finding
     public CollectionEntry? Collection { get; init; }
     /// <summary>For mods: full path the mod can be moved to with one click ("Folder/Name").</summary>
     public string? MoveTo { get; init; }
+    /// <summary>For mod.name: the clean name to rename the mod to in Penumbra's list.</summary>
+    public string? RenameTo { get; init; }
+    /// <summary>For folder.big: the moves that split the folder into subfolders.</summary>
+    public List<PlannedMove>? Split { get; init; }
+    /// <summary>For mod.legacyhair: the masks (with their normal maps) that need the Dawntrail conversion.</summary>
+    public List<Fixes.HairPair>? Hair { get; init; }
 
     public static string SeverityName(Severity s) => s switch
     {
@@ -69,11 +76,11 @@ public static class Rules
             T("The mod is inside a folder used for another type of content.",
               "El mod está en una carpeta que se usa para otro tipo de contenido.")),
         "mod.duplicate" => (T("Possible duplicate mods", "Posibles mods duplicados"),
-            T("Several mods with the same name or exactly the same files: usually an old version installed twice.",
-              "Varios mods con el mismo nombre o exactamente los mismos archivos: suele ser una versión vieja instalada dos veces.")),
+            T("Mods with byte-for-byte identical files, or with the same name: usually an old version installed twice. Variants that only replace the same items (recolours) are not reported.",
+              "Mods con archivos idénticos byte a byte, o con el mismo nombre: suele ser una versión vieja instalada dos veces. Las variantes que solo cambian los mismos objetos (recolores) no se avisan.")),
         "mod.name" => (T("Names to clean up", "Nombres para limpiar"),
-            T("Versions, file extensions or extra spaces in the name make sorting and searching worse.",
-              "Versiones, extensiones de archivo o espacios de más en el nombre empeoran el orden y la búsqueda.")),
+            T("Versions, file extensions or extra spaces in the name make sorting and searching worse. “Rename” shows the clean names first.",
+              "Versiones, extensiones de archivo o espacios de más en el nombre empeoran el orden y la búsqueda. “Renombrar” enseña antes los nombres limpios.")),
         "mod.unused" => (T("Mods not enabled anywhere", "Mods sin activar en ninguna colección"),
             T("Not enabled in any collection. Keep them in an archive folder or delete them.",
               "No están activados en ninguna colección. Guárdalos en una carpeta de archivo o bórralos.")),
@@ -81,8 +88,8 @@ public static class Rules
             T("Hair, face and body files only apply to one race and gender.",
               "Los archivos de pelo, cara y cuerpo solo se aplican a una raza y género.")),
         "mod.legacyhair" => (T("Pre-Dawntrail hair", "Pelo anterior a Dawntrail"),
-            T("Hair textures with Endwalker names: the hair may not take your hair colour, or look dark or plastic.",
-              "Texturas de pelo con nombres de Endwalker: el pelo puede no tomar tu color o verse oscuro o como plástico.")),
+            T("Hair masks checked inside: Endwalker masks don't take your hair colour, look dark or plastic. Masks that are already Dawntrail are not reported, whatever their names.",
+              "Máscaras de pelo comprobadas por dentro: las de Endwalker no toman tu color de pelo, se ven oscuras o como plástico. Las que ya son de Dawntrail no se avisan, tengan el nombre que tengan.")),
         "mod.legacygear" => (T("Gear that may be pre-Dawntrail", "Equipo que puede ser anterior a Dawntrail"),
             T("Equipment textures with Endwalker names and no _id texture.",
               "Texturas de equipo con nombres de Endwalker y sin textura _id.")),
@@ -96,14 +103,15 @@ public static class Rules
             T("Two enabled mods replace the same files with the same priority, so which one wins is not up to you.",
               "Dos mods activados cambian los mismos archivos con la misma prioridad: no decides tú cuál gana.")),
         "mod.overridden" => (T("Mods that do nothing", "Mods que no hacen nada"),
-            T("Every file of the mod is replaced by mods with higher priority in that collection.",
-              "Todos sus archivos los pisan mods con más prioridad en esa colección.")),
+            T("Every file of the mod is replaced by mods with higher priority in that collection. Disabling it changes nothing in game.",
+              "Todos sus archivos los pisan mods con más prioridad en esa colección. Desactivarlo no cambia nada en el juego.")),
         "folder.deep" => (T("Folders nested too deep", "Carpetas demasiado anidadas"),
             T("More than 4 levels make the list slow to browse.", "Más de 4 niveles hacen la lista lenta de recorrer.")),
         "folder.single" => (T("Folders with a single mod", "Carpetas con un solo mod"),
             T("Many one-mod folders fragment the list.", "Muchas carpetas de un solo mod fragmentan la lista.")),
         "folder.big" => (T("Very large folders", "Carpetas muy grandes"),
-            T("Folders with many mods are easier to use split into subfolders.", "Las carpetas con muchos mods se usan mejor divididas en subcarpetas.")),
+            T("Folders with many mods are easier to use split into subfolders (by gear slot, type or race).",
+              "Las carpetas con muchos mods se usan mejor divididas en subcarpetas (por pieza de equipo, tipo o raza).")),
         "folder.case" => (T("Same folder with different capitals", "La misma carpeta con mayúsculas distintas"),
             T("Two folders that only differ in capital letters or spaces.", "Dos carpetas que solo se diferencian en mayúsculas o espacios.")),
         "coll.name" => (T("Collections with a generic name", "Colecciones con nombre genérico"),

@@ -148,22 +148,31 @@ public static partial class Analyzer
                            "Arrástralo a una carpeta en Penumbra (por ejemplo por personaje o por tipo)."));
             }
 
-            // Names
+            // Names (the name shown in Penumbra's list, which is what a rename changes)
+            var shown = m.Leaf;
             var problems = new List<string>();
-            if (m.Name != m.Name.Trim() || DoubleSpace().IsMatch(m.Name))
+            if (shown != shown.Trim() || DoubleSpace().IsMatch(shown))
                 problems.Add(T("extra spaces", "espacios de más"));
-            if (ExtensionInName().IsMatch(m.Name.Trim()))
+            if (ExtensionInName().IsMatch(shown.Trim()))
                 problems.Add(T("a file extension", "una extensión de archivo"));
-            if (VersionInName().IsMatch(ExtensionInName().Replace(m.Name.Trim(), "")))
+            if (VersionInName().IsMatch(ExtensionInName().Replace(shown.Trim(), "")))
                 problems.Add(T("a version number (Penumbra keeps the version apart, in the mod's Version field)",
                                "un número de versión (Penumbra guarda la versión aparte, en el campo Version del mod)"));
-            if (CopyInName().IsMatch(m.Name.Trim()))
+            if (CopyInName().IsMatch(shown.Trim()))
                 problems.Add(T("“copy” or a number in brackets", "“copy” o un número entre paréntesis"));
             if (problems.Count > 0)
-                Add(r, "mod.name", Severity.Suggestion, Area.Mods, m.Name, m.Dir, mod: m,
-                    detail: TF("The name has {0}.", "El nombre tiene {0}.", string.Join(T(", ", ", "), problems)),
-                    fix: T("Rename it in Penumbra (Edit Mod tab → Name). A clean name: what it is + author, e.g. “Karen Hair (mayleenmay)”.",
-                           "Renómbralo en Penumbra (pestaña Edit Mod → Name). Un nombre limpio: qué es + autor, p. ej. “Karen Hair (mayleenmay)”."));
+            {
+                var clean = Names.Clean(shown);
+                var renameTo = clean == null ? null : m.Folder.Length > 0 ? $"{m.Folder}/{clean}" : clean;
+                Add(r, "mod.name", Severity.Suggestion, Area.Mods, shown, m.Dir, mod: m, renameTo: renameTo,
+                    detail: TF("The name has {0}.", "El nombre tiene {0}.", string.Join(T(", ", ", "), problems))
+                            + (clean != null ? TF(" Suggested: “{0}”.", " Sugerido: “{0}”.", clean) : string.Empty),
+                    fix: clean != null
+                        ? T("Use “Rename” (you see a preview first and it can be undone). It changes the name in Penumbra's mod list; the mod's files stay the same.",
+                            "Usa “Renombrar” (primero ves una vista previa y se puede deshacer). Cambia el nombre en la lista de mods de Penumbra; los archivos del mod no cambian.")
+                        : T("Rename it in Penumbra's mod list (right click → Rename). A clean name: what it is + author, e.g. “Karen Hair (mayleenmay)”.",
+                            "Renómbralo en la lista de mods de Penumbra (clic derecho → Rename). Un nombre limpio: qué es + autor, p. ej. “Karen Hair (mayleenmay)”."));
+            }
 
             // Usage
             var enabled = r.EnabledSomewhere.Contains(m.Dir);
@@ -185,11 +194,7 @@ public static partial class Analyzer
 
             // Content
             if (f.LegacyHair)
-                Add(r, "mod.legacyhair", Severity.Warning, Area.Mods, m.Name, m.Dir, mod: m,
-                    detail: T("Its hair textures use Endwalker names (_n/_s). Since Dawntrail the alpha of the hair mask is the colour mask, so old textures often don't take the hair colour or highlights, look dark, or shine too much.",
-                              "Sus texturas de pelo usan nombres de Endwalker (_n/_s). Desde Dawntrail el alfa de la máscara del pelo es la máscara de color, así que las texturas antiguas a menudo no toman el color de pelo ni las mechas, salen oscuras o brillan demasiado."),
-                    fix: T("Look for a Dawntrail version of the mod first. If there is none: TexTools → Dawntrail Upgrades → Hair Texture Converter, then reinstall.",
-                           "Busca primero una versión del mod para Dawntrail. Si no la hay: TexTools → Dawntrail Upgrades → Hair Texture Converter, y reinstálalo."));
+                LegacyHair(r, p, m);
             if (f.LegacyGear)
                 Add(r, "mod.legacygear", Severity.Info, Area.Mods, m.Name, m.Dir, mod: m,
                     detail: T("Its equipment textures use Endwalker names (_d/_s/_m) and it has no _id texture. It may be from before Dawntrail.",
@@ -206,20 +211,22 @@ public static partial class Analyzer
 
         // Duplicates: identical files first, then same name.
         var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var grp in p.Mods.Where(m => m.Files.Fingerprint.Length > 0).GroupBy(m => m.Files.Fingerprint).Where(g => g.Count() > 1))
+        // Same paths and sizes is only a hint (recolours of the same item have files of the same size): the bytes must match too.
+        foreach (var grp in p.Mods.Where(m => m.Files.Fingerprint.Length > 0).GroupBy(m => m.Files.Fingerprint).Where(g => g.Count() > 1)
+                     .SelectMany(g => g.Where(m => m.Files.ContentHash != null).GroupBy(m => m.Files.ContentHash!)).Where(g => g.Count() > 1))
         {
             var list = grp.ToList();
             foreach (var m in list)
             {
                 reported.Add(m.Dir);
                 Add(r, "mod.duplicate", Severity.Warning, Area.Mods, m.Name, m.Dir, mod: m,
-                    detail: TF("It changes exactly the same game files as: {0}.", "Cambia exactamente los mismos archivos del juego que: {0}.",
+                    detail: TF("It has exactly the same files (byte for byte) as: {0}.", "Tiene exactamente los mismos archivos (byte a byte) que: {0}.",
                                string.Join(", ", list.Where(o => o != m).Select(o => Quote(o.Path)))),
-                    fix: T("Keep the newest one (compare Version and the files' dates) and delete the others. If they are variants on purpose, merge them as options of one mod.",
-                           "Quédate con el más nuevo (compara Version y la fecha de los archivos) y borra los demás. Si son variantes a propósito, júntalas como opciones de un solo mod."));
+                    fix: T("Keep the newest one (compare Version and the files' dates) and delete the others.",
+                           "Quédate con el más nuevo (compara Version y la fecha de los archivos) y borra los demás."));
             }
         }
-        foreach (var grp in p.Mods.GroupBy(m => NormalName(m.Name)).Where(g => g.Key.Length > 0 && g.Count() > 1))
+        foreach (var grp in p.Mods.GroupBy(m => NormalName(m.Leaf)).Where(g => g.Key.Length > 0 && g.Count() > 1))
         {
             var list = grp.Where(m => !reported.Contains(m.Dir)).ToList();
             if (list.Count == 0)
@@ -231,6 +238,38 @@ public static partial class Analyzer
                     fix: T("If it is an old version, delete it. If they are different mods, rename them so you can tell them apart.",
                            "Si es una versión vieja, bórrala. Si son mods distintos, renómbralos para distinguirlos."));
         }
+    }
+
+    private static void LegacyHair(Report r, PenumbraState p, ModEntry m)
+    {
+        var pairs = p.ModDirectory.Length > 0 ? Fixes.HairPairs.Find(p.ModDirectory, m) : new List<Fixes.HairPair>();
+        var checkedPairs = pairs.Where(x => x.Lit is >= 0).ToList();
+        var bad = checkedPairs.Where(x => x.NeedsFix).ToList();
+        // Every mask looked at already takes the hair colour: it is already a Dawntrail texture (old names only).
+        if (pairs.Count > 0 && checkedPairs.Count == pairs.Count && bad.Count == 0)
+            return;
+        var pending = pairs.Count(x => x.Lit == null);
+        var fixable = bad.Where(x => x.NormalFull != null).ToList();
+        string detail;
+        if (bad.Count > 0)
+            detail = TF("Checked: {0} of {1} hair masks are Endwalker masks (only {2:0}% of the hair takes the hair colour; a Dawntrail mask is mostly white there). In game the hair looks dark, ignores the hair colour or shines like plastic.",
+                        "Comprobado: {0} de {1} máscaras de pelo son de Endwalker (solo el {2:0}% del pelo toma el color de pelo; una máscara de Dawntrail es casi toda blanca ahí). En el juego el pelo sale oscuro, no toma el color o brilla como plástico.",
+                        bad.Count, pairs.Count, bad.Min(x => x.Lit!.Value) * 100);
+        else if (pending > 0)
+            detail = T("Its hair textures use Endwalker names (_n/_s). Mod Curator is checking whether they really are Endwalker textures…",
+                       "Sus texturas de pelo usan nombres de Endwalker (_n/_s). Mod Curator está comprobando si de verdad son texturas de Endwalker…");
+        else
+            detail = T("Its hair textures use Endwalker names (_n/_s), but they could not be checked automatically.",
+                       "Sus texturas de pelo usan nombres de Endwalker (_n/_s), pero no se pudieron comprobar automáticamente.");
+        var unpaired = bad.Count - fixable.Count;
+        Add(r, "mod.legacyhair", bad.Count > 0 ? Severity.Warning : Severity.Info, Area.Mods, m.Name, m.Dir, mod: m,
+            hair: fixable.Count > 0 ? fixable : null,
+            detail: detail + (unpaired > 0 ? TF(" {0} masks have no matching normal map and can't be converted here.", " {0} máscaras no tienen su mapa de normales y no se pueden convertir aquí.", unpaired) : string.Empty),
+            fix: fixable.Count > 0
+                ? T("Use “Fix hair” (guide, part A3): you choose the shine and see the textures first; the originals are saved and it can be undone. Or look for a Dawntrail version of the mod.",
+                    "Usa “Arreglar pelo” (guía, parte A3): eliges el brillo y ves las texturas antes; los originales se guardan y se puede deshacer. O busca una versión del mod para Dawntrail.")
+                : T("Look for a Dawntrail version of the mod first. If there is none: TexTools → Dawntrail Upgrades → Hair Texture Converter, then reinstall.",
+                    "Busca primero una versión del mod para Dawntrail. Si no la hay: TexTools → Dawntrail Upgrades → Hair Texture Converter, y reinstálalo."));
     }
 
     private static string NormalName(string name)
@@ -331,11 +370,11 @@ public static partial class Analyzer
                 if (set.Inherited || paths.Count == 0 || lost[i] < paths.Count)
                     continue;
                 var by = winners[i].Select(w => Quote(active[w].Mod.Name)).Take(4);
-                Add(r, "mod.overridden", Severity.Info, Area.Mods, m.Name, $"{c.Id}:{m.Dir}", mod: m, collection: c,
+                Add(r, "mod.overridden", Severity.Info, Area.Mods, $"{m.Name}   ·  {T("in", "en")} {c.Name}", $"{c.Id}:{m.Dir}", mod: m, collection: c,
                     detail: TF("In collection {0} all its {1} files are replaced by mods with higher priority: {2}.",
                                "En la colección {0} sus {1} archivos los pisan mods con más prioridad: {2}.", Quote(c.Name), paths.Count, string.Join(", ", by)),
-                    fix: T("Disable it in that collection, or raise its priority if it should win.",
-                           "Desactívalo en esa colección, o súbele la prioridad si debería ganar."));
+                    fix: T("Use “Disable” (preview first, can be undone), or raise its priority if it should win.",
+                           "Usa “Desactivar” (con vista previa, se puede deshacer), o súbele la prioridad si debería ganar."));
             }
         }
     }
@@ -373,10 +412,18 @@ public static partial class Analyzer
                        "Júntalas en la carpeta superior o en una de tipo. Una carpeta compensa a partir de unos 3 mods."));
 
         foreach (var (folder, count) in direct.Where(kv => kv.Value > cfg.BigFolderSize))
-            Add(r, "folder.big", Severity.Suggestion, Area.Mods, folder, folder,
-                detail: TF("It has {0} mods directly inside.", "Tiene {0} mods directamente dentro.", count),
-                fix: T("Split it into subfolders (by slot, race, style or author). With “race subfolders” on in the settings, suggestions already include the race.",
-                       "Divídela en subcarpetas (por pieza, raza, estilo o autor). Con “subcarpetas por raza” activado en los ajustes, las sugerencias ya incluyen la raza."));
+        {
+            var split = Splitter.Plan(p, folder, cfg);
+            var subs = split.GroupBy(x => x.To).Select(g => $"{g.Key[(folder.Length + 1)..]} ({g.Count()})").ToList();
+            Add(r, "folder.big", Severity.Suggestion, Area.Mods, folder, folder, split: split.Count > 0 ? split : null,
+                detail: TF("It has {0} mods directly inside.", "Tiene {0} mods directamente dentro.", count)
+                        + (split.Count > 0 ? TF(" It can be split into: {0}.", " Se puede dividir en: {0}.", string.Join(", ", subs)) : string.Empty),
+                fix: split.Count > 0
+                    ? T("Use “Split into subfolders” (preview first, can be undone). Mods with an unclear type, or alone in their type, stay where they are.",
+                        "Usa “Dividir en subcarpetas” (con vista previa, se puede deshacer). Los mods de tipo poco claro, o solos en su tipo, se quedan donde están.")
+                    : T("Split it into subfolders (by slot, race, style or author). With “race subfolders” on in the settings, suggestions already include the race.",
+                        "Divídela en subcarpetas (por pieza, raza, estilo o autor). Con “subcarpetas por raza” activado en los ajustes, las sugerencias ya incluyen la raza."));
+        }
 
         CaseDuplicates(r, total.Keys, "folder.case", Area.Mods);
     }
@@ -580,7 +627,8 @@ public static partial class Analyzer
     // ================================================================== helper
 
     private static void Add(Report r, string rule, Severity sev, Area area, string item, string id, string detail, string fix,
-                            ModEntry? mod = null, DesignEntry? design = null, CollectionEntry? collection = null, string? moveTo = null)
+                            ModEntry? mod = null, DesignEntry? design = null, CollectionEntry? collection = null, string? moveTo = null,
+                            string? renameTo = null, List<PlannedMove>? split = null, List<Fixes.HairPair>? hair = null)
     {
         r.Findings.Add(new Finding
         {
@@ -595,6 +643,9 @@ public static partial class Analyzer
             Design = design,
             Collection = collection,
             MoveTo = moveTo,
+            RenameTo = renameTo,
+            Split = split,
+            Hair = hair,
         });
     }
 }

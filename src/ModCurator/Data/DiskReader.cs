@@ -244,11 +244,13 @@ public sealed class DiskReader
         var game = GamePaths.Normalize(gamePath);
         opt.Paths.Add(game);
         long size = -1;
+        var local = string.Empty;
         if (source.Type == JTokenType.String)
         {
+            local = source.ToString().Replace('\\', '/');
             try
             {
-                var file = new FileInfo(Path.Combine(modPath, source.ToString().Replace('\\', Path.DirectorySeparatorChar)));
+                var file = new FileInfo(Path.Combine(modPath, local.Replace('/', Path.DirectorySeparatorChar)));
                 if (file.Exists)
                     size = file.Length;
             }
@@ -258,6 +260,8 @@ public sealed class DiskReader
             }
         }
         content.Add($"{game}={size}");
+        if (local.Length > 0)
+            content.Add($"\u0001{game}\u0002{local}");
     }
 
     private static void AddSwap(ModOption opt, string gamePath, string target, List<string> content)
@@ -307,8 +311,16 @@ public sealed class DiskReader
             f.AllManipulations.UnionWith(o.Manipulations);
         }
 
+        // File map entries travel in the content list (marked with \u0001), so every option is covered without a second pass.
+        foreach (var line in content.Where(l => l.StartsWith('\u0001')).Distinct())
+        {
+            var cut = line.IndexOf('\u0002');
+            f.FileMap.Add((line[1..cut], line[(cut + 1)..]));
+        }
+        content.RemoveAll(l => l.StartsWith('\u0001'));
+
         var counts = new Dictionary<ContentKind, int>();
-        bool hairTex = false, gearOld = false, gearId = false;
+        bool hairTex = false, hairNew = false, gearOld = false, gearId = false;
         foreach (var p in f.AllPaths)
         {
             var k = GamePaths.Classify(p);
@@ -316,12 +328,17 @@ public sealed class DiskReader
             if (GamePaths.HumanRaceCode(p) is { } race && GamePaths.IsRaceSpecific(k))
                 f.Races.Add(race);
             hairTex |= GamePaths.IsLegacyHairTexture(p);
+            hairNew |= GamePaths.IsDawntrailHairTexture(p);
             gearOld |= GamePaths.IsLegacyGearTexture(p);
             gearId |= GamePaths.IsGearIdTexture(p);
         }
-        f.LegacyHair = hairTex;
+        // A mod that also ships Dawntrail-named hair textures (_norm/_mask) is already updated.
+        f.LegacyHair = hairTex && !hairNew;
+        if (f.LegacyHair)
+            f.LegacyHairFiles.AddRange(f.FileMap.Where(x => GamePaths.HairTextureRole(x.Game) != HairRole.None));
         f.LegacyGear = gearOld && !gearId;
 
+        f.Emote = f.AllPaths.Any(GamePaths.IsEmotePath);
         var total = counts.Values.Sum();
         if (total > 0)
         {
@@ -333,6 +350,45 @@ public sealed class DiskReader
         // Same game paths AND same file sizes: two mods that merely replace the same item have different files.
         var sorted = string.Join('\n', content.Distinct().OrderBy(p => p, StringComparer.Ordinal));
         f.Fingerprint = sorted.Length == 0 ? string.Empty : Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(sorted)));
+    }
+
+    /// <summary>
+    /// Hash of the bytes of every file the mod uses (with its game path), to tell real copies from mods that only
+    /// replace the same files with files of the same size (recolours, variants). Cached by the files' sizes and dates.
+    /// </summary>
+    public static void ComputeContentHash(string modDirectory, string dir, ModFiles f)
+    {
+        var root = Path.Combine(modDirectory, dir);
+        var infos = f.FileMap.Select(x => (x.Game, File: new FileInfo(Path.Combine(root, x.Local.Replace('/', Path.DirectorySeparatorChar)))))
+            .OrderBy(x => x.Game, StringComparer.Ordinal).ThenBy(x => x.File.FullName, StringComparer.Ordinal).ToList();
+        long stamp = infos.Count;
+        foreach (var (_, file) in infos)
+            stamp = unchecked(stamp * 31 + (file.Exists ? file.Length * 17 + file.LastWriteTimeUtc.Ticks : -1));
+        if (f.ContentHash != null && f.ContentStamp == stamp)
+            return;
+        using var total = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+        var buffer = new byte[1 << 16];
+        foreach (var (game, file) in infos)
+        {
+            total.AppendData(Encoding.UTF8.GetBytes(game + "\n"));
+            if (!file.Exists)
+                continue;
+            try
+            {
+                using var stream = file.OpenRead();
+                int read;
+                while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                    total.AppendData(buffer, 0, read);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Debug(ex, $"Could not hash {file.FullName}");
+            }
+        }
+        // Swaps and metadata are already in the fingerprint; add it so they count too.
+        total.AppendData(Encoding.UTF8.GetBytes(f.Fingerprint));
+        f.ContentHash = Convert.ToHexString(total.GetHashAndReset());
+        f.ContentStamp = stamp;
     }
 
     // ------------------------------------------------------------------ Penumbra collections
