@@ -19,12 +19,11 @@ public sealed partial class MainWindow
     private bool onlyMisplaced;
     private bool hideArchived = true;
     private string designFilter = string.Empty;
-    private List<(ModEntry, string)> pendingMoves = new();
 
     // Filtered lists are rebuilt only when the report or a filter changes, never every frame.
     private Report? issuesReport;
     private string issuesKey = string.Empty;
-    private List<(string Rule, Severity Max, List<Finding> Items, List<Finding> Movable)> issuesCache = new();
+    private List<(string Rule, Severity Max, List<Finding> Items)> issuesCache = new();
     private Report? modsReport;
     private string modsKey = string.Empty;
     private List<ModEntry> modsCache = new();
@@ -32,6 +31,9 @@ public sealed partial class MainWindow
     private string designsKey = string.Empty;
     private List<DesignEntry> designsCache = new();
     private Dictionary<Guid, int> designIssues = new();
+
+    private static string KindsOf(ModEntry m) =>
+        TF("Changes: {0}", "Cambia: {0}", string.Join(", ", m.Files.Kinds.Select(GamePaths.KindName)));
 
     private static string FolderOf(string path) => path.LastIndexOf('/') is var i and > 0 ? path[..i] : path;
 
@@ -98,8 +100,7 @@ public sealed partial class MainWindow
                                                      && (onlyRule == null || f.Rule == onlyRule)
                                                      && Match(search, f.Item, f.Mod?.Path, f.Design?.Path, f.Collection?.Name, f.Detail))
                 .GroupBy(f => f.Rule)
-                .Select(g => (g.Key, g.Max(f => f.Severity), g.ToList(),
-                              g.Where(f => f.MoveTo != null && f.Mod != null && !ignored.Contains(f.Key)).ToList()))
+                .Select(g => (g.Key, g.Max(f => f.Severity), g.ToList()))
                 .OrderByDescending(g => g.Item2).ThenByDescending(g => g.Item3.Count).ToList();
         }
 
@@ -112,7 +113,7 @@ public sealed partial class MainWindow
         }
 
         var total = issuesCache.Sum(g => g.Items.Count);
-        foreach (var (rule, max, items, movable) in issuesCache)
+        foreach (var (rule, max, items) in issuesCache)
         {
             var (title, about) = Rules.Describe(rule);
             var (icon, color) = Look(max);
@@ -125,20 +126,7 @@ public sealed partial class MainWindow
             using (ImRaii.PushIndent())
             {
                 Hint(about);
-                if (movable.Count > 1)
-                {
-                    using (ImRaii.Disabled(plugin.Moving))
-                    {
-                        if (ImGui.Button(TF("Move all {0}…", "Mover los {0}…", movable.Count)))
-                        {
-                            pendingMoves = movable.Select(f => (f.Mod!, f.MoveTo!)).ToList();
-                            ImGui.OpenPopup("confirmmove");
-                        }
-                    }
-                    Tooltip(T("Each one goes to the folder shown in its row. You can undo it with “Undo last move”. To choose one by one, use the Organize tab.",
-                              "Cada uno va a la carpeta que indica su fila. Se puede deshacer con “Deshacer último movimiento”. Para elegir uno a uno, usa la pestaña Ordenar."));
-                    DrawConfirmMove();
-                }
+                DrawGroupActions(rule, items);
                 for (var i = 0; i < items.Count; i++)
                 {
                     if (i == MaxFindingsPerGroup)
@@ -151,27 +139,6 @@ public sealed partial class MainWindow
             }
             ImGui.Spacing();
         }
-    }
-
-    private void DrawConfirmMove()
-    {
-        using var popup = ImRaii.Popup("confirmmove");
-        if (!popup)
-            return;
-        ImGui.TextUnformatted(TF("Move {0} mods in Penumbra?", "¿Mover {0} mods en Penumbra?", pendingMoves.Count));
-        foreach (var (m, to) in pendingMoves.Take(8))
-            ImGui.TextColored(Muted, $"{m.Path}  →  {FolderOf(to)}");
-        if (pendingMoves.Count > 8)
-            ImGui.TextColored(Muted, TF("…and {0} more", "…y {0} más", pendingMoves.Count - 8));
-        if (ImGui.Button(T("Move", "Mover")))
-        {
-            Move(pendingMoves);
-            selected.Clear();
-            ImGui.CloseCurrentPopup();
-        }
-        ImGui.SameLine();
-        if (ImGui.Button(T("Cancel", "Cancelar")))
-            ImGui.CloseCurrentPopup();
     }
 
     private void DrawFinding(Finding f)
@@ -203,6 +170,7 @@ public sealed partial class MainWindow
                 }
                 ImGui.SameLine();
             }
+            DrawFindingActions(f);
             if (f.Mod != null)
             {
                 if (ImGui.Button(T("Open in Penumbra", "Abrir en Penumbra")))
@@ -273,12 +241,13 @@ public sealed partial class MainWindow
         {
             if (ImGui.Button(TF("Move {0} to their suggested folder…", "Mover {0} a su carpeta sugerida…", movableCount)))
             {
-                pendingMoves = rows.Where(m => selected.Contains(m.Dir) && report.Suggested.ContainsKey(m.Dir))
-                    .Select(m => (m, $"{report.Suggested[m.Dir]}/{m.Leaf}")).ToList();
-                ImGui.OpenPopup("confirmmove");
+                PreviewMoves(T("Move selected mods", "Mover los mods seleccionados"),
+                             T("Each selected mod goes to its suggested folder.", "Cada mod seleccionado va a su carpeta sugerida."),
+                             rows.Where(m => selected.Contains(m.Dir) && report.Suggested.ContainsKey(m.Dir))
+                                 .Select(m => (m, report.Suggested[m.Dir], KindsOf(m), false)).ToList());
+                selected.Clear();
             }
         }
-        DrawConfirmMove();
         ImGui.SameLine();
         ImGui.TextColored(Muted, TF("{0} of {1} mods", "{0} de {1} mods", rows.Count, p.Mods.Count));
 

@@ -249,6 +249,10 @@ public sealed class Scanner : IDisposable
                 Parallel.ForEach(p.Mods, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) },
                                  m => m.Files = disk.ReadMod(p.ModDirectory, m.Dir));
             disk.ForgetMissing(p.Mods.Select(m => m.Dir));
+            // Mods with the same paths and file sizes might be copies: compare their bytes (only these few are read).
+            if (p.ModDirectory.Length > 0)
+                foreach (var m in p.Mods.Where(m => m.Files.Fingerprint.Length > 0).GroupBy(m => m.Files.Fingerprint).Where(g => g.Count() > 1).SelectMany(g => g))
+                    DiskReader.ComputeContentHash(p.ModDirectory, m.Dir, m.Files);
             p.CollectionFilesRead = disk.ReadCollectionFiles(penumbraConfigDir, p);
         }
         if (snap.Glamourer is { } g)

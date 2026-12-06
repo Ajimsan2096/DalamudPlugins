@@ -33,6 +33,14 @@ public enum ContentKind
     Shader,
 }
 
+/// <summary>What an Endwalker hair texture is: the mask (_s) or the normal map (_n).</summary>
+public enum HairRole
+{
+    None,
+    Mask,
+    Normal,
+}
+
 /// <summary>Reads FFXIV game paths: content kind, race code (cXXXX) and legacy (pre-Dawntrail) texture names.</summary>
 public static partial class GamePaths
 {
@@ -51,6 +59,12 @@ public static partial class GamePaths
     /// <summary>Endwalker-era hair texture names (_n / _s / _d / _m). Dawntrail hair uses _norm / _mask.</summary>
     [GeneratedRegex(@"^chara/human/c\d{4}/obj/hair/h\d{4}/texture/.*_(n|s|d|m)\.tex$", RegexOptions.CultureInvariant)]
     private static partial Regex LegacyHairTexture();
+
+    [GeneratedRegex(@"^chara/human/c\d{4}/obj/hair/h\d{4}/texture/.*_(n|s)\.tex$", RegexOptions.CultureInvariant)]
+    private static partial Regex LegacyHairPair();
+
+    [GeneratedRegex(@"^chara/human/c\d{4}/obj/hair/h\d{4}/texture/.*_(norm|mask)\.tex$", RegexOptions.CultureInvariant)]
+    private static partial Regex DawntrailHairTexture();
 
     /// <summary>Endwalker-era equipment texture names.</summary>
     [GeneratedRegex(@"^chara/(equipment|accessory)/.*_(d|s|m)\.tex$", RegexOptions.CultureInvariant)]
@@ -143,6 +157,29 @@ public static partial class GamePaths
     }
 
     public static bool IsLegacyHairTexture(string path) => LegacyHairTexture().IsMatch(Normalize(path));
+    public static bool IsDawntrailHairTexture(string path) => DawntrailHairTexture().IsMatch(Normalize(path));
+
+    /// <summary>Role of an Endwalker hair texture in the Dawntrail conversion (mask _s or normal _n), or None.</summary>
+    public static HairRole HairTextureRole(string path)
+    {
+        var m = LegacyHairPair().Match(Normalize(path));
+        return !m.Success ? HairRole.None : m.Groups[1].Value == "s" ? HairRole.Mask : HairRole.Normal;
+    }
+
+    /// <summary>Game path of a hair texture without its _n/_s ending, to pair a mask with its normal map.</summary>
+    public static string HairPairKey(string path)
+    {
+        var p = Normalize(path);
+        return p.Length > 6 ? p[..^6] : p;
+    }
+
+    /// <summary>Paths used by emotes: emote animations, timelines and effects (e.g. …/emote/…, emote_…, emt_…).</summary>
+    public static bool IsEmotePath(string path)
+    {
+        var p = Normalize(path);
+        return p.Contains("emote") || p.Contains("/emt_") || p.Contains("/emj_");
+    }
+
     public static bool IsLegacyGearTexture(string path) => LegacyGearTexture().IsMatch(Normalize(path));
     public static bool IsGearIdTexture(string path) => GearIdTexture().IsMatch(Normalize(path));
 

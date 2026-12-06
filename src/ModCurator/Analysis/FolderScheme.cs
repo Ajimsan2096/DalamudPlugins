@@ -31,6 +31,7 @@ public static class FolderScheme
         ("Accessory", "Accessories"),
         ("Weapon", "Weapons"),
         ("Animation", "Animations"),
+        ("Emote", "Animations/Emotes"),
         ("Vfx", "VFX"),
         ("Sound", "Sound"),
         ("Ui", "UI"),
@@ -53,9 +54,12 @@ public static class FolderScheme
         var gear = f.Kinds.Count(GamePaths.IsGear);
         if (gear >= 3)
             return "Outfit";
+        // Animations, effects and sounds go together (an emote with its effect and sound is not a pack).
         var tops = f.Kinds.Select(Top).Distinct().Count();
         if (tops >= 3)
             return "Pack";
+        if (f.Emote && f.Kind is ContentKind.Animation or ContentKind.Vfx or ContentKind.Sound)
+            return "Emote";
         return f.Kind switch
         {
             ContentKind.Unknown => f.AllPaths.Count == 0 && f.AllManipulations.Contains("Rsp") ? "Scaling" : null,
@@ -74,8 +78,31 @@ public static class FolderScheme
         return folder;
     }
 
+    /// <summary>
+    /// Broad family of a scheme key: Character (body, face, hair…), Gear, Performance (animations, emotes, effects,
+    /// sounds) or the key itself. A mod is only "in a folder of another type" when the families differ, so an emote
+    /// effect in an emotes folder or face scales in a body folder stay where the user put them.
+    /// </summary>
+    public static string Family(string key) => key switch
+    {
+        "Body" or "Ears" or "Tail" or "Skeleton" or "Scaling" or "Face" or "Eyes" or "FacePaint" or "Hair" => "Character",
+        "GearHead" or "GearBody" or "GearHands" or "GearLegs" or "GearFeet" or "Outfit" or "Accessory" or "Weapon" => "Gear",
+        "Animation" or "Emote" or "Vfx" or "Sound" => "Performance",
+        _ => key,
+    };
+
+    /// <summary>Families of everything a mod changes (its main type and every kind that is at least 15 % of it).</summary>
+    public static HashSet<string> Families(ModFiles f)
+    {
+        var set = f.Kinds.Where(k => k != ContentKind.Unknown).Select(k => Family(k.ToString())).ToHashSet();
+        if (Key(f) is { } key)
+            set.Add(Family(key));
+        return set;
+    }
+
     private static string Top(ContentKind k) => k switch
     {
+        ContentKind.Animation or ContentKind.Vfx or ContentKind.Sound => "Performance",
         ContentKind.Body or ContentKind.Ears or ContentKind.Tail or ContentKind.Skeleton => "Body",
         ContentKind.Face or ContentKind.Eyes or ContentKind.FacePaint => "Face",
         _ when GamePaths.IsGear(k) => "Gear",

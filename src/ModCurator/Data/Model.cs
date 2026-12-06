@@ -47,6 +47,15 @@ public sealed class ModFiles
     public readonly HashSet<string> Races = new(StringComparer.Ordinal);
     public bool LegacyHair;
     public bool LegacyGear;
+    /// <summary>Animations, effects or sounds used by emotes.</summary>
+    public bool Emote;
+    /// <summary>Every replaced game path with the mod file (relative to the mod folder) that replaces it, in every option.</summary>
+    public readonly List<(string Game, string Local)> FileMap = new();
+    /// <summary>Endwalker-named hair textures (game path, local file) that a Dawntrail conversion would touch.</summary>
+    public readonly List<(string Game, string Local)> LegacyHairFiles = new();
+    /// <summary>Hash of the actual bytes of every file, computed only for mods that look like copies of another (null until then).</summary>
+    public string? ContentHash;
+    public long ContentStamp;
     /// <summary>Fingerprint of the replaced game paths and the sizes of the files that replace them, to spot copies of the same mod.</summary>
     public string Fingerprint = string.Empty;
 
