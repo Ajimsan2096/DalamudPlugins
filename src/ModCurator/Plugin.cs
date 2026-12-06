@@ -40,8 +40,27 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MainWindow mainWindow;
     private IDtrBarEntry? dtr;
 
-    /// <summary>Moves done with "Move", newest batch last, so they can be undone: (dir, name, old path, new path).</summary>
+    /// <summary>Moves done by Mod Curator, newest batch last, so they can be undone: (dir, name, old path, new path).</summary>
     private readonly List<List<(string Dir, string Name, string From, string To)>> undo = new();
+
+    /// <summary>Moves in progress. They run a few per frame so a big reorganisation never freezes the game.</summary>
+    private sealed class MoveJob
+    {
+        public required List<(string Dir, string Name, string From, string To)> Items;
+        public required bool IsUndo;
+        public int Next;
+        public int Moved;
+        public string? Error;
+        public readonly List<(string, string, string, string)> Done = new();
+    }
+
+    private MoveJob? job;
+
+    /// <summary>A batch of moves finished: how many moved and the first error, if any.</summary>
+    public event Action<int, string?>? MovesFinished;
+
+    public bool Moving => job != null;
+    public (int Done, int Total) MoveProgress => job is { } j ? (j.Next, j.Items.Count) : (0, 0);
 
     public Plugin()
     {
@@ -64,11 +83,13 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenMainUi += ToggleMain;
         PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
         ClientState.Login += OnLogin;
+        Framework.Update += ProcessMoves;
     }
 
     public void Dispose()
     {
         ClientState.Login -= OnLogin;
+        Framework.Update -= ProcessMoves;
         PluginInterface.UiBuilder.Draw -= windows.Draw;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMain;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
@@ -115,80 +136,96 @@ public sealed class Plugin : IDalamudPlugin
 
     // ------------------------------------------------------------------ actions
 
-    /// <summary>Moves mods in Penumbra's list (one undo step). Returns how many moved and the first error.</summary>
-    public (int Moved, string? Error) MoveMods(IEnumerable<(ModEntry Mod, string To)> moves)
+    /// <summary>Queues moves in Penumbra's list (one undo step). Returns false if another batch is still running.</summary>
+    public bool StartMoves(IEnumerable<(ModEntry Mod, string To)> moves)
     {
-        var batch = new List<(string, string, string, string)>();
-        string? error = null;
-        foreach (var (mod, to) in moves)
-        {
-            if (to.Equals(mod.Path, StringComparison.Ordinal))
-                continue;
-            int ec;
-            try
-            {
-                ec = Penumbra.SetModPath(mod.Dir, mod.Name, to);
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "SetModPath failed");
-                error ??= T("Penumbra is not available.", "Penumbra no está disponible.");
-                break;
-            }
-            if (ec == 0)
-                batch.Add((mod.Dir, mod.Name, mod.Path, to));
-            else
-                error ??= ec switch
-                {
-                    3 => TF("{0}: the mod no longer exists.", "{0}: el mod ya no existe.", mod.Name),
-                    12 => TF("{0}: Penumbra could not move it to {1} (is there another mod with that name there?).",
-                             "{0}: Penumbra no pudo moverlo a {1} (¿hay otro mod con ese nombre ahí?).", mod.Name, to),
-                    _ => TF("{0}: Penumbra answered error {1}.", "{0}: Penumbra respondió el error {1}.", mod.Name, ec),
-                };
-        }
-        if (batch.Count > 0)
-            undo.Add(batch);
-        Scanner.Request(300);
-        return (batch.Count, error);
+        if (job != null)
+            return false;
+        var items = moves.Where(x => !x.To.Equals(x.Mod.Path, StringComparison.Ordinal))
+            .Select(x => (x.Mod.Dir, x.Mod.Name, x.Mod.Path, x.To)).ToList();
+        if (items.Count == 0)
+            return false;
+        job = new MoveJob { Items = items, IsUndo = false };
+        return true;
     }
 
     public int UndoSteps => undo.Count;
     public int LastUndoSize => undo.Count > 0 ? undo[^1].Count : 0;
 
-    public (int Moved, string? Error) Undo()
+    public bool Undo()
     {
-        if (undo.Count == 0)
-            return (0, null);
+        if (job != null || undo.Count == 0)
+            return false;
         var batch = undo[^1];
         undo.RemoveAt(undo.Count - 1);
-        var moved = 0;
-        string? error = null;
-        foreach (var (dir, name, from, _) in batch)
+        job = new MoveJob { Items = batch.Select(b => (b.Dir, b.Name, b.To, b.From)).Reverse().ToList(), IsUndo = true };
+        return true;
+    }
+
+    private void ProcessMoves(IFramework framework)
+    {
+        if (job is not { } j)
+            return;
+        var start = Environment.TickCount64;
+        // A few moves per frame and at most ~4 ms, so even hundreds of moves keep the game smooth.
+        while (j.Next < j.Items.Count && Environment.TickCount64 - start < 4)
         {
+            var (dir, name, from, to) = j.Items[j.Next++];
+            int ec;
             try
             {
-                if (Penumbra.SetModPath(dir, name, from) == 0)
-                    moved++;
-                else
-                    error ??= TF("{0} could not be moved back.", "{0} no se pudo devolver a su sitio.", name);
+                ec = Penumbra.SetModPath(dir, name, to);
             }
             catch (Exception ex)
             {
-                Log.Warning(ex, "SetModPath (undo) failed");
-                error ??= T("Penumbra is not available.", "Penumbra no está disponible.");
+                Log.Warning(ex, "SetModPath failed");
+                j.Error ??= T("Penumbra is not available.", "Penumbra no está disponible.");
+                j.Next = j.Items.Count;
                 break;
             }
+            if (ec == 0)
+            {
+                j.Moved++;
+                j.Done.Add((dir, name, from, to));
+            }
+            else
+            {
+                j.Error ??= ec switch
+                {
+                    3 => TF("{0}: the mod no longer exists.", "{0}: el mod ya no existe.", name),
+                    12 => TF("{0}: Penumbra could not move it to {1} (is there another mod with that name there?).",
+                             "{0}: Penumbra no pudo moverlo a {1} (¿hay otro mod con ese nombre ahí?).", name, to),
+                    _ => TF("{0}: Penumbra answered error {1}.", "{0}: Penumbra respondió el error {1}.", name, ec),
+                };
+            }
         }
+        if (j.Next < j.Items.Count)
+            return;
+        job = null;
+        if (!j.IsUndo && j.Done.Count > 0)
+            undo.Add(j.Done);
         Scanner.Request(300);
-        return (moved, error);
+        MovesFinished?.Invoke(j.Moved, j.Error);
     }
 
-    public void Ignore(Finding f, bool ignore)
+    /// <summary>Changes every time the ignored list changes, so windows know when to refilter.</summary>
+    public int IgnoreVersion { get; private set; }
+
+    public void Ignore(string key, bool ignore)
     {
         if (ignore)
-            Configuration.Ignored.Add(f.Key);
+            Configuration.Ignored.Add(key);
         else
-            Configuration.Ignored.Remove(f.Key);
+            Configuration.Ignored.Remove(key);
+        IgnoreVersion++;
+        SaveConfig();
+        Scanner.Request(200);
+    }
+
+    public void ClearIgnored()
+    {
+        Configuration.Ignored.Clear();
+        IgnoreVersion++;
         SaveConfig();
         Scanner.Request(200);
     }

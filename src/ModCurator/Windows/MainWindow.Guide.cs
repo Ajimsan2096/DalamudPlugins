@@ -36,8 +36,10 @@ public sealed partial class MainWindow
         ImGui.Spacing();
 
         Section(T("1. Penumbra folders", "1. Carpetas de Penumbra"),
-            T("Pick one layout and use it everywhere. By type is the easiest: Body, Face, Hair, Gear/Head…Gear/Feet, Accessories, Animations, VFX, UI, Sound, World, Mounts & Minions. The Mods tab suggests a folder for each mod with this layout (names can be changed in Settings).",
-              "Elige una sola estructura y úsala siempre. Por tipo es la más fácil: Body, Face, Hair, Gear/Head…Gear/Feet, Accessories, Animations, VFX, UI, Sound, World, Mounts & Minions. La pestaña Mods sugiere una carpeta para cada mod con esta estructura (los nombres se cambian en Ajustes)."),
+            T("Pick one layout and use it everywhere. By type is the easiest: Body, Face, Hair, Gear/Head…Gear/Feet, Accessories, Animations, VFX, UI, Sound, World, Mounts & Minions (names can be changed in Settings).",
+              "Elige una sola estructura y úsala siempre. Por tipo es la más fácil: Body, Face, Hair, Gear/Head…Gear/Feet, Accessories, Animations, VFX, UI, Sound, World, Mounts & Minions (los nombres se cambian en Ajustes)."),
+            T("The Organize tab does it for you: it learns which of your folders holds each type of content, creates only the folders that are missing, and shows how the list will look before changing anything. Accept, edit or reject each move; everything can be undone.",
+              "La pestaña Ordenar lo hace por ti: aprende qué carpeta tuya guarda cada tipo de contenido, crea solo las carpetas que faltan y te enseña cómo quedará la lista antes de cambiar nada. Acepta, edita o rechaza cada movimiento; todo se puede deshacer."),
             T("If you play several races, add the race under the type (Hair/Viera M) instead of a folder per character: hair and faces only work on one race and gender anyway. Turn on “race subfolders” in Settings.",
               "Si juegas varias razas, añade la raza debajo del tipo (Hair/Viera M) en vez de una carpeta por personaje: el pelo y las caras solo funcionan en una raza y género. Activa “subcarpetas por raza” en Ajustes."),
             T("2–3 levels are enough. A folder pays off from about 3 mods; split it when it passes ~60.",
@@ -237,8 +239,7 @@ public sealed partial class MainWindow
         {
             if (ImGui.Button(TF("Stop ignoring all ({0})", "Dejar de ignorar todo ({0})", cfg.Ignored.Count)))
             {
-                cfg.Ignored.Clear();
-                changed = rescan = true;
+                plugin.ClearIgnored();
             }
         }
 

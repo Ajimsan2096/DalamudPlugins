@@ -19,6 +19,7 @@ public sealed partial class MainWindow : Window
     {
         Overview,
         Issues,
+        Organize,
         Mods,
         Designs,
         Guide,
@@ -43,6 +44,29 @@ public sealed partial class MainWindow : Window
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(560, 380), MaximumSize = new Vector2(4000, 4000) };
         Size = new Vector2(860, 640);
         SizeCondition = ImGuiCond.FirstUseEver;
+        plugin.MovesFinished += OnMovesFinished;
+    }
+
+    private void OnMovesFinished(int moved, string? error) =>
+        SetStatus(error != null ? TF("{0} moved. {1}", "{0} movidos. {1}", moved, error) : TF("{0} mods moved.", "{0} mods movidos.", moved), error != null);
+
+    // Counters for the tab label and the overview, rebuilt only when the report or the ignored list changes.
+    private Report? countsReport;
+    private string countsKey = string.Empty;
+    private int visibleCount;
+    private List<(string Rule, Severity Sev, int Count)> topGroups = new();
+
+    private void RefreshCounts(Report report)
+    {
+        var key = $"{plugin.IgnoreVersion}\n{plugin.Configuration.ShowInfo}";
+        if (report == countsReport && key == countsKey)
+            return;
+        countsReport = report;
+        countsKey = key;
+        var open = Visible(report).Where(f => !plugin.Configuration.Ignored.Contains(f.Key)).ToList();
+        visibleCount = Visible(report).Count();
+        topGroups = open.GroupBy(f => f.Rule).Select(g => (g.Key, g.Max(f => f.Severity), g.Count()))
+            .OrderByDescending(x => x.Item2).ThenByDescending(x => x.Item3).ToList();
     }
 
     public void Open(Tab tab)
@@ -127,6 +151,8 @@ public sealed partial class MainWindow : Window
     public override void Draw()
     {
         var report = plugin.Scanner.Latest;
+        if (report != null)
+            RefreshCounts(report);
         DrawToolbar(report);
         ImGui.Separator();
 
@@ -134,7 +160,9 @@ public sealed partial class MainWindow : Window
         if (!tabs)
             return;
         TabItem(Tab.Overview, T("Overview", "Resumen"), () => DrawOverview(report));
-        TabItem(Tab.Issues, report == null ? T("Issues", "Problemas") : $"{T("Issues", "Problemas")} ({Visible(report).Count()})###issues", () => DrawIssues(report));
+        TabItem(Tab.Issues, report == null ? T("Issues", "Problemas") : $"{T("Issues", "Problemas")} ({visibleCount})###issues", () => DrawIssues(report));
+        TabItem(Tab.Organize, report?.Plan is { Moves.Count: > 0 } pl ? $"{T("Organize", "Ordenar")} ({pl.Moves.Count})###organize" : T("Organize", "Ordenar") + "###organize",
+                () => DrawOrganize(report));
         TabItem(Tab.Mods, T("Mods", "Mods"), () => DrawMods(report));
         TabItem(Tab.Designs, T("Designs", "Diseños"), () => DrawDesigns(report));
         TabItem(Tab.Guide, T("Good practices", "Buenas prácticas"), DrawGuide);
@@ -162,21 +190,27 @@ public sealed partial class MainWindow : Window
                 plugin.Scanner.Request(0);
         }
         ImGui.SameLine();
-        using (ImRaii.Disabled(plugin.UndoSteps == 0))
+        using (ImRaii.Disabled(plugin.UndoSteps == 0 || plugin.Moving))
         {
             if (ImGui.Button(plugin.UndoSteps == 0 ? T("Undo move", "Deshacer movimiento")
                                                    : TF("Undo last move ({0})", "Deshacer último movimiento ({0})", plugin.LastUndoSize)))
-            {
-                var (n, err) = plugin.Undo();
-                SetStatus(err ?? TF("{0} mods moved back.", "{0} mods devueltos a su sitio.", n), err != null);
-            }
+                plugin.Undo();
         }
         ImGui.SameLine();
+        if (plugin.Moving)
+        {
+            var (done, total) = plugin.MoveProgress;
+            ImGui.ProgressBar(total == 0 ? 0 : (float)done / total, new Vector2(S(160), 0), TF("Moving {0}/{1}", "Moviendo {0}/{1}", done, total));
+            ImGui.SameLine();
+        }
         if (report != null)
         {
             var s = report.Snapshot;
             ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(Muted, TF("Last analysis: {0:HH:mm:ss} ({1:0.0} s)", "Último análisis: {0:HH:mm:ss} ({1:0.0} s)", s.Time, s.Duration.TotalSeconds));
+            ImGui.TextColored(Muted, TF("Last analysis: {0:HH:mm:ss}", "Último análisis: {0:HH:mm:ss}", s.Time));
+            Tooltip(TF("Reading Penumbra/Glamourer in the game thread: {0:0} ms. Files and rules in the background: {1:0} ms.",
+                       "Lectura de Penumbra/Glamourer en el hilo del juego: {0:0} ms. Archivos y reglas en segundo plano: {1:0} ms.",
+                       s.GatherTime.TotalMilliseconds, (s.Duration - s.GatherTime).TotalMilliseconds));
         }
         if (plugin.Scanner.LastError is { } e)
             ImGui.TextColored(Red, TF("Error: {0}", "Error: {0}", e));
@@ -245,9 +279,7 @@ public sealed partial class MainWindow : Window
         ImGui.Spacing();
         ImGui.Separator();
 
-        var groups = Visible(report).Where(f => !plugin.Configuration.Ignored.Contains(f.Key)).GroupBy(f => f.Rule)
-            .Select(grp => (Rule: grp.Key, Sev: grp.Max(f => f.Severity), Count: grp.Count()))
-            .OrderByDescending(x => x.Sev).ThenByDescending(x => x.Count).ToList();
+        var groups = topGroups;
         if (groups.Count == 0)
         {
             Icon(FontAwesomeIcon.CheckCircle, Green);

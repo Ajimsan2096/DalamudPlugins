@@ -135,4 +135,6 @@ public sealed class Snapshot
     public HashSet<string> PlayedRaces = new();
     public string? PlayerRace;
     public TimeSpan Duration;
+    /// <summary>Time spent on the framework thread asking Penumbra and Glamourer.</summary>
+    public TimeSpan GatherTime;
 }

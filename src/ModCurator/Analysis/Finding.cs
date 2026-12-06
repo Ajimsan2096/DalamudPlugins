@@ -60,11 +60,11 @@ public static class Rules
     public static (string Title, string About) Describe(string rule) => rule switch
     {
         "mod.root" => (T("Mods outside any folder", "Mods fuera de carpetas"),
-            T("Mods in the root of the list are hard to find once you have many. Each one has a suggested folder based on what it changes.",
-              "Los mods sueltos en la raíz cuestan de encontrar cuando tienes muchos. Cada uno tiene una carpeta sugerida según lo que cambia.")),
+            T("Mods in the root of the list are hard to find once you have many. Each one has a suggested folder based on what it changes, using your own folders when you have one for that type.",
+              "Los mods sueltos en la raíz cuestan de encontrar cuando tienes muchos. Cada uno tiene una carpeta sugerida según lo que cambia, usando tus propias carpetas cuando tienes una para ese tipo.")),
         "mod.misfiled" => (T("Mods in a folder of another type", "Mods en una carpeta de otro tipo"),
-            T("The mod is inside a folder named after one type but changes something else.",
-              "El mod está en una carpeta con nombre de un tipo, pero cambia otra cosa.")),
+            T("The mod is inside a folder used for another type of content.",
+              "El mod está en una carpeta que se usa para otro tipo de contenido.")),
         "mod.duplicate" => (T("Possible duplicate mods", "Posibles mods duplicados"),
             T("Several mods with the same name or exactly the same files: usually an old version installed twice.",
               "Varios mods con el mismo nombre o exactamente los mismos archivos: suele ser una versión vieja instalada dos veces.")),

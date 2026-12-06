@@ -27,6 +27,12 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Add the race of each character you log in with to <see cref="PlayedRaces"/>.</summary>
     public bool TrackPlayedRaces { get; set; } = true;
 
+    /// <summary>Suggest the user's own folders for each type of content (learnt from what is inside them) before the default layout.</summary>
+    public bool UseOwnFolders { get; set; } = true;
+
+    /// <summary>Last scope picked in the Organize tab (see OrganizeScope).</summary>
+    public int OrganizeScope { get; set; } = 1;
+
     public bool NotifyNewMods { get; set; } = true;
     public bool ShowDtr { get; set; } = true;
     public bool ShowInfo { get; set; } = true;
@@ -45,5 +51,6 @@ public static class ConfigurationExtensions
         Ignored = new(c.Ignored),
         PlayedRaces = new(c.PlayedRaces),
         BigFolderSize = c.BigFolderSize,
+        UseOwnFolders = c.UseOwnFolders,
     };
 }

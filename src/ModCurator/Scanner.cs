@@ -113,6 +113,7 @@ public sealed class Scanner : IDisposable
         try
         {
             snap = Gather();
+            snap.GatherTime = sw.Elapsed;
         }
         catch (Exception ex)
         {
@@ -222,9 +223,10 @@ public sealed class Scanner : IDisposable
     {
         if (snap.Penumbra is { } p)
         {
+            // Mods are independent and the cache is thread-safe: read them in parallel (only changed mods hit the disk).
             if (p.ModDirectory.Length > 0)
-                foreach (var m in p.Mods)
-                    m.Files = disk.ReadMod(p.ModDirectory, m.Dir);
+                Parallel.ForEach(p.Mods, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) },
+                                 m => m.Files = disk.ReadMod(p.ModDirectory, m.Dir));
             disk.ForgetMissing(p.Mods.Select(m => m.Dir));
             p.CollectionFilesRead = disk.ReadCollectionFiles(penumbraConfigDir, p);
         }

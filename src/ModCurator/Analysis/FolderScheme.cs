@@ -47,18 +47,6 @@ public static class FolderScheme
         return Folders.First(f => f.Key == key).Default;
     }
 
-    /// <summary>Top-level folder names of the scheme, to recognise a folder that belongs to a type.</summary>
-    public static Dictionary<string, string> TopFolders(Configuration cfg)
-    {
-        var result = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, _) in Folders)
-        {
-            var top = Name(cfg, key).Split('/')[0];
-            result.TryAdd(top, key);
-        }
-        return result;
-    }
-
     /// <summary>Scheme key for a mod, or null when its content is unclear.</summary>
     public static string? Key(ModFiles f)
     {

@@ -18,6 +18,8 @@ public sealed class Report
     /// <summary>Mods enabled in at least one collection.</summary>
     public HashSet<string> EnabledSomewhere { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<Area, int> Scores { get; } = new();
+    /// <summary>Organizer plan with the default scope, shared with the Organize tab.</summary>
+    public OrganizePlan? Plan { get; set; }
 }
 
 /// <summary>All the rules. Each rule only reads the snapshot and adds findings.</summary>
@@ -85,12 +87,14 @@ public static partial class Analyzer
                 if (set.Enabled)
                     r.EnabledSomewhere.Add(dir);
 
-        var tops = FolderScheme.TopFolders(cfg);
+        var plan = Organizer.Plan(p, cfg, OrganizeScope.Misplaced, cfg.UseOwnFolders);
+        r.Plan = plan;
+        var planned = plan.Moves.ToDictionary(x => x.Mod.Dir, StringComparer.OrdinalIgnoreCase);
         foreach (var m in p.Mods)
         {
             var f = m.Files;
             var archived = InArchive(m, cfg);
-            if (FolderScheme.Suggest(cfg, f) is { } folder)
+            if (Organizer.Target(f, plan.Map, cfg, cfg.UseOwnFolders) is { } folder)
                 r.Suggested[m.Dir] = folder;
 
             if (!f.MetaFound)
@@ -109,29 +113,28 @@ public static partial class Analyzer
                     fix: T("Delete it, or reinstall it if it should do something (the import may have failed).",
                            "Bórralo, o reinstálalo si debería hacer algo (puede que la importación fallara)."));
 
-            // Placement
-            if (!archived && m.Folder.Length == 0 && !f.IsEmpty)
+            // Placement (same decisions as the Organize tab with its default scope)
+            if (!archived && planned.TryGetValue(m.Dir, out var move))
             {
-                var target = r.Suggested.TryGetValue(m.Dir, out var sf) ? $"{sf}/{m.Leaf}" : null;
-                Add(r, "mod.root", Severity.Suggestion, Area.Mods, m.Name, m.Dir, mod: m, moveTo: target,
-                    detail: target != null
-                        ? TF("It changes: {0}. Suggested folder: {1}.", "Cambia: {0}. Carpeta sugerida: {1}.", KindList(f), sf)
-                        : T("Its content is not clear enough to suggest a folder.", "Su contenido no es lo bastante claro para sugerir una carpeta."),
-                    fix: target != null
-                        ? T("Use “Move” to put it there (it can be undone), or drag it to a folder in Penumbra.",
-                            "Usa “Mover” para ponerlo ahí (se puede deshacer), o arrástralo a una carpeta en Penumbra.")
-                        : T("Drag it to a folder in Penumbra (for example by character or by type).",
-                            "Arrástralo a una carpeta en Penumbra (por ejemplo por personaje o por tipo)."));
+                var root = m.Folder.Length == 0;
+                Add(r, root ? "mod.root" : "mod.misfiled", Severity.Suggestion, Area.Mods, m.Name, m.Dir, mod: m, moveTo: move.ToPath,
+                    detail: root
+                        ? TF("It changes: {0}. Suggested folder: {1}{2}.", "Cambia: {0}. Carpeta sugerida: {1}{2}.", KindList(f), move.To,
+                             move.NewFolder ? T(" (new)", " (nueva)") : string.Empty)
+                        : TF("It is in {0} but it changes: {1}. Suggested folder: {2}{3}.", "Está en {0} pero cambia: {1}. Carpeta sugerida: {2}{3}.",
+                             Quote(m.Folder), KindList(f), move.To, move.NewFolder ? T(" (new)", " (nueva)") : string.Empty),
+                    fix: move.Clash
+                        ? T("There is already a mod with this name in that folder: rename one of them first, then move it.",
+                            "Ya hay un mod con este nombre en esa carpeta: renombra uno antes de moverlo.")
+                        : T("Use “Move” (it can be undone), or the Organize tab to review all the moves at once.",
+                            "Usa “Mover” (se puede deshacer), o la pestaña Ordenar para revisar todos los movimientos a la vez."));
             }
-            else if (!archived && r.Suggested.TryGetValue(m.Dir, out var sug) && f.Kinds.Count == 1)
+            else if (!archived && m.Folder.Length == 0 && !f.IsEmpty)
             {
-                var currentTop = m.Folder.Split('/')[0];
-                var suggestedTop = sug.Split('/')[0];
-                if (tops.ContainsKey(currentTop) && !currentTop.Equals(suggestedTop, StringComparison.OrdinalIgnoreCase))
-                    Add(r, "mod.misfiled", Severity.Suggestion, Area.Mods, m.Name, m.Dir, mod: m, moveTo: $"{sug}/{m.Leaf}",
-                        detail: TF("It is in {0} but it changes: {1}.", "Está en {0} pero cambia: {1}.", Quote(m.Folder), KindList(f)),
-                        fix: TF("Move it to {0}, or ignore this if you put it there on purpose.",
-                                "Muévelo a {0}, o ignora esto si lo pusiste ahí a propósito.", Quote(sug)));
+                Add(r, "mod.root", Severity.Suggestion, Area.Mods, m.Name, m.Dir, mod: m,
+                    detail: T("Its content is not clear enough to suggest a folder.", "Su contenido no es lo bastante claro para sugerir una carpeta."),
+                    fix: T("Drag it to a folder in Penumbra (for example by character or by type).",
+                           "Arrástralo a una carpeta en Penumbra (por ejemplo por personaje o por tipo)."));
             }
 
             // Names
