@@ -7,6 +7,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using ModCurator.Analysis;
 using static ModCurator.Text;
+using static ModCurator.Windows.UiKit;
 
 namespace ModCurator.Windows;
 
@@ -17,9 +18,6 @@ namespace ModCurator.Windows;
 /// </summary>
 public sealed partial class MainWindow
 {
-    private static readonly Vector4 Accent = new(0.55f, 0.66f, 1f, 1f);
-    private static readonly Vector4 PenumbraColor = new(0.78f, 0.62f, 1f, 1f);
-    private static readonly Vector4 GlamourerColor = new(1f, 0.62f, 0.78f, 1f);
 
     // Ids of the sub-tabs, to select one from elsewhere (ShowIssues, Go).
     private const string IssuesSub = "issues";
@@ -497,28 +495,6 @@ public sealed partial class MainWindow
                     plugin.Designs.Cancel();
             }
         }
-    }
-
-    /// <summary>A button with an icon and a text.</summary>
-    private static bool IconTextButton(FontAwesomeIcon icon, string label, string id, Vector2 size = default)
-    {
-        float iconWidth;
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            iconWidth = ImGui.CalcTextSize(icon.ToIconString()).X;
-        var pad = ImGui.GetStyle().FramePadding;
-        var gap = S(6);
-        var width = size.X > 0 ? size.X : iconWidth + gap + ImGui.CalcTextSize(label).X + pad.X * 2;
-        var start = ImGui.GetCursorScreenPos();
-        var clicked = ImGui.Button($"##{id}", new Vector2(width, size.Y > 0 ? size.Y : ImGui.GetFrameHeight()));
-        var color = ImGui.GetColorU32(ImGuiCol.Text);
-        var dl = ImGui.GetWindowDrawList();
-        var content = iconWidth + gap + ImGui.CalcTextSize(label).X;
-        var x = start.X + Math.Max(pad.X, (width - content) / 2);
-        var y = start.Y + pad.Y;
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            dl.AddText(new Vector2(x, y), color, icon.ToIconString());
-        dl.AddText(new Vector2(x + iconWidth + gap, y), color, label);
-        return clicked;
     }
 
     // ================================================================== undo

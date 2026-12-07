@@ -9,6 +9,7 @@ using Dalamud.Interface.Utility.Raii;
 using ModCurator.Analysis;
 using ModCurator.Data;
 using static ModCurator.Text;
+using static ModCurator.Windows.UiKit;
 
 namespace ModCurator.Windows;
 
@@ -126,12 +127,12 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>The tools: Dawntrail hair conversion (with its backups) and the fitting room studio.</summary>
+    /// <summary>The tools: Dawntrail hair conversion (with its backups), the fitting room and the sync weight.</summary>
     private void DrawToolsSection(Report? report)
     {
         Header(FontAwesomeIcon.Toolbox, T("Tools", "Herramientas"),
-               T("Extra tools that change files or the game view on request: the Dawntrail hair converter and the fitting room.",
-                 "Herramientas extra que cambian archivos o la vista del juego cuando lo pides: el conversor de pelo Dawntrail y el probador."), Tab.Tools);
+               T("Extra tools: the Dawntrail hair converter, the fitting room and how heavy is what you share with sync plugins.",
+                 "Herramientas extra: el conversor de pelo Dawntrail, el probador y cuánto pesa lo que compartes con los plugins de sincronización."), Tab.Tools);
         if (Missing(report, true))
             return;
         var backups = plugin.Configuration.HairBackups.Count;
@@ -140,7 +141,8 @@ public sealed partial class MainWindow
                 ("overview", T("All tools", "Todas"), () => DrawToolCards(toConvert, backups)),
                 (IssuesSub, toConvert > 0 ? TF("Dawntrail hair ({0})", "Pelo Dawntrail ({0})", toConvert) : T("Dawntrail hair", "Pelo Dawntrail"),
                  () => DrawIssueList(report, Tab.Tools)),
-                ("backups", backups > 0 ? TF("Hair backups ({0})", "Copias del pelo ({0})", backups) : T("Hair backups", "Copias del pelo"), DrawHairBackups));
+                ("backups", backups > 0 ? TF("Hair backups ({0})", "Copias del pelo ({0})", backups) : T("Hair backups", "Copias del pelo"), DrawHairBackups),
+                ("share", T("What you share", "Lo que compartes"), DrawSyncWeight));
     }
 
     private void DrawToolCards(int toConvert, int backups)
@@ -178,6 +180,169 @@ public sealed partial class MainWindow
             ImGui.Spacing();
             if (IconTextButton(FontAwesomeIcon.ExternalLinkAlt, T("Open the fitting room", "Abrir el probador"), "openstudio"))
                 plugin.OpenStudio(null, false);
+        }
+        if (cols > 2)
+            ImGui.SameLine();
+        using (Card(width, Teal, false, "tools"))
+        {
+            IconText(FontAwesomeIcon.CloudUploadAlt, Teal, T("What you share", "Lo que compartes"));
+            Hint(T("Sync plugins (Player Sync, Lightless) send others the modded files your character wears. See how heavy that is and which mods weigh most.",
+                   "Los plugins de sincronización (Player Sync, Lightless) envían a otros los archivos con mods que lleva tu personaje. Mira cuánto pesa y qué mods pesan más."));
+            ImGui.Spacing();
+            if (plugin.Sync.Latest is { Error: null } last)
+            {
+                var cfg = plugin.Configuration;
+                var heavy = last.Vram > (long)cfg.SyncVramLimitMb << 20 || last.Triangles > cfg.SyncTriangleLimit;
+                Chip(TF("{0} VRAM · {1} triangles", "{0} VRAM · {1} triángulos", FolderStats.Size(last.Vram), Thousands(last.Triangles)),
+                     heavy ? Orange : Green, heavy ? FontAwesomeIcon.ExclamationTriangle : FontAwesomeIcon.CheckCircle);
+            }
+            else
+            {
+                Chip(T("Not measured yet", "Aún sin medir"), Muted, FontAwesomeIcon.QuestionCircle);
+            }
+            ImGui.Spacing();
+            if (IconTextButton(FontAwesomeIcon.ArrowRight, T("Measure", "Medir"), "gosync"))
+            {
+                forceSub = "share";
+                StartSyncMeasure();
+            }
+        }
+    }
+
+    private static string Thousands(long n) => n >= 1000 ? $"{n / 1000.0:0.#}k" : n.ToString();
+
+    private void StartSyncMeasure()
+    {
+        if (!plugin.Sync.Start(out var error) && error != null)
+            SetStatus(error, true);
+    }
+
+    private int syncSort;
+
+    /// <summary>Tools › What you share: totals against the limits, and the mods on your character from heaviest to lightest.</summary>
+    private void DrawSyncWeight()
+    {
+        var cfg = plugin.Configuration;
+        var sync = plugin.Sync;
+        var full = ImGui.GetContentRegionAvail().X - S(4);
+        ImGui.Spacing();
+        using (Card(full, Teal))
+        {
+            IconText(FontAwesomeIcon.CloudUploadAlt, Teal, T("What you share with sync plugins", "Lo que compartes con los plugins de sincronización"));
+            var found = SyncWeight.SyncPlugins();
+            if (found.Count > 0)
+                foreach (var name in found)
+                    Chip(name, Green, FontAwesomeIcon.Link, true, "sp" + name);
+            else
+                Chip(T("No sync plugin loaded (works anyway)", "Ningún plugin de sincronización cargado (funciona igual)"), Muted, FontAwesomeIcon.Unlink, true);
+            Hint(T("Player Sync and Lightless (successors of Mare) send the modded files your character uses right now. People with lower limits may see you as a silhouette, or get a warning. This measures what you wear now: change outfit and measure again.",
+                   "Player Sync y Lightless (sucesores de Mare) envían los archivos con mods que usa tu personaje ahora mismo. Quien tenga límites más bajos puede verte como una silueta, o recibir un aviso. Esto mide lo que llevas ahora: cámbiate y vuelve a medir."));
+            ImGui.Spacing();
+            using (ImRaii.Disabled(sync.Busy))
+                if (IconTextButton(FontAwesomeIcon.Sync, sync.Busy ? T("Measuring…", "Midiendo…") : T("Measure my character", "Medir mi personaje"), "measure"))
+                    StartSyncMeasure();
+            if (sync.Latest is { } r)
+            {
+                ImGui.SameLine();
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(Muted, TF("Measured at {0:HH:mm}", "Medido a las {0:HH:mm}", r.When));
+            }
+        }
+        if (sync.Latest is not { } res)
+            return;
+        if (res.Error != null)
+        {
+            Hint(res.Error);
+            return;
+        }
+
+        ImGui.Spacing();
+        var vramLimit = (long)cfg.SyncVramLimitMb << 20;
+        var (cols, tileW) = CardGrid(220);
+        void Tile(int i, FontAwesomeIcon icon, string title, string value, float share, bool over, string tip)
+        {
+            if (i % cols != 0)
+                ImGui.SameLine();
+            var color = over ? Orange : Teal;
+            using (Card(tileW, color, over, "synctiles"))
+            {
+                IconText(icon, color, title, Muted);
+                ImGui.TextColored(color, value);
+                if (share >= 0)
+                    ShareBar(share, color, tileW - CardPad * 2);
+            }
+            Tooltip(tip);
+        }
+        Tile(0, FontAwesomeIcon.Memory, T("Texture memory", "Memoria de texturas"),
+             $"{FolderStats.Size(res.Vram)} / {cfg.SyncVramLimitMb} MiB", (float)res.Vram / Math.Max(1, vramLimit), res.Vram > vramLimit,
+             T("VRAM the modded textures take on others' graphics card. Limit set in Settings.", "VRAM que ocupan las texturas con mods en la tarjeta gráfica de los demás. El límite se cambia en Ajustes."));
+        Tile(1, FontAwesomeIcon.Shapes, T("Triangles", "Triángulos"),
+             $"{Thousands(res.Triangles)} / {Thousands(cfg.SyncTriangleLimit)}", (float)res.Triangles / Math.Max(1, cfg.SyncTriangleLimit), res.Triangles > cfg.SyncTriangleLimit,
+             T("Triangles of the modded models (most detailed level). Limit set in Settings.", "Triángulos de los modelos con mods (el nivel más detallado). El límite se cambia en Ajustes."));
+        Tile(2, FontAwesomeIcon.Download, T("Download size", "Tamaño de descarga"),
+             TF("{0} · {1} files", "{0} · {1} archivos", FolderStats.Size(res.Bytes), res.Files), -1, false,
+             T("What someone downloads the first time they see you (sync plugins compress it, so a bit less).", "Lo que descarga alguien la primera vez que te ve (los plugins lo comprimen, así que algo menos)."));
+        Tile(3, FontAwesomeIcon.Cubes, T("Mods", "Mods"), TF("{0} mods", "{0} mods", res.Mods.Count), -1, false,
+             TF("{0} game files without mods are not sent.", "{0} archivos del juego sin mods no se envían.", res.Vanilla));
+
+        ImGui.Spacing();
+        if (res.Mods.Count == 0)
+        {
+            Hint(T("Your character wears no modded files right now.", "Tu personaje no lleva archivos con mods ahora mismo."));
+            return;
+        }
+        ImGui.AlignTextToFramePadding();
+        Caption(T("Heaviest mods", "Mods más pesados"));
+        ImGui.SameLine();
+        Segmented("syncsort", ref syncSort, new[] { T("VRAM", "VRAM"), T("Triangles", "Triángulos"), T("Size", "Tamaño") });
+        var rows = syncSort switch
+        {
+            1 => res.Mods.OrderByDescending(m => m.Triangles).ToList(),
+            2 => res.Mods.OrderByDescending(m => m.Bytes).ToList(),
+            _ => res.Mods,
+        };
+        var maxVram = Math.Max(1, res.Mods.Max(m => m.Vram));
+        using var table = ImRaii.Table("##syncmods", 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.ScrollY);
+        if (!table)
+            return;
+        ImGui.TableSetupScrollFreeze(0, 1);
+        ImGui.TableSetupColumn(T("Mod", "Mod"), ImGuiTableColumnFlags.WidthStretch, 3f);
+        ImGui.TableSetupColumn(T("VRAM", "VRAM"), ImGuiTableColumnFlags.WidthStretch, 2f);
+        ImGui.TableSetupColumn(T("Triangles", "Triángulos"), ImGuiTableColumnFlags.WidthFixed, S(80));
+        ImGui.TableSetupColumn(T("Size", "Tamaño"), ImGuiTableColumnFlags.WidthFixed, S(70));
+        ImGui.TableSetupColumn(T("Files", "Archivos"), ImGuiTableColumnFlags.WidthFixed, S(60));
+        ImGui.TableHeadersRow();
+        foreach (var m in rows)
+        {
+            using var id = ImRaii.PushId(m.Dir);
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            // A single mod above a fifth of a limit is worth a look.
+            var heavy = m.Vram > vramLimit / 5 || m.Triangles > cfg.SyncTriangleLimit / 5;
+            if (heavy)
+            {
+                Icon(FontAwesomeIcon.ExclamationTriangle, Orange);
+                ImGui.SameLine(0, S(6));
+            }
+            if (ImGui.Selectable(m.Name + "##open"))
+                plugin.Penumbra.OpenMod(m.Dir, m.Name);
+            if (ImGui.IsItemHovered())
+                Tooltip(T("Click to open it in Penumbra.", "Clic para abrirlo en Penumbra.")
+                        + (heavy ? "\n" + T("Heavy: lower-resolution textures (or an option without them) would make you lighter to sync.",
+                                             "Pesado: texturas de menos resolución (o una opción sin ellas) te harían más ligero de sincronizar.") : string.Empty)
+                        + string.Concat(m.BigTextures.Select(t => $"\n· {t.File}: {FolderStats.Size(t.Value)}"))
+                        + string.Concat(m.BigModels.Where(x => x.Value > 0).Select(x => $"\n· {x.File}: {Thousands(x.Value)} " + T("triangles", "triángulos"))));
+            ImGui.TableNextColumn();
+            var x0 = ImGui.GetCursorPosX();
+            ImGui.TextColored(m.Vram > vramLimit / 5 ? Orange : Muted, FolderStats.Size(m.Vram));
+            ImGui.SameLine(x0 + S(62));
+            ShareBar((float)m.Vram / maxVram, Teal, Math.Max(S(20), ImGui.GetContentRegionAvail().X));
+            ImGui.TableNextColumn();
+            ImGui.TextColored(m.Triangles > cfg.SyncTriangleLimit / 5 ? Orange : Muted, m.Triangles > 0 ? Thousands(m.Triangles) : "—");
+            ImGui.TableNextColumn();
+            ImGui.TextColored(Muted, FolderStats.Size(m.Bytes));
+            ImGui.TableNextColumn();
+            ImGui.TextColored(Muted, m.Files.ToString());
         }
     }
 

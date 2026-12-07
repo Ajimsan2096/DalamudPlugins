@@ -46,6 +46,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public Thumbnails Thumbnails { get; }
     /// <summary>EXPERIMENTAL: pictures from the game's fitting room, without touching your character.</summary>
     public Studio Studio { get; }
+    public SyncWeight Sync { get; }
 
     private readonly WindowSystem windows = new("ModCurator");
     private readonly MainWindow mainWindow;
@@ -103,6 +104,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Wardrobe = new Wardrobe(this);
         Thumbnails = new Thumbnails(this);
         Studio = new Studio(this);
+        Sync = new SyncWeight(this);
         Scanner = new Scanner(this);
         Scanner.Completed += OnScanCompleted;
 

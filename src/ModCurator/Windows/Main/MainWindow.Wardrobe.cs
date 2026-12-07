@@ -7,6 +7,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using ModCurator.Data;
 using static ModCurator.Text;
+using static ModCurator.Windows.UiKit;
 
 namespace ModCurator.Windows;
 
@@ -20,7 +21,6 @@ public sealed partial class MainWindow
 {
     private static readonly Vector4 WearColor = new(0.28f, 0.52f, 0.33f, 1f);
     private static readonly Vector4 WearHover = new(0.34f, 0.62f, 0.40f, 1f);
-    private static readonly Vector4 Gold = new(1f, 0.82f, 0.25f, 1f);
 
     /// <summary>Value of <see cref="Configuration.WardrobeFolder"/> that shows the favourites.</summary>
     private const string FavoritesKey = "★";
@@ -753,17 +753,6 @@ public sealed partial class MainWindow
             .Push(ImGuiCol.ButtonActive, danger ? Red with { W = 0.5f } : Accent with { W = 0.45f });
         using var font = ImRaii.PushFont(UiBuilder.IconFont);
         return ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0));
-    }
-
-    /// <summary>Cuts a name with "…" so it fits in the card.</summary>
-    private static string Fit(string text, float width)
-    {
-        if (ImGui.CalcTextSize(text).X <= width)
-            return text;
-        var s = text;
-        while (s.Length > 1 && ImGui.CalcTextSize(s + "…").X > width)
-            s = s[..^1];
-        return s.TrimEnd() + "…";
     }
 
     private void ToggleTry(DesignEntry d)

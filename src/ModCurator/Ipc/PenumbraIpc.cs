@@ -49,6 +49,7 @@ public sealed class PenumbraIpc : IDisposable
     private readonly ICallGateSubscriber<Guid, string, string, (bool, bool, int, IReadOnlyDictionary<string, IReadOnlyList<string>>), string, int, int> setTempModSettings;
     private readonly ICallGateSubscriber<Guid, string, string, int, int> removeTempModSettings;
     private readonly ICallGateSubscriber<int, int, object> redrawObject;
+    private readonly ICallGateSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]> resourcePaths;
     private readonly ICallGateSubscriber<string, object> modAdded;
     private readonly ICallGateSubscriber<string, object> modDeleted;
     private readonly ICallGateSubscriber<string, string, object> modMoved;
@@ -87,6 +88,7 @@ public sealed class PenumbraIpc : IDisposable
             "Penumbra.SetTemporaryModSettings.V5");
         removeTempModSettings = pi.GetIpcSubscriber<Guid, string, string, int, int>("Penumbra.RemoveTemporaryModSettings.V5");
         redrawObject = pi.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5");
+        resourcePaths = pi.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>("Penumbra.GetGameObjectResourcePaths.V5");
         modAdded = pi.GetIpcSubscriber<string, object>("Penumbra.ModAdded");
         modDeleted = pi.GetIpcSubscriber<string, object>("Penumbra.ModDeleted");
         modMoved = pi.GetIpcSubscriber<string, string, object>("Penumbra.ModMoved");
@@ -150,6 +152,13 @@ public sealed class PenumbraIpc : IDisposable
     }
 
     public string ModDirectory() => modDirectory.InvokeFunc();
+
+    /// <summary>
+    /// Files a game object (0 = your character) uses right now: each actual file (a path on disk for modded files, a
+    /// game path otherwise) with the game paths it replaces. Null when the object is not there.
+    /// </summary>
+    public Dictionary<string, HashSet<string>>? ResourcePaths(ushort objectIndex) =>
+        resourcePaths.InvokeFunc(new[] { objectIndex }) is { Length: > 0 } r ? r[0] : null;
     public Dictionary<string, string> ModList() => modList.InvokeFunc();
 
     /// <summary>Full sort-order path ("Folder/Sub/Name"), or null if the mod is missing.</summary>

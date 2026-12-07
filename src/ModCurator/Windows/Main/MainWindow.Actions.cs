@@ -6,6 +6,7 @@ using ModCurator.Analysis;
 using ModCurator.Data;
 using ModCurator.Fixes;
 using static ModCurator.Text;
+using static ModCurator.Windows.UiKit;
 
 namespace ModCurator.Windows;
 

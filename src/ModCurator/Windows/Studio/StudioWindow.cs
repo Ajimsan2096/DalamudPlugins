@@ -6,6 +6,7 @@ using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using ModCurator.Data;
 using static ModCurator.Text;
+using static ModCurator.Windows.UiKit;
 
 namespace ModCurator.Windows;
 
@@ -24,8 +25,6 @@ public sealed class StudioWindow : Window
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    private static float S(float px) => px * ImGuiHelpers.GlobalScale;
-
     /// <summary>Opens the window and starts with this design.</summary>
     public void Start(DesignEntry design, bool save)
     {
@@ -40,9 +39,9 @@ public sealed class StudioWindow : Window
     public override void Draw()
     {
         var studio = plugin.Studio;
-        var muted = ImGui.GetStyle().Colors[(int)ImGuiCol.Text] with { W = 0.68f };
+        var muted = Muted;
         ImGui.PushTextWrapPos();
-        ImGui.TextColored(new Vector4(1f, 0.72f, 0.35f, 1f),
+        ImGui.TextColored(Orange,
             T("Glamourer dresses the game's fitting room with the design (appearance, gear, advanced colours and mods), without touching you. If Glamourer can't, Mod Curator dresses it itself (without advanced colours).",
               "Glamourer viste el probador del juego con el diseño (apariencia, ropa, colores avanzados y mods), sin tocarte a ti. Si Glamourer no puede, Mod Curator lo viste por su cuenta (sin colores avanzados)."));
         ImGui.PopTextWrapPos();

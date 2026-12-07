@@ -8,6 +8,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using static ModCurator.Text;
+using static ModCurator.Windows.UiKit;
 
 namespace ModCurator.Windows;
 
@@ -19,10 +20,6 @@ namespace ModCurator.Windows;
 public sealed class PreviewWindow : Window
 {
     private static readonly int[] PageSizes = { 25, 50, 100, 200 };
-    private static readonly Vector4 Accent = new(0.55f, 0.66f, 1f, 1f);
-    private static readonly Vector4 Red = new(1f, 0.47f, 0.47f, 1f);
-    private static readonly Vector4 Orange = new(1f, 0.72f, 0.35f, 1f);
-    private static readonly Vector4 Blue = new(0.40f, 0.78f, 1f, 1f);
     private static readonly Vector4 GreenButton = new(0.24f, 0.50f, 0.30f, 1f);
     private static readonly Vector4 RedButton = new(0.62f, 0.22f, 0.22f, 1f);
 
@@ -54,23 +51,6 @@ public sealed class PreviewWindow : Window
     }
 
     public override void OnClose() => request = null;
-
-    private static float S(float px) => px * ImGuiHelpers.GlobalScale;
-
-    private static Vector4 Muted
-    {
-        get
-        {
-            var t = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
-            return t with { W = t.W * 0.68f };
-        }
-    }
-
-    private static void Icon(FontAwesomeIcon icon, Vector4 color)
-    {
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(color, icon.ToIconString());
-    }
 
     private static bool FlatButton(FontAwesomeIcon icon, string label, string id)
     {
@@ -403,15 +383,5 @@ public sealed class PreviewWindow : Window
             var from = Fit(it.From, w);
             dl.AddText(new Vector2(p.X + (w - ImGui.CalcTextSize(from).X) / 2, y + ImGui.GetTextLineHeight()), ImGui.GetColorU32(Muted), from);
         }
-    }
-
-    private static string Fit(string text, float width)
-    {
-        if (ImGui.CalcTextSize(text).X <= width)
-            return text;
-        var s = text;
-        while (s.Length > 1 && ImGui.CalcTextSize(s + "…").X > width)
-            s = s[..^1];
-        return s.TrimEnd() + "…";
     }
 }

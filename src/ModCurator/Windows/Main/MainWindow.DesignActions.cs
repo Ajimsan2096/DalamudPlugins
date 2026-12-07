@@ -7,6 +7,7 @@ using ModCurator.Data;
 using ModCurator.Fixes;
 using Newtonsoft.Json.Linq;
 using static ModCurator.Text;
+using static ModCurator.Windows.UiKit;
 
 namespace ModCurator.Windows;
 

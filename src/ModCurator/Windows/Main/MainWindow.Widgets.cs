@@ -5,6 +5,8 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 
+using static ModCurator.Windows.UiKit;
+
 namespace ModCurator.Windows;
 
 /// <summary>
@@ -13,9 +15,6 @@ namespace ModCurator.Windows;
 /// </summary>
 public sealed partial class MainWindow
 {
-    private static readonly Vector4 Pink = new(1f, 0.55f, 0.75f, 1f);
-    private static readonly Vector4 Purple = new(0.72f, 0.58f, 1f, 1f);
-    private static readonly Vector4 Teal = new(0.35f, 0.85f, 0.80f, 1f);
 
     /// <summary>Right edge (screen x) for chips that wrap; set by <see cref="Card"/>, else the window's content edge.</summary>
     private static float flowRight;
@@ -171,17 +170,6 @@ public sealed partial class MainWindow
             ImGui.TextColored(c, text);
         else
             ImGui.TextUnformatted(text);
-    }
-
-    /// <summary>A flat icon button (no frame until hovered), in a colour.</summary>
-    private static bool FlatIcon(FontAwesomeIcon icon, string id, Vector4 color, Vector2 size = default)
-    {
-        using var transparent = ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero)
-            .Push(ImGuiCol.ButtonHovered, color with { W = 0.20f })
-            .Push(ImGuiCol.ButtonActive, color with { W = 0.32f })
-            .Push(ImGuiCol.Text, color);
-        using var font = ImRaii.PushFont(UiBuilder.IconFont);
-        return ImGui.Button($"{icon.ToIconString()}##{id}", size);
     }
 
     /// <summary>

@@ -10,6 +10,7 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Interface.ImGuiNotification;
 using ModCurator.Analysis;
 using static ModCurator.Text;
+using static ModCurator.Windows.UiKit;
 
 namespace ModCurator.Windows;
 
@@ -157,21 +158,6 @@ public sealed partial class MainWindow : Window
         ShowIssues(Tab.Mods, mod?.Name ?? dir);
     }
 
-    private static float S(float px) => px * ImGuiHelpers.GlobalScale;
-
-    private static readonly Vector4 Red = new(1f, 0.47f, 0.47f, 1f);
-    private static readonly Vector4 Orange = new(1f, 0.72f, 0.35f, 1f);
-    private static readonly Vector4 Blue = new(0.40f, 0.78f, 1f, 1f);
-    private static readonly Vector4 Green = new(0.45f, 0.90f, 0.55f, 1f);
-
-    private static Vector4 Muted
-    {
-        get
-        {
-            var t = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
-            return t with { W = t.W * 0.68f };
-        }
-    }
 
     private static (FontAwesomeIcon Icon, Vector4 Color) Look(Severity s) => s switch
     {
@@ -180,12 +166,6 @@ public sealed partial class MainWindow : Window
         Severity.Suggestion => (FontAwesomeIcon.Lightbulb, Blue),
         _ => (FontAwesomeIcon.Bell, Muted),
     };
-
-    private static void Icon(FontAwesomeIcon icon, Vector4 color)
-    {
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(color, icon.ToIconString());
-    }
 
     private static void Hint(string text)
     {
