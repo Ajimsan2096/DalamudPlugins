@@ -252,13 +252,14 @@ public sealed partial class MainWindow
                 ImGui.SameLine();
             using var id = ImRaii.PushId(i);
             var missing = set.Designs.Count(x => !byId.ContainsKey(x));
-            using (Card(width, missing > 0 ? Red : set.Enabled ? GlamourerColor : Muted, false, "automation"))
+            var on = ShownEnabled(set, i);
+            using (Card(width, missing > 0 ? Red : on ? GlamourerColor : Muted, false, "automation"))
             {
-                IconText(FontAwesomeIcon.Magic, set.Enabled ? GlamourerColor : Muted, set.Name.Length > 0 ? set.Name : T("(no name)", "(sin nombre)"));
+                IconText(FontAwesomeIcon.Magic, on ? GlamourerColor : Muted, set.Name.Length > 0 ? set.Name : T("(no name)", "(sin nombre)"));
                 ImGui.SameLine();
-                if (Chip(set.Enabled ? T("On", "Activo") : T("Off", "Desactivado"), set.Enabled ? Green : Muted, set.Enabled ? FontAwesomeIcon.ToggleOn : FontAwesomeIcon.ToggleOff, false, "toggle"))
-                    ToggleAutomation(set, i);
-                Tooltip(set.Enabled ? T("Click to turn this set off in Glamourer.", "Clic para desactivar este set en Glamourer.")
+                if (Chip(on ? T("On", "Activo") : T("Off", "Desactivado"), on ? Green : Muted, on ? FontAwesomeIcon.ToggleOn : FontAwesomeIcon.ToggleOff, false, "toggle"))
+                    ToggleAutomation(set, i, on);
+                Tooltip(on ? T("Click to turn this set off in Glamourer.", "Clic para desactivar este set en Glamourer.")
                                     : T("Click to turn this set on in Glamourer.", "Clic para activar este set en Glamourer."));
                 ImGui.TextColored(Muted, TF("{0} designs", "{0} diseños", set.Designs.Count));
                 if (missing > 0)
@@ -288,9 +289,9 @@ public sealed partial class MainWindow
     /// Turns one automation set on or off. Glamourer's IPC only has a global switch, so this uses its chat command,
     /// which takes the set's 1-based position in the list (the order of its file).
     /// </summary>
-    private void ToggleAutomation(AutomationSet set, int index)
+    private void ToggleAutomation(AutomationSet set, int index, bool on)
     {
-        var verb = set.Enabled ? "disable" : "enable";
+        var verb = on ? "disable" : "enable";
         bool ok;
         try
         {
@@ -306,9 +307,34 @@ public sealed partial class MainWindow
             SetStatus(T("Glamourer did not take the command: is it loaded?", "Glamourer no aceptó el comando: ¿está cargado?"), true);
             return;
         }
-        set.Enabled = !set.Enabled;
-        SetStatus(set.Enabled ? TF("Turned on: {0}", "Activado: {0}", set.Name) : TF("Turned off: {0}", "Desactivado: {0}", set.Name));
-        plugin.Scanner.Request(1500);
+        // Glamourer writes its file a few seconds later: until an analysis reads the new state, show the one asked for.
+        automationWanted[AutomationKey(set, index)] = (!on, DateTime.UtcNow.AddSeconds(60), DateTime.UtcNow.AddSeconds(8));
+        SetStatus(!on ? TF("Turned on: {0}", "Activado: {0}", set.Name) : TF("Turned off: {0}", "Desactivado: {0}", set.Name));
+        plugin.Scanner.Request(4000);
+    }
+
+    /// <summary>States asked for with the On/Off chip that Glamourer's file may not show yet.</summary>
+    private readonly Dictionary<string, (bool On, DateTime Until, DateTime NextScan)> automationWanted = new();
+
+    private static string AutomationKey(AutomationSet set, int index) => $"{index}\n{set.Name}";
+
+    /// <summary>Whether a set shows as on: the state asked for here until the file catches up (or a minute passes; it analyses again every few seconds meanwhile), else the file's.</summary>
+    private bool ShownEnabled(AutomationSet set, int index)
+    {
+        var key = AutomationKey(set, index);
+        if (!automationWanted.TryGetValue(key, out var w))
+            return set.Enabled;
+        if (w.On == set.Enabled || DateTime.UtcNow > w.Until)
+        {
+            automationWanted.Remove(key);
+            return set.Enabled;
+        }
+        if (DateTime.UtcNow > w.NextScan && !plugin.Scanner.Busy)
+        {
+            plugin.Scanner.Request(0);
+            automationWanted[key] = w with { NextScan = DateTime.UtcNow.AddSeconds(8) };
+        }
+        return w.On;
     }
 
     // ================================================================== all issues

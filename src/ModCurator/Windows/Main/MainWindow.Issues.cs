@@ -234,39 +234,46 @@ public sealed partial class MainWindow
         dl.AddText(new Vector2(p.X + S(34), y), ImGui.GetColorU32(ignored ? Muted : ImGui.GetStyle().Colors[(int)ImGuiCol.Text]), name);
         if (folder.Length > 0)
         {
+            float folderW;
             using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                folderW = ImGui.CalcTextSize(FontAwesomeIcon.Folder.ToIconString()).X;
                 dl.AddText(new Vector2(p.X + S(34), y + line + S(2)), ImGui.GetColorU32(Muted with { W = 0.5f }), FontAwesomeIcon.Folder.ToIconString());
-            dl.AddText(new Vector2(p.X + S(52), y + line + S(2)), ImGui.GetColorU32(Muted), Fit(folder, textW - S(18)));
+            }
+            dl.AddText(new Vector2(p.X + S(34) + folderW + S(6), y + line + S(2)), ImGui.GetColorU32(Muted), Fit(folder, textW - folderW - S(6)));
         }
         if (hovered && f.Item.Length > 0)
             ImGui.SetTooltip(f.Item);
 
-        // Quick buttons, right-aligned and centred on the row.
-        ImGui.SameLine(0, S(4));
-        ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X, p.Y + (h - btn) / 2));
+        // Quick buttons, right-aligned and centred on the row (each placed by hand: SameLine would put them at the
+        // top of the row).
+        var bx = p.X + w - buttonsW + S(6);
+        var by = p.Y + (h - btn) / 2;
+        bool QuickButton(FontAwesomeIcon qi, string qid, System.Numerics.Vector4 qc, string tip)
+        {
+            ImGui.SetCursorScreenPos(new Vector2(bx, by));
+            bx += btn + S(2);
+            var clicked = FlatIcon(qi, qid, qc, new Vector2(btn));
+            Tooltip(tip);
+            return clicked;
+        }
         if (f.Mod != null)
         {
-            if (FlatIcon(FontAwesomeIcon.ExternalLinkAlt, "open", PenumbraColor, new Vector2(btn)))
+            if (QuickButton(FontAwesomeIcon.ExternalLinkAlt, "open", PenumbraColor, T("Open in Penumbra", "Abrir en Penumbra")))
                 plugin.Penumbra.OpenMod(f.Mod.Dir, f.Mod.Name);
-            Tooltip(T("Open in Penumbra", "Abrir en Penumbra"));
-            ImGui.SameLine(0, S(2));
         }
         else if (f.Design != null)
         {
-            if (FlatIcon(FontAwesomeIcon.ExternalLinkAlt, "open", GlamourerColor, new Vector2(btn)))
+            if (QuickButton(FontAwesomeIcon.ExternalLinkAlt, "open", GlamourerColor, T("Open in Glamourer", "Abrir en Glamourer")))
                 OpenInGlamourer(f.Design);
-            Tooltip(T("Open in Glamourer", "Abrir en Glamourer"));
-            ImGui.SameLine(0, S(2));
         }
-        if (FlatIcon(ignored ? FontAwesomeIcon.Eye : FontAwesomeIcon.EyeSlash, "ignore", Muted, new Vector2(btn)))
+        if (QuickButton(ignored ? FontAwesomeIcon.Eye : FontAwesomeIcon.EyeSlash, "ignore", Muted,
+                        ignored ? T("Stop ignoring", "Dejar de ignorar")
+                                : T("Ignore: hidden and doesn't lower the score. “Show ignored” brings it back.",
+                                    "Ignorar: se oculta y no baja la nota. “Ver ignorados” lo vuelve a mostrar.")))
             plugin.Ignore(f.Key, !ignored);
-        Tooltip(ignored ? T("Stop ignoring", "Dejar de ignorar")
-                        : T("Ignore: hidden and doesn't lower the score. “Show ignored” brings it back.",
-                            "Ignorar: se oculta y no baja la nota. “Ver ignorados” lo vuelve a mostrar."));
-        ImGui.SameLine(0, S(2));
-        if (FlatIcon(FontAwesomeIcon.Copy, "copy", Muted, new Vector2(btn)))
+        if (QuickButton(FontAwesomeIcon.Copy, "copy", Muted, T("Copy", "Copiar")))
             ImGui.SetClipboardText($"{f.Item}\n{f.Detail}\n→ {f.Fix}");
-        Tooltip(T("Copy", "Copiar"));
         ImGui.SetCursorScreenPos(new Vector2(p.X, p.Y + h));
 
         // Details: what is wrong, the fix, and the buttons that do it.

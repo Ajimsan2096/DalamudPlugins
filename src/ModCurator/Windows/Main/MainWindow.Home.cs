@@ -164,13 +164,19 @@ public sealed partial class MainWindow
     {
         var has = sectionIssues.TryGetValue(tab, out var n) && n.Count > 0;
         var (sevIcon, color) = has ? Look(n.Max) : (FontAwesomeIcon.CheckCircle, Green);
+        // Columns measured from where the line starts (inside a table cell), the icon centred in its own slot.
+        var x0 = ImGui.GetCursorPosX();
+        float iconW;
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+            iconW = ImGui.CalcTextSize(icon.ToIconString()).X;
+        ImGui.SetCursorPosX(x0 + (S(22) - iconW) / 2);
         Icon(icon, Muted);
-        ImGui.SameLine(S(30));
-        if (ImGui.Selectable($"{SectionName(tab)}##go{tab}", false, ImGuiSelectableFlags.None, new Vector2(S(150), 0)))
+        ImGui.SameLine(x0 + S(34));
+        if (ImGui.Selectable($"{SectionName(tab)}##go{tab}", false, ImGuiSelectableFlags.None, new Vector2(S(170), 0)))
             Go(tab, has ? IssuesSub : null);
-        ImGui.SameLine();
+        ImGui.SameLine(x0 + S(214));
         Icon(sevIcon, color);
-        ImGui.SameLine();
+        ImGui.SameLine(0, S(8));
         ImGui.TextColored(has ? color : Muted, has ? TF("{0} to review", "{0} por revisar", n.Count) : T("all fine", "todo bien"));
     }
 }
