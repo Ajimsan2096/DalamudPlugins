@@ -46,6 +46,9 @@ public sealed partial class MainWindow : Window
         SizeCondition = ImGuiCond.FirstUseEver;
         plugin.MovesFinished += OnMovesFinished;
         plugin.Hair.Finished += (text, error) => SetStatus(text, error);
+        plugin.Studio.Finished += (done, error) =>
+            SetStatus(error != null ? TF("{0} pictures taken. {1}", "{0} fotos hechas. {1}", done, error)
+                                    : TF("{0} pictures taken.", "{0} fotos hechas.", done), error != null);
         plugin.Thumbnails.Finished += (done, error) =>
             SetStatus(error != null ? TF("{0} pictures taken. {1}", "{0} fotos hechas. {1}", done, error)
                                     : TF("{0} pictures taken.", "{0} fotos hechas.", done), error != null);

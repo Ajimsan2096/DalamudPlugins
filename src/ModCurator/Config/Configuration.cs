@@ -66,6 +66,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Wardrobe card width (1 = 150 px at 100 % scale).</summary>
     public float CardScale { get; set; } = 1f;
 
+    /// <summary>Take pictures in the game's fitting room dressed by Glamourer (true), or on your own character (false).</summary>
+    public bool StudioPictures { get; set; } = true;
+
     /// <summary>Seconds to wait after applying a design before its picture is taken (gear, mods and textures load).</summary>
     public float ThumbnailDelay { get; set; } = 1.5f;
 

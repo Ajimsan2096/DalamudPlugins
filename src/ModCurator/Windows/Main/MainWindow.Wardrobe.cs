@@ -280,7 +280,7 @@ public sealed partial class MainWindow
         var thumbs = plugin.Thumbnails;
         var cfg = plugin.Configuration;
 
-        using (ImRaii.Disabled(thumbs.Busy))
+        using (ImRaii.Disabled(PicturesBusy))
         {
             if (wardrobe.Trying != null || wardrobe.HasSavedState)
             {
@@ -300,23 +300,32 @@ public sealed partial class MainWindow
         ImGui.SameLine();
 
         // Pictures
-        if (thumbs.Busy)
+        if (PicturesBusy)
         {
-            var (done, total) = thumbs.Progress;
+            var (done, total) = plugin.Studio.Busy ? plugin.Studio.Progress : thumbs.Progress;
+            done = Math.Max(0, done);
             ImGui.ProgressBar(total == 0 ? 0 : (float)done / total, new Vector2(S(200), 0), TF("Pictures {0}/{1}", "Fotos {0}/{1}", done, total));
             ImGui.SameLine();
             if (ImGui.Button(T("Stop", "Parar")))
+            {
                 thumbs.Stop();
-            Tooltip(T("Keep your character on screen and don't move the camera.", "Deja tu personaje en pantalla y no muevas la cámara."));
+                plugin.Studio.Stop();
+            }
+            Tooltip(plugin.Studio.Busy
+                ? T("The pictures are taken in the game's fitting room: leave it open until they finish.", "Las fotos se hacen en el probador del juego: déjalo abierto hasta que terminen.")
+                : T("Keep your character on screen and don't move the camera.", "Deja tu personaje en pantalla y no muevas la cámara."));
         }
         else
         {
-            var missing = rows.Where(d => !thumbs.Has(d.Id)).Select(d => d.Id).ToList();
+            var missing = rows.Where(d => !thumbs.Has(d.Id)).ToList();
             using (ImRaii.Disabled(missing.Count == 0 || !Wardrobe.HasCharacter))
                 if (ImGui.Button(TF("Take missing pictures ({0})", "Hacer fotos que faltan ({0})", missing.Count)))
                     StartPictures(missing);
-            Tooltip(T("Puts on each design (with its mods), waits a moment and takes a picture of your character. At the end your look is put back. Only the designs that match the filter.",
-                      "Se pone cada diseño (con sus mods), espera un momento y hace una foto de tu personaje. Al final vuelves a tu aspecto. Solo los diseños que coinciden con el filtro."));
+            Tooltip(cfg.StudioPictures
+                ? T("Glamourer dresses the game's fitting room with each design (mods included) and its picture is saved. Your character is not touched. Only the designs that match the filter.",
+                    "Glamourer viste el probador del juego con cada diseño (mods incluidos) y se guarda su foto. Tu personaje no se toca. Solo los diseños que coinciden con el filtro.")
+                : T("Puts on each design (with its mods), waits a moment and takes a picture of your character. At the end your look is put back. Only the designs that match the filter.",
+                    "Se pone cada diseño (con sus mods), espera un momento y hace una foto de tu personaje. Al final vuelves a tu aspecto. Solo los diseños que coinciden con el filtro."));
             ImGui.SameLine();
             using (ImRaii.PushFont(UiBuilder.IconFont))
                 if (ImGui.Button(FontAwesomeIcon.Camera.ToIconString() + "##picmenu"))
@@ -324,7 +333,7 @@ public sealed partial class MainWindow
             Tooltip(T("More picture options: outdated, retake, wait and framing.", "Más opciones de foto: desfasadas, repetir, espera y encuadre."));
             DrawPictureSettings(rows);
         }
-        if (!Plugin.GameGui.GameUiHidden && !Plugin.ClientState.IsGPosing)
+        if (!cfg.StudioPictures && !Plugin.GameGui.GameUiHidden && !Plugin.ClientState.IsGPosing)
         {
             ImGui.SameLine();
             using (ImRaii.PushFont(UiBuilder.IconFont))
@@ -350,7 +359,20 @@ public sealed partial class MainWindow
             return;
         var cfg = plugin.Configuration;
         var thumbs = plugin.Thumbnails;
-        var outdated = rows.Where(d => thumbs.Outdated(d.Id)).Select(d => d.Id).ToList();
+        var studio = cfg.StudioPictures;
+        if (ImGui.RadioButton(T("Fitting room (studio)", "Probador (estudio)"), studio))
+            cfg.StudioPictures = true;
+        Tooltip(T("Glamourer dresses the game's fitting room with each design; the picture has a clean background and the same framing, and your character is not touched. Uses game internals: if a patch breaks it, switch to “My character”.",
+                  "Glamourer viste el probador del juego con cada diseño; la foto tiene fondo limpio y el mismo encuadre, y tu personaje no se toca. Usa partes internas del juego: si un parche lo rompe, cambia a “Mi personaje”."));
+        ImGui.SameLine();
+        if (ImGui.RadioButton(T("My character", "Mi personaje"), !studio))
+            cfg.StudioPictures = false;
+        Tooltip(T("Puts each design on your character and photographs it on screen (hide the game interface first).",
+                  "Te pone cada diseño y te fotografía en pantalla (oculta antes la interfaz del juego)."));
+        if (studio != cfg.StudioPictures)
+            plugin.SaveConfig();
+        ImGui.Separator();
+        var outdated = rows.Where(d => thumbs.Outdated(d.Id)).ToList();
         using (ImRaii.Disabled(outdated.Count == 0 || !Wardrobe.HasCharacter))
             if (ImGui.Selectable(TF("Retake outdated pictures ({0})", "Repetir fotos desfasadas ({0})", outdated.Count)))
                 StartPictures(outdated);
@@ -359,7 +381,7 @@ public sealed partial class MainWindow
             if (ImGui.Selectable(TF("Retake all shown ({0})", "Repetir todas las mostradas ({0})", rows.Count), false, ImGuiSelectableFlags.DontClosePopups)
                 && ImGui.GetIO().KeyCtrl)
             {
-                StartPictures(rows.Select(d => d.Id).ToList());
+                StartPictures(rows);
                 ImGui.CloseCurrentPopup();
             }
         Tooltip(T("Hold Ctrl and click. Takes the picture of every design that matches the filter again.",
@@ -373,6 +395,7 @@ public sealed partial class MainWindow
             plugin.SaveConfig();
         Tooltip(T("Time after putting on each design before the picture, so gear, mods and textures finish loading. Raise it if some pictures come out with the previous clothes.",
                   "Tiempo tras ponerse cada diseño antes de la foto, para que terminen de cargar ropa, mods y texturas. Súbelo si alguna foto sale con la ropa anterior."));
+        using var framing = ImRaii.Disabled(cfg.StudioPictures);
         ImGui.SetNextItemWidth(S(180));
         var zoom = cfg.ThumbnailZoom;
         if (ImGui.SliderFloat(T("Framing", "Encuadre"), ref zoom, 0.7f, 1.5f, "%.2f"))
@@ -384,10 +407,18 @@ public sealed partial class MainWindow
         ImGui.TextColored(Muted, TF("{0} pictures saved.", "{0} fotos guardadas.", thumbs.Count()));
     }
 
-    private void StartPictures(List<Guid> ids)
+    private bool PicturesBusy => plugin.Thumbnails.Busy || plugin.Studio.Busy;
+
+    /// <summary>Takes the pictures of these designs with the chosen method (the fitting room studio, or your character).</summary>
+    private void StartPictures(List<DesignEntry> designs)
     {
-        if (plugin.Thumbnails.Start(ids))
-            SetStatus(TF("Taking {0} pictures…", "Haciendo {0} fotos…", ids.Count));
+        if (PicturesBusy)
+            return;
+        var started = plugin.Configuration.StudioPictures
+            ? plugin.Studio.RunBatch(designs)
+            : plugin.Thumbnails.Start(designs.Select(d => d.Id));
+        if (started)
+            SetStatus(TF("Taking {0} pictures…", "Haciendo {0} fotos…", designs.Count));
     }
 
     private void ShowResult(string? error, string ok) => SetStatus(error ?? ok, error != null);
@@ -486,7 +517,7 @@ public sealed partial class MainWindow
         // Wear
         var icon = ImGui.GetFrameHeight();
         var half = MathF.Floor((w - icon - style.ItemSpacing.X * 2) / 2);
-        using (ImRaii.Disabled(plugin.Thumbnails.Busy))
+        using (ImRaii.Disabled(PicturesBusy))
         {
             using (ImRaii.PushColor(ImGuiCol.Button, WearColor).Push(ImGuiCol.ButtonHovered, WearHover))
                 if (ImGui.Button(T("Wear this", "Ponérmelo"), new Vector2(w, 0)))
@@ -507,7 +538,7 @@ public sealed partial class MainWindow
             plugin.Glamourer.Open(d.Id);
         Tooltip(T("Open it in Glamourer.", "Abrirlo en Glamourer."));
         ImGui.SameLine();
-        using (ImRaii.Disabled(plugin.Thumbnails.Busy))
+        using (ImRaii.Disabled(PicturesBusy))
             if (ImGui.Button(T("Delete", "Borrar"), new Vector2(half, 0)))
                 PreviewDeleteDesigns(new[] { d });
         Tooltip(T("Delete the design in Glamourer (asks first; a copy is kept and “Undo design delete” brings it back).",
@@ -527,7 +558,7 @@ public sealed partial class MainWindow
 
     private void ToggleTry(DesignEntry d)
     {
-        if (plugin.Thumbnails.Busy)
+        if (PicturesBusy)
             return;
         if (plugin.Wardrobe.Trying == d.Id)
             ShowResult(plugin.Wardrobe.EndTry(), T("Your previous look is back.", "Vuelves a tener tu aspecto de antes."));
@@ -574,25 +605,27 @@ public sealed partial class MainWindow
     private void DrawCardMenu(DesignEntry d)
     {
         var thumbs = plugin.Thumbnails;
-        using (ImRaii.Disabled(thumbs.Busy || !Wardrobe.HasCharacter))
+        using (ImRaii.Disabled(PicturesBusy || !Wardrobe.HasCharacter))
         {
             if (ImGui.MenuItem(T("Take its picture", "Hacerle la foto")))
-                StartPictures(new List<Guid> { d.Id });
+                StartPictures(new List<DesignEntry> { d });
             if (ImGui.IsItemHovered())
-                Tooltip(T("Puts it on, waits and takes the picture; then your look is put back.", "Te lo pones, espera y hace la foto; después vuelves a tu aspecto."));
+                Tooltip(plugin.Configuration.StudioPictures
+                    ? T("In the game's fitting room, dressed by Glamourer (your character is not touched).", "En el probador del juego, vestido por Glamourer (tu personaje no se toca).")
+                    : T("Puts it on, waits and takes the picture; then your look is put back.", "Te lo pones, espera y hace la foto; después vuelves a tu aspecto."));
             if (ImGui.MenuItem(T("Picture of my current look", "Foto de mi aspecto actual")) && thumbs.CaptureCurrent(d.Id))
                 SetStatus(T("Taking the picture…", "Haciendo la foto…"));
             if (ImGui.IsItemHovered())
                 Tooltip(T("Uses what your character wears now as this design's picture (nothing is applied).",
                           "Usa lo que lleva ahora tu personaje como foto de este diseño (no se aplica nada)."));
         }
-        using (ImRaii.Disabled(thumbs.Busy || plugin.Studio.Busy))
-            if (ImGui.MenuItem(T("Studio picture (experimental)", "Foto de estudio (experimental)")))
-                plugin.OpenStudio(d, true);
+        using (ImRaii.Disabled(PicturesBusy))
+            if (ImGui.MenuItem(T("Open in the studio", "Abrir en el estudio")))
+                plugin.OpenStudio(d, false);
         if (ImGui.IsItemHovered())
-            Tooltip(T("Dresses the game's fitting room with this design and its mods and saves that as the picture, without touching your character. Opens a window with every step.",
-                      "Viste el probador del juego con este diseño y sus mods y lo guarda como foto, sin tocar a tu personaje. Abre una ventana con cada paso."));
-        using (ImRaii.Disabled(!thumbs.Has(d.Id) || thumbs.Busy))
+            Tooltip(T("Shows this design in the game's fitting room, in a window with the live view and every step (to check it or to report a problem).",
+                      "Muestra este diseño en el probador del juego, en una ventana con la vista en vivo y cada paso (para comprobarlo o para avisar de un problema)."));
+        using (ImRaii.Disabled(!thumbs.Has(d.Id) || PicturesBusy))
             if (ImGui.MenuItem(T("Delete picture", "Borrar foto")))
                 thumbs.DeletePicture(d.Id);
         ImGui.Separator();
@@ -626,7 +659,7 @@ public sealed partial class MainWindow
             FromHeader = T("Folder", "Carpeta"),
             ToHeader = string.Empty,
             ApplyLabel = T("Delete {0} designs", "Borrar {0} diseños"),
-            Busy = () => plugin.Designs.Busy || plugin.Thumbnails.Busy,
+            Busy = () => plugin.Designs.Busy || PicturesBusy,
             Apply = chosen =>
             {
                 var (done, error) = plugin.Wardrobe.Delete(chosen.Select(i => (DesignEntry)i.Tag!));

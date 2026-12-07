@@ -50,11 +50,20 @@ public sealed unsafe class Studio : IDisposable
     private bool shown;
     private bool savePicture;
     private Task? saving;
+    private readonly Queue<DesignEntry> queue = new();
+    private bool batch;
+    private int total;
+    private int taken;
+    private string? lastError;
 
     public List<string> Log { get; } = new();
     public DesignEntry? Design { get; private set; }
     public bool Busy => stage != Stage.Idle;
     public string StageName => stage.ToString();
+    public (int Done, int Total) Progress => (Math.Max(0, total - queue.Count - (Busy ? 1 : 0)), total);
+
+    /// <summary>A run finished: pictures saved and the first error, if any.</summary>
+    public event Action<int, string?>? Finished;
 
     public Studio(Plugin plugin) => this.plugin = plugin;
 
@@ -106,14 +115,37 @@ public sealed unsafe class Studio : IDisposable
     }
 
     /// <summary>Starts: opens the fitting room, dresses it with the design and its mods, and (if asked) saves the picture.</summary>
-    public bool Run(DesignEntry design, bool save)
+    public bool Run(DesignEntry design, bool save) => Start(new[] { design }, save, false);
+
+    /// <summary>Takes the pictures of these designs one after another in the fitting room, then closes it.</summary>
+    public bool RunBatch(IEnumerable<DesignEntry> designs) => Start(designs, true, true);
+
+    public void Stop()
+    {
+        if (!Busy)
+            return;
+        queue.Clear();
+        if (saving == null)
+            Finish();
+    }
+
+    private bool Start(IEnumerable<DesignEntry> designs, bool save, bool isBatch)
     {
         if (Busy)
             return false;
-        Design = design;
+        queue.Clear();
+        foreach (var d in designs.DistinctBy(d => d.Id))
+            queue.Enqueue(d);
+        if (queue.Count == 0)
+            return false;
+        total = queue.Count;
+        taken = 0;
+        lastError = null;
+        batch = isBatch;
         savePicture = save;
+        Design = queue.Peek();
         Log.Clear();
-        Note($"Design “{design.Name}” ({design.Id}), {design.GearSlots} gear slots, {design.Mods.Count} mod associations.");
+        Note(isBatch ? $"{total} designs to picture." : $"Design “{Design.Name}” ({Design.Id}), {Design.GearSlots} gear slots, {Design.Mods.Count} mod associations.");
         var agent = Agent;
         if (agent == null)
         {
@@ -170,12 +202,14 @@ public sealed unsafe class Studio : IDisposable
                     if (chara != null && view->CharacterLoaded)
                     {
                         Note($"Fitting room ready after {elapsed:0.0} s: State={view->State}, ClientObjectId={view->ClientObjectId}, ClientObjectIndex={view->ClientObjectIndex}, character ObjectIndex={chara->GameObject.ObjectIndex}.");
-                        SetStage(Stage.Dressing);
+                        Next();
                     }
                     else if (elapsed > 10)
                     {
                         Note($"The fitting room did not load in 10 s (active={agent->AgentInterface.IsAgentActive()}, character={(chara != null)}, loaded={view->CharacterLoaded}). Stopped.");
-                        stage = Stage.Idle;
+                        lastError ??= T("The fitting room did not open.", "El probador no se abrió.");
+                        queue.Clear();
+                        Finish();
                     }
                     break;
                 }
@@ -194,14 +228,17 @@ public sealed unsafe class Studio : IDisposable
                         if (tex == null)
                         {
                             Note("No fitting room texture found. Stopped.");
-                            stage = Stage.Idle;
+                            lastError ??= T("The fitting room was closed.", "Se cerró el probador.");
+                            queue.Clear();
+                            Finish();
                             break;
                         }
-                        Note($"Texture {tex->ActualWidth}×{tex->ActualHeight} (allocated {tex->AllocatedWidth}×{tex->AllocatedHeight}), format {tex->TextureFormat}.");
+                        if (!batch)
+                            Note($"Texture {tex->ActualWidth}×{tex->ActualHeight} (allocated {tex->AllocatedWidth}×{tex->AllocatedHeight}), format {tex->TextureFormat}.");
                         if (!savePicture || Design == null)
                         {
                             Note("Done (picture not saved).");
-                            stage = Stage.Idle;
+                            Finish();
                             break;
                         }
                         saving = Save(Design.Id, tex);
@@ -210,15 +247,19 @@ public sealed unsafe class Studio : IDisposable
                     if (!saving.IsCompleted)
                         break;
                     if (saving.Exception is { } ex)
+                    {
                         Note($"Saving failed: {ex.InnerException?.Message ?? ex.Message}");
+                        lastError ??= ex.InnerException?.Message ?? ex.Message;
+                    }
                     else
                     {
-                        Note("Picture saved as the card's picture.");
+                        taken++;
+                        Note(batch ? $"Saved “{Design?.Name}”." : "Picture saved as the card's picture.");
                         if (Design != null)
                             plugin.Thumbnails.PictureSaved(Design.Id);
                     }
                     saving = null;
-                    stage = Stage.Idle;
+                    Next();
                     break;
             }
         }
@@ -226,9 +267,34 @@ public sealed unsafe class Studio : IDisposable
         {
             Note($"Error in {stage}: {ex.Message}");
             Plugin.Log.Warning(ex, "Mod Curator studio failed");
+            lastError ??= ex.Message;
             saving = null;
-            stage = Stage.Idle;
+            Next();
         }
+    }
+
+    /// <summary>The next design of the run, or the end.</summary>
+    private void Next()
+    {
+        if (queue.Count == 0)
+        {
+            Finish();
+            return;
+        }
+        Design = queue.Dequeue();
+        SetStage(Stage.Dressing);
+    }
+
+    private void Finish()
+    {
+        stage = Stage.Idle;
+        queue.Clear();
+        if (batch)
+        {
+            Note($"Finished: {taken} of {total} pictures.");
+            Close();
+        }
+        Finished?.Invoke(taken, lastError);
     }
 
     /// <summary>Glamourer's customize keys in the order of the game's 26 bytes, with the bits each one uses.</summary>
@@ -262,8 +328,6 @@ public sealed unsafe class Studio : IDisposable
             Note("Glamourer did not return the design.");
             return;
         }
-        var state = plugin.Glamourer.State(0);
-        Note(state != null ? "Your Glamourer state read (the base under the design)." : "Glamourer gave no state for you: only the design's own values are used.");
         var chara = StudioCharacter();
         if (chara == null)
         {
@@ -271,7 +335,26 @@ public sealed unsafe class Studio : IDisposable
             return;
         }
         var index = chara->GameObject.ObjectIndex;
+
+        // Glamourer can dress the fitting room itself, exactly like "Wear this" (advanced colours and mods included),
+        // without touching you. The studio's own dressing is only the fallback.
+        try
+        {
+            var ec = plugin.Glamourer.ApplyDesign(Design.Id, index);
+            if (ec is 0 or 1)
+            {
+                Note(batch ? $"“{Design.Name}”: dressed by Glamourer." : $"Dressed by Glamourer (ApplyDesign on index {index} → {ec}).");
+                return;
+            }
+            Note($"Glamourer.ApplyDesign on the fitting room → {ec} ({Ipc.GlamourerIpc.ErrorText(ec)}): dressing it here instead.");
+        }
+        catch (Exception ex)
+        {
+            Note($"Glamourer.ApplyDesign failed ({ex.Message}): dressing it here instead.");
+        }
         DressMods(design, index);
+        var state = plugin.Glamourer.State(0);
+        Note(state != null ? "Your Glamourer state read (the base under the design)." : "Glamourer gave no state for you: only the design's own values are used.");
         DressAppearance(design, state, chara);
         DressGear(design, state);
         try

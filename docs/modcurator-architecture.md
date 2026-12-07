@@ -25,11 +25,11 @@ src/ModCurator/
 │  ├─ Wardrobe.cs              Vestidor: ponerse un diseño (ApplyDesign, con sus mods), probarlo y volver (guarda el
 │                              estado con GetStateBase64 y lo devuelve con ApplyState), quitar glamour y borrar diseños
 │                              con copia en glamourer-backups/deleted (se deshace con AddDesign)
-│  ├─ Studio.cs                EXPERIMENTAL: viste el probador del juego (AgentTryon, CharaView) como te vestiría
-│                              "Ponérmelo": tu estado de Glamourer (GetState) con lo que aplica el diseño encima.
-│                              Apariencia a sus DrawData, ropa con SetItemSlotData, mods del diseño como ajustes
-│                              temporales en la colección del probador (la tuya); guarda su textura como foto.
-│                              Usa estructuras internas (FFXIVClientStructs): puede romperse con un parche
+│  ├─ Studio.cs                Fotos en el probador del juego (AgentTryon, CharaView): Glamourer.ApplyDesign sobre su
+│                              personaje (índice 442) lo viste como "Ponérmelo" sin tocarte; si falla, se viste aquí
+│                              (tu estado de Glamourer + diseño: DrawData, SetItemSlotData, mods temporales). Guarda
+│                              su textura como foto; en tanda, un diseño tras otro. Usa estructuras internas
+│                              (FFXIVClientStructs): puede romperse con un parche (queda el método "Mi personaje")
 │  └─ Thumbnails.cs            Fotos de los diseños: se pone cada uno, espera, captura la imagen del juego antes de
 │                              dibujar las ventanas de Dalamud, recorta alrededor del personaje y guarda un PNG 300×400
 │                              en thumbnails/; carga solo las fotos visibles y libera las que no se ven
@@ -100,8 +100,6 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 - Hacer fotos guarda antes tu aspecto y lo devuelve al terminar. Si el personaje no se ve entero, la tanda se para.
 - Una foto está desfasada cuando el archivo del diseño en Glamourer es más nuevo que la foto.
 - Borrar un diseño pasa por la vista previa; deshacerlo lo crea de nuevo (con otro id, al que pasan su foto y su estrella).
-- Estudio (experimental, `/curator studio` o clic derecho en una tarjeta → "Foto de estudio"): no toca a tu
-  personaje. Penumbra no deja ajustes de mods en colecciones temporales ni asignarlas al probador, así que se usa la
-  colección del probador (la tuya). Los colores avanzados de Glamourer no se reproducen. Cada paso se apunta en el
-  registro de la ventana para poder copiarlo.
-
+- Fotos: por defecto en el probador (estudio), vestido por Glamourer; "Mi personaje" es el método antiguo, en
+  pantalla. "Abrir en el estudio" (clic derecho en una tarjeta, o `/curator studio`) enseña la vista en vivo y el
+  registro de cada paso.
