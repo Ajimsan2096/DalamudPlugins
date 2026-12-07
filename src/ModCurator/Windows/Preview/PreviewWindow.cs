@@ -220,7 +220,7 @@ public sealed class PreviewWindow : Window
         var buttonsX = ImGui.GetContentRegionMax().X - applyW - cancelW - ImGui.GetStyle().ItemSpacing.X;
         var prevEnd = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + ImGui.GetStyle().ItemSpacing.X;
         if (buttonsX >= prevEnd)
-            ImGui.SameLine(buttonsX);
+            SameLineX(buttonsX);
         else
             ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), buttonsX));
         if (FlatButton(FontAwesomeIcon.Times, cancelText, "cancel"))

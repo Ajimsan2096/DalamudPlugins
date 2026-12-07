@@ -181,7 +181,7 @@ public sealed partial class MainWindow
     {
         var prevEnd = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + ImGui.GetScrollX() + ImGui.GetStyle().ItemSpacing.X;
         if (x >= prevEnd)
-            ImGui.SameLine(x);
+            SameLineX(x);
         else
             ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), x));
     }

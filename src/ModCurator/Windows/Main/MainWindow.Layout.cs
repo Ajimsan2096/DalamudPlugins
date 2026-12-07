@@ -207,7 +207,7 @@ public sealed partial class MainWindow
             var w = ImGui.CalcTextSize(badgeIcon.ToIconString()).X;
             font.Pop();
             w += ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2 + S(6);
-            ImGui.SameLine(ImGui.GetContentRegionMax().X - w);
+            SameLineX(ImGui.GetContentRegionMax().X - w);
             using (ImRaii.PushColor(ImGuiCol.Button, color with { W = 0.16f })
                        .Push(ImGuiCol.ButtonHovered, color with { W = 0.28f })
                        .Push(ImGuiCol.ButtonActive, color with { W = 0.38f })

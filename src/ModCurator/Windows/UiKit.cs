@@ -36,6 +36,17 @@ internal static class UiKit
         }
     }
 
+    /// <summary>
+    /// Next item on this line at <paramref name="localX"/>, an x read with GetCursorPosX. ImGui.SameLine(x) measures from
+    /// the start of the current group or table column instead, so inside a card that isn't at the left (a group) or in a
+    /// table column it would land far to the right.
+    /// </summary>
+    public static void SameLineX(float localX)
+    {
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(localX);
+    }
+
     /// <summary>Pixels at the user's interface scale.</summary>
     public static float S(float px) => px * ImGuiHelpers.GlobalScale;
 

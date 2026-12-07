@@ -387,9 +387,9 @@ public sealed partial class MainWindow
         }
         if (hovered && (tip != null || shown != name))
             ImGui.SetTooltip(tip ?? name);
-        ImGui.SameLine(start + nameW);
+        SameLineX(start + nameW);
         ShareBar(share, color, barW);
-        ImGui.SameLine(start + nameW + barW + S(10));
+        SameLineX(start + nameW + barW + S(10));
         ImGui.TextColored(Muted, value);
         return clicked;
     }

@@ -335,7 +335,7 @@ public sealed partial class MainWindow
             ImGui.TableNextColumn();
             var x0 = ImGui.GetCursorPosX();
             ImGui.TextColored(m.Vram > vramLimit / 5 ? Orange : Muted, FolderStats.Size(m.Vram));
-            ImGui.SameLine(x0 + S(62));
+            SameLineX(x0 + S(62));
             ShareBar((float)m.Vram / maxVram, Teal, Math.Max(S(20), ImGui.GetContentRegionAvail().X));
             ImGui.TableNextColumn();
             ImGui.TextColored(m.Triangles > cfg.SyncTriangleLimit / 5 ? Orange : Muted, m.Triangles > 0 ? Thousands(m.Triangles) : "—");

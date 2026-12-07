@@ -176,7 +176,7 @@ public sealed partial class MainWindow
                 // Text and bar on one line: every row has the same height, so the clipper scrolls smoothly.
                 var x0 = ImGui.GetCursorPosX();
                 ImGui.TextColored(s.Depth <= 1 ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Muted, FolderStats.Size(s.Bytes)); // loc-ok
-                ImGui.SameLine(x0 + S(62));
+                SameLineX(x0 + S(62));
                 ShareBar((float)s.Bytes / biggest, Accent, Math.Max(S(20), ImGui.GetContentRegionAvail().X));
             }
 
