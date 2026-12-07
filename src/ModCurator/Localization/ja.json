@@ -966,5 +966,7 @@
  "{0} designs don't use mods only one collection has and stay where they are. You can change any target (use / for subfolders). ": "デザイン {0} 個は1つのコレクションだけにあるModを使っていないため、そのままです。移動先はどれでも変更できます（サブフォルダーは / で区切ります）。 ",
  "{0} folders linked to their collection in “{1}”.": "「{1}」のフォルダー {0} 個をコレクションに関連付けました。",
  "{0} new folders are linked to their collection when you apply. ": "適用時に新しいフォルダー {0} 個がコレクションに関連付けられます。 ",
- "“{0}” takes its pictures with your own collection again.": "「{0}」は再び自分のコレクションで画像を撮ります。"
+ "“{0}” takes its pictures with your own collection again.": "「{0}」は再び自分のコレクションで画像を撮ります。",
+ "Choose a collection ({0})": "コレクションを選ぶ（{0}）",
+ "No collection matches.": "一致するコレクションはありません。"
 }

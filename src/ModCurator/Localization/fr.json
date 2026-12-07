@@ -966,5 +966,7 @@
  "{0} designs don't use mods only one collection has and stay where they are. You can change any target (use / for subfolders). ": "{0} designs n'utilisent pas de mods qu'une seule collection possède et restent où ils sont. Vous pouvez changer chaque destination (utilisez / pour les sous-dossiers). ",
  "{0} folders linked to their collection in “{1}”.": "{0} dossiers liés à leur collection dans « {1} ».",
  "{0} new folders are linked to their collection when you apply. ": "{0} nouveaux dossiers sont liés à leur collection quand vous appliquez. ",
- "“{0}” takes its pictures with your own collection again.": "« {0} » reprend ses images avec votre propre collection."
+ "“{0}” takes its pictures with your own collection again.": "« {0} » reprend ses images avec votre propre collection.",
+ "Choose a collection ({0})": "Choisir une collection ({0})",
+ "No collection matches.": "Aucune collection ne correspond."
 }

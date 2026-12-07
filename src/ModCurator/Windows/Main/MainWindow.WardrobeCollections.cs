@@ -101,19 +101,25 @@ public sealed partial class MainWindow
                 ? TF("As its parent folder ({0})", "Como su carpeta superior ({0})", p.Name)
                 : T("My own collection (no link)", "Mi propia colección (sin vínculo)"), own == null))
             LinkFolder(folder, null, string.Empty);
-        if (colls.Count > 8)
+        // Plain menu items (a child window inside the popup didn't show for some players).
+        if (colls.Count <= 10)
+        {
+            foreach (var c in colls)
+                CollectionItem(folder, c, own);
+        }
+        else if (ImGui.BeginMenu(TF("Choose a collection ({0})", "Elegir una colección ({0})", colls.Count)))
         {
             ImGui.SetNextItemWidth(S(220));
             ImGui.InputTextWithHint("##collfilter", T("filter collections…", "filtrar colecciones…"), ref collectionFilter, 100);
-        }
-        var shown = colls.Where(c => collectionFilter.Length == 0 || c.Name.Contains(collectionFilter, StringComparison.CurrentCultureIgnoreCase)).ToList();
-        var height = Math.Min(shown.Count, 12) * ImGui.GetTextLineHeightWithSpacing() + S(4);
-        using (var list = ImRaii.Child("##colllist", new Vector2(S(240), height), false))
-        {
-            if (list)
-                foreach (var c in shown)
-                    if (ImGui.Selectable($"{c.Name}##{c.Id}", own == c.Id))
-                        LinkFolder(folder, c.Id, c.Name);
+            var any = false;
+            foreach (var c in colls.Where(c => collectionFilter.Length == 0 || (c.Name ?? string.Empty).Contains(collectionFilter, StringComparison.CurrentCultureIgnoreCase)))
+            {
+                CollectionItem(folder, c, own);
+                any = true;
+            }
+            if (!any)
+                ImGui.TextColored(Muted, T("No collection matches.", "Ninguna colección coincide."));
+            ImGui.EndMenu();
         }
         ImGui.Separator();
         if (ImGui.MenuItem(T("A subfolder for each collection…", "Una subcarpeta por colección…")))
@@ -129,6 +135,13 @@ public sealed partial class MainWindow
         using (ImRaii.Disabled(changed.Count == 0 || PicturesBusy || !Wardrobe.HasCharacter))
             if (ImGui.MenuItem(TF("Retake pictures from another collection ({0})", "Repetir fotos de otra colección ({0})", changed.Count)))
                 StartPictures(changed);
+    }
+
+    private void CollectionItem(string folder, (Guid Id, string Name) c, Guid? own)
+    {
+        var name = string.IsNullOrEmpty(c.Name) ? c.Id.ToString() : c.Name;
+        if (ImGui.MenuItem($"{name}##{c.Id}", string.Empty, own == c.Id))
+            LinkFolder(folder, c.Id, name);
     }
 
     private static string SortTooltip => T("Each design goes to the folder of the collection whose mods change most of its gear (pieces its own mod associations change don't count). Collections without a folder get one here. Preview first; can be undone.",

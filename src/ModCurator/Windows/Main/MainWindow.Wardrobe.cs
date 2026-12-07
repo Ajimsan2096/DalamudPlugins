@@ -255,7 +255,15 @@ public sealed partial class MainWindow
         var height = ImGui.GetItemRectSize().Y;
         if (ImGui.BeginPopupContextItem($"##foldermenu{n.Path}"))
         {
-            DrawFolderMenu(n.Path);
+            try
+            {
+                DrawFolderMenu(n.Path);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.Error(e, "Folder menu failed");
+                ImGui.TextColored(Muted, e.Message);
+            }
             ImGui.EndPopup();
         }
         DrawRowContent(p, width, height, x - S(2), open && n.Children.Count > 0 ? FontAwesomeIcon.FolderOpen : FontAwesomeIcon.Folder,
