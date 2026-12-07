@@ -30,6 +30,13 @@ public sealed class Scanner : IDisposable
     private readonly List<FileSystemWatcher> watchers = new();
     private readonly ConcurrentQueue<string> newMods = new();
 
+    /// <summary>
+    /// Set when no design read from Glamourer's files had a mod association: the next scans ask Glamourer for every
+    /// design instead (its API serialises the live design, associations included).
+    /// </summary>
+    private volatile bool designsFromIpc;
+    private bool loggedDesignKeys;
+
     private long dueAt;          // Environment.TickCount64 of the next scan; 0 = none
     private int running;         // 1 while a scan runs
     private volatile Report? latest;
@@ -202,7 +209,7 @@ public sealed class Scanner : IDisposable
             {
                 var d = new DesignEntry { Id = id, Name = name, Path = path };
                 // The design files are read later, off this thread; only designs without a file are asked for here.
-                if (!File.Exists(DiskReader.DesignFile(glamourerConfigDir, id)) && plugin.Glamourer.Design(id) is { } j)
+                if ((designsFromIpc || !File.Exists(DiskReader.DesignFile(glamourerConfigDir, id))) && plugin.Glamourer.Design(id) is { } j)
                     DiskReader.ParseDesign(j, d);
                 g.Designs.Add(d);
             }
@@ -257,9 +264,27 @@ public sealed class Scanner : IDisposable
         }
         if (snap.Glamourer is { } g)
         {
+            var fromFiles = 0;
+            JObject? sample = null;
             foreach (var d in g.Designs.Where(d => !d.DataRead))
                 if (DiskReader.ReadDesignFile(glamourerConfigDir, d.Id) is JObject j)
+                {
                     DiskReader.ParseDesign(j, d);
+                    fromFiles++;
+                    sample ??= j;
+                }
+            // Every design without a single mod association is suspicious (most people link mods to designs): ask
+            // Glamourer itself from the next scan on, and say in the log what the files looked like.
+            if (fromFiles > 0 && !designsFromIpc && g.Designs.Count >= 5 && g.Designs.All(d => d.Mods.Count == 0))
+            {
+                designsFromIpc = true;
+                if (!loggedDesignKeys && sample != null)
+                {
+                    loggedDesignKeys = true;
+                    Plugin.Log.Information($"Mod Curator: no mod associations in {fromFiles} design files ({glamourerConfigDir}); asking Glamourer directly. Keys of one file: {string.Join(", ", sample.Properties().Select(p => p.Name))}");
+                }
+                Request(500);
+            }
             g.Automation = DiskReader.ReadAutomation(glamourerConfigDir);
         }
     }

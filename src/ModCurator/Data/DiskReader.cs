@@ -497,13 +497,17 @@ public sealed class DiskReader
         if (Get(j, "Mods") is JArray mods)
             foreach (var m in mods.OfType<JObject>())
             {
+                // Older files say "Remove"/"Inherit": true; newer ones (preset Version 3) a "State" word instead.
+                var state = Str(m, "State");
                 var a = new ModAssociation
                 {
                     Name = Str(m, "Name"),
                     Directory = Str(m, "Directory"),
-                    Remove = Bool(m, "Remove"),
-                    Inherit = Bool(m, "Inherit"),
+                    Remove = Bool(m, "Remove") || state.Equals("RemoveTemporary", StringComparison.OrdinalIgnoreCase),
+                    Inherit = Bool(m, "Inherit") || state.Equals("Inherited", StringComparison.OrdinalIgnoreCase),
                 };
+                if (a.Name.Length == 0 && a.Directory.Length == 0)
+                    continue;
                 if (Get(m, "Settings") is JObject s)
                     foreach (var p in s.Properties())
                         a.Settings[p.Name] = p.Value is JArray arr ? arr.Select(x => x.ToString()).ToList() : new List<string> { p.Value.ToString() };

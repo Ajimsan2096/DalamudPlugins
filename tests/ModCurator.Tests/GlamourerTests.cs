@@ -20,6 +20,26 @@ public static class GlamourerTests
         Files(newFormat: true);
         Files(newFormat: false);
         History();
+        ParseMods();
+    }
+
+    /// <summary>Mod associations as Glamourer writes them now (Version/State/Settings) and as older files did.</summary>
+    private static void ParseMods()
+    {
+        var now = JObject.Parse("""
+            {"FileVersion":2,"Identifier":"00000000-0000-0000-0000-000000000001","Name":"Look",
+             "Equipment":{"Body":{"ItemId":1,"Apply":true}},
+             "Mods":[{"Name":"Bibo+","Directory":"bibo","Version":3,"State":"Enabled","Priority":5,"Settings":{"Size":{"Options":["Big"],"DisableAllUnknown":false}}},
+                     {"Name":"Gone","Directory":"gone","Version":3,"State":"RemoveTemporary"}]}
+            """);
+        var d = new DesignEntry();
+        DiskReader.ParseDesign(now, d);
+        Check(d.Mods.Count == 2, "new format: both associations read");
+        Check(!d.Mods[0].Remove && d.Mods[1].Remove, "new format: State RemoveTemporary means remove");
+        var old = JObject.Parse("""{"Mods":[{"Name":"A","Directory":"a","Enabled":true,"Priority":0,"Settings":{"G":["x"]}},{"Name":"B","Directory":"b","Remove":true}]}""");
+        var o = new DesignEntry();
+        DiskReader.ParseDesign(old, o);
+        Check(o.Mods.Count == 2 && !o.Mods[0].Remove && o.Mods[1].Remove, "old format: Remove flag read");
     }
 
     private static DesignEntry D(string path, int gear = 0, int customize = 0, bool hair = false, string? race = null, int mods = 0)
