@@ -46,6 +46,9 @@ public sealed partial class MainWindow : Window
         SizeCondition = ImGuiCond.FirstUseEver;
         plugin.MovesFinished += OnMovesFinished;
         plugin.Hair.Finished += (text, error) => SetStatus(text, error);
+        plugin.Thumbnails.Finished += (done, error) =>
+            SetStatus(error != null ? TF("{0} pictures taken. {1}", "{0} fotos hechas. {1}", done, error)
+                                    : TF("{0} pictures taken.", "{0} fotos hechas.", done), error != null);
         plugin.Designs.Finished += (done, error) =>
             SetStatus(error != null ? TF("Glamourer: {0} designs changed. {1}", "Glamourer: {0} diseños cambiados. {1}", done, error)
                                     : TF("Glamourer: {0} designs changed.", "Glamourer: {0} diseños cambiados.", done), error != null);
@@ -199,7 +202,9 @@ public sealed partial class MainWindow : Window
             if (ImGui.Button((last == null ? idleLabel : string.Format(label, last.Items.Count)) + $"###undo{kind}") && plugin.Undo(kind, out var result))
             {
                 if (result is var (done, error))
-                    SetStatus(error ?? TF("{0} mods enabled again.", "{0} mods activados de nuevo.", done), error != null);
+                    SetStatus(error ?? (kind == ChangeKind.DesignDelete
+                        ? TF("{0} designs restored.", "{0} diseños recuperados.", done)
+                        : TF("{0} mods enabled again.", "{0} mods activados de nuevo.", done)), error != null);
             }
         }
         if (last != null)
@@ -233,6 +238,7 @@ public sealed partial class MainWindow : Window
         DrawUndoButton(ChangeKind.DesignMove, string.Empty, T("Undo design move ({0})", "Deshacer mover diseños ({0})"), false);
         DrawUndoButton(ChangeKind.DesignRename, string.Empty, T("Undo design rename ({0})", "Deshacer renombrar diseños ({0})"), false);
         DrawUndoButton(ChangeKind.DesignMods, string.Empty, T("Undo associations ({0})", "Deshacer asociaciones ({0})"), false);
+        DrawUndoButton(ChangeKind.DesignDelete, string.Empty, T("Undo design delete ({0})", "Deshacer borrar diseños ({0})"), false);
         if (plugin.Designs.Status is { } glamStatus)
         {
             ImGui.SameLine();

@@ -34,6 +34,13 @@ public sealed partial class MainWindow
         var rows = designsCache;
         ImGui.SameLine();
         ImGui.TextColored(Muted, TF("{0} of {1} designs", "{0} de {1} diseños", rows.Count, g.Designs.Count));
+        ImGui.SameLine();
+        DrawViewSwitch();
+        if (plugin.Configuration.DesignGallery)
+        {
+            DrawWardrobe(rows);
+            return;
+        }
         DrawDesignBridge(report, g);
 
         using var table = ImRaii.Table("designs", 6, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH

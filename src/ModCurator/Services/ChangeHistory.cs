@@ -18,6 +18,8 @@ public enum ChangeKind
     DesignRename,
     /// <summary>Mod association removed from a Glamourer design (Dir = design id, From = the association's JSON).</summary>
     DesignMods,
+    /// <summary>Glamourer design deleted from the wardrobe (Dir = design id, Name = its full path, From = the copy of its JSON).</summary>
+    DesignDelete,
 }
 
 /// <summary>One mod changed by a step: its old and new path in Penumbra's list, or the collection it was disabled in.</summary>

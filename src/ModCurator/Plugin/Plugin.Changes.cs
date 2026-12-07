@@ -36,6 +36,13 @@ public sealed partial class Plugin
         result = null;
         if (job != null || Designs.Busy || History.Last(kind) == null)
             return false;
+        if (kind == ChangeKind.DesignDelete)
+        {
+            result = Wardrobe.Restore(History.Last(kind)!);
+            if (result.Value.Done > 0 || result.Value.Error == null)
+                History.Pop(kind);
+            return true;
+        }
         if (kind is ChangeKind.DesignMove or ChangeKind.DesignRename or ChangeKind.DesignMods)
         {
             var designs = Scanner.Latest?.Snapshot.Glamourer?.Designs.ToDictionary(d => d.Id);

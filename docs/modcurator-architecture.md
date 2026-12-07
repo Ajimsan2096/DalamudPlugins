@@ -20,8 +20,14 @@ src/ModCurator/
 ├─ Services/
 │  ├─ Scanner.cs               Lee Penumbra + Glamourer + disco en segundo plano y lanza el análisis
 │  ├─ ChangeHistory.cs         Historial de deshacer (movimientos, renombrados, desactivados, diseños), guardado en disco
-│  └─ GlamourerBridge.cs       Cambios en diseños: en vivo por IPC (UpdateDesign) o cerrando Glamourer un momento
+│  ├─ GlamourerBridge.cs       Cambios en diseños: en vivo por IPC (UpdateDesign) o cerrando Glamourer un momento
 │                              (/xldisableplugintemp), editando sus archivos con copia y volviéndolo a abrir
+│  ├─ Wardrobe.cs              Vestidor: ponerse un diseño (ApplyDesign, con sus mods), probarlo y volver (guarda el
+│                              estado con GetStateBase64 y lo devuelve con ApplyState), quitar glamour y borrar diseños
+│                              con copia en glamourer-backups/deleted (se deshace con AddDesign)
+│  └─ Thumbnails.cs            Fotos de los diseños: se pone cada uno, espera, captura la imagen del juego antes de
+│                              dibujar las ventanas de Dalamud, recorta alrededor del personaje y guarda un PNG 300×400
+│                              en thumbnails/; carga solo las fotos visibles y libera las que no se ven
 ├─ Data/                       Lo que se lee, sin nada de interfaz
 │  ├─ Model/                   Snapshot, PenumbraState, ModEntry, ModFiles, CollectionEntry, DesignEntry…
 │  ├─ Paths/                   GamePaths (qué cambia cada ruta del juego), ContentKind, HairRole,
@@ -41,7 +47,8 @@ src/ModCurator/
 │                              leer .tex (TexReader) y aplicar con copia de seguridad (HairFixer)
 └─ Windows/
    ├─ Main/                    Ventana principal: un archivo por pestaña (Overview, Issues, Organize, Folders, Mods,
-   │                           Designs, Guide, Settings, Diagnostics) + Actions (botones de cada aviso)
+   │                           Designs, Guide, Settings, Diagnostics) + Actions (botones de cada aviso) + Wardrobe
+   │                           (vista de tarjetas de la pestaña Diseños)
    └─ Preview/                 Ventana de vista previa paginada (PreviewWindow, PreviewItem, PreviewRequest)
 
 tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pelo, lector de texturas
@@ -75,3 +82,13 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
   tras reiniciar el juego.
 - El lector BC7 propio se compara con el de Penumbra en la primera textura BC7 de cada sesión; si no coinciden, el
   BC7 se lee con Penumbra hasta el siguiente reinicio.
+
+## Vestidor (pestaña Diseños)
+
+- `Thumbnails.Tick` va en `UiBuilder.Draw` (también con la ventana cerrada): la captura, el recorte (`WorldToScreen` de
+  pies y cabeza; la altura sale de raza, sexo y altura del personaje) y las llamadas a Glamourer van en ese hilo.
+- En GPose se usa la copia del personaje (objeto 201); fuera, el personaje del mundo (objeto 0).
+- Hacer fotos guarda antes tu aspecto y lo devuelve al terminar. Si el personaje no se ve entero, la tanda se para.
+- Una foto está desfasada cuando el archivo del diseño en Glamourer es más nuevo que la foto.
+- Borrar un diseño pasa por la vista previa; deshacerlo lo crea de nuevo (con otro id, al que pasan su foto y su estrella).
+

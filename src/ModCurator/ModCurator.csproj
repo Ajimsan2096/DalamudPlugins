@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.8.2.0</Version>
+    <Version>0.9.0.0</Version>
     <Description>Reads Penumbra and Glamourer, finds organisation problems and suggests fixes in real time.</Description>
     <PackageProjectUrl>https://github.com/Ajimsan2096/DalamudPlugins</PackageProjectUrl>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>

@@ -27,6 +27,9 @@ public sealed partial class Plugin : IDalamudPlugin
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
     [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
+    [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+    [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
+    [PluginService] internal static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
 
     public Configuration Configuration { get; }
     public string Version { get; } = typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "?";
@@ -36,6 +39,10 @@ public sealed partial class Plugin : IDalamudPlugin
     public HairFixer Hair { get; }
     /// <summary>Changes to Glamourer designs (live, or with Glamourer closed for a moment for folders).</summary>
     public GlamourerBridge Designs { get; }
+    /// <summary>Wear, try on and delete designs.</summary>
+    public Wardrobe Wardrobe { get; }
+    /// <summary>Pictures of your character wearing each design.</summary>
+    public Thumbnails Thumbnails { get; }
 
     private readonly WindowSystem windows = new("ModCurator");
     private readonly MainWindow mainWindow;
@@ -82,6 +89,8 @@ public sealed partial class Plugin : IDalamudPlugin
         History = new ChangeHistory(System.IO.Path.Combine(PluginInterface.ConfigDirectory.FullName, "undo-history.json"));
         Hair = new HairFixer(this);
         Designs = new GlamourerBridge(this);
+        Wardrobe = new Wardrobe(this);
+        Thumbnails = new Thumbnails(this);
         Scanner = new Scanner(this);
         Scanner.Completed += OnScanCompleted;
 
@@ -94,6 +103,7 @@ public sealed partial class Plugin : IDalamudPlugin
             HelpMessage = "Open Mod Curator (Penumbra & Glamourer organisation). Add: scan | settings | guide.",
         });
         CommandManager.AddHandler(LongCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
+        PluginInterface.UiBuilder.Draw += Thumbnails.Tick;
         PluginInterface.UiBuilder.Draw += windows.Draw;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMain;
         PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
@@ -106,12 +116,14 @@ public sealed partial class Plugin : IDalamudPlugin
         ClientState.Login -= OnLogin;
         Framework.Update -= ProcessMoves;
         PluginInterface.UiBuilder.Draw -= windows.Draw;
+        PluginInterface.UiBuilder.Draw -= Thumbnails.Tick;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMain;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         CommandManager.RemoveHandler(Command);
         CommandManager.RemoveHandler(LongCommand);
         Scanner.Completed -= OnScanCompleted;
         Scanner.Dispose();
+        Thumbnails.Dispose();
         Penumbra.Dispose();
         Glamourer.Dispose();
         dtr?.Remove();

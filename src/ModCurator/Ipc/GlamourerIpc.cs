@@ -8,7 +8,8 @@ namespace ModCurator.Ipc;
 
 /// <summary>
 /// Glamourer's public IPC (labels and types copied from Glamourer.Api 2.8.3). Reads designs, opens them and, when the
-/// installed Glamourer has it, updates names / tags / mod associations live (UpdateDesign).
+/// installed Glamourer has it, updates names / tags / mod associations live (UpdateDesign). The wardrobe also applies
+/// designs to a character, saves and restores its state, and deletes / re-adds designs.
 /// </summary>
 public sealed class GlamourerIpc : IDisposable
 {
@@ -17,6 +18,12 @@ public sealed class GlamourerIpc : IDisposable
     private readonly ICallGateSubscriber<Guid, JObject?> designJObject;
     private readonly ICallGateSubscriber<Guid, object> openDesign;
     private readonly ICallGateSubscriber<Guid, string, ulong, int> updateDesign;
+    private readonly ICallGateSubscriber<Guid, int, uint, ulong, int> applyDesign;
+    private readonly ICallGateSubscriber<int, uint, (int, string?)> getStateBase64;
+    private readonly ICallGateSubscriber<object, int, uint, ulong, int> applyState;
+    private readonly ICallGateSubscriber<int, uint, ulong, int> revertToAutomation;
+    private readonly ICallGateSubscriber<Guid, int> deleteDesign;
+    private readonly ICallGateSubscriber<string, string, (int, Guid)> addDesign;
     private readonly ICallGateSubscriber<object> initialized;
     private readonly ICallGateSubscriber<object> disposed;
 
@@ -29,6 +36,12 @@ public sealed class GlamourerIpc : IDisposable
         designJObject = pi.GetIpcSubscriber<Guid, JObject?>("Glamourer.GetDesignJObject");
         openDesign = pi.GetIpcSubscriber<Guid, object>("Glamourer.OpenDesign");
         updateDesign = pi.GetIpcSubscriber<Guid, string, ulong, int>("Glamourer.UpdateDesign");
+        applyDesign = pi.GetIpcSubscriber<Guid, int, uint, ulong, int>("Glamourer.ApplyDesign");
+        getStateBase64 = pi.GetIpcSubscriber<int, uint, (int, string?)>("Glamourer.GetStateBase64");
+        applyState = pi.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState");
+        revertToAutomation = pi.GetIpcSubscriber<int, uint, ulong, int>("Glamourer.RevertToAutomation.V2");
+        deleteDesign = pi.GetIpcSubscriber<Guid, int>("Glamourer.DeleteDesign");
+        addDesign = pi.GetIpcSubscriber<string, string, (int, Guid)>("Glamourer.AddDesign");
         initialized = pi.GetIpcSubscriber<object>("Glamourer.Initialized");
         disposed = pi.GetIpcSubscriber<object>("Glamourer.Disposed");
         initialized.Subscribe(OnChanged);
@@ -93,4 +106,47 @@ public sealed class GlamourerIpc : IDisposable
         try { openDesign.InvokeAction(id); }
         catch (Exception ex) { Plugin.Log.Debug(ex, "Glamourer.OpenDesign failed"); }
     }
+
+    // Glamourer.Api.Enums.ApplyFlag
+    public const ulong FlagOnce = 0x01;
+    public const ulong FlagEquipment = 0x02;
+    public const ulong FlagCustomization = 0x04;
+    /// <summary>ApplyFlagEx.DesignDefault: apply once (manual, automation can override later), gear and appearance.</summary>
+    public const ulong DesignDefault = FlagOnce | FlagEquipment | FlagCustomization;
+    /// <summary>ApplyFlagEx.RevertDefault.</summary>
+    public const ulong RevertDefault = FlagEquipment | FlagCustomization;
+
+    /// <summary>Glamourer.Api.Enums.GlamourerApiEc as text for the user.</summary>
+    public static string ErrorText(int ec) => ec switch
+    {
+        0 => Text.T("Done.", "Hecho."),
+        1 => Text.T("Nothing to do.", "Nada que hacer."),
+        2 => Text.T("Glamourer does not find the character.", "Glamourer no encuentra el personaje."),
+        3 => Text.T("The character is not human.", "El personaje no es humano."),
+        4 => Text.T("The design no longer exists.", "El diseño ya no existe."),
+        6 => Text.T("The character is locked by another plugin.", "Otro plugin tiene bloqueado el personaje."),
+        8 => Text.T("Glamourer could not read the data.", "Glamourer no pudo leer los datos."),
+        9 => Text.T("The design is write-protected in Glamourer.", "El diseño está protegido contra escritura en Glamourer."),
+        _ => Text.TF("Glamourer answered error {0}.", "Glamourer respondió el error {0}.", ec),
+    };
+
+    /// <summary>Applies a design (with its mod associations) to the object at that index. Returns the error code.</summary>
+    public int ApplyDesign(Guid id, int objectIndex, ulong flags = DesignDefault) => applyDesign.InvokeFunc(id, objectIndex, 0u, flags);
+
+    /// <summary>The current state of an object, as a base64 string Glamourer can apply again; null if none.</summary>
+    public string? StateBase64(int objectIndex)
+    {
+        var (ec, data) = getStateBase64.InvokeFunc(objectIndex, 0u);
+        return ec == 0 ? data : null;
+    }
+
+    public int ApplyState(string base64, int objectIndex, ulong flags = DesignDefault) => applyState.InvokeFunc(base64, objectIndex, 0u, flags);
+
+    /// <summary>Back to the game's own look plus automation (Glamourer's "revert to automation").</summary>
+    public int RevertToAutomation(int objectIndex) => revertToAutomation.InvokeFunc(objectIndex, 0u, RevertDefault);
+
+    public int Delete(Guid id) => deleteDesign.InvokeFunc(id);
+
+    /// <summary>Creates a design from its JSON (or base64). A name with "/" puts it in that folder. Returns the error code and its id.</summary>
+    public (int Ec, Guid Id) Add(string data, string name) => addDesign.InvokeFunc(data, name);
 }

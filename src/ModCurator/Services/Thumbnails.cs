@@ -1,0 +1,431 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Threading.Tasks;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Interface.Textures;
+using Dalamud.Interface.Textures.TextureWraps;
+using Dalamud.Plugin.Services;
+using static ModCurator.Text;
+
+namespace ModCurator;
+
+/// <summary>
+/// Pictures of your character wearing each Glamourer design, for the wardrobe view. A capture applies the design
+/// (with its mods), waits for the character to redraw, takes the game image before Dalamud's windows are drawn, crops
+/// it around the character (head and feet projected to the screen) and saves a 300×400 PNG in
+/// pluginConfigs/ModCurator/thumbnails. After a batch your previous look is put back.
+/// </summary>
+public sealed class Thumbnails : IDisposable
+{
+    public const int Width = 300;
+    public const int Height = 400;
+
+    /// <summary>WIC GUID_ContainerFormatPng.</summary>
+    private static readonly Guid PngFormat = new("1b7cfaf4-713f-473c-bbcd-6137425faeaf");
+
+    private enum Stage
+    {
+        Idle,
+        Apply,
+        Wait,
+        Shoot,
+        Saving,
+    }
+
+    private sealed class Entry
+    {
+        public bool Exists;
+        public DateTime Written;
+        public Task<IDalamudTextureWrap>? Load;
+        public DateTime LastUsed;
+        /// <summary>When the design file was last changed, read at most every few seconds.</summary>
+        public DateTime DesignWritten;
+        public DateTime DesignChecked;
+    }
+
+    private readonly Plugin plugin;
+    private readonly string dir;
+    private readonly Dictionary<Guid, Entry> cache = new();
+    private readonly List<(IDalamudTextureWrap Wrap, DateTime When)> toDispose = new();
+
+    // The main viewport, for the crop and the capture.
+    private Vector2 viewportPos;
+    private Vector2 viewportSize;
+    private uint viewportId;
+
+    private Stage stage = Stage.Idle;
+    private readonly Queue<Guid> queue = new();
+    private Guid currentId;
+    private DateTime stageSince;
+    private Task? saving;
+    private bool applyEach;
+    private bool restoreAfter;
+    private int total;
+    private int taken;
+    private DateTime lastEvict;
+
+    /// <summary>A batch finished: pictures taken and the first error, if any.</summary>
+    public event Action<int, string?>? Finished;
+
+    public Thumbnails(Plugin plugin)
+    {
+        this.plugin = plugin;
+        dir = Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "thumbnails");
+    }
+
+    public void Dispose()
+    {
+        foreach (var e in cache.Values)
+            DisposeLoad(e, true);
+        cache.Clear();
+        foreach (var (w, _) in toDispose)
+            w.Dispose();
+        toDispose.Clear();
+    }
+
+    public string PathOf(Guid id) => Path.Combine(dir, $"{id}.png");
+
+    public bool Busy => stage != Stage.Idle;
+    public (int Done, int Total) Progress => (Math.Max(0, total - queue.Count - (stage is Stage.Idle or Stage.Apply ? 0 : 1)), total);
+    public Guid? Capturing => Busy ? currentId : null;
+    public string? LastError { get; private set; }
+
+    // ------------------------------------------------------------------ pictures
+
+    private Entry EntryOf(Guid id)
+    {
+        if (!cache.TryGetValue(id, out var e))
+        {
+            var path = PathOf(id);
+            var info = new FileInfo(path);
+            e = new Entry { Exists = info.Exists, Written = info.Exists ? info.LastWriteTimeUtc : default };
+            cache[id] = e;
+        }
+        e.LastUsed = DateTime.UtcNow;
+        return e;
+    }
+
+    public bool Has(Guid id) => EntryOf(id).Exists;
+
+    /// <summary>The picture of a design, or null while it loads (or when there is none). Loads only what is drawn.</summary>
+    public IDalamudTextureWrap? Get(Guid id)
+    {
+        var e = EntryOf(id);
+        if (!e.Exists)
+            return null;
+        e.Load ??= LoadAsync(PathOf(id));
+        return e.Load.IsCompletedSuccessfully ? e.Load.Result : null;
+    }
+
+    /// <summary>True when the design file changed after its picture was taken.</summary>
+    public bool Outdated(Guid id)
+    {
+        var e = EntryOf(id);
+        if (!e.Exists)
+            return false;
+        if ((DateTime.UtcNow - e.DesignChecked).TotalSeconds > 5)
+        {
+            e.DesignChecked = DateTime.UtcNow;
+            try
+            {
+                var design = new FileInfo(plugin.Wardrobe.DesignFile(id));
+                e.DesignWritten = design.Exists ? design.LastWriteTimeUtc : default;
+            }
+            catch (Exception)
+            {
+                e.DesignWritten = default;
+            }
+        }
+        return e.DesignWritten > e.Written.AddSeconds(5);
+    }
+
+    private static Task<IDalamudTextureWrap> LoadAsync(string path) => Task.Run(async () =>
+    {
+        var bytes = await File.ReadAllBytesAsync(path);
+        return await Plugin.TextureProvider.CreateFromImageAsync(bytes, "ModCurator thumbnail");
+    });
+
+    /// <summary>Forgets the loaded picture (it is read again next time it is drawn).</summary>
+    public void Invalidate(Guid id)
+    {
+        if (cache.Remove(id, out var e))
+            DisposeLoad(e, false);
+    }
+
+    private void DisposeLoad(Entry e, bool now)
+    {
+        if (e.Load is not { IsCompletedSuccessfully: true } t)
+            return;
+        // A picture may still be in this frame's draw list: release it a little later.
+        if (now)
+            t.Result.Dispose();
+        else
+            toDispose.Add((t.Result, DateTime.UtcNow));
+    }
+
+    /// <summary>A restored design gets a new id: its picture moves with it.</summary>
+    public void Rename(Guid from, Guid to)
+    {
+        try
+        {
+            if (File.Exists(PathOf(from)))
+                File.Move(PathOf(from), PathOf(to), true);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Could not rename a thumbnail");
+        }
+        Invalidate(from);
+        Invalidate(to);
+    }
+
+    public void DeletePicture(Guid id)
+    {
+        try
+        {
+            File.Delete(PathOf(id));
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Could not delete a thumbnail");
+        }
+        Invalidate(id);
+    }
+
+    public int Count()
+    {
+        try
+        {
+            return Directory.Exists(dir) ? Directory.GetFiles(dir, "*.png").Length : 0;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    // ------------------------------------------------------------------ capture
+
+    /// <summary>
+    /// Takes the pictures of these designs, one by one: applies each, waits, captures. Your look is put back at the
+    /// end. False when a batch is already running or there is nothing to do.
+    /// </summary>
+    public bool Start(IEnumerable<Guid> ids)
+    {
+        if (Busy)
+            return false;
+        queue.Clear();
+        foreach (var id in ids.Distinct())
+            queue.Enqueue(id);
+        if (queue.Count == 0)
+            return false;
+        total = queue.Count;
+        taken = 0;
+        LastError = null;
+        applyEach = true;
+        // Trying a design on already saved the look from before; otherwise save it now.
+        restoreAfter = !plugin.Wardrobe.HasSavedState && plugin.Wardrobe.SaveState();
+        SetStage(Stage.Apply);
+        return true;
+    }
+
+    /// <summary>Takes the picture of a design from what your character wears now (nothing is applied).</summary>
+    public bool CaptureCurrent(Guid id)
+    {
+        if (Busy)
+            return false;
+        queue.Clear();
+        total = 1;
+        taken = 0;
+        LastError = null;
+        applyEach = false;
+        restoreAfter = false;
+        currentId = id;
+        SetStage(Stage.Shoot);
+        return true;
+    }
+
+    public void Stop()
+    {
+        if (!Busy)
+            return;
+        queue.Clear();
+        if (stage != Stage.Saving)
+            Finish();
+    }
+
+    private void SetStage(Stage s)
+    {
+        stage = s;
+        stageSince = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Called every frame from Dalamud's draw event, whether the window is open or not: the pictures, the capture and
+    /// Glamourer's calls all happen in that one thread.
+    /// </summary>
+    public void Tick()
+    {
+        var vp = ImGui.GetMainViewport();
+        viewportPos = vp.Pos;
+        viewportSize = vp.Size;
+        viewportId = vp.ID;
+        var now = DateTime.UtcNow;
+        for (var i = toDispose.Count - 1; i >= 0; i--)
+        {
+            if ((now - toDispose[i].When).TotalSeconds < 2)
+                continue;
+            toDispose[i].Wrap.Dispose();
+            toDispose.RemoveAt(i);
+        }
+        // Pictures not drawn for a while leave memory (they are read again when shown).
+        if (cache.Count > 0 && (now - lastEvict).TotalSeconds > 10)
+        {
+            lastEvict = now;
+            foreach (var (id, e) in cache.Where(x => x.Value.Load != null && (now - x.Value.LastUsed).TotalSeconds > 60).ToList())
+            {
+                cache.Remove(id);
+                DisposeLoad(e, false);
+            }
+        }
+
+        switch (stage)
+        {
+            case Stage.Apply:
+                if (queue.Count == 0)
+                {
+                    Finish();
+                    break;
+                }
+                currentId = queue.Dequeue();
+                if (plugin.Wardrobe.Apply(currentId) is { } error)
+                {
+                    Fail(error);
+                    break;
+                }
+                SetStage(Stage.Wait);
+                break;
+            case Stage.Wait:
+                // Gear, mods and textures need a moment after the redraw.
+                if ((now - stageSince).TotalMilliseconds >= Math.Clamp(plugin.Configuration.ThumbnailDelay, 0.3f, 10f) * 1000)
+                    SetStage(Stage.Shoot);
+                break;
+            case Stage.Shoot:
+                if (Crop() is not var (uv0, uv1))
+                {
+                    // The camera is the same for every design: stop instead of failing them all.
+                    LastError ??= T("Your character is not fully on screen (or too far away): turn the camera so it is seen whole and try again.",
+                                    "Tu personaje no se ve entero en pantalla (o está demasiado lejos): gira la cámara para que se vea completo y vuelve a probar.");
+                    Finish();
+                    break;
+                }
+                saving = SaveAsync(currentId, uv0, uv1);
+                SetStage(Stage.Saving);
+                break;
+            case Stage.Saving:
+                if (saving is not { IsCompleted: true } task)
+                    break;
+                if (task.Exception is { } ex)
+                {
+                    Plugin.Log.Warning(ex, "Mod Curator could not save a thumbnail");
+                    LastError ??= ex.InnerException?.Message ?? ex.Message;
+                }
+                else
+                {
+                    taken++;
+                }
+                Invalidate(currentId);
+                saving = null;
+                if (applyEach && queue.Count > 0)
+                    SetStage(Stage.Apply);
+                else
+                    Finish();
+                break;
+        }
+    }
+
+    private void Fail(string error)
+    {
+        LastError ??= error;
+        SetStage(Stage.Apply);
+    }
+
+    private void Finish()
+    {
+        if (restoreAfter)
+            plugin.Wardrobe.EndTry();
+        else if (applyEach && plugin.Wardrobe.Trying is { } trying)
+            plugin.Wardrobe.Apply(trying);
+        restoreAfter = false;
+        queue.Clear();
+        stage = Stage.Idle;
+        Finished?.Invoke(taken, LastError);
+    }
+
+    /// <summary>
+    /// The part of the screen around your character, as fractions of the game image (3:4, head to feet with a margin).
+    /// Null when it is not whole on screen.
+    /// </summary>
+    private (Vector2, Vector2)? Crop()
+    {
+        if (Plugin.ObjectTable[Wardrobe.TargetIndex] is not ICharacter c || viewportSize.X < 1 || viewportSize.Y < 1)
+            return null;
+        var height = ModelHeight(c) * Math.Clamp(plugin.Configuration.ThumbnailZoom, 0.5f, 2f);
+        var feet = c.Position;
+        if (!Plugin.GameGui.WorldToScreen(feet - new Vector3(0, 0.05f, 0), out var bottom)
+            || !Plugin.GameGui.WorldToScreen(feet + new Vector3(0, height, 0), out var top))
+            return null;
+        var px = bottom.Y - top.Y;
+        if (px < 60)
+            return null;
+        var boxH = px * 1.12f;
+        var boxW = boxH * Width / Height;
+        if (boxH > viewportSize.Y || boxW > viewportSize.X)
+            return null;
+        var min = new Vector2((top.X + bottom.X) / 2 - boxW / 2, top.Y - px * 0.08f) - viewportPos;
+        // Keep the box inside the image (moving it, never squeezing it).
+        min.X = Math.Clamp(min.X, 0, viewportSize.X - boxW);
+        min.Y = Math.Clamp(min.Y, 0, viewportSize.Y - boxH);
+        var max = min + new Vector2(boxW, boxH);
+        return (min / viewportSize, max / viewportSize);
+    }
+
+    /// <summary>Rough height in metres of a character from its race, gender and height slider.</summary>
+    private static float ModelHeight(ICharacter c)
+    {
+        var cz = c.Customize;
+        if (cz.Length < 5)
+            return 1.8f;
+        var (race, male, slider, tribe) = (cz[0], cz[1] == 0, cz[3], cz[4]);
+        var baseHeight = race switch
+        {
+            1 => tribe == 2 ? 1.95f : 1.75f, // Hyur: Midlander, Highlander
+            2 => 2.0f,                       // Elezen
+            3 => 0.95f,                      // Lalafell
+            4 => 1.65f,                      // Miqo'te
+            5 => 2.2f,                       // Roegadyn
+            6 => male ? 2.05f : 1.65f,       // Au Ra
+            7 => 2.1f,                       // Hrothgar
+            8 => male ? 1.95f : 1.9f,        // Viera
+            _ => 1.8f,
+        };
+        return baseHeight * (0.92f + 0.16f * Math.Clamp(slider, (byte)0, (byte)100) / 100f);
+    }
+
+    private async Task SaveAsync(Guid id, Vector2 uv0, Vector2 uv1)
+    {
+        var args = new ImGuiViewportTextureArgs { ViewportId = viewportId, TakeBeforeImGuiRender = true, KeepTransparency = false };
+        using var shot = await Plugin.TextureProvider.CreateFromImGuiViewportAsync(args, "ModCurator capture");
+        using var small = await Plugin.TextureProvider.CreateFromExistingTextureAsync(
+            shot, new TextureModificationArgs { Uv0 = uv0, Uv1 = uv1, NewWidth = Width, NewHeight = Height, MakeOpaque = true }, true, "ModCurator thumbnail");
+        Directory.CreateDirectory(dir);
+        var path = PathOf(id);
+        var tmp = path + ".tmp";
+        await Plugin.TextureReadback.SaveToFileAsync(small, PngFormat, tmp, null, true);
+        File.Move(tmp, path, true);
+    }
+}
