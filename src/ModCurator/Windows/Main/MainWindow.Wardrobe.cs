@@ -40,24 +40,6 @@ public sealed partial class MainWindow
     private List<DesignEntry>? wardrobeSource;
     private string wardrobeKey = string.Empty;
 
-    private void DrawViewSwitch()
-    {
-        var gallery = plugin.Configuration.DesignGallery;
-        if (ImGui.RadioButton(T("Wardrobe", "Vestidor"), gallery) && !gallery)
-            SetGallery(true);
-        Tooltip(T("Cards with a picture of your character wearing each design, by folder.", "Tarjetas con una foto de tu personaje con cada diseño puesto, por carpetas."));
-        ImGui.SameLine();
-        if (ImGui.RadioButton(T("List", "Lista"), !gallery) && gallery)
-            SetGallery(false);
-        Tooltip(T("The table, with type, folder, tags and the tools to organize designs.", "La tabla, con tipo, carpeta, etiquetas y las herramientas para ordenar diseños."));
-    }
-
-    private void SetGallery(bool on)
-    {
-        plugin.Configuration.DesignGallery = on;
-        plugin.SaveConfig();
-    }
-
     private int CompareDesigns(DesignEntry a, DesignEntry b)
     {
         var favs = plugin.Configuration.FavoriteDesigns;
@@ -285,17 +267,18 @@ public sealed partial class MainWindow
             if (wardrobe.Trying != null || wardrobe.HasSavedState)
             {
                 using (ImRaii.PushColor(ImGuiCol.Button, WearColor).Push(ImGuiCol.ButtonHovered, WearHover))
-                    if (ImGui.Button(T("Back to my look", "Volver a mi aspecto")))
+                    if (IconTextButton(FontAwesomeIcon.UserCheck, T("Back to my look", "Volver a mi aspecto"), "backlook"))
                         ShowResult(wardrobe.EndTry(), T("Your previous look is back.", "Vuelves a tener tu aspecto de antes."));
                 Tooltip(T("Puts back what you wore before trying designs on.", "Devuelve lo que llevabas antes de probarte diseños."));
                 ImGui.SameLine();
             }
-            if (ImGui.Button(T("Revert to game look", "Quitar glamour")))
+            if (IconTextButton(FontAwesomeIcon.Eraser, T("Revert to game look", "Quitar glamour"), "revert"))
                 ShowResult(wardrobe.Revert(), T("Back to your game gear (and Glamourer automation).", "Vuelves a tu equipo del juego (y la automatización de Glamourer)."));
             Tooltip(T("Glamourer's “revert to automation”: your real gear plus the automation set, if any.",
                       "El “volver a la automatización” de Glamourer: tu equipo real más el conjunto automático, si lo hay."));
         }
         ImGui.SameLine();
+        ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Muted, "|");
         ImGui.SameLine();
 
@@ -320,7 +303,7 @@ public sealed partial class MainWindow
             var shown = ShownDesigns();
             var missing = shown.Where(d => !thumbs.Has(d.Id)).ToList();
             using (ImRaii.Disabled(missing.Count == 0 || !Wardrobe.HasCharacter))
-                if (ImGui.Button(TF("Missing pictures ({0})", "Fotos que faltan ({0})", missing.Count)))
+                if (IconTextButton(FontAwesomeIcon.Camera, TF("Missing pictures ({0})", "Fotos que faltan ({0})", missing.Count), "missingpics"))
                     StartPictures(missing);
             Tooltip(cfg.StudioPictures
                 ? T("Glamourer dresses the game's fitting room with each design (mods included) and its picture is saved. Your character is not touched. Only the designs shown (the folder chosen on the left).",
@@ -330,7 +313,7 @@ public sealed partial class MainWindow
                   + "\n" + PicturesScope(missing.Count));
             ImGui.SameLine();
             using (ImRaii.Disabled(shown.Count == 0 || !Wardrobe.HasCharacter))
-                if (ImGui.Button(TF("Retake all ({0})", "Repetir todas ({0})", shown.Count)))
+                if (IconTextButton(FontAwesomeIcon.Redo, TF("Retake all ({0})", "Repetir todas ({0})", shown.Count), "retakeall"))
                     ImGui.OpenPopup("##retakeall");
             Tooltip(T("Takes again the picture of every design shown (the folder chosen on the left, with its subfolders), one by one.",
                       "Vuelve a hacer la foto de cada diseño mostrado (la carpeta elegida a la izquierda, con sus subcarpetas), uno a uno.")
@@ -618,9 +601,7 @@ public sealed partial class MainWindow
 
     private void ShowDesignIssues(DesignEntry d)
     {
-        search = d.Name;
-        onlyRule = null;
-        forceTab = Tab.Issues;
+        ShowIssues(Tab.Designs, d.Name);
     }
 
     private void CardTooltip(DesignEntry d)

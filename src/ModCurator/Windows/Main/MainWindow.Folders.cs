@@ -63,8 +63,8 @@ public sealed partial class MainWindow
         ImGui.SameLine();
         ImGui.TextColored(Muted, TF("{0} folders · {1} mods · {2}", "{0} carpetas · {1} mods · {2}",
                                     folderStats.Count - 1, root?.Total ?? 0, FolderStats.Size(root?.Bytes ?? 0)));
-        Hint(T("Size counts the files each mod uses. “Show mods” opens the Mods tab filtered to that folder.",
-               "El tamaño cuenta los archivos que usa cada mod. “Ver mods” abre la pestaña Mods filtrada por esa carpeta."));
+        Hint(T("Size counts the files each mod uses. “Show mods” opens the Mods section filtered to that folder.",
+               "El tamaño cuenta los archivos que usa cada mod. “Ver mods” abre la sección Mods filtrada por esa carpeta."));
 
         using var table = ImRaii.Table("folders", 6, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH
                                                      | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp);
@@ -110,7 +110,7 @@ public sealed partial class MainWindow
             if (s.Direct > 0 && ImGui.SmallButton(T("Show mods", "Ver mods") + $"##f{i}"))
             {
                 modFilter = s.Path;
-                forceTab = Tab.Mods;
+                Go(Tab.Mods, ListSub);
             }
         });
     }

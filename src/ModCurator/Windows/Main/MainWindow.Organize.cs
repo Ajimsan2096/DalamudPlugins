@@ -79,7 +79,7 @@ public sealed partial class MainWindow
             ImGui.TextColored(Blue, TF("Glamourer: {0} designs could be organized too.", "Glamourer: también hay {0} diseños para ordenar.", dplan.Moves.Count));
             ImGui.SameLine();
             if (ImGui.SmallButton(T("Go to Designs", "Ir a Diseños")))
-                forceTab = Tab.Designs;
+                Go(Tab.Designs, OrganizeSub);
             ImGui.Separator();
         }
 
@@ -194,7 +194,7 @@ public sealed partial class MainWindow
             {
                 if (ImGui.Button(TF("Apply {0} accepted changes…", "Aplicar {0} cambios aceptados…", accepted)))
                     PreviewMoves(T("Apply the organisation", "Aplicar la organización"),
-                                 T("These are all the moves you accepted in the Organize tab.", "Estos son todos los movimientos que aceptaste en la pestaña Ordenar."),
+                                 T("These are all the moves you accepted in Folders › Organize.", "Estos son todos los movimientos que aceptaste en Carpetas › Ordenar."),
                                  pl.Moves.Where(Accepted).Select(m => (m.Mod, TargetOf(m), m.Reason, m.Clash)));
             }
         }

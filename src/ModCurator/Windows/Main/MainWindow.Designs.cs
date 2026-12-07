@@ -34,14 +34,6 @@ public sealed partial class MainWindow
         var rows = designsCache;
         ImGui.SameLine();
         ImGui.TextColored(Muted, TF("{0} of {1} designs", "{0} de {1} diseños", rows.Count, g.Designs.Count));
-        ImGui.SameLine();
-        DrawViewSwitch();
-        if (plugin.Configuration.DesignGallery)
-        {
-            DrawWardrobe(rows);
-            return;
-        }
-        DrawDesignBridge(report, g);
 
         using var table = ImRaii.Table("designs", 6, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH
                                                      | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp);
@@ -79,9 +71,7 @@ public sealed partial class MainWindow
             {
                 if (ImGui.SmallButton($"{n}##issues"))
                 {
-                    search = d.Name;
-                    onlyRule = null;
-                    forceTab = Tab.Issues;
+                    ShowIssues(Tab.Designs, d.Name);
                 }
                 Tooltip(T("Show its issues.", "Ver sus avisos."));
             }
@@ -109,9 +99,6 @@ public sealed partial class MainWindow
     /// </summary>
     private void DrawDesignBridge(Report report, GlamourerState g)
     {
-        if (!ImGui.CollapsingHeader(T("Organize designs (Glamourer bridge)", "Ordenar diseños (puente con Glamourer)") + "###designbridge", ImGuiTreeNodeFlags.DefaultOpen))
-            return;
-        using var indent = ImRaii.PushIndent();
         var dplan = report.DesignPlan;
         if (dplan == null)
         {
@@ -177,8 +164,8 @@ public sealed partial class MainWindow
                 "Los nombres y los mods asociados cambian en vivo. Para mover diseños de carpeta Glamourer se cierra un momento (solo lee las carpetas al arrancar); antes se hace copia de los archivos.")
             : T("Your Glamourer can't change designs live, so every change closes it for a moment: Mod Curator backs up and edits the design files and opens it again.",
                 "Tu Glamourer no puede cambiar diseños en vivo, así que cada cambio lo cierra un momento: Mod Curator hace copia, edita los archivos de los diseños y lo vuelve a abrir."));
-        Hint(T("Renaming designs and removing broken mod associations: buttons in the Issues tab (Designs area).",
-               "Renombrar diseños y quitar asociaciones a mods que no existen: botones en la pestaña Problemas (zona Diseños)."));
+        Hint(T("Renaming designs and removing broken mod associations: buttons in the Issues sub-tab.",
+               "Renombrar diseños y quitar asociaciones a mods que no existen: botones en la sub-pestaña Avisos."));
         ImGui.Spacing();
     }
 }

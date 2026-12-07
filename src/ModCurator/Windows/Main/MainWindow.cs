@@ -7,6 +7,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Dalamud.Interface.ImGuiNotification;
 using ModCurator.Analysis;
 using static ModCurator.Text;
 
@@ -14,9 +15,10 @@ namespace ModCurator.Windows;
 
 public sealed partial class MainWindow : Window
 {
+    /// <summary>The sections of the window, in the order of the sidebar. Stored as int in the configuration: only append.</summary>
     public enum Tab
     {
-        Overview,
+        Home,
         Issues,
         Organize,
         Folders,
@@ -24,12 +26,19 @@ public sealed partial class MainWindow : Window
         Designs,
         Guide,
         Settings,
+        Collections,
+        Hair,
+        Wardrobe,
+        Automation,
     }
 
     private readonly Plugin plugin;
+    private Tab current;
     private Tab? forceTab;
-    private string status = string.Empty;
-    private bool statusIsError;
+    /// <summary>Sub-tab to select inside the section on the next frame (its id), or null.</summary>
+    private string? forceSub;
+    /// <summary>Sub-tab asked for by <see cref="Go"/>, picked up at the start of the next frame.</summary>
+    private string? pendingSub;
 
     // Issues filters
     private string search = string.Empty;
@@ -41,8 +50,9 @@ public sealed partial class MainWindow : Window
     public MainWindow(Plugin plugin) : base("Mod Curator###ModCuratorMain")
     {
         this.plugin = plugin;
-        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(560, 380), MaximumSize = new Vector2(4000, 4000) };
-        Size = new Vector2(860, 640);
+        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(680, 420), MaximumSize = new Vector2(4000, 4000) };
+        Size = new Vector2(1040, 700);
+        current = Enum.IsDefined(typeof(Tab), plugin.Configuration.LastSection) ? (Tab)plugin.Configuration.LastSection : Tab.Home;
         SizeCondition = ImGuiCond.FirstUseEver;
         plugin.MovesFinished += OnMovesFinished;
         plugin.Hair.Finished += (text, error) => SetStatus(text, error);
@@ -65,6 +75,8 @@ public sealed partial class MainWindow : Window
     private string countsKey = string.Empty;
     private int visibleCount;
     private List<(string Rule, Severity Sev, int Count)> topGroups = new();
+    /// <summary>Open issues of each section and the worst of them.</summary>
+    private Dictionary<Tab, (int Count, Severity Max)> sectionIssues = new();
 
     private void RefreshCounts(Report report)
     {
@@ -77,6 +89,7 @@ public sealed partial class MainWindow : Window
         visibleCount = Visible(report).Count();
         topGroups = open.GroupBy(f => f.Rule).Select(g => (g.Key, g.Max(f => f.Severity), g.Count()))
             .OrderByDescending(x => x.Item2).ThenByDescending(x => x.Item3).ToList();
+        sectionIssues = open.GroupBy(f => SectionOf(f.Rule)).ToDictionary(g => g.Key, g => (g.Count(), g.Max(f => f.Severity)));
     }
 
     public void Open(Tab tab)
@@ -85,15 +98,41 @@ public sealed partial class MainWindow : Window
         forceTab = tab;
     }
 
+    /// <summary>Goes to a section, and to one of its sub-tabs if given.</summary>
+    private void Go(Tab tab, string? sub = null)
+    {
+        forceTab = tab;
+        pendingSub = sub;
+    }
+
+    /// <summary>Opens the issues of a section, filtered by a search text and/or a rule.</summary>
+    private void ShowIssues(Tab section, string? text = null, string? rule = null)
+    {
+        search = text ?? string.Empty;
+        onlyRule = rule;
+        minSeverity = 0;
+        areaFilter = 0;
+        Go(section, IssuesSub);
+    }
+
+    /// <summary>The section where the issues of a rule are shown and fixed.</summary>
+    private static Tab SectionOf(string rule) => rule switch
+    {
+        "mod.legacyhair" => Tab.Hair,
+        "mod.root" or "mod.misfiled" => Tab.Folders,
+        _ when rule.StartsWith("folder.", StringComparison.Ordinal) => Tab.Folders,
+        _ when rule.StartsWith("mod.", StringComparison.Ordinal) => Tab.Mods,
+        _ when rule.StartsWith("coll.", StringComparison.Ordinal) => Tab.Collections,
+        _ when rule.StartsWith("auto.", StringComparison.Ordinal) => Tab.Automation,
+        _ => Tab.Designs,
+    };
+
     /// <summary>Opens the issues of one mod (from a "new mod" notification).</summary>
     public void ShowMod(string dir)
     {
         var mod = plugin.Scanner.Latest?.Snapshot.Penumbra?.Mods.FirstOrDefault(m => m.Dir.Equals(dir, StringComparison.OrdinalIgnoreCase));
-        search = mod?.Name ?? dir;
-        onlyRule = null;
-        minSeverity = 0;
-        areaFilter = 0;
-        Open(Tab.Issues);
+        IsOpen = true;
+        ShowIssues(Tab.Mods, mod?.Name ?? dir);
     }
 
     private static float S(float px) => px * ImGuiHelpers.GlobalScale;
@@ -145,148 +184,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void SetStatus(string text, bool error = false)
+    /// <summary>Shows the result of an action as a Dalamud notification (it does not move the window's content).</summary>
+    private static void SetStatus(string text, bool error = false)
     {
-        status = text;
-        statusIsError = error;
-    }
-
-    private ImGuiTabItemFlags TabFlags(Tab t)
-    {
-        if (forceTab != t)
-            return ImGuiTabItemFlags.None;
-        return ImGuiTabItemFlags.SetSelected;
-    }
-
-    public override void Draw()
-    {
-        var report = plugin.Scanner.Latest;
-        if (report != null)
-            RefreshCounts(report);
-        DrawToolbar(report);
-        ImGui.Separator();
-
-        using var tabs = ImRaii.TabBar("tabs");
-        if (!tabs)
-            return;
-        TabItem(Tab.Overview, T("Overview", "Resumen"), () => DrawOverview(report));
-        TabItem(Tab.Issues, report == null ? T("Issues", "Problemas") : $"{T("Issues", "Problemas")} ({visibleCount})###issues", () => DrawIssues(report));
-        TabItem(Tab.Organize, report?.Plan is { Moves.Count: > 0 } pl ? $"{T("Organize", "Ordenar")} ({pl.Moves.Count})###organize" : T("Organize", "Ordenar") + "###organize",
-                () => DrawOrganize(report));
-        TabItem(Tab.Folders, T("Folders", "Carpetas"), () => DrawFolders(report));
-        TabItem(Tab.Mods, T("Mods", "Mods"), () => DrawMods(report));
-        TabItem(Tab.Designs, report?.DesignPlan is { Moves.Count: > 0 } dp ? $"{T("Designs", "Diseños")} ({dp.Moves.Count})###designs" : T("Designs", "Diseños") + "###designs",
-                () => DrawDesigns(report));
-        TabItem(Tab.Guide, T("Good practices", "Buenas prácticas"), DrawGuide);
-        TabItem(Tab.Settings, T("Settings", "Ajustes"), DrawSettings);
-        forceTab = null;
-    }
-
-    private void TabItem(Tab t, string label, Action body)
-    {
-        var id = label.Contains("###") ? label : $"{label}###{t}";
-        using var tab = ImRaii.TabItem(id, TabFlags(t));
-        if (!tab)
-            return;
-        using var child = ImRaii.Child($"##body{t}", Vector2.Zero, false);
-        if (child)
-            body();
-    }
-
-    /// <summary>Undo button for one kind of change, with when it was done and how many steps are left in the tooltip.</summary>
-    private void DrawUndoButton(ChangeKind kind, string idleLabel, string label, bool alwaysShown)
-    {
-        var last = plugin.History.Last(kind);
-        if (last == null && !alwaysShown)
-            return;
-        ImGui.SameLine();
-        using (ImRaii.Disabled(last == null || plugin.Moving || plugin.Designs.Busy))
+        Plugin.Notifications.AddNotification(new Notification
         {
-            if (ImGui.Button((last == null ? idleLabel : string.Format(label, last.Items.Count)) + $"###undo{kind}") && plugin.Undo(kind, out var result))
-            {
-                if (result is var (done, error))
-                    SetStatus(error ?? (kind == ChangeKind.DesignDelete
-                        ? TF("{0} designs restored.", "{0} diseños recuperados.", done)
-                        : TF("{0} mods enabled again.", "{0} mods activados de nuevo.", done)), error != null);
-            }
-        }
-        if (last != null)
-            Tooltip(TF("Done {0:g}. {1} step(s) of this kind can be undone, also after restarting the game. Undoing a move only puts back the folder, undoing a rename only the name.",
-                       "Hecho el {0:g}. Se pueden deshacer {1} paso(s) de este tipo, también tras reiniciar el juego. Deshacer un movimiento solo devuelve la carpeta; deshacer un renombrado, solo el nombre.",
-                       last.Time, plugin.UndoSteps(kind)));
-    }
-
-    private void DrawToolbar(Report? report)
-    {
-        var busy = plugin.Scanner.Busy;
-        using (ImRaii.Disabled(busy))
-        {
-            if (ImGui.Button(busy ? T("Analysing…", "Analizando…") : T("Analyse again", "Volver a analizar")))
-                plugin.Scanner.Request(0);
-        }
-        ImGui.SameLine();
-        var auto = plugin.Configuration.AutoAnalyze;
-        if (ImGui.Checkbox(T("Automatic", "Automático"), ref auto))
-        {
-            plugin.Configuration.AutoAnalyze = auto;
-            plugin.SaveConfig();
-            if (auto && plugin.Scanner.ChangesPending)
-                plugin.Scanner.Request(200);
-        }
-        Tooltip(T("On: analyses again by itself a moment after you install, move or change mods, or edit designs. Off: only when you press “Analyse again” (or /curator scan). Your own actions here (moving, ignoring, settings) always refresh the results.",
-                  "Activado: vuelve a analizar solo poco después de instalar, mover o cambiar mods o editar diseños. Desactivado: solo cuando pulsas “Volver a analizar” (o /curator scan). Lo que haces aquí (mover, ignorar, ajustes) siempre actualiza los resultados."));
-        DrawUndoButton(ChangeKind.Move, T("Undo move", "Deshacer movimiento"), T("Undo last move ({0})", "Deshacer último movimiento ({0})"), true);
-        DrawUndoButton(ChangeKind.Rename, string.Empty, T("Undo rename ({0})", "Deshacer renombrado ({0})"), false);
-        DrawUndoButton(ChangeKind.Disable, string.Empty, T("Undo disable ({0})", "Deshacer desactivar ({0})"), false);
-        DrawUndoButton(ChangeKind.DesignMove, string.Empty, T("Undo design move ({0})", "Deshacer mover diseños ({0})"), false);
-        DrawUndoButton(ChangeKind.DesignRename, string.Empty, T("Undo design rename ({0})", "Deshacer renombrar diseños ({0})"), false);
-        DrawUndoButton(ChangeKind.DesignMods, string.Empty, T("Undo associations ({0})", "Deshacer asociaciones ({0})"), false);
-        DrawUndoButton(ChangeKind.DesignDelete, string.Empty, T("Undo design delete ({0})", "Deshacer borrar diseños ({0})"), false);
-        if (plugin.Designs.Status is { } glamStatus)
-        {
-            ImGui.SameLine();
-            ImGui.TextColored(Orange, glamStatus);
-            if (plugin.Designs.CanCancel)
-            {
-                ImGui.SameLine();
-                if (ImGui.SmallButton(T("Stop waiting", "Dejar de esperar") + "##glamcancel"))
-                    plugin.Designs.Cancel();
-            }
-        }
-        ImGui.SameLine();
-        if (plugin.Hair.Checking || plugin.Hair.Fixing)
-        {
-            var (done, total) = plugin.Hair.Progress;
-            ImGui.ProgressBar(total == 0 ? 0 : (float)done / total, new Vector2(S(190), 0),
-                              plugin.Hair.Fixing ? TF("Hair {0}/{1}", "Pelo {0}/{1}", done, total) : TF("Checking hair {0}/{1}", "Comprobando pelo {0}/{1}", done, total));
-            ImGui.SameLine();
-        }
-        if (plugin.Moving)
-        {
-            var (done, total) = plugin.MoveProgress;
-            ImGui.ProgressBar(total == 0 ? 0 : (float)done / total, new Vector2(S(160), 0), TF("Moving {0}/{1}", "Moviendo {0}/{1}", done, total));
-            ImGui.SameLine();
-        }
-        if (report != null)
-        {
-            var s = report.Snapshot;
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(Muted, TF("Last analysis: {0:HH:mm:ss}", "Último análisis: {0:HH:mm:ss}", s.Time));
-            Tooltip(TF("Reading Penumbra/Glamourer in the game thread: {0:0} ms. Files and rules in the background: {1:0} ms.",
-                       "Lectura de Penumbra/Glamourer en el hilo del juego: {0:0} ms. Archivos y reglas en segundo plano: {1:0} ms.",
-                       s.GatherTime.TotalMilliseconds, (s.Duration - s.GatherTime).TotalMilliseconds));
-        }
-        if (!plugin.Configuration.AutoAnalyze && plugin.Scanner.ChangesPending)
-            ImGui.TextColored(Orange, T("Penumbra or Glamourer changed since the last analysis.", "Penumbra o Glamourer han cambiado desde el último análisis."));
-        if (plugin.Scanner.LastError is { } e)
-            ImGui.TextColored(Red, TF("Error: {0}", "Error: {0}", e));
-        if (status.Length > 0)
-        {
-            ImGui.TextColored(statusIsError ? Red : Green, status);
-            ImGui.SameLine();
-            if (ImGui.SmallButton("×##status"))
-                status = string.Empty;
-        }
+            Title = "Mod Curator",
+            Content = text,
+            Type = error ? NotificationType.Error : NotificationType.Success,
+            InitialDuration = TimeSpan.FromSeconds(error ? 10 : 5),
+        });
     }
 
     private IEnumerable<Finding> Visible(Report report) =>

@@ -29,15 +29,15 @@ public sealed partial class MainWindow
 
     private void DrawGuide()
     {
-        Hint(T("Short rules that keep Penumbra and Glamourer easy to maintain when they grow. The Issues tab checks most of them for you.",
-               "Reglas cortas para que Penumbra y Glamourer sigan siendo fáciles de mantener cuando crecen. La pestaña Problemas comprueba casi todas por ti."));
+        Hint(T("Short rules that keep Penumbra and Glamourer easy to maintain when they grow. Mod Curator checks most of them for you: each section shows its issues.",
+               "Reglas cortas para que Penumbra y Glamourer sigan siendo fáciles de mantener cuando crecen. Mod Curator comprueba casi todas por ti: cada sección muestra sus avisos."));
         ImGui.Spacing();
 
         Section(T("1. Penumbra folders", "1. Carpetas de Penumbra"),
             T("Pick one layout and use it everywhere. By type is the easiest: Body, Face, Hair, Gear/Head…Gear/Feet, Accessories, Animations, VFX, UI, Sound, World, Mounts & Minions (names can be changed in Settings).",
               "Elige una sola estructura y úsala siempre. Por tipo es la más fácil: Body, Face, Hair, Gear/Head…Gear/Feet, Accessories, Animations, VFX, UI, Sound, World, Mounts & Minions (los nombres se cambian en Ajustes)."),
-            T("The Organize tab does it for you: it learns which of your folders holds each type of content, creates only the folders that are missing, and shows how the list will look before changing anything. Accept, edit or reject each move; everything can be undone.",
-              "La pestaña Ordenar lo hace por ti: aprende qué carpeta tuya guarda cada tipo de contenido, crea solo las carpetas que faltan y te enseña cómo quedará la lista antes de cambiar nada. Acepta, edita o rechaza cada movimiento; todo se puede deshacer."),
+            T("Folders › Organize does it for you: it learns which of your folders holds each type of content, creates only the folders that are missing, and shows how the list will look before changing anything. Accept, edit or reject each move; everything can be undone.",
+              "Carpetas › Ordenar lo hace por ti: aprende qué carpeta tuya guarda cada tipo de contenido, crea solo las carpetas que faltan y te enseña cómo quedará la lista antes de cambiar nada. Acepta, edita o rechaza cada movimiento; todo se puede deshacer."),
             T("If you play several races, add the race under the type (Hair/Viera M) instead of a folder per character: hair and faces only work on one race and gender anyway. Turn on “race subfolders” in Settings.",
               "Si juegas varias razas, añade la raza debajo del tipo (Hair/Viera M) en vez de una carpeta por personaje: el pelo y las caras solo funcionan en una raza y género. Activa “subcarpetas por raza” en Ajustes."),
             T("2–3 levels are enough. A folder pays off from about 3 mods; split it when it passes ~60.",
@@ -90,8 +90,8 @@ public sealed partial class MainWindow
               "Mod Curator te dice dónde iría un mod nuevo en cuanto lo instalas."));
 
         Section(T("6. Maintenance", "6. Mantenimiento"),
-            T("Now and then: review the Issues tab, archive or delete unused mods, remove duplicates and broken mod associations.",
-              "De vez en cuando: revisa la pestaña Problemas, archiva o borra los mods sin usar y quita duplicados y asociaciones rotas."),
+            T("Now and then: review the issues (Home › See all issues), archive or delete unused mods, remove duplicates and broken mod associations.",
+              "De vez en cuando: revisa los avisos (Inicio › Ver todos los avisos), archiva o borra los mods sin usar y quita duplicados y asociaciones rotas."),
             T("Back up the Penumbra mod folder and the pluginConfigs folders of Penumbra and Glamourer (%AppData%\\XIVLauncher\\pluginConfigs) before big clean-ups.",
               "Haz copia de la carpeta de mods de Penumbra y de las carpetas pluginConfigs de Penumbra y Glamourer (%AppData%\\XIVLauncher\\pluginConfigs) antes de limpiezas grandes."),
             T("Use “Ignore” for things you do on purpose, so only real problems stay in the list.",

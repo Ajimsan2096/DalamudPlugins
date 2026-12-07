@@ -67,8 +67,8 @@ public static partial class Analyzer
                     fix: move.Clash
                         ? T("There is already a mod with this name in that folder: rename one of them first, then move it.",
                             "Ya hay un mod con este nombre en esa carpeta: renombra uno antes de moverlo.")
-                        : T("Use “Move” (it can be undone), or the Organize tab to review all the moves at once.",
-                            "Usa “Mover” (se puede deshacer), o la pestaña Ordenar para revisar todos los movimientos a la vez."));
+                        : T("Use “Move” (it can be undone), or Folders › Organize to review all the moves at once.",
+                            "Usa “Mover” (se puede deshacer), o Carpetas › Ordenar para revisar todos los movimientos a la vez."));
             }
             else if (!archived && m.Folder.Length == 0 && !f.IsEmpty)
             {

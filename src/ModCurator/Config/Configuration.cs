@@ -57,7 +57,7 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Designs marked with a star in the wardrobe (shown first).</summary>
     public HashSet<Guid> FavoriteDesigns { get; set; } = new();
 
-    /// <summary>Designs tab: show the wardrobe (cards with pictures) instead of the table.</summary>
+    /// <summary>No longer used (the wardrobe and the design list are separate sections now). Kept so old configs load.</summary>
     public bool DesignGallery { get; set; } = true;
 
     /// <summary>Folder shown in the wardrobe: null = all designs, "" = the root, "★" = favourites, else a folder path.</summary>
@@ -74,6 +74,9 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>Framing of the pictures: 1 = head to feet; more leaves more room around the character.</summary>
     public float ThumbnailZoom { get; set; } = 1f;
+
+    /// <summary>Section of the main window shown last (MainWindow.Tab as int).</summary>
+    public int LastSection { get; set; }
 
     /// <summary>Original textures saved before each hair conversion, so it can be undone.</summary>
     public List<HairBackup> HairBackups { get; set; } = new();

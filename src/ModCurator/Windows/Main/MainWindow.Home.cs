@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+using ModCurator.Analysis;
+using ModCurator.Data;
+using static ModCurator.Text;
+
+namespace ModCurator.Windows;
+
+public sealed partial class MainWindow
+{
+    // ================================================================== home
+
+    private void DrawHome(Report? report)
+    {
+        Header(FontAwesomeIcon.Home, T("Home", "Inicio"),
+               T("Mod Curator reads Penumbra and Glamourer and tells you what to tidy up. It changes something only when you apply it from a preview, and everything can be undone (bottom right).",
+                 "Mod Curator lee Penumbra y Glamourer y te dice qué ordenar. Solo cambia algo cuando lo aplicas desde una vista previa, y todo se puede deshacer (abajo a la derecha)."));
+        if (report == null)
+        {
+            ImGui.TextColored(Muted, plugin.Scanner.Busy ? ReadingText() : T("No analysis yet. Press “Analyse” below.", "Aún no hay análisis. Pulsa “Analizar” abajo."));
+            return;
+        }
+        using var scroll = ImRaii.Child("##home", Vector2.Zero, false);
+        if (!scroll)
+            return;
+        var s = report.Snapshot;
+
+        var wide = ImGui.GetContentRegionAvail().X > S(620);
+        using (var cards = ImRaii.Table("##homecards", wide ? 2 : 1, ImGuiTableFlags.SizingStretchSame))
+        {
+            if (cards)
+            {
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                StatusCard("##penumbracard", "Penumbra", PenumbraColor, s.Penumbra?.Version, () => PenumbraCard(report));
+                if (!wide)
+                    ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                StatusCard("##glamourercard", "Glamourer", GlamourerColor, s.Glamourer?.Version, () => GlamourerCard(report));
+            }
+        }
+
+        ImGui.Spacing();
+        ImGui.Spacing();
+        ImGui.TextColored(Accent, T("What to look at first", "Qué mirar primero"));
+        ImGui.Separator();
+        var groups = topGroups;
+        if (groups.Count == 0)
+        {
+            Icon(FontAwesomeIcon.CheckCircle, Green);
+            ImGui.SameLine();
+            ImGui.TextUnformatted(T("Everything looks tidy.", "Todo parece ordenado."));
+            return;
+        }
+        using (var t = ImRaii.Table("##top", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
+        {
+            if (t)
+            {
+                ImGui.TableSetupColumn("##sev", ImGuiTableColumnFlags.WidthFixed, S(22));
+                ImGui.TableSetupColumn("##rule", ImGuiTableColumnFlags.WidthStretch, 4f);
+                ImGui.TableSetupColumn("##where", ImGuiTableColumnFlags.WidthStretch, 1.4f);
+                foreach (var (rule, sev, count) in groups.Take(10))
+                {
+                    var (icon, color) = Look(sev);
+                    var section = SectionOf(rule);
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    Icon(icon, color);
+                    ImGui.TableNextColumn();
+                    if (ImGui.Selectable($"{Rules.Describe(rule).Title}  ({count})##{rule}", false, ImGuiSelectableFlags.SpanAllColumns))
+                        ShowIssues(section, null, rule);
+                    Tooltip(Rules.Describe(rule).About);
+                    ImGui.TableNextColumn();
+                    ImGui.TextColored(Muted, "→ " + SectionName(section));
+                }
+            }
+        }
+        ImGui.Spacing();
+        if (IconTextButton(FontAwesomeIcon.ListUl, TF("See all issues ({0})", "Ver todos los avisos ({0})", visibleCount), "allissues"))
+            Select(Tab.Issues);
+    }
+
+    private static string SectionName(Tab t) => t switch
+    {
+        Tab.Mods => T("Mods", "Mods"),
+        Tab.Folders or Tab.Organize => T("Folders", "Carpetas"),
+        Tab.Collections => T("Collections", "Colecciones"),
+        Tab.Hair => T("Dawntrail hair", "Pelo Dawntrail"),
+        Tab.Wardrobe => T("Wardrobe", "Vestidor"),
+        Tab.Automation => T("Automation", "Automatización"),
+        _ => T("Designs", "Diseños"),
+    };
+
+    /// <summary>A framed panel for one plugin: name, version, and its content.</summary>
+    private static void StatusCard(string id, string name, Vector4 color, (int, int)? version, Action body)
+    {
+        using var bg = ImRaii.PushColor(ImGuiCol.ChildBg, color with { W = 0.06f });
+        using var border = ImRaii.PushColor(ImGuiCol.Border, color with { W = 0.35f });
+        using var rounding = ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6));
+        using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(S(12), S(10)));
+        using var child = ImRaii.Child(id, new Vector2(0, ImGui.GetFrameHeightWithSpacing() * 9 + S(28)), true);
+        if (!child)
+            return;
+        ImGui.TextColored(color, name);
+        ImGui.SameLine();
+        if (version is { } v)
+            ImGui.TextColored(Muted, $"API {v.Item1}.{v.Item2}");
+        else
+            ImGui.TextColored(Orange, T("not loaded", "no está cargado"));
+        ImGui.Separator();
+        if (version != null)
+            body();
+    }
+
+    private void PenumbraCard(Report report)
+    {
+        var p = report.Snapshot.Penumbra!;
+        var folders = p.Mods.Select(m => m.Folder).Where(f => f.Length > 0).Distinct().Count();
+        ImGui.TextUnformatted(TF("{0} mods · {1} folders · {2} collections", "{0} mods · {1} carpetas · {2} colecciones", p.Mods.Count, folders, p.Collections.Count));
+        if (report.Snapshot.PlayerRace is { } race)
+            ImGui.TextColored(Muted, TF("You: {0} · collection {1}", "Tú: {0} · colección {1}", GamePaths.RaceName(race),
+                                        p.Collections.FirstOrDefault(c => c.Id == p.PlayerEffective)?.Name ?? "—"));
+        Score(report, Area.Mods);
+        Score(report, Area.Collections);
+        ImGui.Spacing();
+        SectionLine(Tab.Mods, FontAwesomeIcon.Cubes);
+        SectionLine(Tab.Folders, FontAwesomeIcon.FolderTree);
+        SectionLine(Tab.Collections, FontAwesomeIcon.LayerGroup);
+        SectionLine(Tab.Hair, FontAwesomeIcon.Cut);
+    }
+
+    private void GlamourerCard(Report report)
+    {
+        var g = report.Snapshot.Glamourer!;
+        ImGui.TextUnformatted(TF("{0} designs · {1} automation sets", "{0} diseños · {1} sets de automatización", g.Designs.Count, g.Automation?.Count.ToString() ?? "?"));
+        ImGui.TextColored(Muted, TF("{0} with a picture · {1} favourites", "{0} con foto · {1} favoritos",
+                                    g.Designs.Count(d => plugin.Thumbnails.Has(d.Id)), plugin.Configuration.FavoriteDesigns.Count));
+        Score(report, Area.Designs);
+        ImGui.Spacing();
+        SectionLine(Tab.Wardrobe, FontAwesomeIcon.Tshirt);
+        SectionLine(Tab.Designs, FontAwesomeIcon.Swatchbook);
+        SectionLine(Tab.Automation, FontAwesomeIcon.Magic);
+    }
+
+    private static void Score(Report report, Area area)
+    {
+        var score = report.Scores.GetValueOrDefault(area, 100);
+        var color = score >= 85 ? Green : score >= 60 ? Orange : Red;
+        using (ImRaii.PushColor(ImGuiCol.PlotHistogram, color with { W = 0.85f }))
+            ImGui.ProgressBar(score / 100f, new Vector2(S(140), ImGui.GetTextLineHeight()), $"{score}%");
+        ImGui.SameLine();
+        ImGui.TextColored(Muted, TF("tidiness · {0}", "orden · {0}", Finding.AreaName(area)));
+        Tooltip(T("100% = nothing to fix. Errors weigh most, suggestions little and information nothing; ignored items don't count.",
+                  "100% = nada que arreglar. Los errores pesan más, las sugerencias poco y la información nada; lo ignorado no cuenta."));
+    }
+
+    /// <summary>A link to a section, with its open issues.</summary>
+    private void SectionLine(Tab tab, FontAwesomeIcon icon)
+    {
+        var has = sectionIssues.TryGetValue(tab, out var n) && n.Count > 0;
+        var (sevIcon, color) = has ? Look(n.Max) : (FontAwesomeIcon.CheckCircle, Green);
+        Icon(icon, Muted);
+        ImGui.SameLine(S(30));
+        if (ImGui.Selectable($"{SectionName(tab)}##go{tab}", false, ImGuiSelectableFlags.None, new Vector2(S(150), 0)))
+            Go(tab, has ? IssuesSub : null);
+        ImGui.SameLine();
+        Icon(sevIcon, color);
+        ImGui.SameLine();
+        ImGui.TextColored(has ? color : Muted, has ? TF("{0} to review", "{0} por revisar", n.Count) : T("all fine", "todo bien"));
+    }
+}

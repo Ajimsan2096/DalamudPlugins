@@ -12,11 +12,12 @@ public sealed partial class MainWindow
 {
     // ================================================================== issues
 
-    private void DrawIssues(Report? report)
+    /// <summary>The issues of one section (or of all, with <paramref name="section"/> null), grouped by rule, with their fixes.</summary>
+    private void DrawIssueList(Report? report, Tab? section)
     {
         if (report == null)
         {
-            ImGui.TextWrapped(T("Reading Penumbra and Glamourer…", "Leyendo Penumbra y Glamourer…"));
+            ImGui.TextWrapped(ReadingText());
             return;
         }
 
@@ -26,10 +27,13 @@ public sealed partial class MainWindow
         ImGui.SetNextItemWidth(S(150));
         var sevNames = Enum.GetValues<Severity>().Select(s => T("From ", "Desde ") + Finding.SeverityName(s).ToLowerInvariant()).ToArray();
         ImGui.Combo("##sev", ref minSeverity, sevNames, sevNames.Length);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(S(190));
-        var areas = new[] { T("All areas", "Todas las áreas") }.Concat(Enum.GetValues<Area>().Select(Finding.AreaName)).ToArray();
-        ImGui.Combo("##area", ref areaFilter, areas, areas.Length);
+        if (section == null)
+        {
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(S(190));
+            var areas = new[] { T("All areas", "Todas las áreas") }.Concat(Enum.GetValues<Area>().Select(Finding.AreaName)).ToArray();
+            ImGui.Combo("##area", ref areaFilter, areas, areas.Length);
+        }
         ImGui.SameLine();
         ImGui.Checkbox(T("Show ignored", "Ver ignorados"), ref showIgnored);
         if (onlyRule != null)
@@ -41,14 +45,14 @@ public sealed partial class MainWindow
         }
         ImGui.Separator();
 
-        var key = $"{search}\n{minSeverity}\n{areaFilter}\n{showIgnored}\n{onlyRule}\n{plugin.IgnoreVersion}\n{plugin.Configuration.ShowInfo}\n{Text.Spanish}";
+        var key = $"{section}\n{search}\n{minSeverity}\n{areaFilter}\n{showIgnored}\n{onlyRule}\n{plugin.IgnoreVersion}\n{plugin.Configuration.ShowInfo}\n{Text.Spanish}";
         if (report != issuesReport || key != issuesKey)
         {
             issuesReport = report;
             issuesKey = key;
             var ignored = plugin.Configuration.Ignored;
             issuesCache = Visible(report).Where(f => f.Severity >= (Severity)minSeverity
-                                                     && (areaFilter == 0 || (int)f.Area == areaFilter - 1)
+                                                     && (section == null ? areaFilter == 0 || (int)f.Area == areaFilter - 1 : SectionOf(f.Rule) == section)
                                                      && (onlyRule == null || f.Rule == onlyRule)
                                                      && Match(search, f.Item, f.Mod?.Path, f.Design?.Path, f.Collection?.Name, f.Detail))
                 .GroupBy(f => f.Rule)
@@ -60,7 +64,9 @@ public sealed partial class MainWindow
         {
             Icon(FontAwesomeIcon.CheckCircle, Green);
             ImGui.SameLine();
-            ImGui.TextUnformatted(T("Nothing to show with these filters.", "Nada que mostrar con estos filtros."));
+            ImGui.TextUnformatted(search.Length > 0 || onlyRule != null || minSeverity > 0
+                ? T("Nothing to show with these filters.", "Nada que mostrar con estos filtros.")
+                : T("Nothing to fix here.", "Aquí no hay nada que arreglar."));
             return;
         }
 

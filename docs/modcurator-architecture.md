@@ -51,9 +51,13 @@ src/ModCurator/
 ├─ Fixes/Hair/                 Pelo pre-Dawntrail: comprobar (HairChecks, HairPairs), convertir (HairMath),
 │                              leer .tex (TexReader) y aplicar con copia de seguridad (HairFixer)
 └─ Windows/
-   ├─ Main/                    Ventana principal: un archivo por pestaña (Overview, Issues, Organize, Folders, Mods,
-   │                           Designs, Guide, Settings, Diagnostics) + Actions (botones de cada aviso) + Wardrobe
-   │                           (vista de tarjetas de la pestaña Diseños)
+   ├─ Main/                    Ventana principal. Layout: barra lateral agrupada por plugin (Inicio; Penumbra: Mods,
+   │                           Carpetas, Colecciones, Pelo Dawntrail; Glamourer: Vestidor, Diseños, Automatización;
+   │                           Ajustes y Buenas prácticas abajo), cabecera común (Header), sub-pestañas (SubTabs) y
+   │                           barra inferior fija (análisis, tareas en curso, menú único de Deshacer). Sections: cada
+   │                           sección; Home; Issues (lista de avisos, filtrable por sección con SectionOf);
+   │                           Organize, Folders, Mods, Designs, Guide, Settings, Diagnostics; Actions (botones de
+   │                           cada aviso); Wardrobe (tarjetas del Vestidor)
    ├─ Studio/                  StudioWindow: el estudio experimental, con la vista en vivo y el registro de cada paso
    └─ Preview/                 Ventana de vista previa paginada (PreviewWindow, PreviewItem, PreviewRequest)
 
@@ -89,7 +93,15 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 - El lector BC7 propio se compara con el de Penumbra en la primera textura BC7 de cada sesión; si no coinciden, el
   BC7 se lee con Penumbra hasta el siguiente reinicio.
 
-## Vestidor (pestaña Diseños)
+## Ventana principal
+
+- Los avisos se muestran en la sección que los arregla (`SectionOf(rule)`): mod.legacyhair → Pelo; mod.root,
+  mod.misfiled y folder.* → Carpetas; el resto de mod.* → Mods; coll.* → Colecciones; auto.* → Automatización; design.*
+  y dfolder.* → Diseños. "Todos los avisos" (Inicio) los junta.
+- `MainWindow.Tab` se guarda como int en `Configuration.LastSection`: solo se añaden valores al final.
+- Los resultados de las acciones (`SetStatus`) salen como notificaciones de Dalamud, no como texto en la ventana.
+
+## Vestidor
 
 - `Thumbnails.Tick` va en `UiBuilder.Draw` (también con la ventana cerrada): la captura, el recorte (`WorldToScreen` de
   pies y cabeza; la altura sale de raza, sexo y altura del personaje) y las llamadas a Glamourer van en ese hilo.
