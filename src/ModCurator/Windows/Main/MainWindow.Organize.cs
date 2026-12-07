@@ -166,6 +166,7 @@ public sealed partial class MainWindow
             (FontAwesomeIcon.FolderPlus, Teal, newFolders.ToString(), T("new folders", "carpetas nuevas")),
             (FontAwesomeIcon.Inbox, rootAfter < rootNow ? Green : Muted, $"{rootNow} → {rootAfter}", T("mods in the root", "mods en la raíz")),
         };
+        var tilesStart = ImGui.GetCursorScreenPos();
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var perRow = full < S(560) ? 2 : 4;
         var tileW = MathF.Floor((full - gap * (perRow - 1)) / perRow);
@@ -181,6 +182,7 @@ public sealed partial class MainWindow
                 ImGui.TextColored(Muted, tiles[t].Label);
             }
         }
+        plugin.Tutorial.AnchorRect("org.tiles", tilesStart, new Vector2(tilesStart.X + full, ImGui.GetItemRectMax().Y));
         ImGui.PushTextWrapPos();
         ImGui.TextColored(Muted, TF("Nothing changes until you press Apply. {0} mods stay where they are because they are already in a folder for their type; {1} have no clear type. Archived mods ({2}) and mods you excluded are never moved.",
                                     "No cambia nada hasta que pulses Aplicar. {0} mods se quedan donde están porque ya están en una carpeta de su tipo; {1} no tienen un tipo claro. Los mods archivados ({2}) y los que excluyas no se mueven nunca.",
@@ -199,18 +201,25 @@ public sealed partial class MainWindow
             using (var left = ImRaii.Child("##tree", new Vector2(leftWidth, avail.Y - footer), true))
             {
                 if (left)
+                {
+                    plugin.Tutorial.AnchorWindow("org.tree");
                     DrawPreviewTree();
+                }
             }
             ImGui.SameLine();
             using (var right = ImRaii.Child("##changes", new Vector2(0, avail.Y - footer), true))
             {
                 if (right)
+                {
+                    plugin.Tutorial.AnchorWindow("org.changes");
                     DrawChanges(pl);
+                }
             }
         }
 
         // ---------------------------------------------------------------- footer
         ImGui.Dummy(new Vector2(0, S(2)));
+        var acceptStart = ImGui.GetCursorScreenPos();
         if (IconTextButton(FontAwesomeIcon.CheckDouble, T("Accept all", "Aceptar todos"), "acceptall"))
         {
             foreach (var m in pl.Moves.Where(m => !m.Clash))
@@ -225,6 +234,7 @@ public sealed partial class MainWindow
                 rejected.Add(m.Mod.Dir);
             selectionVersion++;
         }
+        plugin.Tutorial.AnchorRect("org.accept", acceptStart, ImGui.GetItemRectMax());
         if (emptied.Count > 0)
         {
             ImGui.SameLine(0, S(12));
@@ -244,6 +254,7 @@ public sealed partial class MainWindow
                     PreviewMoves(T("Apply the organisation", "Aplicar la organización"),
                                  T("These are all the moves you accepted in Folders › Organize.", "Estos son todos los movimientos que aceptaste en Carpetas › Ordenar."),
                                  pl.Moves.Where(Accepted).Select(m => (m.Mod, TargetOf(m), m.Reason, m.Clash)));
+                plugin.Tutorial.Anchor("org.apply");
             }
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Dalamud.Game.Command;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Interface.ImGuiNotification;
@@ -10,6 +11,7 @@ using Dalamud.Plugin.Services;
 using ModCurator.Data;
 using ModCurator.Fixes;
 using ModCurator.Ipc;
+using ModCurator.Tutorial;
 using ModCurator.Windows;
 
 namespace ModCurator;
@@ -31,6 +33,7 @@ public sealed partial class Plugin : IDalamudPlugin
     [PluginService] internal static IDataManager Data { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
+    [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
 
     public Configuration Configuration { get; }
     public string Version { get; } = typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "?";
@@ -49,10 +52,12 @@ public sealed partial class Plugin : IDalamudPlugin
     /// <summary>Another collection's mods shown for now, for the pictures of designs in a linked folder.</summary>
     public CollectionOverlay Overlay { get; }
     public SyncWeight Sync { get; }
+    /// <summary>Guided tours and one-time tips.</summary>
+    public TutorialService Tutorial { get; }
 
     private readonly WindowSystem windows = new("ModCurator");
     private readonly MainWindow mainWindow;
-    private readonly PreviewWindow previewWindow = new();
+    private readonly PreviewWindow previewWindow;
     private readonly StudioWindow studioWindow;
     private IDtrBarEntry? dtr;
 
@@ -110,7 +115,10 @@ public sealed partial class Plugin : IDalamudPlugin
         Sync = new SyncWeight(this);
         Scanner = new Scanner(this);
         Scanner.Completed += OnScanCompleted;
+        Tutorial = new TutorialService(this);
+        MovesFinished += (_, _) => Tutorial.ShowTip(TourContent.FirstUndoTip);
 
+        previewWindow = new PreviewWindow(Tutorial);
         mainWindow = new MainWindow(this);
         windows.AddWindow(mainWindow);
         windows.AddWindow(previewWindow);
@@ -119,12 +127,13 @@ public sealed partial class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Mod Curator (Penumbra & Glamourer organisation). Add: scan | settings | guide | studio.",
+            HelpMessage = "Open Mod Curator (Penumbra & Glamourer organisation). Add: scan | settings | guide | studio | tour [mods|folders|wardrobe|designs|issues|collections|tools|settings] | tips on|off.",
         });
         CommandManager.AddHandler(LongCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         PluginInterface.UiBuilder.Draw += Thumbnails.Tick;
         PluginInterface.UiBuilder.Draw += Studio.Tick;
         PluginInterface.UiBuilder.Draw += windows.Draw;
+        PluginInterface.UiBuilder.Draw += Tutorial.Draw;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMain;
         PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
         ClientState.Login += OnLogin;
@@ -136,6 +145,7 @@ public sealed partial class Plugin : IDalamudPlugin
         ClientState.Login -= OnLogin;
         Framework.Update -= ProcessMoves;
         PluginInterface.UiBuilder.Draw -= windows.Draw;
+        PluginInterface.UiBuilder.Draw -= Tutorial.Draw;
         PluginInterface.UiBuilder.Draw -= Thumbnails.Tick;
         PluginInterface.UiBuilder.Draw -= Studio.Tick;
         Studio.Dispose();
@@ -163,6 +173,12 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void ToggleMain() => mainWindow.Toggle();
 
+    /// <summary>The main window (the tutorial opens its sections).</summary>
+    internal MainWindow MainWin => mainWindow;
+
+    /// <summary>True while the preview window shows a list of changes.</summary>
+    internal bool PreviewOpen => previewWindow.IsOpen;
+
     /// <summary>Opens the experimental studio with a design.</summary>
     public void OpenStudio(DesignEntry? design, bool save)
     {
@@ -177,6 +193,22 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void OnCommand(string command, string args)
     {
+        var words = args.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length > 0 && words[0] is "tour" or "tutorial")
+        {
+            var id = words.Length > 1 ? words[1] : TourContent.MainTourId;
+            if (!Tutorial.StartTour(id))
+                ChatGui.Print(Text.TF("Unknown tour “{0}”. Tours: {1}.", "Visita desconocida “{0}”. Visitas: {1}.", id,
+                                      string.Join(", ", TourContent.Tours.Select(t => t.Id))), "Mod Curator");
+            return;
+        }
+        if (words.Length > 0 && words[0] == "tips")
+        {
+            var on = words.Length < 2 ? !Configuration.TipsEnabled : words[1] is "on" or "1" or "true";
+            Tutorial.SetTipsEnabled(on);
+            ChatGui.Print(on ? Text.T("Tips turned on.", "Consejos activados.") : Text.T("Tips turned off.", "Consejos desactivados."), "Mod Curator");
+            return;
+        }
         switch (args.Trim().ToLowerInvariant())
         {
             case "scan":

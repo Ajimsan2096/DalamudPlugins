@@ -6,6 +6,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using ModCurator.Analysis;
+using ModCurator.Tutorial;
 using static ModCurator.Text;
 using static ModCurator.Windows.UiKit;
 
@@ -20,10 +21,10 @@ public sealed partial class MainWindow
 {
 
     // Ids of the sub-tabs, to select one from elsewhere (ShowIssues, Go).
-    private const string IssuesSub = "issues";
-    private const string ListSub = "list";
-    private const string OrganizeSub = "organize";
-    private const string TreeSub = "tree";
+    internal const string IssuesSub = "issues";
+    internal const string ListSub = "list";
+    internal const string OrganizeSub = "organize";
+    internal const string TreeSub = "tree";
 
     private float SidebarWidth => S(196);
 
@@ -37,6 +38,7 @@ public sealed partial class MainWindow
         if (forceTab is { } f)
             Select(f);
         forceTab = null;
+        plugin.Tutorial.AnchorWindow("main.window");
 
         var barHeight = ImGui.GetFrameHeightWithSpacing() + ImGui.GetStyle().ItemSpacing.Y + S(4);
         var bodyHeight = Math.Max(S(100), ImGui.GetContentRegionAvail().Y - barHeight);
@@ -46,13 +48,19 @@ public sealed partial class MainWindow
         using (var side = ImRaii.Child("##sidebar", new Vector2(SidebarWidth, bodyHeight), false))
         {
             if (side)
+            {
+                plugin.Tutorial.AnchorWindow("sidebar");
                 DrawSidebar(report);
+            }
         }
         ImGui.SameLine();
         using (var body = ImRaii.Child("##section", new Vector2(0, bodyHeight), false))
         {
             if (body)
+            {
+                plugin.Tutorial.AnchorWindow("section");
                 DrawSection(report);
+            }
         }
         DrawBottomBar(report);
         fileDialog.Draw();
@@ -160,6 +168,7 @@ public sealed partial class MainWindow
             if (ImGui.Selectable($"##nav{tab}", selected, ImGuiSelectableFlags.None, new Vector2(width, height)))
                 Select(tab);
         }
+        plugin.Tutorial.Anchor("nav." + tab);
         var dl = ImGui.GetWindowDrawList();
         if (selected)
             dl.AddRectFilled(pos, pos + new Vector2(S(3), height), ImGui.GetColorU32(Accent), S(2));
@@ -199,6 +208,14 @@ public sealed partial class MainWindow
             ImGui.TextColored(Accent, icon.ToIconString());
         ImGui.SameLine();
         ImGui.TextUnformatted(title);
+        if (TourContent.TourFor(current) is { } tour)
+        {
+            ImGui.SameLine(0, S(8));
+            if (FlatIcon(FontAwesomeIcon.GraduationCap, "sectiontour", Muted, new Vector2(0, ImGui.GetTextLineHeight() + S(2))))
+                plugin.Tutorial.StartTour(tour);
+            plugin.Tutorial.Anchor("header.tour");
+            Tooltip(T("Guided tour of this section: every part and button, step by step.", "Visita guiada de esta sección: cada parte y cada botón, paso a paso."));
+        }
         if (issuesOf is { } tab && sectionIssues.TryGetValue(tab, out var n) && n.Count > 0)
         {
             var (badgeIcon, color) = Look(n.Max);
@@ -216,6 +233,7 @@ public sealed partial class MainWindow
                 var start = ImGui.GetCursorScreenPos();
                 if (ImGui.Button($"##badge{tab}", new Vector2(w, ImGui.GetTextLineHeight() + S(2))))
                     forceSub = IssuesSub;
+                plugin.Tutorial.Anchor("header.issues");
                 var dl = ImGui.GetWindowDrawList();
                 var x = start.X + ImGui.GetStyle().FramePadding.X;
                 using (ImRaii.PushFont(UiBuilder.IconFont))
@@ -400,6 +418,7 @@ public sealed partial class MainWindow
     private void DrawBottomBar(Report? report)
     {
         ImGui.Separator();
+        var barStart = ImGui.GetCursorScreenPos();
         var busy = plugin.Scanner.Busy;
         var pending = !plugin.Configuration.AutoAnalyze && plugin.Scanner.ChangesPending;
         var error = plugin.Scanner.LastError;
@@ -443,6 +462,7 @@ public sealed partial class MainWindow
             if (auto && plugin.Scanner.ChangesPending)
                 plugin.Scanner.Request(200);
         }
+        plugin.Tutorial.AnchorRect("bottom.analyse", barStart, ImGui.GetItemRectMax());
         Tooltip(T("On: analyses again by itself a moment after you install, move or change mods, or edit designs. Off: only when you press “Analyse”. Your own actions here always refresh the results.",
                   "Activado: vuelve a analizar solo poco después de instalar, mover o cambiar mods o editar diseños. Desactivado: solo al pulsar “Analizar”. Lo que haces aquí siempre actualiza los resultados."));
 
@@ -520,6 +540,7 @@ public sealed partial class MainWindow
             var start = ImGui.GetCursorScreenPos();
             if (ImGui.Button("##undomenu", new Vector2(undoWidth, ImGui.GetFrameHeight())))
                 ImGui.OpenPopup("##undo");
+            plugin.Tutorial.Anchor("bottom.undo");
             var color = ImGui.GetColorU32(ImGuiCol.Text);
             var dl = ImGui.GetWindowDrawList();
             var pad = ImGui.GetStyle().FramePadding;

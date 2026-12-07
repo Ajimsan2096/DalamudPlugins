@@ -25,12 +25,14 @@ public sealed partial class MainWindow
         }
         var cfg = plugin.Configuration;
 
+        var filterStart = ImGui.GetCursorScreenPos();
         ImGui.SetNextItemWidth(S(220));
         ImGui.InputTextWithHint("##modfilter", T("filter by name, folder, type…", "filtrar por nombre, carpeta, tipo…"), ref modFilter, 200);
         ImGui.SameLine();
         ImGui.Checkbox(T("Only outside their suggested folder", "Solo fuera de su carpeta sugerida"), ref onlyMisplaced);
         ImGui.SameLine();
         ImGui.Checkbox(TF("Hide {0}", "Ocultar {0}", cfg.ArchiveFolder), ref hideArchived);
+        plugin.Tutorial.AnchorRect("mods.filter", filterStart, ImGui.GetItemRectMax());
 
         if (modFolder != null)
         {
@@ -61,6 +63,7 @@ public sealed partial class MainWindow
         }
         var rows = modsCache;
 
+        var selectStart = ImGui.GetCursorScreenPos();
         if (ImGui.Button(T("Select shown", "Seleccionar los visibles")))
             foreach (var m in rows)
                 selected.Add(m.Dir);
@@ -84,8 +87,10 @@ public sealed partial class MainWindow
                              () => selected.Clear());
             }
         }
+        plugin.Tutorial.AnchorRect("mods.select", selectStart, ImGui.GetItemRectMax());
         ImGui.SameLine();
         ImGui.TextColored(Muted, TF("{0} of {1} mods", "{0} de {1} mods", rows.Count, p.Mods.Count));
+        plugin.Tutorial.AnchorRect("mods.table", ImGui.GetCursorScreenPos(), ImGui.GetCursorScreenPos() + ImGui.GetContentRegionAvail());
 
         var mine = p.Collections.FirstOrDefault(c => c.Id == p.PlayerEffective);
         using var table = ImRaii.Table("mods", 8, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.Sortable

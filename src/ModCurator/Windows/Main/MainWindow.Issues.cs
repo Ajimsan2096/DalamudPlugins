@@ -39,7 +39,9 @@ public sealed partial class MainWindow
         // ---------------------------------------------------------------- filters
         ImGui.SetNextItemWidth(S(220));
         ImGui.InputTextWithHint("##search", T("search mod, design, folder…", "buscar mod, diseño, carpeta…"), ref search, 200);
+        plugin.Tutorial.Anchor("issues.search");
         ImGui.SameLine();
+        var sevStart = ImGui.GetCursorScreenPos();
         Segmented("sev", ref minSeverity,
                   new[] { T("All", "Todo"), T("Suggestions+", "Sugerencias+"), T("Warnings+", "Avisos+"), T("Problems", "Problemas") },
                   new[] { Accent, Look(Severity.Suggestion).Color, Look(Severity.Warning).Color, Look(Severity.Error).Color });
@@ -51,8 +53,10 @@ public sealed partial class MainWindow
             var areas = new[] { T("All areas", "Todas las áreas") }.Concat(Enum.GetValues<Area>().Select(Finding.AreaName)).ToArray();
             ImGui.Combo("##area", ref areaFilter, areas, areas.Length);
         }
+        plugin.Tutorial.AnchorRect("issues.severity", sevStart, ImGui.GetItemRectMax());
         ImGui.SameLine();
         ImGui.Checkbox(T("Show ignored", "Ver ignorados"), ref showIgnored);
+        plugin.Tutorial.Anchor("issues.ignored");
 
         var key = $"{section}\n{search}\n{minSeverity}\n{areaFilter}\n{showIgnored}\n{plugin.IgnoreVersion}\n{plugin.Configuration.ShowInfo}\n{Text.Language}";
         if (report != issuesReport || key != issuesKey)
@@ -94,13 +98,17 @@ public sealed partial class MainWindow
         using (var left = ImRaii.Child("##rules", new Vector2(leftW, 0), false))
         {
             if (left)
+            {
+                plugin.Tutorial.AnchorWindow("issues.rules");
                 DrawRuleList();
+            }
         }
         ImGui.SameLine(0, S(10));
         using (var right = ImRaii.Child("##findings", Vector2.Zero, false))
         {
             if (right)
             {
+                plugin.Tutorial.AnchorWindow("issues.findings");
                 var group = issuesCache.First(g => g.Rule == issueRule);
                 DrawRuleFindings(group.Rule, group.Max, group.Items);
             }
@@ -300,6 +308,7 @@ public sealed partial class MainWindow
             plugin.Ignore(f.Key, !ignored);
         if (QuickButton(FontAwesomeIcon.Copy, "copy", Muted, T("Copy", "Copiar")))
             ImGui.SetClipboardText($"{f.Item}\n{f.Detail}\n→ {f.Fix}");
+        plugin.Tutorial.AnchorFirst("issues.quick", new Vector2(p.X + w - buttonsW + S(6), by), new Vector2(bx, by + btn));
         ImGui.SetCursorScreenPos(new Vector2(p.X, p.Y + h));
 
         // Details: what is wrong, the fix, and the buttons that do it.

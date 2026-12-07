@@ -21,6 +21,13 @@ src/ModCurator/
 │  └─ de.json, fr.json, ja.json  Tablas incrustadas (EmbeddedResource), con el texto inglés como clave; lo que falte
 │                              sale en inglés. scripts/check_modcurator_text.py comprueba marcadores y cobertura
 ├─ Ipc/                        Hablar con Penumbra y Glamourer (solo IPC, sin lógica)
+├─ Tutorial/                   Visitas guiadas y consejos (namespace ModCurator.Tutorial)
+│  ├─ TourContent.cs           Textos de cada visita (Tour → TourStep: sección, sub-pestaña y ancla) y consejos (Tip);
+│  │                           se construyen con T() en el idioma actual y se rehacen al cambiarlo
+│  └─ TutorialService.cs       Las ventanas apuntan dónde está cada parte (Anchor, AnchorWindow, AnchorRect: solo la
+│                              parte visible; la ventana se desplaza sola hasta el ancla del paso); Draw, después de
+│                              las ventanas, resalta el ancla y pone la burbuja al lado de la ventana. Ofrece la visita
+│                              general la primera vez y la de cada sección la primera vez que se entra en ella
 ├─ Services/
 │  ├─ Scanner.cs               Lee Penumbra + Glamourer + disco en segundo plano y lanza el análisis
 │  ├─ ChangeHistory.cs         Historial de deshacer (movimientos, renombrados, desactivados, diseños), guardado en disco
@@ -152,6 +159,12 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
   y dfolder.* → Diseños. "Todos los avisos" (Inicio) los junta.
 - `MainWindow.Tab` se guarda como int en `Configuration.LastSection`: solo se añaden valores al final.
 - Los resultados de las acciones (`SetStatus`) salen como notificaciones de Dalamud, no como texto en la ventana.
+- Visitas guiadas: cada parte que una visita señala llama a `plugin.Tutorial.Anchor("clave")` justo después de
+  dibujarse (o `AnchorWindow` dentro de un hijo, o `AnchorRect` para un grupo de botones). Un paso con `Section` abre esa
+  sección (y `Sub`, su sub-pestaña) con `MainWindow.ShowForTour`. Si el ancla no se dibuja (sin análisis, plugin sin
+  cargar, otra sección), la burbuja señala la ventana y lo dice. Vistos y terminados se guardan en
+  `Configuration.SeenTips` / `CompletedTours`. Textos nuevos: inglés y español en `TourContent`, y en las tablas
+  de, fr y ja como el resto.
 
 ## Vestidor
 
