@@ -71,6 +71,21 @@ public static class Organizer
     /// <summary>Folder a mod belongs in, or null when its content is unclear.</summary>
     public static string? Target(ModFiles f, FolderMap map, Configuration cfg, bool useMine)
     {
+        var target = BaseTarget(f, map, cfg, useMine);
+        if (target == null || !useMine || f.Races.Count == 0 || FolderScheme.Key(f) is not { } key || FolderScheme.Family(key) != "Character")
+            return target;
+        // The folder is split by race (or is one race's folder): use the race folder that matches the mod's races.
+        var races = RaceChildren(target, map);
+        if (races.Count >= 2)
+            return RaceFamilies.Pick(f, races) ?? target;
+        var cut = target.LastIndexOf('/');
+        if (cut > 0 && RaceFamilies.Parse(target[(cut + 1)..]) != null && RaceChildren(target[..cut], map) is { Count: >= 2 } siblings)
+            return RaceFamilies.Pick(f, siblings) ?? target[..cut];
+        return target;
+    }
+
+    private static string? BaseTarget(ModFiles f, FolderMap map, Configuration cfg, bool useMine)
+    {
         if (FolderScheme.Key(f) is not { } key)
             return null;
         if (!useMine)
@@ -86,6 +101,13 @@ public static class Organizer
                 return $"{kindHome}/Emotes";
             if (map.Home.TryGetValue("Animation", out var animHome))
                 return $"{animHome}/Emotes";
+        }
+        if (FolderScheme.IsVfxKey(key) && key != "Vfx" && !map.Home.ContainsKey(key) && !cfg.FolderNames.ContainsKey(key)
+            && map.Home.TryGetValue("Vfx", out var vfxHome))
+        {
+            // No folder for skills / teleports / swaps yet: a subfolder of the user's effects folder.
+            var def = FolderScheme.Folders.First(x => x.Key == key).Default;
+            return $"{vfxHome}/{def[(def.LastIndexOf('/') + 1)..]}";
         }
         if (map.Home.TryGetValue(key, out var home))
         {
@@ -175,6 +197,46 @@ public static class Organizer
         return matches.Count == 1 ? matches[0] : null;
     }
 
+    /// <summary>Folders directly inside <paramref name="folder"/>.</summary>
+    private static List<string> Children(string folder, FolderMap map) =>
+        map.Existing.Where(e => e.Length > folder.Length + 1 && e.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase)
+                                && !e[(folder.Length + 1)..].Contains('/')).ToList();
+
+    /// <summary>Subfolders of a folder named after a race (Miqo'te, "Aura", "Viera F", "OmniRace"…).</summary>
+    private static List<string> RaceChildren(string folder, FolderMap map) =>
+        Children(folder, map).Where(c => RaceFamilies.Parse(c[(c.LastIndexOf('/') + 1)..]) != null).ToList();
+
+    /// <summary>
+    /// For a character mod (hair, face, body, tail, ears) in a folder split by race (at least two race subfolders):
+    /// the race subfolder that matches the races it really changes, read from its files. Covers a mod loose next to
+    /// the race folders and a mod in the folder of another race. Null when it is already right or nothing fits.
+    /// </summary>
+    public static string? RaceFolderFor(ModEntry m, FolderMap map)
+    {
+        if (FolderScheme.Key(m.Files) is not { } key || FolderScheme.Family(key) != "Character" || m.Files.Races.Count == 0 || m.Folder.Length == 0)
+            return null;
+        var folder = m.Folder;
+        var container = folder;
+        var races = RaceChildren(folder, map);
+        if (races.Count < 2)
+        {
+            // Inside a race folder? Then its parent holds the race folders.
+            var cut = folder.LastIndexOf('/');
+            if (cut <= 0 || RaceFamilies.Parse(folder[(cut + 1)..]) == null)
+                return null;
+            container = folder[..cut];
+            races = RaceChildren(container, map);
+            if (races.Count < 2)
+                return null;
+        }
+        var wanted = RaceFamilies.Pick(m.Files, races);
+        return wanted == null || wanted.Equals(folder, StringComparison.OrdinalIgnoreCase) ? null : wanted;
+    }
+
+    /// <summary>Key of a folder itself (learnt from its mods, or by its name), without looking at its parents.</summary>
+    private static string? OwnKey(string folder, FolderMap map, Configuration cfg) =>
+        map.FolderKey.TryGetValue(folder, out var k) ? k : NamedFor(folder, cfg);
+
     /// <summary>Scheme key a folder is named after (e.g. "Hair", "Gear/Body"), or null.</summary>
     private static string? NamedFor(string folder, Configuration cfg)
     {
@@ -211,6 +273,26 @@ public static class Organizer
                 // Inside a split gear folder (Head, Body, Legs, Outfits…) but in the subfolder of another piece.
                 target = sibling;
                 reason = T("In the subfolder of another piece", "En la subcarpeta de otra pieza");
+            }
+            else if (scope >= OrganizeScope.Misplaced && RaceFolderFor(m, map) is { } raceFolder)
+            {
+                // In a folder split by race (Hair/Miqo'te, Hair/Viera…) but loose, or in another race's folder.
+                target = raceFolder;
+                reason = RaceFamilies.Parse(folder[(folder.LastIndexOf('/') + 1)..]) != null
+                    ? T("In the folder of another race (read from its files)", "En la carpeta de otra raza (según sus archivos)")
+                    : T("Next to the folder of its race", "Junto a la carpeta de su raza");
+            }
+            else if (scope >= OrganizeScope.Misplaced && FolderScheme.IsVfxKey(key) && OwnKey(folder, map, cfg) is { } own
+                     && FolderScheme.IsVfxKey(own) && own != key && !folder.Equals(target, StringComparison.OrdinalIgnoreCase))
+            {
+                // Effects in the effects subfolder of another kind: a teleport or wings in Skills, a skill pack in Teleport…
+                reason = key switch
+                {
+                    "VfxSkill" => T("Job skill effects, not in the skills folder", "Efectos de skills de un job, fuera de la carpeta de skills"),
+                    "VfxTeleport" => T("Teleport effect, not a job skill", "Efecto de teletransporte, no es una skill de job"),
+                    "VfxSwap" => T("Class swap, not a job skill", "Class swap, no es una skill de job"),
+                    _ => T("General effect, not a job skill", "Efecto general, no es una skill de job"),
+                };
             }
             else if (scope >= OrganizeScope.Misplaced && SubfolderFor(m, key, map) is { } child)
             {

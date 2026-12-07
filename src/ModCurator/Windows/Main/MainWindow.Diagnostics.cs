@@ -83,6 +83,10 @@ public sealed partial class MainWindow
         "Scaling" => T("Race scaling only (RSP)", "Solo escalado de raza (RSP)"),
         "Outfit" => T("Gear for 3+ slots", "Equipo de 3+ piezas"),
         "Pack" => T("Mixed packs", "Packs mezclados"),
+        "Emote" => T("Emotes", "Emotes"),
+        "VfxSkill" => T("Job skill effects", "Efectos de skills de un job"),
+        "VfxTeleport" => T("Teleport effects", "Efectos de teletransporte"),
+        "VfxSwap" => T("Class / job swaps", "Cambios de clase (class swap)"),
         _ => Enum.TryParse<ContentKind>(key, out var k) ? GamePaths.KindName(k) : key,
     };
 }

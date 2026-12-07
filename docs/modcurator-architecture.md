@@ -22,7 +22,9 @@ src/ModCurator/
 │  └─ ChangeHistory.cs         Historial de deshacer (movimientos, renombrados, desactivados), guardado en disco
 ├─ Data/                       Lo que se lee, sin nada de interfaz
 │  ├─ Model/                   Snapshot, PenumbraState, ModEntry, ModFiles, CollectionEntry, DesignEntry…
-│  ├─ Paths/                   GamePaths (qué cambia cada ruta del juego), ContentKind, HairRole
+│  ├─ Paths/                   GamePaths (qué cambia cada ruta del juego), ContentKind, HairRole,
+│  │                           Jobs (job de un mod de skills; teletransporte, class swap), RaceFamilies
+│  │                           (raza sin género y nombres de carpetas de raza: "Aura", "Miqote", "OmniRace"…)
 │  └─ DiskReader.cs            Lee los mods del disco (con caché por fecha) y resume su contenido
 ├─ Analysis/                   Qué está mal y cómo ordenarlo (se puede probar fuera del juego)
 │  ├─ Finding.cs, Report.cs, Rules.cs, Severity.cs, Area.cs

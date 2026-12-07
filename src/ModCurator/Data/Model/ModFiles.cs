@@ -32,6 +32,8 @@ public sealed class ModFiles
     public int Pieces => GearSlots.Count + AccessorySlots.Count;
     /// <summary>Race codes of race-specific parts (hair, face, body, tail, ears).</summary>
     public readonly HashSet<string> Races = new(StringComparer.Ordinal);
+    /// <summary>Hairstyle numbers the mod changes ("h0101"…).</summary>
+    public readonly SortedSet<string> Hairstyles = new(StringComparer.Ordinal);
     public bool LegacyHair;
     public bool LegacyGear;
     /// <summary>Animations, effects or sounds used by emotes.</summary>

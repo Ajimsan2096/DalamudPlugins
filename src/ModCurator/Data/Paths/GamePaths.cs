@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using static ModCurator.Text;
 
@@ -112,6 +114,16 @@ public static partial class GamePaths
         return m.Success ? m.Groups[1].Value : null;
     }
 
+    [GeneratedRegex(@"/obj/hair/(h\d{4})/", RegexOptions.CultureInvariant)]
+    private static partial Regex HairstylePath();
+
+    /// <summary>Hairstyle number of a hair path ("h0101"), or null.</summary>
+    public static string? HairstyleOf(string path)
+    {
+        var m = HairstylePath().Match(Normalize(path));
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
     /// <summary>Race code of any chara/human path (also skeletons and animations), or null.</summary>
     public static string? AnyHumanRaceCode(string path)
     {
@@ -207,7 +219,36 @@ public static partial class GamePaths
         foreach (var k in f.Kinds)
             if (!IsGear(k) && !(k == ContentKind.Accessory && f.AccessorySlots.Count > 0))
                 parts.Add(KindName(k));
-        return parts.Count == 0 ? T("nothing recognisable", "nada reconocible") : string.Join(", ", parts);
+        if (parts.Count == 0)
+            return T("nothing recognisable", "nada reconocible");
+        switch (Jobs.Role(f))
+        {
+            case VfxRole.Skill:
+                var jobs = Jobs.Find(f.Name);
+                parts.Add(jobs.Count > 0 ? TF("skills of {0}", "skills de {0}", string.Join(", ", jobs)) : T("skills", "skills"));
+                break;
+            case VfxRole.Teleport:
+                parts.Add(T("teleport", "teletransporte"));
+                break;
+            case VfxRole.Swap:
+                parts.Add(T("class swap", "class swap"));
+                break;
+        }
+        var text = string.Join(", ", parts);
+        // Race-specific parts: which races (and hairstyles) the mod really changes.
+        if (f.Races.Count > 0 && f.Kinds.Any(IsRaceSpecific))
+        {
+            var races = f.Races.OrderBy(r => r, StringComparer.Ordinal).Select(RaceName).ToList();
+            var list = races.Count > 4 ? string.Join(", ", races.Take(4)) + $" +{races.Count - 4}" : string.Join(", ", races);
+            var styles = f.Hairstyles.Count switch
+            {
+                0 => string.Empty,
+                <= 3 => " · " + string.Join(", ", f.Hairstyles),
+                _ => " · " + TF("{0} hairstyles", "{0} peinados", f.Hairstyles.Count),
+            };
+            text += $" ({list}{styles})";
+        }
+        return text;
     }
 
     public static bool IsLegacyGearTexture(string path) => LegacyGearTexture().IsMatch(Normalize(path));

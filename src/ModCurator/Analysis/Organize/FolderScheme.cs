@@ -33,6 +33,9 @@ public static class FolderScheme
         ("Animation", "Animations"),
         ("Emote", "Animations/Emotes"),
         ("Vfx", "VFX"),
+        ("VfxSkill", "VFX/Skills"),
+        ("VfxTeleport", "VFX/Teleport"),
+        ("VfxSwap", "VFX/Class swaps"),
         ("Sound", "Sound"),
         ("Ui", "UI"),
         ("World", "World"),
@@ -61,6 +64,13 @@ public static class FolderScheme
             return "Pack";
         if (f.Emote && f.Kind is ContentKind.Animation or ContentKind.Vfx or ContentKind.Sound)
             return "Emote";
+        // Effects of a job's skills, teleports and class swaps each get their own folder under VFX.
+        switch (Jobs.Role(f))
+        {
+            case VfxRole.Skill: return "VfxSkill";
+            case VfxRole.Teleport: return "VfxTeleport";
+            case VfxRole.Swap: return "VfxSwap";
+        }
         return f.Kind switch
         {
             ContentKind.Unknown => f.AllPaths.Count == 0 && f.AllManipulations.Contains("Rsp") ? "Scaling" : null,
@@ -88,9 +98,12 @@ public static class FolderScheme
     {
         "Body" or "Ears" or "Tail" or "Skeleton" or "Scaling" or "Face" or "Eyes" or "FacePaint" or "Hair" => "Character",
         "GearHead" or "GearBody" or "GearHands" or "GearLegs" or "GearFeet" or "Outfit" or "Accessory" or "Weapon" => "Gear",
-        "Animation" or "Emote" or "Vfx" or "Sound" => "Performance",
+        "Animation" or "Emote" or "Vfx" or "VfxSkill" or "VfxTeleport" or "VfxSwap" or "Sound" => "Performance",
         _ => key,
     };
+
+    /// <summary>Keys of the effects folders (general VFX and its subfolders): a mod in the one of another of these is misplaced.</summary>
+    public static bool IsVfxKey(string? key) => key is "Vfx" or "VfxSkill" or "VfxTeleport" or "VfxSwap";
 
     /// <summary>Families of everything a mod changes (its main type and every kind that is at least 15 % of it).</summary>
     public static HashSet<string> Families(ModFiles f)
