@@ -46,17 +46,23 @@ public sealed partial class MainWindow
         }
 
         ImGui.Spacing();
-        ImGui.Spacing();
-        ImGui.TextColored(Accent, T("What to look at first", "Qué mirar primero"));
-        ImGui.Separator();
         var groups = topGroups;
         if (groups.Count == 0)
         {
-            Icon(FontAwesomeIcon.CheckCircle, Green);
-            ImGui.SameLine();
-            ImGui.TextUnformatted(T("Everything looks tidy.", "Todo parece ordenado."));
+            ImGui.Spacing();
+            using (Card(ImGui.GetContentRegionAvail().X, Green))
+            {
+                IconText(FontAwesomeIcon.CheckCircle, Green, T("Everything looks tidy", "Todo parece ordenado"));
+                ImGui.TextColored(Muted, reminderCount > 0
+                    ? TF("Nothing to fix. {0} reminders are there if you want to have a look.", "Nada que arreglar. Tienes {0} recordatorios por si quieres echar un vistazo.", reminderCount)
+                    : T("Nothing to fix: enjoy your mods.", "Nada que arreglar: disfruta de tus mods."));
+            }
+            DrawHomeStats(report);
             return;
         }
+        ImGui.Spacing();
+        ImGui.TextColored(Accent, T("What to look at first", "Qué mirar primero"));
+        ImGui.Separator();
         using (var t = ImRaii.Table("##top", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
         {
             if (t)
@@ -90,6 +96,7 @@ public sealed partial class MainWindow
             IconText(FontAwesomeIcon.Bell, Muted, TF("and {0} reminders", "y {0} recordatorios", reminderCount), Muted);
             Tooltip(T("Things to keep in mind, not problems: they don't lower the score.", "Cosas a tener en cuenta, no problemas: no bajan la nota."));
         }
+        DrawHomeStats(report);
     }
 
     private static string SectionName(Tab t) => t switch
