@@ -101,7 +101,16 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 - Solo para equipo, cuerpos y el resto (`UsesGender`); pelo, caras, orejas y colas van por carpeta de raza.
 - `GenderHome` = carpeta del usuario por tipo y género. Si solo hay carpeta del otro género se usa la misma ruta con el
   género cambiado (`Genders.Swap`). Un mod en una carpeta de su género y de su familia se respeta.
-- `GearPack` ("Gear/Refits & Packs"): mods de equipo que cambian ≥ 6 modelos distintos (refits, upscales).
+- `GearPack` ("Gear/Refits & Packs"): mods de equipo o armas que cambian ≥ 6 modelos distintos (refits, upscales).
+- En equipo solo cuentan los modelos (.mdl): las texturas se comparten entre razas y suelen llevar c0201. Con modelos de
+  los dos géneros el mod es unisex.
+- Carpetas temáticas (`Organizer.IsTheme`: venue, NSFW, commission, WIP, gpose, event, collab): sus mods no se mueven y
+  nunca son el destino de otros mods.
+- `ClimbHomes`: la casa de un tipo sube al padre cuando todo lo que hay debajo del padre es de ese tipo (Makeups en vez
+  de Makeups/Aerin).
+- "En una carpeta mezclada" solo si la familia de la carpeta no encaja con el mod.
+- Claves nuevas: `FaceSculpt` (caras con modelos), `FaceAll` (texturas de cara de ≥ 3 razas: dientes, Faces+…; sin
+  carpeta propia van junto a la carpeta de caras, en "Face textures"). `vfx/lockon/` (marcadores) cuenta como UI.
 
 ## Ventana principal
 

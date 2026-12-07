@@ -19,6 +19,18 @@ public static class Organizer
 
     public static string NeverMoveKey(string dir) => "organize|" + dir;
 
+    private static readonly HashSet<string> ThemeWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "venue", "venues", "nsfw", "lewd", "18+", "commission", "commissions", "wip", "gpose", "event", "events", "collab", "collabs",
+    };
+
+    /// <summary>
+    /// A folder kept for a theme rather than a type (venues, NSFW, commissions, WIP…): its mods stay there, and it is
+    /// never chosen as the place for other mods of the same type.
+    /// </summary>
+    public static bool IsTheme(string folder) =>
+        folder.Split('/').Any(part => part.Split(new[] { ' ', '-', '_', '(', ')', '[', ']', '&', ',' }, StringSplitOptions.RemoveEmptyEntries).Any(ThemeWords.Contains));
+
     private static string? Race(ModFiles f) => GamePaths.IsRaceSpecific(f.Kind) && f.Races.Count == 1 ? f.Races.First() : null;
 
     public static FolderMap Learn(PenumbraState p, Configuration cfg)
@@ -59,6 +71,8 @@ public static class Organizer
             if (top.Count() < 2 || top.Count() * 100 < keyed.Count * 60)
                 continue;
             map.FolderKey[folder] = top.Key;
+            if (IsTheme(folder))
+                continue;
             Consider(map.Home, homeScore, top.Key, folder, top.Count());
             foreach (var race in top.GroupBy(x => Race(x.Mod.Files)).Where(g => g.Key != null))
                 if (race.Count() * 100 >= top.Count() * 80)
@@ -66,7 +80,35 @@ public static class Organizer
             if (UsesGender(top.Key) && map.GenderOf(folder) is { } gender)
                 Consider(map.GenderHome, genderScore, $"{top.Key}|{gender}", folder, top.Count(x => x.Mod.Files.Gender != Other(gender)));
         }
+        ClimbHomes(map, byFolder);
         return map;
+    }
+
+    /// <summary>
+    /// A type's home is the folder that holds that type, not one of its subfolders: when the learnt home's parent only
+    /// has mods of that type below it (e.g. Makeups/Aerin, Makeups/Other… all face textures), the parent is the home,
+    /// so unrelated mods of the type don't land in one author's or one theme's folder.
+    /// </summary>
+    private static void ClimbHomes(FolderMap map, Dictionary<string, List<ModEntry>> byFolder)
+    {
+        foreach (var key in map.Home.Keys.ToList())
+        {
+            var home = map.Home[key];
+            while (home.LastIndexOf('/') is var cut and > 0)
+            {
+                var parent = home[..cut];
+                if (IsTheme(parent))
+                    break;
+                var keys = byFolder.Where(kv => kv.Key.Equals(parent, StringComparison.OrdinalIgnoreCase)
+                                                || kv.Key.StartsWith(parent + "/", StringComparison.OrdinalIgnoreCase))
+                    .SelectMany(kv => kv.Value).Select(m => FolderScheme.Key(m.Files)).Where(k => k != null).ToList();
+                var children = Children(parent, map).Count;
+                if (children < 2 || keys.Count == 0 || keys.Count(k => k == key) * 100 < keys.Count * 90)
+                    break;
+                home = parent;
+            }
+            map.Home[key] = home;
+        }
     }
 
     private static char Other(char gender) => gender == 'M' ? 'F' : 'M';
@@ -127,6 +169,12 @@ public static class Organizer
                 var existing = map.Existing.FirstOrDefault(e => e.Equals(swapped, StringComparison.OrdinalIgnoreCase));
                 return existing ?? swapped;
             }
+        }
+        if (key == "FaceAll" && !map.Home.ContainsKey(key) && map.Home.TryGetValue("Face", out var faceHome))
+        {
+            // No folder for face textures of every race yet: next to the user's face folder, not inside it.
+            var cut = faceHome.LastIndexOf('/');
+            return cut > 0 ? $"{faceHome[..cut]}/Face textures" : "Face textures";
         }
         if (key == "Emote" && !map.Home.ContainsKey(key))
         {
@@ -303,6 +351,12 @@ public static class Organizer
 
             string? reason = null;
             var folder = m.Folder;
+            if (IsTheme(folder))
+            {
+                // A venue, NSFW, commission… folder: the user's choice, whatever the type.
+                plan.Kept++;
+                continue;
+            }
             if (scope >= OrganizeScope.Misplaced && WrongPieceFolder(m, map) is { } sibling)
             {
                 // Inside a split gear folder (Head, Body, Legs, Outfits…) but in the subfolder of another piece.
@@ -361,7 +415,8 @@ public static class Organizer
             {
                 reason = T("In a folder for another type", "En una carpeta de otro tipo");
             }
-            else if (scope == OrganizeScope.Everything && !map.FolderKey.ContainsKey(folder))
+            else if (scope == OrganizeScope.Everything && !map.FolderKey.ContainsKey(folder)
+                     && (FolderFamily(folder, map, cfg) is not { } mixedFamily || !FolderScheme.Families(m.Files).Contains(mixedFamily)))
             {
                 reason = T("In a mixed folder", "En una carpeta mezclada");
             }

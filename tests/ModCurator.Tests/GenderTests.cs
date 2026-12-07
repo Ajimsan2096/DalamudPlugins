@@ -77,6 +77,46 @@ public static class GenderTests
             Check(To("Male Sweater") == "Gear/Gear - Male/Body", $"male top does not go to the female folder: {To("Male Sweater")}");
             Check(mods.Last().Files.Items == 10 && FolderScheme.Key(mods.Last().Files) == "GearPack", "many items is a refit pack");
             Check(To("Mani Pedi Mega Pack") == "Gear/Refits & Packs", $"refit pack gets its own folder: {To("Mani Pedi Mega Pack")}");
+
+            // ------------------------------------------------------------ cases from a real list
+            string Pap(int i) => $"chara/human/c0101/animation/a0001/bt_common/resident/idle{i}.pap";
+            string FaceTex(string race, int i) => $"chara/human/{race}/obj/face/f000{i}/texture/{race}f000{i}_fac_base.tex";
+            string FaceMdl(string race, int i) => $"chara/human/{race}/obj/face/f000{i}/model/{race}f000{i}_fac.mdl";
+            var real = new List<ModEntry>
+            {
+                Mk("Animations/NSFW/Packs/P1", Pap(1)), Mk("Animations/NSFW/Packs/P2", Pap(2)), Mk("Animations/NSFW/Packs/P3", Pap(3)),
+                Mk("Idles/I1", Pap(4)), Mk("Idles/I2", Pap(5)),
+                Mk("Animations/Bypass Emote", Pap(6)), Mk("Misc/Others/ReAnimate", Pap(7)), Mk("Misc/Others/Other thing", "ui/icon/000000/000001.tex"),
+                Mk("Face - Hairs/Makeups/Aerin/A", FaceTex("c1401", 1)), Mk("Face - Hairs/Makeups/Aerin/B", FaceTex("c1401", 2)),
+                Mk("Face - Hairs/Makeups/Aerin/C", FaceTex("c1401", 3)), Mk("Face - Hairs/Makeups/Other/D", FaceTex("c0801", 1)),
+                Mk("Face - Hairs/Makeups/Other/E", FaceTex("c0801", 2)),
+                Mk("Face - Hairs/Hair/Viera/H1", "chara/human/c1801/obj/hair/h0101/model/c1801h0101_hir.mdl"),
+                Mk("Face - Hairs/Hair/Viera/H2", "chara/human/c1801/obj/hair/h0102/model/c1801h0102_hir.mdl"),
+                Mk("Face - Hairs/Sculpts/Viera/Mizuki Reworked", FaceMdl("c1701", 1), FaceTex("c1701", 1)),
+                Mk("Face - Hairs/Sculpts/Viera/Other sculpt", FaceMdl("c1701", 2)),
+                Mk("Texturas/Upscales/Everyone Bites", FaceTex("c0101", 1), FaceTex("c0201", 1), FaceTex("c1401", 1), FaceTex("c1801", 1)),
+                Mk("Gear/Gear - Male/Feet/Vans Authentic", Gear("c0101", 300, "sho"), Gear("c0201", 300, "sho"), Gear("c0201", 300, "sho").Replace("_sho", "_sho_b")),
+                Mk("Gear/Gear - Male/Feet/Boots", Gear("c0101", 301, "sho")), Mk("Gear/Gear - Male/Feet/Boots 2", Gear("c0101", 302, "sho")),
+                Mk("Texturas/Upscales/Kartoffels Upscaled Equipment Textures",
+                   Enumerable.Range(400, 10).Select(e => $"chara/equipment/e{e:0000}/texture/v01_c0201e{e:0000}_top_norm.tex").ToArray()),
+                Mk("Misc/Others/Venues/Puls8 Cityscape", "bg/ffxiv/sea_s1/twn/common/texture/s1t0_a0_sky.tex", Gear("c0101", 500, "sho")),
+                Mk("Misc/Better Limit Cut Markers", "vfx/lockon/eff/m0361trg_a1t.avfx", "vfx/lockon/eff/m0361trg_a2t.avfx"),
+            };
+            foreach (var m in real) m.Files = disk.ReadMod(root, m.Dir);
+            var p2 = new PenumbraState { ModDirectory = root, Mods = real, Version = (5, 19) };
+            var plan2 = Organizer.Plan(p2, new Configuration(), OrganizeScope.Everything, true);
+            string? To2(string name) => plan2.Moves.FirstOrDefault(x => x.Mod.Name == name)?.To;
+            foreach (var mv in plan2.Moves)
+                Console.WriteLine($"   move {mv.Mod.Path} → {mv.To} ({mv.Reason})");
+            Check(To2("Bypass Emote") == null, "animation in Animations stays");
+            Check(To2("ReAnimate") is { } re && !re.Contains("NSFW"), $"animations never go into the NSFW folder: {To2("ReAnimate")}");
+            Check(To2("Mizuki Reworked") == null, $"a face sculpt in Sculpts stays: {To2("Mizuki Reworked")}");
+            Check(To2("Everyone Bites") == "Face - Hairs/Face textures", $"face textures of every race get their own folder: {To2("Everyone Bites")}");
+            Check(real.First(m => m.Name == "Vans Authentic").Files.Gender == null && To2("Vans Authentic") == null, "shoes with male and female models are unisex and stay");
+            var kart = real.First(m => m.Name.StartsWith("Kartoffels")).Files;
+            Check(kart.Gender == null && FolderScheme.Key(kart) == "GearPack", "texture upscales of many items: a pack for both genders");
+            Check(To2("Puls8 Cityscape") == null, "mods in a Venues folder stay");
+            Check(To2("Better Limit Cut Markers") == "UI", $"head markers go to UI: {To2("Better Limit Cut Markers")}");
         }
         finally
         {

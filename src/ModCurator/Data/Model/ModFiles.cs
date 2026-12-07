@@ -38,6 +38,8 @@ public sealed class ModFiles
     public char? Gender;
     /// <summary>Distinct equipment and accessory models it changes; many of them is a refit or texture pack.</summary>
     public int Items;
+    /// <summary>It ships face models (a sculpt), not only face textures.</summary>
+    public bool FaceModels;
     public bool LegacyHair;
     public bool LegacyGear;
     /// <summary>Animations, effects or sounds used by emotes.</summary>

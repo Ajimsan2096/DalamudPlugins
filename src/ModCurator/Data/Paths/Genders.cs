@@ -17,7 +17,7 @@ public static partial class Genders
     [GeneratedRegex(@"(?:^chara/human/c(\d{2})\d{2}/obj/(?:body|face|hair|tail|zear)/)|(?:^chara/(?:equipment|accessory)/.*c(\d{2})\d{2}[ea]\d{4})", RegexOptions.CultureInvariant)]
     private static partial Regex CodeInPath();
 
-    [GeneratedRegex(@"^chara/(?:equipment|accessory)/([ea]\d{4})/", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^chara/(?:(?:equipment|accessory)/([ea]\d{4})/|weapon/(w\d{4}/obj/body/b\d{4})/)", RegexOptions.CultureInvariant)]
     private static partial Regex ItemOfPath();
 
     [GeneratedRegex(@"\b(tbse|tbse[-+]?x|tbse\+|the ?body ?se|hr ?body|hr3|hrbody3|masc|male|males|men|man|boys?|♂|\(m\))\b|♂", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -27,24 +27,45 @@ public static partial class Genders
     private static partial Regex FemaleWords();
 
     /// <summary>
-    /// Gender of a mod from its game paths: 'M' or 'F' when at least 85 % of the files with a race code are of that
-    /// gender, null when none has one or both are mixed (unisex).
+    /// Gender of a mod from its game paths, or null when they don't say or the mod is for both (unisex).
+    /// Equipment counts only its models (.mdl): textures are shared by every race and usually carry the c0201 code
+    /// whoever wears them. A mod with models of both genders (e.g. shoes with male and female sizes) is unisex.
+    /// Character parts (body, face, hair…) count every file: the 85 % gender wins.
     /// </summary>
     public static char? FromPaths(IEnumerable<string> paths)
     {
-        int male = 0, female = 0;
+        int maleModels = 0, femaleModels = 0, male = 0, female = 0;
         foreach (var path in paths)
         {
-            var m = CodeInPath().Match(GamePaths.Normalize(path));
+            var p = GamePaths.Normalize(path);
+            var m = CodeInPath().Match(p);
             if (!m.Success)
                 continue;
-            var code = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
-            if (!int.TryParse(code, out var n) || n is < 1 or > 18)
+            var human = m.Groups[1].Success;
+            if (!human && !p.EndsWith(".mdl", StringComparison.Ordinal))
                 continue;
-            if (n % 2 == 1)
-                male++;
+            if (!int.TryParse(human ? m.Groups[1].Value : m.Groups[2].Value, out var n) || n is < 1 or > 18)
+                continue;
+            var isMale = n % 2 == 1;
+            if (human)
+            {
+                if (isMale) male++;
+                else female++;
+            }
+            else if (isMale)
+            {
+                maleModels++;
+            }
             else
-                female++;
+            {
+                femaleModels++;
+            }
+        }
+        if (maleModels + femaleModels > 0)
+        {
+            if (maleModels > 0 && femaleModels > 0)
+                return null;
+            return maleModels > 0 ? 'M' : 'F';
         }
         var total = male + female;
         if (total == 0)
@@ -83,9 +104,10 @@ public static partial class Genders
         return null;
     }
 
-    /// <summary>Distinct equipment and accessory models a mod changes (e0123, a0045…).</summary>
+    /// <summary>Distinct equipment, accessory and weapon models a mod changes (e0123, a0045, w0101/b0001…).</summary>
     public static int Items(IEnumerable<string> paths) =>
-        paths.Select(p => ItemOfPath().Match(GamePaths.Normalize(p))).Where(m => m.Success).Select(m => m.Groups[1].Value).Distinct().Count();
+        paths.Select(p => ItemOfPath().Match(GamePaths.Normalize(p))).Where(m => m.Success)
+            .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Distinct().Count();
 
     /// <summary>
     /// The same folder path for the other gender ("Gear/Gear - Female/Body" → "Gear/Gear - Male/Body"), or null when

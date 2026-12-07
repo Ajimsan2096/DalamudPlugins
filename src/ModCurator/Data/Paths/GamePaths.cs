@@ -51,6 +51,9 @@ public static partial class GamePaths
         var p = Normalize(path);
         if (p.EndsWith(".pap") || p.EndsWith(".tmb") || p.Contains("/animation/"))
             return ContentKind.Animation;
+        // Head markers (limit cut numbers, target and stack markers…) are part of the interface for most people.
+        if (p.StartsWith("vfx/lockon/"))
+            return ContentKind.Ui;
         if (p.EndsWith(".avfx") || p.EndsWith(".atex") || p.StartsWith("vfx/"))
             return ContentKind.Vfx;
         if (p.EndsWith(".scd") || p.StartsWith("sound/"))

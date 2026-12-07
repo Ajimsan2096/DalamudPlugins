@@ -360,6 +360,7 @@ public sealed class DiskReader
         f.Emote = f.AllPaths.Any(GamePaths.IsEmotePath);
         f.Gender = Genders.FromPaths(f.AllPaths) ?? Genders.FromName(f.Name);
         f.Items = Genders.Items(f.AllPaths);
+        f.FaceModels = f.AllPaths.Any(p => p.Contains("/obj/face/", StringComparison.OrdinalIgnoreCase) && p.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase));
         var total = counts.Values.Sum();
         if (total > 0)
         {

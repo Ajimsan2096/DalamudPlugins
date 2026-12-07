@@ -40,6 +40,10 @@ public static class Splitter
             return "Packs";
         if (key == "GearPack")
             return "Refits & Packs";
+        if (key == "FaceSculpt")
+            return "Sculpts";
+        if (key == "FaceAll")
+            return "Face textures";
         if (key is "VfxSkill" or "VfxTeleport" or "VfxSwap")
             return key switch { "VfxSkill" => "Skills", "VfxTeleport" => "Teleport", _ => "Class swaps" };
         if (f.Kind == ContentKind.Accessory && accessoryDetail)

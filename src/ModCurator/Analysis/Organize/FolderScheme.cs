@@ -19,6 +19,8 @@ public static class FolderScheme
         ("Skeleton", "Body/Skeleton & Physics"),
         ("Scaling", "Body/Scaling"),
         ("Face", "Face"),
+        ("FaceSculpt", "Face/Sculpts"),
+        ("FaceAll", "Face/All races"),
         ("Eyes", "Face/Eyes"),
         ("FacePaint", "Face/Face Paint"),
         ("Hair", "Hair"),
@@ -59,7 +61,7 @@ public static class FolderScheme
     public static string? Key(ModFiles f)
     {
         // Many different items (refits of a whole wardrobe for a body, texture upscales): a pack, not an outfit.
-        if (f.Items >= PackItems && (GamePaths.IsGear(f.Kind) || f.Kind == ContentKind.Accessory))
+        if (f.Items >= PackItems && (GamePaths.IsGear(f.Kind) || f.Kind is ContentKind.Accessory or ContentKind.Weapon))
             return "GearPack";
         // Two or more pieces of equipment (e.g. halter + bottoms, coat + trousers + boots, top + necklace) is a set.
         var gearMod = GamePaths.IsGear(f.Kind) || f.Kind == ContentKind.Accessory;
@@ -78,6 +80,12 @@ public static class FolderScheme
             case VfxRole.Teleport: return "VfxTeleport";
             case VfxRole.Swap: return "VfxSwap";
         }
+        // Face sculpts (new face models) and face textures (makeup, skin) are kept apart, as most people do.
+        if (f.Kind == ContentKind.Face && f.FaceModels)
+            return "FaceSculpt";
+        // Face textures for every race (teeth, Faces+-style improvements): not one race's makeup.
+        if (f.Kind == ContentKind.Face && f.Races.Select(RaceFamilies.Of).Where(x => x != null).Distinct().Count() >= 3)
+            return "FaceAll";
         return f.Kind switch
         {
             ContentKind.Unknown => f.AllPaths.Count == 0 && f.AllManipulations.Contains("Rsp") ? "Scaling" : null,
@@ -103,7 +111,7 @@ public static class FolderScheme
     /// </summary>
     public static string Family(string key) => key switch
     {
-        "Body" or "Ears" or "Tail" or "Skeleton" or "Scaling" or "Face" or "Eyes" or "FacePaint" or "Hair" => "Character",
+        "Body" or "Ears" or "Tail" or "Skeleton" or "Scaling" or "Face" or "FaceSculpt" or "FaceAll" or "Eyes" or "FacePaint" or "Hair" => "Character",
         "GearHead" or "GearBody" or "GearHands" or "GearLegs" or "GearFeet" or "Outfit" or "GearPack" or "Accessory" or "Weapon" => "Gear",
         "Animation" or "Emote" or "Vfx" or "VfxSkill" or "VfxTeleport" or "VfxSwap" or "Sound" => "Performance",
         _ => key,
