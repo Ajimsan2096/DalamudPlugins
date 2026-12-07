@@ -420,12 +420,24 @@ public sealed class Thumbnails : IDisposable
     {
         var args = new ImGuiViewportTextureArgs { ViewportId = viewportId, TakeBeforeImGuiRender = true, KeepTransparency = false };
         using var shot = await Plugin.TextureProvider.CreateFromImGuiViewportAsync(args, "ModCurator capture");
+        await SaveFromTexture(id, shot, uv0, uv1, true);
+    }
+
+    /// <summary>
+    /// Saves part of a texture (uv0–uv1) as the picture of a design, scaled to 300×400. Opaque: no transparent
+    /// background. The source texture is not disposed.
+    /// </summary>
+    public async Task SaveFromTexture(Guid id, IDalamudTextureWrap source, Vector2 uv0, Vector2 uv1, bool opaque)
+    {
         using var small = await Plugin.TextureProvider.CreateFromExistingTextureAsync(
-            shot, new TextureModificationArgs { Uv0 = uv0, Uv1 = uv1, NewWidth = Width, NewHeight = Height, MakeOpaque = true }, true, "ModCurator thumbnail");
+            source, new TextureModificationArgs { Uv0 = uv0, Uv1 = uv1, NewWidth = Width, NewHeight = Height, MakeOpaque = opaque }, true, "ModCurator thumbnail");
         Directory.CreateDirectory(dir);
         var path = PathOf(id);
         var tmp = path + ".tmp";
         await Plugin.TextureReadback.SaveToFileAsync(small, PngFormat, tmp, null, true);
         File.Move(tmp, path, true);
     }
+
+    /// <summary>Called from the framework thread when a picture was saved elsewhere (the studio).</summary>
+    public void PictureSaved(Guid id) => Invalidate(id);
 }

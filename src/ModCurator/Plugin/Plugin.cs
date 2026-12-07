@@ -28,6 +28,7 @@ public sealed partial class Plugin : IDalamudPlugin
     [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
     [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+    [PluginService] internal static IDataManager Data { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
 
@@ -43,10 +44,13 @@ public sealed partial class Plugin : IDalamudPlugin
     public Wardrobe Wardrobe { get; }
     /// <summary>Pictures of your character wearing each design.</summary>
     public Thumbnails Thumbnails { get; }
+    /// <summary>EXPERIMENTAL: pictures from the game's fitting room, without touching your character.</summary>
+    public Studio Studio { get; }
 
     private readonly WindowSystem windows = new("ModCurator");
     private readonly MainWindow mainWindow;
     private readonly PreviewWindow previewWindow = new();
+    private readonly StudioWindow studioWindow;
     private IDtrBarEntry? dtr;
 
     /// <summary>Moves, renames and disables done by Mod Curator, saved so they can be undone even after a restart.</summary>
@@ -91,19 +95,23 @@ public sealed partial class Plugin : IDalamudPlugin
         Designs = new GlamourerBridge(this);
         Wardrobe = new Wardrobe(this);
         Thumbnails = new Thumbnails(this);
+        Studio = new Studio(this);
         Scanner = new Scanner(this);
         Scanner.Completed += OnScanCompleted;
 
         mainWindow = new MainWindow(this);
         windows.AddWindow(mainWindow);
         windows.AddWindow(previewWindow);
+        studioWindow = new StudioWindow(this);
+        windows.AddWindow(studioWindow);
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Mod Curator (Penumbra & Glamourer organisation). Add: scan | settings | guide.",
+            HelpMessage = "Open Mod Curator (Penumbra & Glamourer organisation). Add: scan | settings | guide | studio.",
         });
         CommandManager.AddHandler(LongCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         PluginInterface.UiBuilder.Draw += Thumbnails.Tick;
+        PluginInterface.UiBuilder.Draw += Studio.Tick;
         PluginInterface.UiBuilder.Draw += windows.Draw;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMain;
         PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
@@ -117,6 +125,8 @@ public sealed partial class Plugin : IDalamudPlugin
         Framework.Update -= ProcessMoves;
         PluginInterface.UiBuilder.Draw -= windows.Draw;
         PluginInterface.UiBuilder.Draw -= Thumbnails.Tick;
+        PluginInterface.UiBuilder.Draw -= Studio.Tick;
+        Studio.Dispose();
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMain;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         CommandManager.RemoveHandler(Command);
@@ -137,6 +147,9 @@ public sealed partial class Plugin : IDalamudPlugin
     }
 
     private void ToggleMain() => mainWindow.Toggle();
+
+    /// <summary>Opens the experimental studio with a design.</summary>
+    public void OpenStudio(DesignEntry design, bool save) => studioWindow.Start(design, save);
     private void OpenSettings() => mainWindow.Open(MainWindow.Tab.Settings);
 
     private void OnLogin() => Scanner.RequestAuto(5000);
@@ -151,6 +164,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 break;
             case "settings" or "config":
                 mainWindow.Open(MainWindow.Tab.Settings);
+                break;
+            case "studio":
+                studioWindow.IsOpen = true;
                 break;
             case "guide":
                 mainWindow.Open(MainWindow.Tab.Guide);

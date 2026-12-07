@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
@@ -42,6 +43,12 @@ public sealed class PenumbraIpc : IDisposable
     private readonly ICallGateSubscriber<string, string, int, bool, Task> convertTextureFile;
     private readonly ICallGateSubscriber<byte[], int, string, int, bool, Task> convertTextureData;
 
+    private readonly ICallGateSubscriber<string, string, (int, Guid)> createTempCollection;
+    private readonly ICallGateSubscriber<Guid, int> deleteTempCollection;
+    private readonly ICallGateSubscriber<Guid, int, bool, int> assignTempCollection;
+    private readonly ICallGateSubscriber<Guid, string, string, (bool, bool, int, IReadOnlyDictionary<string, IReadOnlyList<string>>), string, int, int> setTempModSettings;
+    private readonly ICallGateSubscriber<Guid, string, string, int, int> removeTempModSettings;
+    private readonly ICallGateSubscriber<int, int, object> redrawObject;
     private readonly ICallGateSubscriber<string, object> modAdded;
     private readonly ICallGateSubscriber<string, object> modDeleted;
     private readonly ICallGateSubscriber<string, string, object> modMoved;
@@ -73,6 +80,13 @@ public sealed class PenumbraIpc : IDisposable
         convertTextureFile = pi.GetIpcSubscriber<string, string, int, bool, Task>("Penumbra.ConvertTextureFile");
         convertTextureData = pi.GetIpcSubscriber<byte[], int, string, int, bool, Task>("Penumbra.ConvertTextureData");
 
+        createTempCollection = pi.GetIpcSubscriber<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6");
+        deleteTempCollection = pi.GetIpcSubscriber<Guid, int>("Penumbra.DeleteTemporaryCollection.V5");
+        assignTempCollection = pi.GetIpcSubscriber<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5");
+        setTempModSettings = pi.GetIpcSubscriber<Guid, string, string, (bool, bool, int, IReadOnlyDictionary<string, IReadOnlyList<string>>), string, int, int>(
+            "Penumbra.SetTemporaryModSettings.V5");
+        removeTempModSettings = pi.GetIpcSubscriber<Guid, string, string, int, int>("Penumbra.RemoveTemporaryModSettings.V5");
+        redrawObject = pi.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5");
         modAdded = pi.GetIpcSubscriber<string, object>("Penumbra.ModAdded");
         modDeleted = pi.GetIpcSubscriber<string, object>("Penumbra.ModDeleted");
         modMoved = pi.GetIpcSubscriber<string, string, object>("Penumbra.ModMoved");
@@ -197,4 +211,25 @@ public sealed class PenumbraIpc : IDisposable
 
     /// <summary>Writes RGBA32 pixels (R, G, B, A bytes) as a texture file with Penumbra's texture tools.</summary>
     public Task ConvertTextureData(byte[] rgba, int width, string output, int type, bool mipMaps) => convertTextureData.InvokeFunc(rgba, width, output, type, mipMaps);
+
+    // ------------------------------------------------------------------ temporary collections (studio)
+
+    /// <summary>Creates a temporary collection (lives until deleted or Penumbra restarts). Returns the error code and its id.</summary>
+    public (int Ec, Guid Id) CreateTemporaryCollection(string identity, string name) => createTempCollection.InvokeFunc(identity, name);
+
+    public int DeleteTemporaryCollection(Guid id) => deleteTempCollection.InvokeFunc(id);
+
+    /// <summary>Makes the object at that index use a temporary collection.</summary>
+    public int AssignTemporaryCollection(Guid id, int objectIndex) => assignTempCollection.InvokeFunc(id, objectIndex, true);
+
+    /// <summary>Sets a mod's settings in a collection for now (not saved), locked with a key.</summary>
+    public int SetTemporaryModSettings(Guid collection, string dir, bool enabled, int priority, Dictionary<string, List<string>> options, int key)
+    {
+        var settings = options.ToDictionary(o => o.Key, o => (IReadOnlyList<string>)o.Value);
+        return setTempModSettings.InvokeFunc(collection, dir, string.Empty, (false, enabled, priority, settings), "Mod Curator", key);
+    }
+
+    public int RemoveTemporaryModSettings(Guid collection, string dir, int key) => removeTempModSettings.InvokeFunc(collection, dir, string.Empty, key);
+
+    public void RedrawObject(int objectIndex) => redrawObject.InvokeAction(objectIndex, 0);
 }

@@ -586,6 +586,12 @@ public sealed partial class MainWindow
                 Tooltip(T("Uses what your character wears now as this design's picture (nothing is applied).",
                           "Usa lo que lleva ahora tu personaje como foto de este diseño (no se aplica nada)."));
         }
+        using (ImRaii.Disabled(thumbs.Busy || plugin.Studio.Busy))
+            if (ImGui.MenuItem(T("Studio picture (experimental)", "Foto de estudio (experimental)")))
+                plugin.OpenStudio(d, true);
+        if (ImGui.IsItemHovered())
+            Tooltip(T("Dresses the game's fitting room with this design and its mods and saves that as the picture, without touching your character. Opens a window with every step.",
+                      "Viste el probador del juego con este diseño y sus mods y lo guarda como foto, sin tocar a tu personaje. Abre una ventana con cada paso."));
         using (ImRaii.Disabled(!thumbs.Has(d.Id) || thumbs.Busy))
             if (ImGui.MenuItem(T("Delete picture", "Borrar foto")))
                 thumbs.DeletePicture(d.Id);
