@@ -77,6 +77,12 @@ public sealed partial class MainWindow : Window
     private List<(string Rule, Severity Sev, int Count)> topGroups = new();
     /// <summary>Open issues of each section and the worst of them.</summary>
     private Dictionary<Tab, (int Count, Severity Max)> sectionIssues = new();
+    /// <summary>
+    /// Reminders (findings of severity Info) of each section: things to keep in mind, not problems (a mod that is not
+    /// enabled anywhere may be on purpose). They don't count as issues anywhere.
+    /// </summary>
+    private Dictionary<Tab, int> sectionReminders = new();
+    private int reminderCount;
 
     private void RefreshCounts(Report report)
     {
@@ -85,8 +91,11 @@ public sealed partial class MainWindow : Window
             return;
         countsReport = report;
         countsKey = key;
-        var open = Visible(report).Where(f => !plugin.Configuration.Ignored.Contains(f.Key)).ToList();
-        visibleCount = Visible(report).Count();
+        var all = Visible(report).Where(f => !plugin.Configuration.Ignored.Contains(f.Key)).ToList();
+        var open = all.Where(f => f.Severity > Severity.Info).ToList();
+        visibleCount = Visible(report).Count(f => f.Severity > Severity.Info);
+        reminderCount = all.Count - open.Count;
+        sectionReminders = all.Where(f => f.Severity == Severity.Info).GroupBy(f => SectionOf(f.Rule)).ToDictionary(g => g.Key, g => g.Count());
         topGroups = open.GroupBy(f => f.Rule).Select(g => (g.Key, g.Max(f => f.Severity), g.Count()))
             .OrderByDescending(x => x.Item2).ThenByDescending(x => x.Item3).ToList();
         sectionIssues = open.GroupBy(f => SectionOf(f.Rule)).ToDictionary(g => g.Key, g => (g.Count(), g.Max(f => f.Severity)));
@@ -156,7 +165,7 @@ public sealed partial class MainWindow : Window
         Severity.Error => (FontAwesomeIcon.TimesCircle, Red),
         Severity.Warning => (FontAwesomeIcon.ExclamationTriangle, Orange),
         Severity.Suggestion => (FontAwesomeIcon.Lightbulb, Blue),
-        _ => (FontAwesomeIcon.InfoCircle, Muted),
+        _ => (FontAwesomeIcon.Bell, Muted),
     };
 
     private static void Icon(FontAwesomeIcon icon, Vector4 color)

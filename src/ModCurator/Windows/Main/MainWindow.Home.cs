@@ -83,6 +83,13 @@ public sealed partial class MainWindow
         ImGui.Spacing();
         if (IconTextButton(FontAwesomeIcon.ListUl, TF("See all issues ({0})", "Ver todos los avisos ({0})", visibleCount), "allissues"))
             Select(Tab.Issues);
+        if (reminderCount > 0)
+        {
+            ImGui.SameLine(0, S(10));
+            ImGui.AlignTextToFramePadding();
+            IconText(FontAwesomeIcon.Bell, Muted, TF("and {0} reminders", "y {0} recordatorios", reminderCount), Muted);
+            Tooltip(T("Things to keep in mind, not problems: they don't lower the score.", "Cosas a tener en cuenta, no problemas: no bajan la nota."));
+        }
     }
 
     private static string SectionName(Tab t) => t switch
@@ -155,8 +162,8 @@ public sealed partial class MainWindow
             ImGui.ProgressBar(score / 100f, new Vector2(S(140), ImGui.GetTextLineHeight()), $"{score}%");
         ImGui.SameLine();
         ImGui.TextColored(Muted, TF("tidiness · {0}", "orden · {0}", Finding.AreaName(area)));
-        Tooltip(T("100% = nothing to fix. Errors weigh most, suggestions little and information nothing; ignored items don't count.",
-                  "100% = nada que arreglar. Los errores pesan más, las sugerencias poco y la información nada; lo ignorado no cuenta."));
+        Tooltip(T("100% = nothing to fix. Errors weigh most, suggestions little and reminders nothing; ignored items don't count.",
+                  "100% = nada que arreglar. Los errores pesan más, las sugerencias poco y los recordatorios nada; lo ignorado no cuenta."));
     }
 
     /// <summary>A link to a section, with its open issues.</summary>
@@ -178,5 +185,12 @@ public sealed partial class MainWindow
         Icon(sevIcon, color);
         ImGui.SameLine(0, S(8));
         ImGui.TextColored(has ? color : Muted, has ? TF("{0} to review", "{0} por revisar", n.Count) : T("all fine", "todo bien"));
+        if (sectionReminders.TryGetValue(tab, out var r) && r > 0)
+        {
+            ImGui.SameLine(0, S(10));
+            if (Chip(TF("{0} reminders", "{0} recordatorios", r), Muted, FontAwesomeIcon.Bell, false, $"rem{tab}"))
+                Go(tab, IssuesSub);
+            Tooltip(T("Things to keep in mind, not problems: they don't lower the score.", "Cosas a tener en cuenta, no problemas: no bajan la nota."));
+        }
     }
 }

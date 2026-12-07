@@ -116,13 +116,28 @@ public sealed partial class MainWindow
     /// <summary>The kinds of issue: severity icon, title and count; click to show them on the right.</summary>
     private void DrawRuleList()
     {
-        var total = issuesCache.Sum(g => g.Items.Count);
-        Caption(TF("{0} issues · {1} kinds", "{0} avisos · {1} tipos", total, issuesCache.Count));
+        var total = issuesCache.Where(g => g.Max > Severity.Info).Sum(g => g.Items.Count);
+        var reminders = issuesCache.Where(g => g.Max == Severity.Info).Sum(g => g.Items.Count);
+        if (total > 0)
+            Caption(TF("{0} issues", "{0} avisos", total));
         ImGui.Spacing();
+        var remindersShown = false;
         var w = ImGui.GetContentRegionAvail().X;
         var h = ImGui.GetTextLineHeight() + S(14);
         foreach (var (rule, max, items) in issuesCache)
         {
+            if (max == Severity.Info && !remindersShown)
+            {
+                // Reminders go last, under their own title: they are not problems.
+                remindersShown = true;
+                if (total > 0)
+                    ImGui.Dummy(new Vector2(0, S(8)));
+                Caption(TF("{0} reminders", "{0} recordatorios", reminders));
+                ImGui.PushTextWrapPos();
+                ImGui.TextColored(Muted with { W = Muted.W * 0.8f }, T("Not problems: just things to keep in mind.", "No son problemas: solo cosas a tener en cuenta."));
+                ImGui.PopTextWrapPos();
+                ImGui.Spacing();
+            }
             using var id = ImRaii.PushId(rule);
             var (title, _) = Rules.Describe(rule);
             var (icon, color) = Look(max);
@@ -166,7 +181,16 @@ public sealed partial class MainWindow
             ImGui.SameLine(0, S(8));
             Pill(items.Count, color, true);
             ImGui.TextColored(Muted, about);
+            if (max == Severity.Info)
+                IconText(FontAwesomeIcon.Bell, Muted, T("A reminder, not a problem: it doesn't lower the score. Ignore the ones that are on purpose.",
+                                                         "Un recordatorio, no un problema: no baja la nota. Ignora los que sean a propósito."), Muted);
             ImGui.Spacing();
+            if (rule == "mod.race")
+            {
+                if (IconTextButton(FontAwesomeIcon.Users, T("Races you play (Settings)", "Razas que juegas (Ajustes)"), "races"))
+                    Select(Tab.Settings);
+                Tooltip(T("Is a race missing? Add it in Settings and these reminders go away.", "¿Falta alguna raza? Añádela en Ajustes y estos recordatorios desaparecen."));
+            }
             DrawGroupActions(rule, items);
         }
         ImGui.Spacing();

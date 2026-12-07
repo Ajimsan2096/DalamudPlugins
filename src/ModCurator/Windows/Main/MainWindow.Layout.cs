@@ -375,7 +375,9 @@ public sealed partial class MainWindow
 
     /// <summary>Label of a section's Issues sub-tab, with its count.</summary>
     private string IssuesLabel(Tab section) =>
-        sectionIssues.TryGetValue(section, out var n) && n.Count > 0 ? TF("Issues ({0})", "Avisos ({0})", n.Count) : T("Issues", "Avisos");
+        sectionIssues.TryGetValue(section, out var n) && n.Count > 0 ? TF("Issues ({0})", "Avisos ({0})", n.Count)
+        : sectionReminders.TryGetValue(section, out var r) && r > 0 ? TF("Reminders ({0})", "Recordatorios ({0})", r)
+        : T("Issues", "Avisos");
 
     /// <summary>A section that needs a plugin that is not loaded.</summary>
     private bool Missing(Report? report, bool penumbra)

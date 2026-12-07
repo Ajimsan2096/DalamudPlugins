@@ -50,7 +50,7 @@ public sealed partial class MainWindow
             changed = true;
         }
         var info = cfg.ShowInfo;
-        if (ImGui.Checkbox(T("Show information items (not only problems and suggestions)", "Mostrar los avisos informativos (no solo problemas y sugerencias)"), ref info))
+        if (ImGui.Checkbox(T("Show reminders (things to keep in mind, like mods not enabled anywhere)", "Mostrar recordatorios (cosas a tener en cuenta, como mods no activados en ninguna parte)"), ref info))
         {
             cfg.ShowInfo = info;
             changed = true;

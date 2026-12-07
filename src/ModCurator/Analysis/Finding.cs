@@ -38,7 +38,7 @@ public sealed class Finding
         Severity.Error => T("Problem", "Problema"),
         Severity.Warning => T("Warning", "Aviso"),
         Severity.Suggestion => T("Suggestion", "Sugerencia"),
-        _ => T("Info", "Info"),
+        _ => T("Reminder", "Recordatorio"),
     };
 
     public static string AreaName(Area a) => a switch
