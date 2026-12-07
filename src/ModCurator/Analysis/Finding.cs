@@ -28,6 +28,10 @@ public sealed class Finding
     public List<PlannedMove>? Split { get; init; }
     /// <summary>For mod.legacyhair: the masks (with their normal maps) that need the Dawntrail conversion.</summary>
     public List<Fixes.HairPair>? Hair { get; init; }
+    /// <summary>For designs: the folder the design can be moved to ("" = root), or null.</summary>
+    public string? DesignFolder { get; init; }
+    /// <summary>For design.brokenmod: the association to remove.</summary>
+    public ModAssociation? Association { get; init; }
 
     public static string SeverityName(Severity s) => s switch
     {

@@ -12,6 +12,12 @@ public enum ChangeKind
     Move,
     Rename,
     Disable,
+    /// <summary>Glamourer design moved to another folder (Dir = design id, From/To = folders, Name = its name).</summary>
+    DesignMove,
+    /// <summary>Glamourer design renamed (Dir = design id, From/To = names).</summary>
+    DesignRename,
+    /// <summary>Mod association removed from a Glamourer design (Dir = design id, From = the association's JSON).</summary>
+    DesignMods,
 }
 
 /// <summary>One mod changed by a step: its old and new path in Penumbra's list, or the collection it was disabled in.</summary>

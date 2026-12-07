@@ -5,6 +5,7 @@ Run("Organizer and analysis", OrganizeTests.Run);
 Run("Texture reader", TexReaderTests.Run);
 Run("Undo history", ChangeHistoryTests.Run);
 Run("VFX roles and race folders", VfxAndRaceTests.Run);
+Run("Glamourer designs", GlamourerTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

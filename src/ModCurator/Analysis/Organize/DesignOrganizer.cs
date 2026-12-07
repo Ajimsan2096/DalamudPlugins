@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ModCurator.Data;
+using static ModCurator.Text;
+
+namespace ModCurator.Analysis;
+
+/// <summary>A design Mod Curator proposes to move to another folder of Glamourer's design list.</summary>
+public sealed class PlannedDesignMove
+{
+    public required DesignEntry Design;
+    /// <summary>Target folder ("" for the root).</summary>
+    public required string To;
+    public required string Reason;
+    public bool NewFolder;
+    /// <summary>Another design already has this name in the target folder.</summary>
+    public bool Clash;
+    public string ToPath => To.Length == 0 ? Design.Leaf : $"{To}/{Design.Leaf}";
+}
+
+/// <summary>Where every design should go, and what the user's design folders are used for.</summary>
+public sealed class DesignPlan
+{
+    public readonly List<PlannedDesignMove> Moves = new();
+    /// <summary>Designs whose type is unclear (they apply nothing Mod Curator can read).</summary>
+    public int Unclear;
+    public int Kept;
+}
+
+/// <summary>
+/// Organizes Glamourer designs the way <see cref="Organizer"/> does for mods: it learns what each of the user's
+/// folders holds (outfits, appearance, full looks, hair, or the designs of one race / character) and puts designs in
+/// the root, or appearance designs in another race's folder, where they fit. Only when the user has no folder for a
+/// type it proposes a default one.
+/// </summary>
+public static class DesignOrganizer
+{
+    public static readonly (string Key, string Default)[] Folders =
+    {
+        ("Outfit", "Outfits"),
+        ("Appearance", "Appearance"),
+        ("Look", "Full looks"),
+        ("Hair", "Hair"),
+        ("Mods", "Mod sets"),
+    };
+
+    /// <summary>
+    /// Type of a design from what it applies: Outfit (only equipment), Hair (only hair), Appearance (only appearance),
+    /// Look (both), Mods (only mod associations), or null when it applies nothing readable.
+    /// </summary>
+    public static string? Key(DesignEntry d)
+    {
+        if (!d.DataRead)
+            return null;
+        if (d.GearSlots > 0 && d.CustomizeValues > 0)
+            return "Look";
+        if (d.GearSlots > 0)
+            return "Outfit";
+        if (d.CustomizeValues > 0)
+            return d.HairOnly ? "Hair" : "Appearance";
+        return d.Mods.Count > 0 ? "Mods" : null;
+    }
+
+    public static string KeyName(string key) => key switch
+    {
+        "Outfit" => T("Outfit (equipment only)", "Ropa (solo equipo)"),
+        "Appearance" => T("Appearance only", "Solo apariencia"),
+        "Look" => T("Full look (appearance + equipment)", "Look completo (apariencia + equipo)"),
+        "Hair" => T("Hair only", "Solo pelo"),
+        "Mods" => T("Mod associations only", "Solo mods asociados"),
+        _ => key,
+    };
+
+    private static string? Family(DesignEntry d) => d.RaceCode is { } code && Key(d) is "Appearance" or "Look" or "Hair" ? RaceFamilies.Of(code) : null;
+
+    private sealed class Learnt
+    {
+        public readonly HashSet<string> Existing = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, string> FolderKey = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, string> Home = new(StringComparer.Ordinal);
+        /// <summary>Race family → the folder that holds (nearly) only that race's appearance designs (a character's folder).</summary>
+        public readonly Dictionary<string, string> RaceHome = new(StringComparer.Ordinal);
+        public readonly Dictionary<string, string> FolderRace = new(StringComparer.OrdinalIgnoreCase);
+        public readonly HashSet<string> Paths = new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static Learnt Learn(GlamourerState g)
+    {
+        var map = new Learnt();
+        var homeScore = new Dictionary<string, int>(StringComparer.Ordinal);
+        var raceScore = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var d in g.Designs)
+        {
+            map.Paths.Add(d.Path);
+            var parts = d.Folder.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            for (var i = 1; i <= parts.Length; i++)
+                map.Existing.Add(string.Join('/', parts.Take(i)));
+        }
+        foreach (var grp in g.Designs.Where(d => d.Folder.Length > 0).GroupBy(d => d.Folder, StringComparer.OrdinalIgnoreCase))
+        {
+            var keyed = grp.Select(d => (D: d, Key: Key(d))).Where(x => x.Key != null).ToList();
+            if (keyed.Count < 2)
+                continue;
+            var top = keyed.GroupBy(x => x.Key!).OrderByDescending(x => x.Count()).First();
+            if (top.Count() * 100 >= keyed.Count * 60)
+            {
+                map.FolderKey[grp.Key] = top.Key;
+                Consider(map.Home, homeScore, top.Key, grp.Key, top.Count());
+            }
+            // A folder whose appearance designs are (nearly) all one race is that race's (or that character's) folder.
+            var raced = keyed.Select(x => Family(x.D)).Where(f => f != null).ToList();
+            if (raced.Count >= 2)
+            {
+                var race = raced.GroupBy(f => f!).OrderByDescending(x => x.Count()).First();
+                if (race.Count() * 100 >= raced.Count * 80)
+                {
+                    map.FolderRace[grp.Key] = race.Key;
+                    Consider(map.RaceHome, raceScore, race.Key, grp.Key, race.Count());
+                }
+            }
+        }
+        return map;
+    }
+
+    private static void Consider(Dictionary<string, string> homes, Dictionary<string, int> scores, string key, string folder, int score)
+    {
+        if (!scores.TryGetValue(key, out var best) || score > best || score == best && folder.Length < homes[key].Length)
+        {
+            scores[key] = score;
+            homes[key] = folder;
+        }
+    }
+
+    /// <summary>Race folder of a folder or of one of its parents, if learnt.</summary>
+    private static string? RaceOf(string folder, Learnt map)
+    {
+        for (var f = folder; f.Length > 0; f = f.LastIndexOf('/') is var i and > 0 ? f[..i] : string.Empty)
+            if (map.FolderRace.TryGetValue(f, out var r))
+                return r;
+        return null;
+    }
+
+    private static string Target(DesignEntry d, string key, Learnt map, Configuration cfg)
+    {
+        // Appearance of one race: that race's (character's) folder first, so a character's looks stay together.
+        if (Family(d) is { } family && map.RaceHome.TryGetValue(family, out var raceHome))
+            return raceHome;
+        if (map.Home.TryGetValue(key, out var home))
+            return home;
+        if (cfg.DesignFolderNames.TryGetValue(key, out var custom) && !string.IsNullOrWhiteSpace(custom))
+            return custom.Trim().Trim('/');
+        return Folders.First(x => x.Key == key).Default;
+    }
+
+    public static DesignPlan Plan(GlamourerState g, Configuration cfg)
+    {
+        var plan = new DesignPlan();
+        var map = Learn(g);
+        var taken = new Dictionary<string, PlannedDesignMove>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in g.Designs)
+        {
+            if (cfg.Ignored.Contains(NeverMoveKey(d.Id)))
+                continue;
+            if (Key(d) is not { } key)
+            {
+                plan.Unclear++;
+                continue;
+            }
+            var target = Target(d, key, map, cfg);
+            string? reason = null;
+            if (d.Folder.Length == 0)
+                reason = T("In the root", "En la raíz");
+            else if (Family(d) is { } family && RaceOf(d.Folder, map) is { } folderRace && folderRace != family
+                     && !d.Folder.Equals(target, StringComparison.OrdinalIgnoreCase) && map.RaceHome.ContainsKey(family))
+                reason = TF("In the folder of another race ({0})", "En la carpeta de otra raza ({0})", folderRace);
+            if (reason == null || d.Folder.Equals(target, StringComparison.OrdinalIgnoreCase))
+            {
+                plan.Kept++;
+                continue;
+            }
+            var move = new PlannedDesignMove { Design = d, To = target, Reason = reason, NewFolder = !map.Existing.Contains(target) };
+            if (map.Paths.Contains(move.ToPath))
+                move.Clash = true;
+            if (taken.TryGetValue(move.ToPath, out var first))
+                first.Clash = move.Clash = true;
+            else
+                taken[move.ToPath] = move;
+            plan.Moves.Add(move);
+        }
+        plan.Moves.Sort((a, b) =>
+        {
+            var c = string.Compare(a.To, b.To, StringComparison.OrdinalIgnoreCase);
+            return c != 0 ? c : string.Compare(a.Design.Name, b.Design.Name, StringComparison.OrdinalIgnoreCase);
+        });
+        return plan;
+    }
+
+    public static string NeverMoveKey(Guid id) => "dorganize|" + id;
+}

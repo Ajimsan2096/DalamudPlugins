@@ -70,6 +70,8 @@ public static class Rules
             T("Hard to know where a setting comes from.", "Cuesta saber de dónde viene cada ajuste.")),
         "design.root" => (T("Designs outside any folder", "Diseños fuera de carpetas"),
             T("Group designs by character, then by use (outfits, RP, gpose...).", "Agrupa los diseños por personaje y luego por uso (outfits, RP, gpose...).")),
+        "design.misfiled" => (T("Designs in a folder that doesn't fit", "Diseños en una carpeta que no es la suya"),
+            T("Appearance designs in the folder of another race / character.", "Diseños de apariencia en la carpeta de otra raza / personaje.")),
         "design.name" => (T("Designs with a default name", "Diseños con nombre por defecto"),
             T("A default name says nothing about the design.", "Un nombre por defecto no dice nada del diseño.")),
         "design.duplicate" => (T("Designs with the same name", "Diseños con el mismo nombre"),

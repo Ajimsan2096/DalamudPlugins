@@ -10,23 +10,38 @@ public static partial class Analyzer
 {
     // ================================================================== designs
 
-    private static void Designs(Report r, GlamourerState g, PenumbraState? p)
+    private static void Designs(Report r, GlamourerState g, PenumbraState? p, Configuration cfg)
     {
+        var plan = DesignOrganizer.Plan(g, cfg);
+        r.DesignPlan = plan;
+        var planned = plan.Moves.ToDictionary(m => m.Design.Id);
+
         var modsByDir = p?.Mods.ToDictionary(m => m.Dir, StringComparer.OrdinalIgnoreCase);
         var modsByName = p?.Mods.GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.First(), StringComparer.OrdinalIgnoreCase);
 
         foreach (var d in g.Designs)
         {
+            planned.TryGetValue(d.Id, out var move);
+            var kind = DesignOrganizer.Key(d) is { } k ? DesignOrganizer.KeyName(k) : null;
             if (d.Folder.Length == 0)
-                Add(r, "design.root", Severity.Suggestion, Area.Designs, d.Name, d.Id.ToString(), design: d,
-                    detail: T("The design is not in any folder.", "El diseño no está en ninguna carpeta."),
-                    fix: T("In Glamourer → Designs, drag it into a folder, or rename it as “Folder/Name” to create and move in one step.",
-                           "En Glamourer → Designs, arrástralo a una carpeta, o renómbralo como “Carpeta/Nombre” para crearla y moverlo de una vez."));
+                Add(r, "design.root", Severity.Suggestion, Area.Designs, d.Name, d.Id.ToString(), design: d, designFolder: move?.To,
+                    detail: move != null
+                        ? TF("The design is not in any folder. It is: {0}. Suggested folder: {1}.", "El diseño no está en ninguna carpeta. Es: {0}. Carpeta sugerida: {1}.", kind, Quote(move.To))
+                        : T("The design is not in any folder.", "El diseño no está en ninguna carpeta."),
+                    fix: move != null
+                        ? T("Use “Move” (preview first, can be undone): Glamourer closes for a moment while the folder is changed.",
+                            "Usa “Mover” (con vista previa, se puede deshacer): Glamourer se cierra un momento mientras se cambia la carpeta.")
+                        : T("In Glamourer → Designs, drag it into a folder, or rename it as “Folder/Name” to create and move in one step.",
+                            "En Glamourer → Designs, arrástralo a una carpeta, o renómbralo como “Carpeta/Nombre” para crearla y moverlo de una vez."));
+            else if (move != null)
+                Add(r, "design.misfiled", Severity.Suggestion, Area.Designs, d.Name, d.Id.ToString(), design: d, designFolder: move.To,
+                    detail: TF("{0}. It is: {1}. Suggested folder: {2}.", "{0}. Es: {1}. Carpeta sugerida: {2}.", move.Reason, kind, Quote(move.To)),
+                    fix: T("Use “Move” (preview first, can be undone).", "Usa “Mover” (con vista previa, se puede deshacer)."));
             if (GenericDesign().IsMatch(d.Name.Trim()))
-                Add(r, "design.name", Severity.Suggestion, Area.Designs, d.Name, d.Id.ToString(), design: d,
+                Add(r, "design.name", Severity.Suggestion, Area.Designs, d.Name, d.Id.ToString(), design: d, renameTo: SuggestDesignName(d),
                     detail: T("It still has the default name.", "Sigue con el nombre por defecto."),
-                    fix: T("Name it after what it is: “Character – Use – Detail”, e.g. “Faith – RP – Winter coat”.",
-                           "Ponle nombre según lo que es: “Personaje – Uso – Detalle”, p. ej. “Faith – RP – Abrigo de invierno”."));
+                    fix: T("Use “Rename” and name it after what it is: “Character – Use – Detail”, e.g. “Faith – RP – Winter coat”.",
+                           "Usa “Renombrar” y ponle nombre según lo que es: “Personaje – Uso – Detalle”, p. ej. “Faith – RP – Abrigo de invierno”."));
 
             if (p == null || modsByDir == null || modsByName == null)
                 continue;
@@ -42,10 +57,10 @@ public static partial class Analyzer
                 var label = a.Name.Length > 0 ? a.Name : a.Directory;
                 if (mod == null)
                 {
-                    Add(r, "design.brokenmod", Severity.Error, Area.Designs, d.Name, $"{d.Id}:{a.Directory}:{a.Name}", design: d,
+                    Add(r, "design.brokenmod", Severity.Error, Area.Designs, d.Name, $"{d.Id}:{a.Directory}:{a.Name}", design: d, association: a,
                         detail: TF("It is associated with the mod {0}, which is not installed.", "Tiene asociado el mod {0}, que no está instalado.", Quote(label)),
-                        fix: T("Glamourer → the design → Mod Associations: remove it, or reinstall the mod and associate it again.",
-                               "Glamourer → el diseño → Mod Associations: quítala, o reinstala el mod y vuelve a asociarlo."));
+                        fix: T("Use “Remove association” (preview first, can be undone), or reinstall the mod.",
+                               "Usa “Quitar asociación” (con vista previa, se puede deshacer), o reinstala el mod."));
                     continue;
                 }
                 if (a.Inherit)
@@ -80,12 +95,29 @@ public static partial class Analyzer
         }
 
         foreach (var grp in g.Designs.GroupBy(d => (d.Folder.ToLowerInvariant(), d.Name.Trim().ToLowerInvariant())).Where(x => x.Count() > 1))
-            foreach (var d in grp)
+            foreach (var (d, i) in grp.Select((d, i) => (d, i)))
                 Add(r, "design.duplicate", Severity.Warning, Area.Designs, d.Name, d.Id.ToString(), design: d,
+                    renameTo: i == 0 ? null : $"{d.Name.Trim()} ({i + 1})",
                     detail: TF("{0} designs are called {1} in {2}.", "Hay {0} diseños llamados {1} en {2}.", grp.Count(), Quote(d.Name),
                                d.Folder.Length > 0 ? Quote(d.Folder) : T("the root", "la raíz")),
                     fix: T("Delete the old copies or add what makes each one different to the name.",
                            "Borra las copias viejas o añade al nombre lo que diferencia a cada uno."));
+
+        static string? SuggestDesignName(DesignEntry d)
+        {
+            var kind = DesignOrganizer.Key(d) switch
+            {
+                "Outfit" => "Outfit",
+                "Look" => "Look",
+                "Appearance" => "Appearance",
+                "Hair" => "Hair",
+                "Mods" => "Mods",
+                _ => null,
+            };
+            if (kind == null)
+                return null;
+            return d.RaceCode != null ? $"{GamePaths.RaceFolder(d.RaceCode)} – {kind}" : kind;
+        }
 
         var folders = new HashSet<string>(StringComparer.Ordinal);
         foreach (var d in g.Designs)

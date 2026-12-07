@@ -18,6 +18,7 @@
     <Compile Include="../../src/ModCurator/Localization/Text.cs" Link="Plugin/Text.cs" />
     <Compile Include="../../src/ModCurator/Ipc/ModSetting.cs" Link="Plugin/ModSetting.cs" />
     <Compile Include="../../src/ModCurator/Services/ChangeHistory.cs" Link="Plugin/ChangeHistory.cs" />
+    <Compile Include="../../src/ModCurator/Fixes/Glamourer/*.cs" Link="Plugin/%(Filename)%(Extension)" />
     <Compile Include="../../src/ModCurator/Fixes/Hair/*.cs" Exclude="../../src/ModCurator/Fixes/Hair/HairFixer.cs" Link="Plugin/%(Filename)%(Extension)" />
     <Reference Include="Dalamud" HintPath="$(DalamudLibPath)Dalamud.dll" Private="true" />
     <Reference Include="Newtonsoft.Json" HintPath="$(DalamudLibPath)Newtonsoft.Json.dll" Private="true" />

@@ -36,8 +36,8 @@ public sealed partial class MainWindow
         plugin.ShowPreview(new PreviewRequest
         {
             Title = title,
-            Intro = intro + " " + T("You can change the target folder of any row (use / for subfolders; missing folders are created). Nothing changes until you apply, and “Undo rename” reverts it (and only the name: later moves stay).",
-                                    "Puedes cambiar la carpeta de destino de cualquier fila (usa / para subcarpetas; las que no existan se crean). No cambia nada hasta que apliques, y “Deshacer renombrado” lo revierte (solo el nombre: si luego lo mueves, eso se queda)."),
+            Intro = intro + " " + T("You can change the target folder of any row (use / for subfolders; missing folders are created). Nothing changes until you apply, and “Undo move” puts them back (only the folder: later renames stay).",
+                                    "Puedes cambiar la carpeta de destino de cualquier fila (usa / para subcarpetas; las que no existan se crean). No cambia nada hasta que apliques, y “Deshacer movimiento” los devuelve (solo la carpeta: si luego los renombras, eso se queda)."),
             Items = items,
             ToHeader = T("Goes to folder", "Va a la carpeta"),
             Editable = true,
@@ -200,6 +200,18 @@ public sealed partial class MainWindow
             Tooltip(tip);
         }
 
+        var designMoves = open.Where(f => f.Design != null && f.DesignFolder != null).ToList();
+        if (designMoves.Count > 1 && !plugin.Designs.Busy)
+            Button(TF("Move all {0}…", "Mover los {0}…", designMoves.Count), () => PreviewDesignFindingMoves(designMoves),
+                   T("Opens the full list to review first.", "Abre la lista completa para revisarla antes."));
+        var designRenames = open.Where(f => f.Design != null && f.RenameTo != null).ToList();
+        if (designRenames.Count > 1 && !plugin.Designs.Busy)
+            Button(TF("Rename all {0}…", "Renombrar los {0}…", designRenames.Count), () => PreviewDesignRenames(designRenames),
+                   T("Opens the list of names to review and edit first.", "Abre la lista de nombres para revisarla y editarla antes."));
+        var associations = open.Where(f => f.Design != null && f.Association != null).ToList();
+        if (associations.Count > 1 && !plugin.Designs.Busy)
+            Button(TF("Remove all {0} associations…", "Quitar las {0} asociaciones…", associations.Count), () => PreviewRemoveAssociations(associations),
+                   T("Opens the list to review first.", "Abre la lista para revisarla antes."));
         var movable = open.Where(f => f.MoveTo != null && f.Mod != null).ToList();
         if (movable.Count > 1 && !plugin.Moving)
             Button(TF("Move all {0}…", "Mover los {0}…", movable.Count), () => PreviewFindingMoves(movable),
@@ -230,6 +242,27 @@ public sealed partial class MainWindow
     /// <summary>Buttons for one finding (inside its row).</summary>
     private void DrawFindingActions(Finding f)
     {
+        if (f.Design != null && !plugin.Designs.Busy)
+        {
+            if (f.DesignFolder != null)
+            {
+                if (ImGui.Button(T("Move…", "Mover…") + $"##dm{f.Key}"))
+                    PreviewDesignFindingMoves(new[] { f });
+                ImGui.SameLine();
+            }
+            if (f.RenameTo != null)
+            {
+                if (ImGui.Button(T("Rename…", "Renombrar…") + $"##dr{f.Key}"))
+                    PreviewDesignRenames(new[] { f });
+                ImGui.SameLine();
+            }
+            if (f.Association != null)
+            {
+                if (ImGui.Button(T("Remove association…", "Quitar asociación…") + $"##da{f.Key}"))
+                    PreviewRemoveAssociations(new[] { f });
+                ImGui.SameLine();
+            }
+        }
         if (f.RenameTo != null && !plugin.Moving)
         {
             if (ImGui.Button(T("Rename…", "Renombrar…")))

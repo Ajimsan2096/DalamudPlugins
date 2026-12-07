@@ -11,6 +11,7 @@ public static class ConfigurationExtensions
         RaceSubfolders = c.RaceSubfolders,
         ArchiveFolder = c.ArchiveFolder.Trim().Trim('/'),
         FolderNames = new(c.FolderNames),
+        DesignFolderNames = new(c.DesignFolderNames),
         Ignored = new(c.Ignored),
         PlayedRaces = new(c.PlayedRaces),
         BigFolderSize = c.BigFolderSize,

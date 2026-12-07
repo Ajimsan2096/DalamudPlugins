@@ -38,7 +38,7 @@ public static partial class Analyzer
             Collections(r, p);
         }
         if (s.Glamourer is { } g)
-            Designs(r, g, s.Penumbra);
+            Designs(r, g, s.Penumbra, cfg);
 
         foreach (var area in Enum.GetValues<Area>())
         {

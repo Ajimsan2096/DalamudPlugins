@@ -483,6 +483,9 @@ public sealed class DiskReader
 
     public static JObject? ReadDesignFile(string glamourerConfigDir, Guid id) => Load(DesignFile(glamourerConfigDir, id));
 
+    private static readonly string[] DesignGearSlots = { "MainHand", "OffHand", "Head", "Body", "Hands", "Legs", "Feet", "Ears", "Neck", "Wrists", "RFinger", "LFinger" };
+    private static readonly HashSet<string> DesignHairValues = new(StringComparer.Ordinal) { "Hairstyle", "HairColor", "Highlights", "HighlightsColor" };
+
     public static void ParseDesign(JObject j, DesignEntry d)
     {
         d.DataRead = true;
@@ -503,6 +506,19 @@ public sealed class DiskReader
                         a.Settings[p.Name] = p.Value is JArray arr ? arr.Select(x => x.ToString()).ToList() : new List<string> { p.Value.ToString() };
                 d.Mods.Add(a);
             }
+        if (Get(j, "Equipment") is JObject equip)
+            foreach (var slot in DesignGearSlots)
+                if (Get(equip, slot) is JObject s && Bool(s, "Apply"))
+                    d.GearSlots++;
+        if (Get(j, "Customize") is JObject cust)
+        {
+            var applied = cust.Properties().Where(p => p.Value is JObject v && Bool(v, "Apply")).Select(p => p.Name).ToList();
+            d.CustomizeValues = applied.Count;
+            d.HairOnly = applied.Count > 0 && applied.All(DesignHairValues.Contains);
+            static byte Val(JObject c, string key) => Get(c, key) is JObject o && Get(o, "Value") is { } v && byte.TryParse(v.ToString(), out var b) ? b : (byte)0;
+            if (applied.Contains("Race") && applied.Contains("Gender"))
+                d.RaceCode = GamePaths.RaceCode(Val(cust, "Race"), Val(cust, "Clan") is var clan && clan % 2 == 0 && clan > 0 ? (byte)2 : (byte)1, Val(cust, "Gender"));
+        }
         if (Get(j, "Parameters") is JObject pars)
             foreach (var p in pars.Properties())
                 if (p.Name.Contains("Hair", StringComparison.OrdinalIgnoreCase) && p.Value is JObject v && Bool(v, "Apply"))

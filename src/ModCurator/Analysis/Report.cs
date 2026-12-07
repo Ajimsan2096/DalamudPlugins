@@ -18,4 +18,6 @@ public sealed class Report
     public Dictionary<Area, int> Scores { get; } = new();
     /// <summary>Organizer plan with the default scope, shared with the Organize tab.</summary>
     public OrganizePlan? Plan { get; set; }
+    /// <summary>Where each design should go (Glamourer), shared with the Designs tab.</summary>
+    public DesignPlan? DesignPlan { get; set; }
 }

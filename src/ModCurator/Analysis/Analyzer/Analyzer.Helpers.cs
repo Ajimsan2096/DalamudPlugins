@@ -11,7 +11,8 @@ public static partial class Analyzer
 
     private static void Add(Report r, string rule, Severity sev, Area area, string item, string id, string detail, string fix,
                             ModEntry? mod = null, DesignEntry? design = null, CollectionEntry? collection = null, string? moveTo = null,
-                            string? renameTo = null, List<PlannedMove>? split = null, List<Fixes.HairPair>? hair = null)
+                            string? renameTo = null, List<PlannedMove>? split = null, List<Fixes.HairPair>? hair = null,
+                            string? designFolder = null, ModAssociation? association = null)
     {
         r.Findings.Add(new Finding
         {
@@ -29,6 +30,8 @@ public static partial class Analyzer
             RenameTo = renameTo,
             Split = split,
             Hair = hair,
+            DesignFolder = designFolder,
+            Association = association,
         });
     }
 }

@@ -46,6 +46,9 @@ public sealed partial class MainWindow : Window
         SizeCondition = ImGuiCond.FirstUseEver;
         plugin.MovesFinished += OnMovesFinished;
         plugin.Hair.Finished += (text, error) => SetStatus(text, error);
+        plugin.Designs.Finished += (done, error) =>
+            SetStatus(error != null ? TF("Glamourer: {0} designs changed. {1}", "Glamourer: {0} diseños cambiados. {1}", done, error)
+                                    : TF("Glamourer: {0} designs changed.", "Glamourer: {0} diseños cambiados.", done), error != null);
     }
 
     private void OnMovesFinished(int moved, string? error) =>
@@ -190,7 +193,7 @@ public sealed partial class MainWindow : Window
         if (last == null && !alwaysShown)
             return;
         ImGui.SameLine();
-        using (ImRaii.Disabled(last == null || plugin.Moving))
+        using (ImRaii.Disabled(last == null || plugin.Moving || plugin.Designs.Busy))
         {
             if (ImGui.Button((last == null ? idleLabel : string.Format(label, last.Items.Count)) + $"###undo{kind}") && plugin.Undo(kind, out var result))
             {
@@ -226,6 +229,20 @@ public sealed partial class MainWindow : Window
         DrawUndoButton(ChangeKind.Move, T("Undo move", "Deshacer movimiento"), T("Undo last move ({0})", "Deshacer último movimiento ({0})"), true);
         DrawUndoButton(ChangeKind.Rename, string.Empty, T("Undo rename ({0})", "Deshacer renombrado ({0})"), false);
         DrawUndoButton(ChangeKind.Disable, string.Empty, T("Undo disable ({0})", "Deshacer desactivar ({0})"), false);
+        DrawUndoButton(ChangeKind.DesignMove, string.Empty, T("Undo design move ({0})", "Deshacer mover diseños ({0})"), false);
+        DrawUndoButton(ChangeKind.DesignRename, string.Empty, T("Undo design rename ({0})", "Deshacer renombrar diseños ({0})"), false);
+        DrawUndoButton(ChangeKind.DesignMods, string.Empty, T("Undo associations ({0})", "Deshacer asociaciones ({0})"), false);
+        if (plugin.Designs.Status is { } glamStatus)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(Orange, glamStatus);
+            if (plugin.Designs.CanCancel)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton(T("Stop waiting", "Dejar de esperar") + "##glamcancel"))
+                    plugin.Designs.Cancel();
+            }
+        }
         ImGui.SameLine();
         if (plugin.Hair.Checking || plugin.Hair.Fixing)
         {

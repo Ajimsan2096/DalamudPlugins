@@ -14,6 +14,16 @@ public sealed class DesignEntry
     /// <summary>Advanced customization parameters that apply hair colours.</summary>
     public List<string> AdvancedHairParameters = new();
     public List<string> Tags = new();
+    /// <summary>Equipment and accessory slots the design applies (weapons included).</summary>
+    public int GearSlots;
+    /// <summary>Appearance (customize) values the design applies.</summary>
+    public int CustomizeValues;
+    /// <summary>The appearance it applies is only the hair (style, colours, highlights).</summary>
+    public bool HairOnly;
+    /// <summary>Race code (c0801…) of the appearance it applies, when it applies race and gender; else null.</summary>
+    public string? RaceCode;
+
+    public string Leaf => Path.LastIndexOf('/') is var i and >= 0 ? Path[(i + 1)..] : Path;
 
     public string Folder => Path.LastIndexOf('/') is var i and > 0 ? Path[..i] : string.Empty;
 }

@@ -34,6 +34,8 @@ public sealed partial class Plugin : IDalamudPlugin
     public GlamourerIpc Glamourer { get; }
     public Scanner Scanner { get; }
     public HairFixer Hair { get; }
+    /// <summary>Changes to Glamourer designs (live, or with Glamourer closed for a moment for folders).</summary>
+    public GlamourerBridge Designs { get; }
 
     private readonly WindowSystem windows = new("ModCurator");
     private readonly MainWindow mainWindow;
@@ -79,6 +81,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Glamourer = new GlamourerIpc(PluginInterface);
         History = new ChangeHistory(System.IO.Path.Combine(PluginInterface.ConfigDirectory.FullName, "undo-history.json"));
         Hair = new HairFixer(this);
+        Designs = new GlamourerBridge(this);
         Scanner = new Scanner(this);
         Scanner.Completed += OnScanCompleted;
 

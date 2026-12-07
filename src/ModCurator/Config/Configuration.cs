@@ -18,6 +18,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Custom names for the suggested folders (scheme key → folder path).</summary>
     public Dictionary<string, string> FolderNames { get; set; } = new();
 
+    /// <summary>Custom names for the suggested design folders (design type → folder path).</summary>
+    public Dictionary<string, string> DesignFolderNames { get; set; } = new();
+
     /// <summary>Keys of findings the user chose to ignore.</summary>
     public HashSet<string> Ignored { get; set; } = new();
 

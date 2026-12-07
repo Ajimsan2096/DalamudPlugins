@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Plugin.Services;
 using ModCurator.Data;
+using ModCurator.Fixes;
 using static ModCurator.Text;
 
 namespace ModCurator;
@@ -33,8 +34,15 @@ public sealed partial class Plugin
     public bool Undo(ChangeKind kind, out (int Done, string? Error)? result)
     {
         result = null;
-        if (job != null || History.Last(kind) == null)
+        if (job != null || Designs.Busy || History.Last(kind) == null)
             return false;
+        if (kind is ChangeKind.DesignMove or ChangeKind.DesignRename or ChangeKind.DesignMods)
+        {
+            var designs = Scanner.Latest?.Snapshot.Glamourer?.Designs.ToDictionary(d => d.Id);
+            var edits = DesignHistory.UndoEdits(History.Last(kind)!, id => designs?.GetValueOrDefault(id));
+            // The step leaves the history when the bridge has really undone it (it can wait for Glamourer, or be cancelled).
+            return edits.Count > 0 && Designs.Start(edits, kind, true);
+        }
         var step = History.Pop(kind)!;
         if (kind == ChangeKind.Disable)
         {
@@ -70,6 +78,7 @@ public sealed partial class Plugin
 
     private void ProcessMoves(IFramework framework)
     {
+        Designs.Tick();
         if (job is not { } j)
             return;
         var start = Environment.TickCount64;

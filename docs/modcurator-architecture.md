@@ -19,7 +19,9 @@ src/ModCurator/
 ├─ Ipc/                        Hablar con Penumbra y Glamourer (solo IPC, sin lógica)
 ├─ Services/
 │  ├─ Scanner.cs               Lee Penumbra + Glamourer + disco en segundo plano y lanza el análisis
-│  └─ ChangeHistory.cs         Historial de deshacer (movimientos, renombrados, desactivados), guardado en disco
+│  ├─ ChangeHistory.cs         Historial de deshacer (movimientos, renombrados, desactivados, diseños), guardado en disco
+│  └─ GlamourerBridge.cs       Cambios en diseños: en vivo por IPC (UpdateDesign) o cerrando Glamourer un momento
+│                              (/xldisableplugintemp), editando sus archivos con copia y volviéndolo a abrir
 ├─ Data/                       Lo que se lee, sin nada de interfaz
 │  ├─ Model/                   Snapshot, PenumbraState, ModEntry, ModFiles, CollectionEntry, DesignEntry…
 │  ├─ Paths/                   GamePaths (qué cambia cada ruta del juego), ContentKind, HairRole,
@@ -31,7 +33,10 @@ src/ModCurator/
 │  ├─ Analyzer/                Las reglas, un archivo por zona: Mods, Conflicts, Folders, Collections, Designs
 │  └─ Organize/                Organizer (dónde va cada mod), FolderScheme (claves y familias), Splitter (dividir
 │                              carpetas por pieza/tipo/raza), Names (limpiar nombres), FolderStats (estadísticas
-│                              de la pestaña Carpetas), FolderMap, PlannedMove…
+│                              de la pestaña Carpetas), FolderMap, PlannedMove…,
+│                              DesignOrganizer (dónde va cada diseño de Glamourer, aprendiendo tus carpetas)
+├─ Fixes/Glamourer/            DesignFiles (editar los diseños con copia; formato nuevo y sort_order.json) y
+│                              DesignHistory (qué se guarda para deshacer y cómo se deshace)
 ├─ Fixes/Hair/                 Pelo pre-Dawntrail: comprobar (HairChecks, HairPairs), convertir (HairMath),
 │                              leer .tex (TexReader) y aplicar con copia de seguridad (HairFixer)
 └─ Windows/
@@ -52,6 +57,9 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 5. `Plugin.Changes` aplica los cambios poco a poco (sin congelar el juego) y los apunta en `ChangeHistory`
    (`undo-history.json`). Cada tipo se deshace por separado: deshacer un movimiento solo devuelve la carpeta y deshacer
    un renombrado solo el nombre, así no se pisan.
+6. Los diseños de Glamourer van por `GlamourerBridge`: nombres y asociaciones en vivo si Glamourer tiene `UpdateDesign`;
+   mover de carpeta no existe en su API, así que lo desactiva temporalmente, aplica `DesignFiles.Apply` (con copia en
+   `glamourer-backups/`) y lo vuelve a activar. El paso del historial se guarda (o se quita, al deshacer) al terminar.
 
 ## Reglas
 

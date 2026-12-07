@@ -32,8 +32,22 @@ public sealed partial class MainWindow
         var rows = designsCache;
         ImGui.SameLine();
         ImGui.TextColored(Muted, TF("{0} of {1} designs", "{0} de {1} diseños", rows.Count, g.Designs.Count));
-        Hint(T("Glamourer has no way for other plugins to move designs: drag them into folders in Glamourer, or rename them as “Folder/Name”.",
-               "Glamourer no deja que otros plugins muevan diseños: arrástralos a carpetas en Glamourer, o renómbralos como “Carpeta/Nombre”."));
+        if (report.DesignPlan is { Moves.Count: > 0 } dplan)
+        {
+            ImGui.SameLine();
+            using (ImRaii.Disabled(plugin.Designs.Busy))
+            {
+                if (ImGui.Button(TF("Organize {0} designs…", "Ordenar {0} diseños…", dplan.Moves.Count)))
+                    PreviewDesignPlan(dplan);
+            }
+            Tooltip(T("Designs in the root (and appearance designs in another race's folder) go to the folder of their type, learnt from your folders. Preview first; can be undone.",
+                      "Los diseños de la raíz (y los de apariencia en la carpeta de otra raza) van a la carpeta de su tipo, aprendida de tus carpetas. Con vista previa; se puede deshacer."));
+        }
+        Hint(plugin.Glamourer.CanUpdate
+            ? T("Names and mod associations change live. To move designs between folders Glamourer closes for a moment (Glamourer only reads folders when it starts).",
+                "Los nombres y los mods asociados cambian en vivo. Para mover diseños de carpeta Glamourer se cierra un momento (solo lee las carpetas al arrancar).")
+            : T("Your Glamourer can't change designs live, so every change closes it for a moment: Mod Curator backs up and edits the design files and opens it again.",
+                "Tu Glamourer no puede cambiar diseños en vivo, así que cada cambio lo cierra un momento: Mod Curator hace copia, edita los archivos de los diseños y lo vuelve a abrir."));
 
         using var table = ImRaii.Table("designs", 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH
                                                      | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp);
