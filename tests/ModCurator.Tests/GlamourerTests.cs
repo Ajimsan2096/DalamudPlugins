@@ -16,6 +16,7 @@ public static class GlamourerTests
     public static void Run()
     {
         Organizer();
+        Characters();
         Files(newFormat: true);
         Files(newFormat: false);
         History();
@@ -23,7 +24,7 @@ public static class GlamourerTests
 
     private static DesignEntry D(string path, int gear = 0, int customize = 0, bool hair = false, string? race = null, int mods = 0)
     {
-        var d = new DesignEntry { Id = Guid.NewGuid(), Path = path, Name = path.Split('/').Last(), DataRead = true, GearSlots = gear, CustomizeValues = customize, HairOnly = hair, RaceCode = race };
+        var d = new DesignEntry { Id = Guid.NewGuid(), Path = path, Name = path.Split('/').Last(), DataRead = true, GearSlots = gear, CustomizeValues = customize, HairOnly = hair, RaceCode = race, RaceApplied = race != null };
         for (var i = 0; i < mods; i++)
             d.Mods.Add(new ModAssociation { Name = "Mod" + i, Directory = "mod" + i });
         return d;
@@ -71,7 +72,7 @@ public static class GlamourerTests
 
         Check(plan.Homes["Outfit"] == ("Clothes", true), $"the outfit folder is shown as learnt ({plan.Homes["Outfit"]})");
         Check(plan.Homes["Hair"] == ("Hair", false), "a type with no folder shows its default");
-        Check(plan.RaceHomes.GetValueOrDefault("Miqo'te") == "Chars/Miqo" && plan.RaceHomes.GetValueOrDefault("Au Ra") == "Chars/Aura", "race folders are listed");
+        Check(plan.RaceHomes.GetValueOrDefault("Miqo'te F") == "Chars/Miqo" && plan.RaceHomes.GetValueOrDefault("Au Ra F") == "Chars/Aura", "race folders are listed");
         Check(plan.Counts.GetValueOrDefault("Outfit") == 5 && plan.Counts.GetValueOrDefault("Hair") == 1, $"designs counted by type (outfits {plan.Counts.GetValueOrDefault("Outfit")})");
 
         cfg.DesignFolderNames["Hair"] = "Hairstyles/";
@@ -80,6 +81,32 @@ public static class GlamourerTests
         Check(To(hair) == "Hairstyles", $"custom default folder names are used ({To(hair)})");
         Check(To(outfit) == null, "designs marked never-move are skipped");
         Check(plan.Homes["Hair"] == ("Hairstyles", false), "the custom default folder is shown");
+    }
+
+    /// <summary>Folders per character ("Female Au'Ra", "Male Viera/Casual"…) whose designs only were made on that race.</summary>
+    private static void Characters()
+    {
+        DesignEntry Made(string path, string race) { var d = D(path, gear: 4, customize: 20, race: race); d.RaceApplied = false; return d; }
+        var g = new GlamourerState();
+        g.Designs.AddRange(new[]
+        {
+            Made("Female Au'Ra/Female - AST", "c1401"), Made("Female Au'Ra/Female - Casual", "c1401"), Made("Female Au'Ra/Female - BRD", "c1401"),
+            Made("Male Viera/Casual/Male - Casualish", "c1701"), Made("Male Viera/Casual/Male - Classy", "c1701"),
+            Made("Male Viera/Jobs/Male - Ast", "c1701"), Made("Male Viera/Housewear/Male - Night Clothes", "c1701"),
+            // Made on the Au Ra but kept with the Viera on purpose: not applied race, so it stays.
+            Made("Male Viera/Casual/Male - Xmas Attempt", "c1401"),
+        });
+        var looseViera = Made("Male - New", "c1701");
+        var looseAura = Made("Female - New", "c1401");
+        g.Designs.AddRange(new[] { looseViera, looseAura });
+        var plan = DesignOrganizer.Plan(g, new Configuration());
+        string? To(DesignEntry d) => plan.Moves.FirstOrDefault(m => m.Design == d)?.To;
+        Check(plan.RaceHomes.GetValueOrDefault("Viera M") == "Male Viera", $"the Viera character folder is the top one ({plan.RaceHomes.GetValueOrDefault("Viera M")})");
+        Check(plan.RaceHomes.GetValueOrDefault("Au Ra F") == "Female Au'Ra", "the Au Ra character folder is learnt");
+        Check(!plan.Homes["Look"].Learnt, $"one character's folder is not the folder for every full look ({plan.Homes["Look"]})");
+        Check(To(looseViera) == "Male Viera" && To(looseAura) == "Female Au'Ra", $"loose designs go to their character ({To(looseViera)}, {To(looseAura)})");
+        Check(plan.Moves.Count == 2, $"nothing else moves ({plan.Moves.Count})");
+        Check(RaceFamilies.Parse("Female Au'Ra") == ("Au Ra", 'F') && RaceFamilies.Parse("Male Viera") == ("Viera", 'M'), "gender-first folder names are read");
     }
 
     private static void Files(bool newFormat)

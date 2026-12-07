@@ -20,8 +20,10 @@ public sealed class DesignEntry
     public int CustomizeValues;
     /// <summary>The appearance it applies is only the hair (style, colours, highlights).</summary>
     public bool HairOnly;
-    /// <summary>Race code (c0801…) of the appearance it applies, when it applies race and gender; else null.</summary>
+    /// <summary>Race code (c0801…) of the character the design was made on (stored even when race is not applied); else null.</summary>
     public string? RaceCode;
+    /// <summary>The design applies race and gender (so it really is for <see cref="RaceCode"/>, not only made on it).</summary>
+    public bool RaceApplied;
 
     public string Leaf => Path.LastIndexOf('/') is var i and >= 0 ? Path[(i + 1)..] : Path;
 

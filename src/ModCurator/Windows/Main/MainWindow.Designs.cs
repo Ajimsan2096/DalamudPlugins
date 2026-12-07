@@ -155,7 +155,7 @@ public sealed partial class MainWindow
                 {
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
-                    ImGui.TextUnformatted(TF("Appearance of {0}", "Apariencia de {0}", race));
+                    ImGui.TextUnformatted(TF("Designs of {0} (character)", "Diseños de {0} (personaje)", race));
                     ImGui.TableNextColumn();
                     ImGui.TableNextColumn();
                     ImGui.TextUnformatted(folder);

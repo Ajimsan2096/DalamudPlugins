@@ -516,7 +516,9 @@ public sealed class DiskReader
             d.CustomizeValues = applied.Count;
             d.HairOnly = applied.Count > 0 && applied.All(DesignHairValues.Contains);
             static byte Val(JObject c, string key) => Get(c, key) is JObject o && Get(o, "Value") is { } v && byte.TryParse(v.ToString(), out var b) ? b : (byte)0;
-            if (applied.Contains("Race") && applied.Contains("Gender"))
+            // The race the design was made on, even when it does not apply race and gender: it tells whose design it is.
+            d.RaceApplied = applied.Contains("Race") && applied.Contains("Gender");
+            if (Val(cust, "Race") > 0)
                 d.RaceCode = GamePaths.RaceCode(Val(cust, "Race"), Val(cust, "Clan") is var clan && clan % 2 == 0 && clan > 0 ? (byte)2 : (byte)1, Val(cust, "Gender"));
         }
         if (Get(j, "Parameters") is JObject pars)

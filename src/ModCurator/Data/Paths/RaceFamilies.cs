@@ -56,6 +56,10 @@ public static class RaceFamilies
             gender = 'M';
         else if (folderName.Contains('♀'))
             gender = 'F';
+        // "Female Au'Ra", "Male Viera": the gender written first.
+        foreach (var (prefix, g) in new[] { ("female", 'F'), ("male", 'M'), ("fem", 'F') })
+            if (letters.Length > prefix.Length && letters.StartsWith(prefix, StringComparison.Ordinal) && Match(letters[prefix.Length..]) is { } first)
+                return (first, gender ?? g);
         foreach (var (suffix, g) in new[] { ("female", 'F'), ("male", 'M'), ("fem", 'F'), ("f", 'F'), ("m", 'M') })
         {
             if (Match(letters) is { } plain)

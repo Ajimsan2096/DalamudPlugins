@@ -78,7 +78,20 @@ public static class DesignOrganizer
         _ => key,
     };
 
-    private static string? Family(DesignEntry d) => d.RaceCode is { } code && Key(d) is "Appearance" or "Look" or "Hair" ? RaceFamilies.Of(code) : null;
+    /// <summary>Whose design it is, as race and gender ("Au Ra F"), for designs that change the appearance; else null.</summary>
+    public static string? Character(DesignEntry d) =>
+        d.RaceCode is { } code && Key(d) is "Appearance" or "Look" or "Hair" && RaceFamilies.Of(code) is { } family
+            ? $"{family} {RaceFamilies.Gender(code)}"
+            : null;
+
+    private static string? Family(DesignEntry d) => Character(d);
+
+    /// <summary>The character a folder's name stands for ("Female Au'Ra" → "Au Ra F"), when it names one race and gender.</summary>
+    private static string? NamedCharacter(string folder)
+    {
+        var name = folder.LastIndexOf('/') is var i and >= 0 ? folder[(i + 1)..] : folder;
+        return RaceFamilies.Parse(name) is ({ } family, { } gender) && family != RaceFamilies.Multi ? $"{family} {gender}" : null;
+    }
 
     private sealed class Learnt
     {
@@ -103,6 +116,32 @@ public static class DesignOrganizer
             for (var i = 1; i <= parts.Length; i++)
                 map.Existing.Add(string.Join('/', parts.Take(i)));
         }
+        // Character folders first: a folder whose designs (subfolders included) are nearly all of one race and gender,
+        // or whose name says so ("Female Au'Ra", "Male Viera"). The highest such folder is that character's home.
+        foreach (var folder in map.Existing)
+        {
+            var prefix = folder + "/";
+            var raced = g.Designs.Where(d => d.Folder.Equals(folder, StringComparison.OrdinalIgnoreCase) || d.Folder.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(Family).Where(f => f != null).ToList();
+            var top = raced.GroupBy(f => f!).OrderByDescending(x => x.Count()).FirstOrDefault();
+            string? race = null;
+            if (NamedCharacter(folder) is { } named && (top == null || top.Key == named || top.Count() * 100 < raced.Count * 50))
+                race = named;
+            else if (top != null && raced.Count >= 2 && top.Count() * 100 >= raced.Count * 80)
+                race = top.Key;
+            if (race == null)
+                continue;
+            map.FolderRace[folder] = race;
+            var depth = folder.Count(c => c == '/');
+            if (!map.RaceHome.TryGetValue(race, out var home) || depth < home.Count(c => c == '/')
+                || depth == home.Count(c => c == '/') && (top?.Count() ?? 0) > raceScore.GetValueOrDefault(race))
+            {
+                map.RaceHome[race] = folder;
+                raceScore[race] = top?.Count() ?? 0;
+            }
+        }
+
+        // Folders for each type of design. Folders inside a character's folder are that character's, not the general ones.
         foreach (var grp in g.Designs.Where(d => d.Folder.Length > 0).GroupBy(d => d.Folder, StringComparer.OrdinalIgnoreCase))
         {
             var keyed = grp.Select(d => (D: d, Key: Key(d))).Where(x => x.Key != null).ToList();
@@ -112,18 +151,8 @@ public static class DesignOrganizer
             if (top.Count() * 100 >= keyed.Count * 60)
             {
                 map.FolderKey[grp.Key] = top.Key;
-                Consider(map.Home, homeScore, top.Key, grp.Key, top.Count());
-            }
-            // A folder whose appearance designs are (nearly) all one race is that race's (or that character's) folder.
-            var raced = keyed.Select(x => Family(x.D)).Where(f => f != null).ToList();
-            if (raced.Count >= 2)
-            {
-                var race = raced.GroupBy(f => f!).OrderByDescending(x => x.Count()).First();
-                if (race.Count() * 100 >= raced.Count * 80)
-                {
-                    map.FolderRace[grp.Key] = race.Key;
-                    Consider(map.RaceHome, raceScore, race.Key, grp.Key, race.Count());
-                }
+                if (RaceOf(grp.Key, map) == null)
+                    Consider(map.Home, homeScore, top.Key, grp.Key, top.Count());
             }
         }
         return map;
@@ -186,7 +215,8 @@ public static class DesignOrganizer
             string? reason = null;
             if (d.Folder.Length == 0)
                 reason = T("In the root", "En la raíz");
-            else if (Family(d) is { } family && RaceOf(d.Folder, map) is { } folderRace && folderRace != family
+            // Only designs that apply their race: one merely made on another character may well belong where it is.
+            else if (d.RaceApplied && Family(d) is { } family && RaceOf(d.Folder, map) is { } folderRace && folderRace != family
                      && !d.Folder.Equals(target, StringComparison.OrdinalIgnoreCase) && map.RaceHome.ContainsKey(family))
                 reason = TF("In the folder of another race ({0})", "En la carpeta de otra raza ({0})", folderRace);
             if (reason == null || d.Folder.Equals(target, StringComparison.OrdinalIgnoreCase))
