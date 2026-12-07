@@ -17,10 +17,11 @@ namespace ModCurator;
 
 /// <summary>
 /// EXPERIMENTAL: pictures of a design without touching your character. Uses the game's own fitting room (Try On),
-/// which draws a copy of your character into a texture with its own camera and light: the design's gear and dyes are
-/// put on that copy (SetItemSlotData), and its mods through a temporary Penumbra collection assigned to it (your
-/// enabled mods plus the design's mod associations). The texture is then saved as the card's picture. Every step is
-/// written to <see cref="Log"/>, to see what works in game. Appearance (race, face, hair) is not changed yet.
+/// which draws a copy of your character into a texture with its own camera and light, in your Penumbra collection.
+/// That copy is dressed like "Wear this" would dress you: your current Glamourer state (appearance, gear, hat / ears)
+/// with the design's applied values on top; appearance goes into its draw data, gear through SetItemSlotData, and the
+/// design's mods are set for now in that collection. The texture is then saved as the card's picture. Every step is
+/// written to <see cref="Log"/>, to see what works in game. Glamourer's advanced colours are not reproduced.
 /// </summary>
 public sealed unsafe class Studio : IDisposable
 {
@@ -49,9 +50,6 @@ public sealed unsafe class Studio : IDisposable
     private bool shown;
     private bool savePicture;
     private Task? saving;
-    private Guid tempCollection;
-    /// <summary>What the studio set in its temporary collection: mod directory → settings signature.</summary>
-    private readonly Dictionary<string, string> applied = new(StringComparer.OrdinalIgnoreCase);
 
     public List<string> Log { get; } = new();
     public DesignEntry? Design { get; private set; }
@@ -151,19 +149,7 @@ public sealed unsafe class Studio : IDisposable
             Plugin.Log.Debug(ex, "Could not close the fitting room");
         }
         shown = false;
-        if (tempCollection != Guid.Empty)
-        {
-            try
-            {
-                Note($"DeleteTemporaryCollection → {plugin.Penumbra.DeleteTemporaryCollection(tempCollection)}");
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.Debug(ex, "DeleteTemporaryCollection failed");
-            }
-            tempCollection = Guid.Empty;
-        }
-        applied.Clear();
+        ClearMods();
     }
 
     /// <summary>Called every frame from Dalamud's draw event.</summary>
@@ -245,20 +231,49 @@ public sealed unsafe class Studio : IDisposable
         }
     }
 
+    /// <summary>Glamourer's customize keys in the order of the game's 26 bytes, with the bits each one uses.</summary>
+    private static readonly (string Key, int Byte, byte Mask)[] CustomizeKeys =
+    {
+        ("Race", 0, 0xFF), ("Gender", 1, 0xFF), ("BodyType", 2, 0xFF), ("Height", 3, 0xFF), ("Clan", 4, 0xFF),
+        ("Face", 5, 0xFF), ("Hairstyle", 6, 0xFF), ("Highlights", 7, 0x80), ("SkinColor", 8, 0xFF),
+        ("EyeColorRight", 9, 0xFF), ("HairColor", 10, 0xFF), ("HighlightsColor", 11, 0xFF),
+        ("FacialFeature1", 12, 0x01), ("FacialFeature2", 12, 0x02), ("FacialFeature3", 12, 0x04), ("FacialFeature4", 12, 0x08),
+        ("FacialFeature5", 12, 0x10), ("FacialFeature6", 12, 0x20), ("FacialFeature7", 12, 0x40), ("LegacyTattoo", 12, 0x80),
+        ("TattooColor", 13, 0xFF), ("Eyebrows", 14, 0xFF), ("EyeColorLeft", 15, 0xFF), ("EyeShape", 16, 0x7F),
+        ("SmallIris", 16, 0x80), ("Nose", 17, 0xFF), ("Jaw", 18, 0xFF), ("Mouth", 19, 0x7F), ("Lipstick", 19, 0x80),
+        ("LipColor", 20, 0xFF), ("MuscleMass", 21, 0xFF), ("TailShape", 22, 0xFF), ("BustSize", 23, 0xFF),
+        ("FacePaint", 24, 0x7F), ("FacePaintReversed", 24, 0x80), ("FacePaintColor", 25, 0xFF),
+    };
+
+    /// <summary>Mods the studio set (temporarily, with its key) in the fitting room's collection, removed on close.</summary>
+    private readonly List<(Guid Collection, string Dir)> tempMods = new();
+
+    /// <summary>
+    /// Dresses the fitting room like "Wear this" would dress you: your current Glamourer state (appearance, gear,
+    /// hat / ears / visor / weapon) with the design's applied values on top, and the design's mods.
+    /// </summary>
     private void Dress()
     {
         if (Design == null)
             return;
-        var json = plugin.Glamourer.Design(Design.Id);
-        if (json == null)
+        var design = plugin.Glamourer.Design(Design.Id);
+        if (design == null)
         {
             Note("Glamourer did not return the design.");
             return;
         }
+        var state = plugin.Glamourer.State(0);
+        Note(state != null ? "Your Glamourer state read (the base under the design)." : "Glamourer gave no state for you: only the design's own values are used.");
         var chara = StudioCharacter();
-        var index = chara != null ? chara->GameObject.ObjectIndex : -1;
-        DressMods(json, index);
-        DressGear(json);
+        if (chara == null)
+        {
+            Note("The fitting room character is gone.");
+            return;
+        }
+        var index = chara->GameObject.ObjectIndex;
+        DressMods(design, index);
+        DressAppearance(design, state, chara);
+        DressGear(design, state);
         try
         {
             plugin.Penumbra.RedrawObject(index);
@@ -270,61 +285,98 @@ public sealed unsafe class Studio : IDisposable
         }
     }
 
-    private void DressMods(JObject json, int index)
+    /// <summary>The value the design applies for a key, else the one in your state; null if neither has it.</summary>
+    private static JObject? Pick(JObject design, JObject? state, string section, string key, out bool fromDesign)
     {
-        var watch = Stopwatch.StartNew();
+        fromDesign = false;
+        if (design[section]?[key] is JObject d && d.Value<bool?>("Apply") == true)
+        {
+            fromDesign = true;
+            return d;
+        }
+        return state?[section]?[key] as JObject ?? design[section]?[key] as JObject;
+    }
+
+    private void DressAppearance(JObject design, JObject? state, FFXIVClientStructs.FFXIV.Client.Game.Character.Character* chara)
+    {
+        var data = chara->DrawData.CustomizeData.Data;
+        var view = &Agent->CharaView.CharaView;
+        var before = data.ToArray();
+        int fromDesign = 0, fromState = 0;
+        foreach (var (key, b, mask) in CustomizeKeys)
+        {
+            if (Pick(design, state, "Customize", key, out var own) is not { } v || v.Value<int?>("Value") is not { } value)
+                continue;
+            data[b] = (byte)((data[b] & ~mask) | (value & mask));
+            if (own)
+                fromDesign++;
+            else
+                fromState++;
+        }
+        data.CopyTo(view->ModelData.CustomizeData.Data);
+        var changed = 0;
+        for (var i = 0; i < Math.Min(before.Length, data.Length); i++)
+            if (before[i] != data[i])
+                changed++;
+        Note($"Appearance: {fromDesign} values from the design, {fromState} from your state; {changed} of 26 bytes changed (race {data[0]}, gender {data[1]}, clan {data[4]}, face {data[5]}, hairstyle {data[6]}, hair colour {data[10]}, ears/tail {data[22]}).");
+
+        // Hat, Viera ears, visor and weapon visibility.
+        bool? Flag(string key, string field) => Pick(design, state, "Equipment", key, out _)?.Value<bool?>(field);
+        var parts = new List<string>();
+        if (Flag("Hat", "Show") is { } hat)
+        {
+            chara->DrawData.HideHeadgear(0, !hat);
+            parts.Add($"hat {(hat ? "shown" : "hidden")}");
+        }
+        if (Flag("VieraEars", "Show") is { } ears)
+        {
+            chara->DrawData.HideVieraEars(!ears);
+            parts.Add($"ears {(ears ? "shown" : "hidden")}");
+        }
+        if (Flag("Visor", "IsToggled") is { } visor)
+        {
+            chara->DrawData.SetVisor(visor);
+            parts.Add($"visor {(visor ? "toggled" : "normal")}");
+        }
+        if (Flag("Weapon", "Show") is { } weapon)
+        {
+            chara->DrawData.HideWeapons(!weapon);
+            parts.Add($"weapon {(weapon ? "shown" : "hidden")}");
+        }
+        if (parts.Count > 0)
+            Note($"Visibility: {string.Join(", ", parts)}.");
+        if (design["Parameters"] is JObject pars && pars.Properties().Any(p => p.Value is JObject o && o.Value<bool?>("Apply") == true))
+            Note("The design has advanced colours (Parameters): only Glamourer can apply them, they are not in the studio yet.");
+    }
+
+    private void DressMods(JObject design, int index)
+    {
         try
         {
-            Note($"Collection of the studio character before: {plugin.Penumbra.ForObject(index)?.Name ?? "(none)"}; yours: {plugin.Penumbra.ForObject(0)?.Name ?? "(none)"}.");
-            if (tempCollection == Guid.Empty)
+            ClearMods();
+            var coll = plugin.Penumbra.ForObject(index);
+            Note($"Collection of the fitting room: {coll?.Name ?? "(none)"} (yours: {plugin.Penumbra.ForObject(0)?.Name ?? "(none)"}). Mods that Glamourer set for you are in it too.");
+            if (coll is not { } c || design["Mods"] is not JArray mods || mods.Count == 0)
             {
-                var (ec, id) = plugin.Penumbra.CreateTemporaryCollection("Mod Curator", "Mod Curator studio");
-                Note($"CreateTemporaryCollection → {ec}, {id}");
-                if (ec != 0)
-                    return;
-                tempCollection = id;
-                applied.Clear();
+                Note("The design has no mod associations.");
+                return;
             }
-
-            // Your effective mods (inheritance applied), then the design's associations on top.
-            var target = new Dictionary<string, (bool Enabled, int Priority, Dictionary<string, List<string>> Options)>(StringComparer.OrdinalIgnoreCase);
-            if (plugin.Penumbra.ForObject(0) is { } yours)
-                foreach (var (dir, s) in plugin.Penumbra.Settings(yours.Id))
-                    if (s.Enabled)
-                        target[dir] = (true, s.Priority, s.Options);
-            var baseCount = target.Count;
-            var designMods = 0;
-            if (json["Mods"] is JArray mods)
-                foreach (var m in mods.OfType<JObject>())
-                {
-                    var dir = m.Value<string>("Directory") ?? string.Empty;
-                    if (dir.Length == 0 || m.Value<bool?>("Inherit") == true)
-                        continue;
-                    designMods++;
-                    if (m.Value<bool?>("Remove") == true)
-                    {
-                        target.Remove(dir);
-                        continue;
-                    }
-                    var options = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-                    if (m["Settings"] is JObject so)
-                        foreach (var p in so.Properties())
-                            options[p.Name] = p.Value is JArray arr ? arr.Select(x => x.ToString()).ToList() : new List<string> { p.Value.ToString() };
-                    target[dir] = (m.Value<bool?>("Enabled") ?? true, m.Value<int?>("Priority") ?? 0, options);
-                }
-
-            // Only what changed since the last design is sent (every change makes Penumbra rebuild the collection).
-            int set = 0, removed = 0, errors = 0;
+            int set = 0, errors = 0;
             string? firstError = null;
-            foreach (var (dir, t) in target)
+            foreach (var m in mods.OfType<JObject>())
             {
-                var sig = $"{t.Enabled}|{t.Priority}|{string.Join(";", t.Options.OrderBy(o => o.Key).Select(o => o.Key + "=" + string.Join(",", o.Value)))}";
-                if (applied.TryGetValue(dir, out var old) && old == sig)
+                var dir = m.Value<string>("Directory") ?? string.Empty;
+                if (dir.Length == 0 || m.Value<bool?>("Inherit") == true)
                     continue;
-                var ec = plugin.Penumbra.SetTemporaryModSettings(tempCollection, dir, t.Enabled, t.Priority, t.Options, ModKey);
+                var options = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                if (m["Settings"] is JObject so)
+                    foreach (var p in so.Properties())
+                        options[p.Name] = p.Value is JArray arr ? arr.Select(x => x.ToString()).ToList() : new List<string> { p.Value.ToString() };
+                var enabled = m.Value<bool?>("Remove") != true && (m.Value<bool?>("Enabled") ?? true);
+                var ec = plugin.Penumbra.SetTemporaryModSettings(c.Id, dir, enabled, m.Value<int?>("Priority") ?? 0, options, ModKey);
                 if (ec is 0 or 1)
                 {
-                    applied[dir] = sig;
+                    tempMods.Add((c.Id, dir));
                     set++;
                 }
                 else
@@ -333,21 +385,7 @@ public sealed unsafe class Studio : IDisposable
                     firstError ??= $"{dir} → {ec}";
                 }
             }
-            foreach (var dir in applied.Keys.Where(d => !target.ContainsKey(d)).ToList())
-            {
-                plugin.Penumbra.RemoveTemporaryModSettings(tempCollection, dir, ModKey);
-                applied.Remove(dir);
-                removed++;
-            }
-            Note($"Mods: {baseCount} of yours enabled, {designMods} from the design; {set} set, {removed} removed, {errors} errors{(firstError != null ? $" (first: {firstError})" : "")}; {watch.ElapsedMilliseconds} ms.");
-
-            if (index < 0)
-            {
-                Note("No studio character to assign the collection to.");
-                return;
-            }
-            Note($"AssignTemporaryCollection(index {index}) → {plugin.Penumbra.AssignTemporaryCollection(tempCollection, index)}");
-            Note($"Collection of the studio character now: {plugin.Penumbra.ForObject(index)?.Name ?? "(none)"}.");
+            Note($"Design mods: {set} set for now in {c.Name}, {errors} errors{(firstError != null ? $" (first: {firstError})" : "")}. They are removed when the studio closes.");
         }
         catch (Exception ex)
         {
@@ -355,34 +393,87 @@ public sealed unsafe class Studio : IDisposable
         }
     }
 
-    private void DressGear(JObject json)
+    /// <summary>Removes the temporary mod settings the studio set.</summary>
+    private void ClearMods()
     {
-        if (json["Equipment"] is not JObject equip)
+        foreach (var (coll, dir) in tempMods)
         {
-            Note("The design has no equipment section.");
-            return;
+            try
+            {
+                plugin.Penumbra.RemoveTemporaryModSettings(coll, dir, ModKey);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Debug(ex, "RemoveTemporaryModSettings failed");
+            }
         }
+        tempMods.Clear();
+    }
+
+    private void DressGear(JObject design, JObject? state)
+    {
         var view = &Agent->CharaView.CharaView;
         var done = new List<string>();
         foreach (var (key, slot) in Slots)
         {
-            if (equip[key] is not JObject e || e.Value<bool?>("Apply") != true)
+            if (Pick(design, state, "Equipment", key, out var own) is not { } e)
                 continue;
             var item = e.Value<ulong?>("ItemId") ?? 0;
             var stain0 = e.Value<byte?>("Stain") ?? 0;
             var stain1 = e.Value<byte?>("Stain2") ?? 0;
+            var src = own ? "d" : "s";
+            // Glamourer's "nothing" items are just under uint.MaxValue: an empty slot.
+            if (item is > uint.MaxValue - 256 and <= uint.MaxValue)
+            {
+                view->SetItemSlotData(slot, 0, 0, 0, 0, false);
+                done.Add($"{key}=nothing({src})");
+                continue;
+            }
             if (item == 0 || item > uint.MaxValue || Plugin.Data.GetExcelSheet<Lumina.Excel.Sheets.Item>().GetRowOrDefault((uint)item) is not { } row
                 || row.ModelMain == 0 && row.ModelSub == 0)
             {
-                done.Add($"{key}: {item} is not a game item with a model (skipped; Glamourer's “nothing” or a custom model)");
+                done.Add($"{key}: {item} skipped ({src}, not a game item with a model)");
                 continue;
             }
-            view->SetItemSlotData(slot, (uint)item, e.Value<bool?>("ApplyStain") == false ? (byte)0 : stain0,
-                                  e.Value<bool?>("ApplyStain") == false ? (byte)0 : stain1, 0, false);
-            done.Add($"{key}={item}/{stain0}/{stain1}");
+            view->SetItemSlotData(slot, (uint)item, stain0, stain1, 0, false);
+            done.Add($"{key}={item}/{stain0}/{stain1}({src})");
         }
-        Note(done.Count > 0 ? $"Gear: {string.Join(", ", done)}." : "The design applies no gear.");
-        Note("Appearance (race, face, hair) is your own in this prototype.");
+        Note($"Gear (d = design, s = your state): {string.Join(", ", done)}.");
+    }
+
+    /// <summary>
+    /// Diagnosis: asks Glamourer to apply the design to the fitting room character directly. If your own state
+    /// changes because of it, it is put back.
+    /// </summary>
+    public void TryGlamourer()
+    {
+        var chara = StudioCharacter();
+        if (Design == null || chara == null)
+        {
+            Note("Open the studio with a design first.");
+            return;
+        }
+        var index = chara->GameObject.ObjectIndex;
+        var mine = plugin.Wardrobe.SaveStateCopy();
+        try
+        {
+            var ec = plugin.Glamourer.ApplyDesign(Design.Id, index);
+            Note($"Glamourer.ApplyDesign(design, index {index}) → {ec} ({Ipc.GlamourerIpc.ErrorText(ec)})");
+        }
+        catch (Exception ex)
+        {
+            Note($"Glamourer.ApplyDesign failed: {ex.Message}");
+        }
+        var after = plugin.Wardrobe.SaveStateCopy();
+        if (mine != null && after != null && mine != after)
+        {
+            Note("Your own state changed too (Glamourer treats the fitting room as you): putting yours back.");
+            plugin.Glamourer.ApplyState(mine, 0);
+        }
+        else
+        {
+            Note("Your own state did not change.");
+        }
     }
 
     private Task Save(Guid id, Texture* tex)

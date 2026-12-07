@@ -96,6 +96,20 @@ public sealed class Wardrobe
 
     public bool HasSavedState => savedState != null;
 
+    /// <summary>Your character's current look as Glamourer's base64 (nothing is kept), or null.</summary>
+    public string? SaveStateCopy()
+    {
+        try
+        {
+            return plugin.Glamourer.StateBase64(0);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Glamourer.GetStateBase64 failed");
+            return null;
+        }
+    }
+
     /// <summary>Puts back the look saved before trying designs on. Returns an error, or null.</summary>
     public string? EndTry()
     {

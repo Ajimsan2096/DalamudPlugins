@@ -20,6 +20,7 @@ public sealed class GlamourerIpc : IDisposable
     private readonly ICallGateSubscriber<Guid, string, ulong, int> updateDesign;
     private readonly ICallGateSubscriber<Guid, int, uint, ulong, int> applyDesign;
     private readonly ICallGateSubscriber<int, uint, (int, string?)> getStateBase64;
+    private readonly ICallGateSubscriber<int, uint, (int, JObject?)> getState;
     private readonly ICallGateSubscriber<object, int, uint, ulong, int> applyState;
     private readonly ICallGateSubscriber<int, uint, ulong, int> revertToAutomation;
     private readonly ICallGateSubscriber<Guid, int> deleteDesign;
@@ -38,6 +39,7 @@ public sealed class GlamourerIpc : IDisposable
         updateDesign = pi.GetIpcSubscriber<Guid, string, ulong, int>("Glamourer.UpdateDesign");
         applyDesign = pi.GetIpcSubscriber<Guid, int, uint, ulong, int>("Glamourer.ApplyDesign");
         getStateBase64 = pi.GetIpcSubscriber<int, uint, (int, string?)>("Glamourer.GetStateBase64");
+        getState = pi.GetIpcSubscriber<int, uint, (int, JObject?)>("Glamourer.GetState");
         applyState = pi.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState");
         revertToAutomation = pi.GetIpcSubscriber<int, uint, ulong, int>("Glamourer.RevertToAutomation.V2");
         deleteDesign = pi.GetIpcSubscriber<Guid, int>("Glamourer.DeleteDesign");
@@ -137,6 +139,13 @@ public sealed class GlamourerIpc : IDisposable
     public string? StateBase64(int objectIndex)
     {
         var (ec, data) = getStateBase64.InvokeFunc(objectIndex, 0u);
+        return ec == 0 ? data : null;
+    }
+
+    /// <summary>The full current state of an object (same JSON layout as a design: Equipment, Customize…), or null.</summary>
+    public JObject? State(int objectIndex)
+    {
+        var (ec, data) = getState.InvokeFunc(objectIndex, 0u);
         return ec == 0 ? data : null;
     }
 

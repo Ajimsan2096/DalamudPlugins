@@ -40,8 +40,8 @@ public sealed class StudioWindow : Window
         var studio = plugin.Studio;
         var muted = ImGui.GetStyle().Colors[(int)ImGuiCol.Text] with { W = 0.68f };
         ImGui.TextColored(new Vector4(1f, 0.72f, 0.35f, 1f),
-            T("Prototype: uses the game's fitting room to dress a copy of your character with the design (gear, dyes and mods) without touching you. Your appearance (race, face, hair) is kept for now.",
-              "Prototipo: usa el probador del juego para vestir una copia de tu personaje con el diseño (ropa, tintes y mods) sin tocarte a ti. De momento se mantiene tu apariencia (raza, cara, pelo)."));
+            T("Prototype: dresses the game's fitting room like “Wear this” would dress you (your Glamourer state with the design on top: appearance, gear, dyes, hat and ears, and the design's mods), without touching you. Glamourer's advanced colours are not reproduced yet.",
+              "Prototipo: viste el probador del juego como te vestiría “Ponérmelo” (tu estado de Glamourer con el diseño encima: apariencia, ropa, tintes, sombrero y orejas, y los mods del diseño), sin tocarte a ti. Los colores avanzados de Glamourer aún no se reproducen."));
         ImGui.TextUnformatted(studio.Design != null ? TF("Design: {0}", "Diseño: {0}", studio.Design.Name) : T("No design yet: use “Studio picture” in a card's right-click menu.", "Aún no hay diseño: usa “Foto de estudio” en el menú del clic derecho de una tarjeta."));
 
         using (ImRaii.Disabled(studio.Busy || studio.Design == null))
@@ -52,6 +52,13 @@ public sealed class StudioWindow : Window
             if (ImGui.Button(T("Dress and save as its picture", "Vestir y guardar como su foto")))
                 studio.Run(studio.Design!, true);
         }
+        ImGui.SameLine();
+        using (ImRaii.Disabled(studio.Busy || studio.Design == null))
+            if (ImGui.Button(T("Test: Glamourer on the fitting room", "Prueba: Glamourer en el probador")))
+                studio.TryGlamourer();
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(T("Diagnosis: asks Glamourer to apply the design to the fitting room directly (advanced colours included). If it changes you too, your look is put back. Copy the log afterwards.",
+                               "Diagnóstico: pide a Glamourer que aplique el diseño directamente al probador (colores avanzados incluidos). Si te cambia a ti también, se te devuelve tu aspecto. Copia el registro después."));
         ImGui.SameLine();
         if (ImGui.Button(T("Close studio", "Cerrar estudio")))
         {

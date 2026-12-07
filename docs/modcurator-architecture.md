@@ -25,9 +25,10 @@ src/ModCurator/
 │  ├─ Wardrobe.cs              Vestidor: ponerse un diseño (ApplyDesign, con sus mods), probarlo y volver (guarda el
 │                              estado con GetStateBase64 y lo devuelve con ApplyState), quitar glamour y borrar diseños
 │                              con copia en glamourer-backups/deleted (se deshace con AddDesign)
-│  ├─ Studio.cs                EXPERIMENTAL: viste el probador del juego (AgentTryon, CharaView) con la ropa y tintes
-│                              del diseño (SetItemSlotData) y sus mods (colección temporal de Penumbra con tus mods
-│                              activos más los del diseño, asignada a ese personaje) y guarda su textura como foto.
+│  ├─ Studio.cs                EXPERIMENTAL: viste el probador del juego (AgentTryon, CharaView) como te vestiría
+│                              "Ponérmelo": tu estado de Glamourer (GetState) con lo que aplica el diseño encima.
+│                              Apariencia a sus DrawData, ropa con SetItemSlotData, mods del diseño como ajustes
+│                              temporales en la colección del probador (la tuya); guarda su textura como foto.
 │                              Usa estructuras internas (FFXIVClientStructs): puede romperse con un parche
 │  └─ Thumbnails.cs            Fotos de los diseños: se pone cada uno, espera, captura la imagen del juego antes de
 │                              dibujar las ventanas de Dalamud, recorta alrededor del personaje y guarda un PNG 300×400
@@ -100,6 +101,7 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 - Una foto está desfasada cuando el archivo del diseño en Glamourer es más nuevo que la foto.
 - Borrar un diseño pasa por la vista previa; deshacerlo lo crea de nuevo (con otro id, al que pasan su foto y su estrella).
 - Estudio (experimental, `/curator studio` o clic derecho en una tarjeta → "Foto de estudio"): no toca a tu
-  personaje. De momento la apariencia (raza, cara, pelo) es la tuya; solo cambian ropa, tintes y mods. Cada paso se
-  apunta en el registro de la ventana para poder copiarlo.
+  personaje. Penumbra no deja ajustes de mods en colecciones temporales ni asignarlas al probador, así que se usa la
+  colección del probador (la tuya). Los colores avanzados de Glamourer no se reproducen. Cada paso se apunta en el
+  registro de la ventana para poder copiarlo.
 
