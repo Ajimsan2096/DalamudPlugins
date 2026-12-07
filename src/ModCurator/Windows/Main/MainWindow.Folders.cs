@@ -216,6 +216,10 @@ public sealed partial class MainWindow
     private static Vector4 TypeColor(string type)
     {
         var t = type.ToLowerInvariant();
+        // Gear first: "Gear: head" contains "ear" and "Equipo: cuerpo" contains "cuerpo", which would read as body.
+        if (t.StartsWith("gear") || t.StartsWith("equipo") || t.Contains("outfit") || t.Contains("accessor") || t.Contains("accesorio")
+            || t.Contains("earring") || t.Contains("ring") || t.Contains("necklace") || t.Contains("bracelet") || t.Contains("refit"))
+            return Pink;
         if (t.Contains("hair") || t.Contains("pelo") || t.Contains("face") || t.Contains("cara") || t.Contains("body") || t.Contains("cuerpo")
             || t.Contains("ear") || t.Contains("oreja") || t.Contains("tail") || t.Contains("cola") || t.Contains("eye") || t.Contains("ojo")
             || t.Contains("skeleton") || t.Contains("esqueleto") || t.Contains("sculpt"))
