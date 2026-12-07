@@ -572,7 +572,7 @@ public sealed partial class MainWindow
         }
         ImGui.SameLine();
         if (ImGui.Button(T("Edit", "Editar"), new Vector2(half, 0)))
-            plugin.Glamourer.Open(d.Id);
+            OpenInGlamourer(d);
         Tooltip(T("Open it in Glamourer.", "Abrirlo en Glamourer."));
         ImGui.SameLine();
         using (ImRaii.Disabled(PicturesBusy))
@@ -667,7 +667,7 @@ public sealed partial class MainWindow
                 thumbs.DeletePicture(d.Id);
         ImGui.Separator();
         if (ImGui.MenuItem(T("Open in Glamourer", "Abrir en Glamourer")))
-            plugin.Glamourer.Open(d.Id);
+            OpenInGlamourer(d);
         if (designIssues.ContainsKey(d.Id) && ImGui.MenuItem(T("Show its issues", "Ver sus avisos")))
             ShowDesignIssues(d);
         var fav = plugin.Configuration.FavoriteDesigns.Contains(d.Id);

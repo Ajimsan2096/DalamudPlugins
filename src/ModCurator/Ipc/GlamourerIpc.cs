@@ -17,6 +17,7 @@ public sealed class GlamourerIpc : IDisposable
     private readonly ICallGateSubscriber<Dictionary<Guid, (string, string, uint, bool)>> designList;
     private readonly ICallGateSubscriber<Guid, JObject?> designJObject;
     private readonly ICallGateSubscriber<Guid, object> openDesign;
+    private readonly ICallGateSubscriber<bool?, int, object> openMainWindow;
     private readonly ICallGateSubscriber<Guid, string, ulong, int> updateDesign;
     private readonly ICallGateSubscriber<Guid, int, uint, ulong, int> applyDesign;
     private readonly ICallGateSubscriber<int, uint, (int, string?)> getStateBase64;
@@ -36,6 +37,7 @@ public sealed class GlamourerIpc : IDisposable
         designList = pi.GetIpcSubscriber<Dictionary<Guid, (string, string, uint, bool)>>("Glamourer.GetDesignListExtended");
         designJObject = pi.GetIpcSubscriber<Guid, JObject?>("Glamourer.GetDesignJObject");
         openDesign = pi.GetIpcSubscriber<Guid, object>("Glamourer.OpenDesign");
+        openMainWindow = pi.GetIpcSubscriber<bool?, int, object>("Glamourer.OpenMainWindow");
         updateDesign = pi.GetIpcSubscriber<Guid, string, ulong, int>("Glamourer.UpdateDesign");
         applyDesign = pi.GetIpcSubscriber<Guid, int, uint, ulong, int>("Glamourer.ApplyDesign");
         getStateBase64 = pi.GetIpcSubscriber<int, uint, (int, string?)>("Glamourer.GetStateBase64");
@@ -103,10 +105,51 @@ public sealed class GlamourerIpc : IDisposable
     /// <summary>Updates a design from its full JSON, only the sections the flags leave on. Returns Glamourer's error code (0 = success).</summary>
     public int Update(Guid id, string json, ulong flags) => updateDesign.InvokeFunc(id, json, flags);
 
-    public void Open(Guid id)
+    /// <summary>How <see cref="Open"/> could show a design.</summary>
+    public enum OpenResult
     {
-        try { openDesign.InvokeAction(id); }
-        catch (Exception ex) { Plugin.Log.Debug(ex, "Glamourer.OpenDesign failed"); }
+        /// <summary>Glamourer opened with the design selected.</summary>
+        Design,
+        /// <summary>Glamourer opened on its Designs tab (this Glamourer can't select a design from other plugins).</summary>
+        DesignsTab,
+        /// <summary>Glamourer's window was toggled with its command.</summary>
+        Command,
+        Failed,
+    }
+
+    /// <summary>
+    /// Opens a design in Glamourer: with the design selected when Glamourer offers it (Glamourer.OpenDesign), else
+    /// on its Designs tab (Glamourer.OpenMainWindow), else with the /glamourer command.
+    /// </summary>
+    public OpenResult Open(Guid id)
+    {
+        try
+        {
+            openDesign.InvokeAction(id);
+            return OpenResult.Design;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning($"Glamourer.OpenDesign is not available ({ex.GetType().Name}: {ex.Message}); trying its main window.");
+        }
+        try
+        {
+            openMainWindow.InvokeAction(true, 3); // MainTabType.Designs
+            return OpenResult.DesignsTab;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning($"Glamourer.OpenMainWindow is not available ({ex.GetType().Name}: {ex.Message}); trying /glamourer.");
+        }
+        try
+        {
+            return Plugin.CommandManager.ProcessCommand("/glamourer") ? OpenResult.Command : OpenResult.Failed;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Could not run /glamourer");
+            return OpenResult.Failed;
+        }
     }
 
     // Glamourer.Api.Enums.ApplyFlag

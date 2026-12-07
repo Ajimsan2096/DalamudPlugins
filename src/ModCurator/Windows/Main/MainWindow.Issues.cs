@@ -132,7 +132,7 @@ public sealed partial class MainWindow
             if (f.Design != null)
             {
                 if (ImGui.Button(T("Open in Glamourer", "Abrir en Glamourer")))
-                    plugin.Glamourer.Open(f.Design.Id);
+                    OpenInGlamourer(f.Design);
                 ImGui.SameLine();
             }
             if (ImGui.Button(ignored ? T("Stop ignoring", "Dejar de ignorar") : T("Ignore", "Ignorar")))

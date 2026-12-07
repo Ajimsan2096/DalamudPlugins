@@ -1,4 +1,5 @@
 using System;
+using Dalamud.Bindings.ImGui;
 using System.Collections.Generic;
 using System.Linq;
 using ModCurator.Analysis;
@@ -17,6 +18,25 @@ public sealed partial class MainWindow
             "Glamourer no está cargado: los archivos se cambian ahora y los lee al arrancar.")
         : T("Glamourer only reads folders when it starts, so Mod Curator closes it for a moment (your character loses the glamour for a few seconds), backs up the design files, changes them and opens it again.",
             "Glamourer solo lee las carpetas al arrancar, así que Mod Curator lo cierra un momento (tu personaje pierde el glamour unos segundos), hace copia de los archivos de los diseños, los cambia y lo vuelve a abrir.");
+
+    /// <summary>Opens a design in Glamourer and says how it went (older Glamourer versions can't select a design).</summary>
+    private void OpenInGlamourer(DesignEntry d)
+    {
+        switch (plugin.Glamourer.Open(d.Id))
+        {
+            case Ipc.GlamourerIpc.OpenResult.Design:
+                break;
+            case Ipc.GlamourerIpc.OpenResult.DesignsTab:
+            case Ipc.GlamourerIpc.OpenResult.Command:
+                ImGui.SetClipboardText(d.Name);
+                SetStatus(TF("Your Glamourer can't open a design from other plugins: its window is open and “{0}” is copied, paste it in its search box.",
+                             "Tu Glamourer no permite abrir un diseño desde otros plugins: su ventana está abierta y “{0}” está copiado, pégalo en su buscador.", d.Name));
+                break;
+            default:
+                SetStatus(T("Glamourer could not be opened. Is it loaded? Details in /xllog.", "No se pudo abrir Glamourer. ¿Está cargado? Detalles en /xllog."), true);
+                break;
+        }
+    }
 
     private void StartDesigns(List<DesignEdit> edits, ChangeKind kind)
     {

@@ -62,7 +62,7 @@ public sealed partial class MainWindow
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
             if (ImGui.Selectable(d.Name + "##open", false))
-                plugin.Glamourer.Open(d.Id);
+                OpenInGlamourer(d);
             if (ImGui.IsItemHovered())
                 Tooltip(T("Click to open it in Glamourer.", "Clic para abrirlo en Glamourer.")
                         + (d.Mods.Count > 0 ? "\n" + TF("Mods: {0}", "Mods: {0}", string.Join(", ", d.Mods.Select(m => m.Name))) : string.Empty));
