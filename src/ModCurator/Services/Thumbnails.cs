@@ -183,6 +183,9 @@ public sealed class Thumbnails : IDisposable
         return e.Load.IsCompletedSuccessfully ? e.Load.Result : null;
     }
 
+    /// <summary>True when the picture file exists but could not be read (corrupt or not an image).</summary>
+    public bool Broken(Guid id) => cache.TryGetValue(id, out var e) && e.Load is { IsFaulted: true } or { IsCanceled: true };
+
     /// <summary>True when the design file changed after its picture was taken.</summary>
     public bool Outdated(Guid id)
     {

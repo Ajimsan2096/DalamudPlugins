@@ -19,8 +19,24 @@ public sealed partial class Plugin
     {
         if (job != null)
             return false;
-        var items = moves.Where(x => !x.To.Equals(x.Mod.Path, StringComparison.Ordinal))
-            .Select(x => (x.Mod.Dir, x.Mod.Name, x.Mod.Path, x.To)).ToList();
+        // The preview may be older than the last change in Penumbra: read where each mod is now, so the step records
+        // the real "before" and a mod deleted meanwhile is left out.
+        var items = new List<(string, string, string, string)>();
+        foreach (var (mod, to) in moves)
+        {
+            string? now;
+            try
+            {
+                now = Penumbra.ModPath(mod.Dir, mod.Name);
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "GetModPath failed");
+                now = mod.Path;
+            }
+            if (now != null && !to.Equals(now, StringComparison.Ordinal))
+                items.Add((mod.Dir, mod.Name, now, to));
+        }
         if (items.Count == 0)
             return false;
         job = new MoveJob { Items = items, Kind = kind, IsUndo = false };
@@ -41,9 +57,13 @@ public sealed partial class Plugin
             return false;
         if (kind == ChangeKind.DesignDelete)
         {
-            result = Wardrobe.Restore(History.Last(kind)!);
+            result = Wardrobe.Restore(History.Last(kind)!, out var notRestored);
             if (result.Value.Done > 0 || result.Value.Error == null)
+            {
+                // Designs Glamourer refused stay in the history, to try again.
                 History.Pop(kind);
+                History.Push(kind, notRestored);
+            }
             return true;
         }
         if (kind is ChangeKind.DesignMove or ChangeKind.DesignRename or ChangeKind.DesignMods)
@@ -56,11 +76,15 @@ public sealed partial class Plugin
         var step = History.Pop(kind)!;
         if (kind == ChangeKind.Disable)
         {
-            result = SetEnabled(step.Items.Select(i => (i.Collection, i.Dir, i.Name)).ToList(), true, false);
+            result = SetEnabled(step.Items.Select(i => (i.Collection, i.Dir, i.Name)).ToList(), true, false, out var done);
+            // What Penumbra refused stays in the history, so it can be tried again.
+            var failed = step.Items.Where(i => !done.Any(d => d.Collection == i.Collection && d.Dir == i.Dir)).ToList();
+            History.Push(kind, failed);
             return true;
         }
         // Where each mod is now: a later move or rename of the same mod is kept, only this step's part is reverted.
         var items = new List<(string, string, string, string)>();
+        var source = new List<ChangeItem>();
         foreach (var it in Enumerable.Reverse(step.Items))
         {
             string current;
@@ -75,7 +99,10 @@ public sealed partial class Plugin
             }
             var target = ChangeHistory.UndoTarget(kind, it, current);
             if (!target.Equals(current, StringComparison.Ordinal))
+            {
                 items.Add((it.Dir, it.Name, current, target));
+                source.Add(it);
+            }
         }
         if (items.Count == 0)
         {
@@ -83,7 +110,7 @@ public sealed partial class Plugin
             MovesFinished?.Invoke(0, null);
             return true;
         }
-        job = new MoveJob { Items = items, Kind = kind, IsUndo = true };
+        job = new MoveJob { Items = items, Kind = kind, IsUndo = true, Source = source };
         return true;
     }
 
@@ -106,6 +133,8 @@ public sealed partial class Plugin
             {
                 Log.Warning(ex, "SetModPath failed");
                 j.Error ??= T("Penumbra is not available.", "Penumbra no está disponible.");
+                if (j.Source != null)
+                    j.Failed.AddRange(j.Source.Skip(j.Next - 1));
                 j.Next = j.Items.Count;
                 break;
             }
@@ -116,6 +145,8 @@ public sealed partial class Plugin
             }
             else
             {
+                if (j.Source != null)
+                    j.Failed.Add(j.Source[j.Next - 1]);
                 j.Error ??= ec switch
                 {
                     3 => TF("{0}: the mod no longer exists.", "{0}: el mod ya no existe.", name),
@@ -130,6 +161,12 @@ public sealed partial class Plugin
         job = null;
         if (!j.IsUndo)
             History.Push(j.Kind, j.Done);
+        else if (j.Failed.Count > 0)
+        {
+            // The step was taken out before undoing it: what could not be undone goes back, in its original order.
+            j.Failed.Reverse();
+            History.Push(j.Kind, j.Failed);
+        }
         Scanner.Request(300);
         LastMoves = (j.Kind, j.IsUndo);
         MovesFinished?.Invoke(j.Moved, j.Error);
@@ -138,11 +175,11 @@ public sealed partial class Plugin
     // ------------------------------------------------------------------ disable
 
     /// <summary>Disables mods in collections (one undo step). Returns how many changed and the first error.</summary>
-    public (int Done, string? Error) Disable(IReadOnlyList<(Guid Collection, string Dir, string Name)> items) => SetEnabled(items, false, true);
+    public (int Done, string? Error) Disable(IReadOnlyList<(Guid Collection, string Dir, string Name)> items) => SetEnabled(items, false, true, out _);
 
-    private (int Done, string? Error) SetEnabled(IReadOnlyList<(Guid Collection, string Dir, string Name)> items, bool enabled, bool remember)
+    private (int Done, string? Error) SetEnabled(IReadOnlyList<(Guid Collection, string Dir, string Name)> items, bool enabled, bool remember, out List<ChangeItem> done)
     {
-        var done = new List<ChangeItem>();
+        done = new List<ChangeItem>();
         string? error = null;
         foreach (var (coll, dir, name) in items)
         {

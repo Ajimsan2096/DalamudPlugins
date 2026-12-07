@@ -30,7 +30,7 @@ public sealed partial class MainWindow
     private void DrawGuide()
     {
         Hint(T("Short rules that keep Penumbra and Glamourer easy to maintain when they grow. Mod Curator checks most of them for you: each section shows its issues.",
-               "Reglas cortas para que Penumbra y Glamourer sigan siendo fáciles de mantener cuando crecen. Mod Curator comprueba casi todas por ti: cada sección muestra sus avisos."));
+               "Reglas cortas para que Penumbra y Glamourer sigan siendo fáciles de mantener cuando crecen. Mod Curator comprueba casi todas por ti: cada sección muestra lo que tiene pendiente."));
         ImGui.Spacing();
 
         Section(T("1. Penumbra folders", "1. Carpetas de Penumbra"),
@@ -91,7 +91,7 @@ public sealed partial class MainWindow
 
         Section(T("6. Maintenance", "6. Mantenimiento"),
             T("Now and then: review the issues (Home › See all issues), archive or delete unused mods, remove duplicates and broken mod associations.",
-              "De vez en cuando: revisa los avisos (Inicio › Ver todos los avisos), archiva o borra los mods sin usar y quita duplicados y asociaciones rotas."),
+              "De vez en cuando: revisa lo pendiente (Inicio › Ver todos los pendientes), archiva o borra los mods sin usar y quita duplicados y asociaciones rotas."),
             T("Back up the Penumbra mod folder and the pluginConfigs folders of Penumbra and Glamourer (%AppData%\\XIVLauncher\\pluginConfigs) before big clean-ups.",
               "Haz copia de la carpeta de mods de Penumbra y de las carpetas pluginConfigs de Penumbra y Glamourer (%AppData%\\XIVLauncher\\pluginConfigs) antes de limpiezas grandes."),
             T("Use “Ignore” for things you do on purpose, so only real problems stay in the list.",

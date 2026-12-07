@@ -21,7 +21,7 @@ public sealed partial class MainWindow
     private static string CleanFolder(string s) => string.Join('/', s.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
     /// <summary>Preview of moves; the target folder of each can be edited. <paramref name="moves"/>: mod, target folder, note, warn.</summary>
-    private void PreviewMoves(string title, string intro, IEnumerable<(ModEntry Mod, string Folder, string Note, bool Warn)> moves)
+    private void PreviewMoves(string title, string intro, IEnumerable<(ModEntry Mod, string Folder, string Note, bool Warn)> moves, Action? applied = null)
     {
         var items = moves.Select(x => new PreviewItem
         {
@@ -43,7 +43,11 @@ public sealed partial class MainWindow
             Editable = true,
             ApplyLabel = T("Move {0} mods", "Mover {0} mods"),
             Busy = () => plugin.Moving,
-            Apply = chosen => Move(chosen.Select(i => ((ModEntry)i.Tag!, CleanFolder(i.To) is { Length: > 0 } f ? $"{f}/{((ModEntry)i.Tag!).Leaf}" : ((ModEntry)i.Tag!).Leaf)).ToList()),
+            Apply = chosen =>
+            {
+                Move(chosen.Select(i => ((ModEntry)i.Tag!, CleanFolder(i.To) is { Length: > 0 } f ? $"{f}/{((ModEntry)i.Tag!).Leaf}" : ((ModEntry)i.Tag!).Leaf)).ToList());
+                applied?.Invoke();
+            },
         });
     }
 
@@ -119,7 +123,7 @@ public sealed partial class MainWindow
         }).ToList();
         plugin.ShowPreview(new PreviewRequest
         {
-            Title = T("Disable mods that do nothing", "Desactivar mods que no hacen nada"),
+            Title = T("Disable mods hidden by others", "Desactivar mods tapados por otros"),
             Intro = T("Every file of these mods is replaced by mods with higher priority in that collection, so disabling them changes nothing in game; it only makes the collection clearer. Only that collection changes; the mods stay installed. It can be undone from the Undo menu (bottom right).",
                       "Todos los archivos de estos mods los pisan mods con más prioridad en esa colección, así que desactivarlos no cambia nada en el juego; solo deja la colección más clara. Solo cambia esa colección; los mods siguen instalados. Se puede deshacer desde el menú Deshacer (abajo a la derecha)."),
             Items = items,

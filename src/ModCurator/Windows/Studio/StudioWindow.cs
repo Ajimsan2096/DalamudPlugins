@@ -17,7 +17,7 @@ public sealed class StudioWindow : Window
 {
     private readonly Plugin plugin;
 
-    public StudioWindow(Plugin plugin) : base("Mod Curator · Studio###ModCuratorStudio")
+    public StudioWindow(Plugin plugin) : base("Mod Curator · Fitting room###ModCuratorStudio")
     {
         this.plugin = plugin;
         Size = new Vector2(720, 560);
@@ -33,6 +33,8 @@ public sealed class StudioWindow : Window
         plugin.Studio.Run(design, save);
     }
 
+    public override void PreDraw() => WindowName = $"Mod Curator · {T("Fitting room", "Probador")}###ModCuratorStudio";
+
     public override void OnClose() => plugin.Studio.Close();
 
     public override void Draw()
@@ -44,7 +46,7 @@ public sealed class StudioWindow : Window
             T("Glamourer dresses the game's fitting room with the design (appearance, gear, advanced colours and mods), without touching you. If Glamourer can't, Mod Curator dresses it itself (without advanced colours).",
               "Glamourer viste el probador del juego con el diseño (apariencia, ropa, colores avanzados y mods), sin tocarte a ti. Si Glamourer no puede, Mod Curator lo viste por su cuenta (sin colores avanzados)."));
         ImGui.PopTextWrapPos();
-        ImGui.TextUnformatted(studio.Design != null ? TF("Design: {0}", "Diseño: {0}", studio.Design.Name) : T("No design yet: use “Open in the studio” in a card's right-click menu.", "Aún no hay diseño: usa “Abrir en el estudio” en el menú del clic derecho de una tarjeta."));
+        ImGui.TextUnformatted(studio.Design != null ? TF("Design: {0}", "Diseño: {0}", studio.Design.Name) : T("No design yet: use “Open in the fitting room” in a card's right-click menu.", "Aún no hay diseño: usa “Abrir en el probador” en el menú del clic derecho de una tarjeta."));
 
         using (ImRaii.Disabled(studio.Busy || studio.Design == null))
         {
@@ -62,7 +64,7 @@ public sealed class StudioWindow : Window
             ImGui.SetTooltip(T("Diagnosis: asks Glamourer to apply the design to the fitting room directly (advanced colours included). If it changes you too, your look is put back. Copy the log afterwards.",
                                "Diagnóstico: pide a Glamourer que aplique el diseño directamente al probador (colores avanzados incluidos). Si te cambia a ti también, se te devuelve tu aspecto. Copia el registro después."));
         ImGui.SameLine();
-        if (ImGui.Button(T("Close studio", "Cerrar estudio")))
+        if (ImGui.Button(T("Close the fitting room", "Cerrar el probador")))
         {
             studio.Close();
             IsOpen = false;

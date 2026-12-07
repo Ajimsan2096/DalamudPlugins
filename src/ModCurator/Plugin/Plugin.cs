@@ -66,6 +66,9 @@ public sealed partial class Plugin : IDalamudPlugin
         public int Moved;
         public string? Error;
         public readonly List<ChangeItem> Done = new();
+        /// <summary>For an undo: the history item of each entry of <see cref="Items"/>, to put back the ones that fail.</summary>
+        public List<ChangeItem>? Source;
+        public readonly List<ChangeItem> Failed = new();
     }
 
     private MoveJob? job;

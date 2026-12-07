@@ -53,7 +53,7 @@ src/ModCurator/
 └─ Windows/
    ├─ Main/                    Ventana principal. Layout: barra lateral agrupada por plugin (Inicio; Penumbra: Mods,
    │                           Carpetas, Colecciones; Glamourer: Vestidor, Diseños, Automatización; abajo Herramientas
-   │                           (Tab.Hair: pelo Dawntrail, copias y estudio), Ajustes y Buenas prácticas). Widgets:
+   │                           (Tab.Tools: pelo Dawntrail, copias, probador y peso de lo que compartes), Ajustes y Guía). Widgets:
    │                           Card (panel detrás de un grupo, con ChannelsSplit: sin anidar ni tablas dentro; con un
    │                           grupo, todas las tarjetas del grupo miden lo que la más alta del fotograma anterior), Chip,
    │                           Pill, ShareBar, FlatIcon; cabecera común (Header), sub-pestañas (SubTabs) y
@@ -64,9 +64,9 @@ src/ModCurator/
    │                           tipo elegido a la derecha, filas que se despliegan y "mostrar más"; filtrable por
    │                           sección con SectionOf); Automation activa o desactiva cada set con el comando
    │                           /glamour automation enable|disable <posición> (la IPC solo tiene el interruptor global);
-   │                           Organize, Folders, Mods, Designs, Guide, Settings, Diagnostics; Actions (botones de
+   │                           Organize (dentro de Carpetas), Folders, Mods, Designs, Guide, Settings, Diagnostics; Actions (botones de
    │                           cada aviso); Wardrobe (tarjetas del Vestidor)
-   ├─ Studio/                  StudioWindow: el estudio experimental, con la vista en vivo y el registro de cada paso
+   ├─ Studio/                  StudioWindow: el probador experimental, con la vista en vivo y el registro de cada paso
    └─ Preview/                 Ventana de vista previa paginada (PreviewWindow, PreviewItem, PreviewRequest): lista, o
                                galería con fotos (PreviewRequest.Gallery, PreviewItem.Picture) para borrar diseños;
                                Danger pinta en rojo el botón de aplicar

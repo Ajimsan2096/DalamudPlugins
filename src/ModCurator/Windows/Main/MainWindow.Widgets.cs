@@ -198,6 +198,38 @@ public sealed partial class MainWindow
             ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), x));
     }
 
+    /// <summary>
+    /// Segmented buttons: one choice among a few, side by side as one control (the picked one filled in its colour).
+    /// Returns true when the choice changed.
+    /// </summary>
+    private static bool Segmented(string id, ref int value, IReadOnlyList<string> labels, IReadOnlyList<Vector4>? colors = null)
+    {
+        var changed = false;
+        var rounding = ImGui.GetStyle().FrameRounding;
+        using var push = ImRaii.PushId(id);
+        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(S(1), ImGui.GetStyle().ItemSpacing.Y));
+        for (var i = 0; i < labels.Count; i++)
+        {
+            if (i > 0)
+                ImGui.SameLine();
+            var color = colors != null && i < colors.Count ? colors[i] : Accent;
+            var on = value == i;
+            using (ImRaii.PushColor(ImGuiCol.Button, on ? color with { W = 0.35f } : ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg])
+                       .Push(ImGuiCol.ButtonHovered, color with { W = on ? 0.45f : 0.22f })
+                       .Push(ImGuiCol.ButtonActive, color with { W = 0.55f })
+                       .Push(ImGuiCol.Text, on ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Muted))
+            using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, i == 0 || i == labels.Count - 1 ? rounding : 0))
+            {
+                if (ImGui.Button($"{labels[i]}##{i}") && !on)
+                {
+                    value = i;
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
+
     /// <summary>A muted, small-caps style label above a group of items.</summary>
     private static void Caption(string text)
     {

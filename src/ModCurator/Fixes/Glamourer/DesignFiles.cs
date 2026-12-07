@@ -27,6 +27,9 @@ public sealed class DesignEdit
     /// <summary>Mod associations to add back (undo of a removal).</summary>
     public List<JObject> AddMods = new();
 
+    /// <summary>Set when the edit was applied (or there was nothing to change), so only those go to the undo history.</summary>
+    public bool Applied;
+
     public bool OnlyLiveChanges => Folder == null;
 }
 
@@ -147,8 +150,12 @@ public static class DesignFiles
                     }
                 }
                 if (!changed)
+                {
+                    e.Applied = true;
                     continue;
+                }
                 WriteSafely(file, json.ToString(Formatting.Indented));
+                e.Applied = true;
                 done++;
             }
             catch (Exception ex)

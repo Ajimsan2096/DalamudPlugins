@@ -183,6 +183,8 @@ public sealed partial class MainWindow
             {
                 IconText(FontAwesomeIcon.Tshirt, GlamourerColor, T("Designs with mods", "Diseños con mods"), Muted);
                 ImGui.TextColored(GlamourerColor, $"{st.DesignsWithMods} / {st.Designs}");
+                // Pictures change without a new analysis: counted live (cheap, the thumbnail cache knows).
+                st.Pictures = report.Snapshot.Glamourer?.Designs.Count(d => plugin.Thumbnails.Has(d.Id)) ?? 0;
                 ShareBar(st.Designs > 0 ? (float)st.Pictures / st.Designs : 0, Pink, tileW - CardPad * 2);
                 ImGui.TextColored(Muted, TF("{0} with a wardrobe picture", "{0} con foto en el vestidor", st.Pictures));
             }

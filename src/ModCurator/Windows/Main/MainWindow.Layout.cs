@@ -82,15 +82,14 @@ public sealed partial class MainWindow
             case Tab.Home: DrawHome(report); break;
             case Tab.Issues: DrawAllIssues(report); break;
             case Tab.Mods: DrawModsSection(report); break;
-            case Tab.Organize:
             case Tab.Folders: DrawFoldersSection(report); break;
             case Tab.Collections: DrawCollectionsSection(report); break;
-            case Tab.Hair: DrawHairSection(report); break;
+            case Tab.Tools: DrawToolsSection(report); break;
             case Tab.Wardrobe: DrawWardrobeSection(report); break;
             case Tab.Designs: DrawDesignsSection(report); break;
             case Tab.Automation: DrawAutomationSection(report); break;
             case Tab.Guide:
-                Header(FontAwesomeIcon.QuestionCircle, T("Good practices", "Buenas prácticas"),
+                Header(FontAwesomeIcon.QuestionCircle, T("Guide", "Guía"),
                        T("How to keep Penumbra and Glamourer tidy, and what Mod Curator checks.", "Cómo tener Penumbra y Glamourer en orden, y qué comprueba Mod Curator."));
                 Scroll("##guide", DrawGuide);
                 break;
@@ -132,9 +131,9 @@ public sealed partial class MainWindow
         var rest = ImGui.GetContentRegionAvail().Y - (ImGui.GetFrameHeight() + S(6) + ImGui.GetStyle().ItemSpacing.Y) * 3 - S(4);
         if (rest > 0)
             ImGui.Dummy(new Vector2(0, rest));
-        NavItem(Tab.Hair, FontAwesomeIcon.Toolbox, T("Tools", "Herramientas"), penumbra);
+        NavItem(Tab.Tools, FontAwesomeIcon.Toolbox, T("Tools", "Herramientas"), penumbra);
         NavItem(Tab.Settings, FontAwesomeIcon.Cog, T("Settings", "Ajustes"), true);
-        NavItem(Tab.Guide, FontAwesomeIcon.QuestionCircle, T("Good practices", "Buenas prácticas"), true);
+        NavItem(Tab.Guide, FontAwesomeIcon.QuestionCircle, T("Guide", "Guía"), true);
     }
 
     private static void GroupTitle(string name, Vector4 color, bool loaded, Report? report)
@@ -151,8 +150,8 @@ public sealed partial class MainWindow
 
     private void NavItem(Tab tab, FontAwesomeIcon icon, string label, bool enabled)
     {
-        // "All issues" is opened from Home and Organize lives in Folders: their sidebar entry stays lit.
-        var selected = current == tab || tab == Tab.Folders && current == Tab.Organize || tab == Tab.Home && current == Tab.Issues;
+        // "All issues" is opened from Home: its sidebar entry stays lit.
+        var selected = current == tab || tab == Tab.Home && current == Tab.Issues;
         var pos = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
         var height = ImGui.GetFrameHeight() + S(6);
@@ -186,7 +185,7 @@ public sealed partial class MainWindow
             dl.AddText(min + pad, ImGui.GetColorU32(color), text);
         }
         if (ImGui.IsItemHovered() && sectionIssues.TryGetValue(tab, out var h) && h.Count > 0)
-            ImGui.SetTooltip(TF("{0} open issues in this section.", "{0} avisos abiertos en esta sección.", h.Count));
+            ImGui.SetTooltip(TF("{0} open issues in this section.", "{0} pendientes en esta sección.", h.Count));
     }
 
     // ================================================================== section frame
@@ -205,7 +204,7 @@ public sealed partial class MainWindow
         if (issuesOf is { } tab && sectionIssues.TryGetValue(tab, out var n) && n.Count > 0)
         {
             var (badgeIcon, color) = Look(n.Max);
-            var label = TF("{0} issues", "{0} avisos", n.Count);
+            var label = TF("{0} issues", "{0} pendientes", n.Count);
             using var font = ImRaii.PushFont(UiBuilder.IconFont);
             var w = ImGui.CalcTextSize(badgeIcon.ToIconString()).X;
             font.Pop();
@@ -228,7 +227,7 @@ public sealed partial class MainWindow
                 }
                 dl.AddText(new Vector2(x, start.Y + S(1)), ImGui.GetColorU32(color), label);
             }
-            Tooltip(T("Show the issues of this section, with the buttons to fix them.", "Ver los avisos de esta sección, con los botones para arreglarlos."));
+            Tooltip(T("Show the issues of this section, with the buttons to fix them.", "Ver lo pendiente de esta sección, con los botones para arreglarlo."));
         }
         using (ImRaii.PushColor(ImGuiCol.Text, Muted))
             ImGui.TextWrapped(about);
@@ -377,9 +376,9 @@ public sealed partial class MainWindow
 
     /// <summary>Label of a section's Issues sub-tab, with its count.</summary>
     private string IssuesLabel(Tab section) =>
-        sectionIssues.TryGetValue(section, out var n) && n.Count > 0 ? TF("Issues ({0})", "Avisos ({0})", n.Count)
+        sectionIssues.TryGetValue(section, out var n) && n.Count > 0 ? TF("Issues ({0})", "Pendientes ({0})", n.Count)
         : sectionReminders.TryGetValue(section, out var r) && r > 0 ? TF("Reminders ({0})", "Recordatorios ({0})", r)
-        : T("Issues", "Avisos");
+        : T("Issues", "Pendientes");
 
     /// <summary>A section that needs a plugin that is not loaded.</summary>
     private bool Missing(Report? report, bool penumbra)

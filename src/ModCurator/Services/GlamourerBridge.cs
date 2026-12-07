@@ -231,13 +231,19 @@ public sealed class GlamourerBridge : IDisposable
                     continue;
                 }
                 if (!DesignFiles.Modify(json, e))
+                {
+                    e.Applied = true;
                     continue;
+                }
                 var flags = e.Name != null && (e.RemoveMods.Count > 0 || e.AddMods.Count > 0)
                     ? GlamourerIpc.OnlyMetadata & GlamourerIpc.OnlyMods
                     : e.Name != null ? GlamourerIpc.OnlyMetadata : GlamourerIpc.OnlyMods;
                 var ec = plugin.Glamourer.Update(e.Id, json.ToString(), flags);
                 if (ec == 0)
+                {
+                    e.Applied = true;
                     done++;
+                }
                 else
                     error ??= TF("Glamourer answered error {0}.", "Glamourer respondió el error {0}.", ec);
             }
@@ -252,9 +258,15 @@ public sealed class GlamourerBridge : IDisposable
 
     private void Finish(int done, string? error)
     {
-        if (!pendingUndo && done > 0)
-            plugin.History.Push(pendingKind, DesignHistory.Items(pending, pendingKind));
-        else if (pendingUndo && (done > 0 || error == null))
+        // Only what really changed is recorded; an undo keeps in the history the designs it could not change back.
+        if (!pendingUndo)
+            plugin.History.Push(pendingKind, DesignHistory.Items(pending.Where(e => e.Applied).ToList(), pendingKind));
+        else if (pending.Any(e => e.Applied) && plugin.History.Pop(pendingKind) is { } step)
+        {
+            var failed = pending.Where(e => !e.Applied).Select(e => e.Id.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            plugin.History.Push(pendingKind, step.Items.Where(i => failed.Contains(i.Dir)).ToList());
+        }
+        else if (error == null)
             plugin.History.Pop(pendingKind);
         pending = new();
         stage = Stage.Idle;

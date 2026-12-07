@@ -15,21 +15,23 @@ namespace ModCurator.Windows;
 
 public sealed partial class MainWindow : Window
 {
-    /// <summary>The sections of the window, in the order of the sidebar. Stored as int in the configuration: only append.</summary>
+    /// <summary>
+    /// The sections of the window. Stored as int in the configuration, so the values are fixed: never reuse or change
+    /// one (2 was the old "Organize" section, now part of Folders).
+    /// </summary>
     public enum Tab
     {
-        Home,
-        Issues,
-        Organize,
-        Folders,
-        Mods,
-        Designs,
-        Guide,
-        Settings,
-        Collections,
-        Hair,
-        Wardrobe,
-        Automation,
+        Home = 0,
+        Issues = 1,
+        Folders = 3,
+        Mods = 4,
+        Designs = 5,
+        Guide = 6,
+        Settings = 7,
+        Collections = 8,
+        Tools = 9,
+        Wardrobe = 10,
+        Automation = 11,
     }
 
     private readonly Plugin plugin;
@@ -52,7 +54,8 @@ public sealed partial class MainWindow : Window
         this.plugin = plugin;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(680, 420), MaximumSize = new Vector2(4000, 4000) };
         Size = new Vector2(1040, 700);
-        current = Enum.IsDefined(typeof(Tab), plugin.Configuration.LastSection) ? (Tab)plugin.Configuration.LastSection : Tab.Home;
+        current = plugin.Configuration.LastSection == 2 ? Tab.Folders // the old Organize section
+            : Enum.IsDefined(typeof(Tab), plugin.Configuration.LastSection) ? (Tab)plugin.Configuration.LastSection : Tab.Home;
         SizeCondition = ImGuiCond.FirstUseEver;
         plugin.MovesFinished += OnMovesFinished;
         plugin.Hair.Finished += (text, error) => SetStatus(text, error);
@@ -137,7 +140,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The section where the issues of a rule are shown and fixed.</summary>
     private static Tab SectionOf(string rule) => rule switch
     {
-        "mod.legacyhair" => Tab.Hair,
+        "mod.legacyhair" => Tab.Tools,
         "mod.root" or "mod.misfiled" => Tab.Folders,
         _ when rule.StartsWith("folder.", StringComparison.Ordinal) => Tab.Folders,
         _ when rule.StartsWith("mod.", StringComparison.Ordinal) => Tab.Mods,

@@ -359,7 +359,7 @@ public sealed partial class MainWindow
                 Tooltip(T("Puts back what you wore before trying designs on.", "Devuelve lo que llevabas antes de probarte diseños."));
                 ImGui.SameLine();
             }
-            if (IconTextButton(FontAwesomeIcon.Eraser, T("Revert to game look", "Quitar glamour"), "revert"))
+            if (IconTextButton(FontAwesomeIcon.Eraser, T("Back to game gear", "Volver al equipo del juego"), "revert"))
                 ShowResult(wardrobe.Revert(), T("Back to your game gear (and Glamourer automation).", "Vuelves a tu equipo del juego (y la automatización de Glamourer)."));
             Tooltip(T("Glamourer's “revert to automation”: your real gear plus the automation set, if any.",
                       "El “volver a la automatización” de Glamourer: tu equipo real más el conjunto automático, si lo hay."));
@@ -454,7 +454,7 @@ public sealed partial class MainWindow
         var cfg = plugin.Configuration;
         var thumbs = plugin.Thumbnails;
         var studio = cfg.StudioPictures;
-        if (ImGui.RadioButton(T("Fitting room (studio)", "Probador (estudio)"), studio))
+        if (ImGui.RadioButton(T("Fitting room", "Probador"), studio))
             cfg.StudioPictures = true;
         Tooltip(T("Glamourer dresses the game's fitting room with each design; the picture has a clean background and the same framing, and your character is not touched. Uses game internals: if a patch breaks it, switch to “My character”.",
                   "Glamourer viste el probador del juego con cada diseño; la foto tiene fondo limpio y el mismo encuadre, y tu personaje no se toca. Usa partes internas del juego: si un parche lo rompe, cambia a “Mi personaje”."));
@@ -553,14 +553,17 @@ public sealed partial class MainWindow
         else
         {
             dl.AddRectFilled(p, p + size, ImGui.GetColorU32(ImGuiCol.FrameBg), round);
+            var broken = thumbs.Broken(d.Id);
             var text = thumbs.Capturing == d.Id ? T("Taking…", "Haciendo…")
-                       : thumbs.Has(d.Id) ? "…" : T("No picture", "Sin foto");
+                       : broken ? T("Picture can't be read", "La foto no se puede leer")
+                       : thumbs.Has(d.Id) ? T("Loading…", "Cargando…") : T("No picture", "Sin foto");
             using (ImRaii.PushFont(UiBuilder.IconFont))
             {
-                var icon = FontAwesomeIcon.Camera.ToIconString();
+                var icon = (broken ? FontAwesomeIcon.ExclamationTriangle : FontAwesomeIcon.Camera).ToIconString();
                 var isz = ImGui.CalcTextSize(icon);
-                dl.AddText(p + new Vector2((size.X - isz.X) / 2, size.Y / 2 - isz.Y - S(4)), ImGui.GetColorU32(Muted with { W = 0.5f }), icon);
+                dl.AddText(p + new Vector2((size.X - isz.X) / 2, size.Y / 2 - isz.Y - S(4)), ImGui.GetColorU32(broken ? Orange : Muted with { W = 0.5f }), icon);
             }
+            text = Fit(text, size.X - S(8));
             var ts = ImGui.CalcTextSize(text);
             dl.AddText(p + new Vector2((size.X - ts.X) / 2, size.Y / 2 + S(2)), ImGui.GetColorU32(Muted), text);
         }
@@ -614,7 +617,7 @@ public sealed partial class MainWindow
             }
             if (ImGui.IsItemClicked())
                 ShowDesignIssues(d);
-            Tooltip(TF("{0} issues. Click to see them.", "{0} avisos. Clic para verlos.", issues));
+            Tooltip(TF("{0} issues. Click to see them.", "{0} pendientes. Clic para verlos.", issues));
             right -= S(4);
         }
         if (thumbs.Outdated(d.Id))
@@ -754,7 +757,7 @@ public sealed partial class MainWindow
                           "Usa lo que lleva ahora tu personaje como foto de este diseño (no se aplica nada)."));
         }
         using (ImRaii.Disabled(PicturesBusy))
-            if (ImGui.MenuItem(T("Open in the studio", "Abrir en el estudio")))
+            if (ImGui.MenuItem(T("Open in the fitting room", "Abrir en el probador")))
                 plugin.OpenStudio(d, false);
         if (ImGui.IsItemHovered())
             Tooltip(T("Shows this design in the game's fitting room, in a window with the live view and every step (to check it or to report a problem).",
@@ -781,7 +784,7 @@ public sealed partial class MainWindow
         ImGui.Separator();
         if (ImGui.MenuItem(T("Open in Glamourer", "Abrir en Glamourer")))
             OpenInGlamourer(d);
-        if (designIssues.ContainsKey(d.Id) && ImGui.MenuItem(T("Show its issues", "Ver sus avisos")))
+        if (designIssues.ContainsKey(d.Id) && ImGui.MenuItem(T("Show its issues", "Ver sus pendientes")))
             ShowDesignIssues(d);
         var fav = plugin.Configuration.FavoriteDesigns.Contains(d.Id);
         if (ImGui.MenuItem(fav ? T("Remove from favourites", "Quitar de favoritos") : T("Add to favourites", "Añadir a favoritos")))

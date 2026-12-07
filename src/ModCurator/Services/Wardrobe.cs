@@ -217,8 +217,9 @@ public sealed class Wardrobe
     /// Undoes a delete: creates each design again from its copy, in the same folder and with the same name. Glamourer
     /// gives it a new id, so its thumbnail and favourite mark move to the new one.
     /// </summary>
-    public (int Done, string? Error) Restore(ChangeStep step)
+    public (int Done, string? Error) Restore(ChangeStep step, out List<ChangeItem> failed)
     {
+        failed = new List<ChangeItem>();
         var done = 0;
         string? error = null;
         foreach (var it in step.Items)
@@ -234,6 +235,7 @@ public sealed class Wardrobe
                 if (ec != 0)
                 {
                     error ??= GlamourerIpc.ErrorText(ec);
+                    failed.Add(it);
                     continue;
                 }
                 done++;
@@ -247,6 +249,7 @@ public sealed class Wardrobe
             catch (Exception ex)
             {
                 Plugin.Log.Warning(ex, "Mod Curator could not restore a design");
+                failed.Add(it);
                 error ??= T("Glamourer is not available.", "Glamourer no está disponible.");
             }
         }

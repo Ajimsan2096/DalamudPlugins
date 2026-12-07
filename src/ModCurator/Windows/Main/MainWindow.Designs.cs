@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         ImGui.TableSetupColumn(T("Folder", "Carpeta"), ImGuiTableColumnFlags.WidthStretch, 2f);
         ImGui.TableSetupColumn(T("Tags", "Etiquetas"), ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoSort, 1.5f);
         ImGui.TableSetupColumn(T("Mods", "Mods"), ImGuiTableColumnFlags.WidthFixed, S(56));
-        ImGui.TableSetupColumn(T("Issues", "Avisos"), ImGuiTableColumnFlags.WidthFixed, S(60));
+        ImGui.TableSetupColumn(T("Issues", "Pendientes"), ImGuiTableColumnFlags.WidthFixed, S(60));
         ImGui.TableHeadersRow();
         var specs = ImGui.TableGetSortSpecs();
         if (specs.SpecsDirty || !ReferenceEquals(designsSorted, designsCache))
@@ -124,7 +124,7 @@ public sealed partial class MainWindow
             {
                 if (Chip(n.ToString(), Orange, FontAwesomeIcon.ExclamationTriangle, id: "issues"))
                     ShowIssues(Tab.Designs, d.Name);
-                Tooltip(T("Show its issues.", "Ver sus avisos."));
+                Tooltip(T("Show its issues.", "Ver sus pendientes."));
             }
         });
     }
@@ -239,7 +239,7 @@ public sealed partial class MainWindow
             : T("Your Glamourer can't change designs live, so every change closes it for a moment: Mod Curator backs up and edits the design files and opens it again.",
                 "Tu Glamourer no puede cambiar diseños en vivo, así que cada cambio lo cierra un momento: Mod Curator hace copia, edita los archivos de los diseños y lo vuelve a abrir."));
         Hint(T("Renaming designs and removing broken mod associations: buttons in the Issues sub-tab.",
-               "Renombrar diseños y quitar asociaciones a mods que no existen: botones en la sub-pestaña Avisos."));
+               "Renombrar diseños y quitar asociaciones a mods que no existen: botones en la sub-pestaña Pendientes."));
         ImGui.Spacing();
     }
 }

@@ -33,9 +33,9 @@ public sealed partial class MainWindow
         ImGui.SetNextItemWidth(S(220));
         ImGui.InputTextWithHint("##folderfilter", T("filter by folder or type…", "filtrar por carpeta o tipo…"), ref folderFilter, 200);
         ImGui.SameLine();
-        ImGui.Checkbox(T("Only with issues", "Solo con avisos"), ref foldersWithIssues);
+        ImGui.Checkbox(T("Only with issues", "Solo con pendientes"), ref foldersWithIssues);
         ImGui.SameLine();
-        var sorts = new[] { T("Tree", "Árbol"), T("Most mods", "Más mods"), T("Largest", "Más grandes"), T("Most issues", "Más avisos") };
+        var sorts = new[] { T("Tree", "Árbol"), T("Most mods", "Más mods"), T("Largest", "Más grandes"), T("Most issues", "Más pendientes") };
         ImGui.SetNextItemWidth(S(150));
         ImGui.Combo("##foldersort", ref folderSort, sorts, sorts.Length);
 
@@ -181,7 +181,7 @@ public sealed partial class MainWindow
             if (s.Issues > 0)
             {
                 Pill(s.Issues, Orange);
-                Tooltip(TF("{0} open issues in this folder.", "{0} avisos abiertos en esta carpeta.", s.Issues));
+                Tooltip(TF("{0} open issues in this folder.", "{0} pendientes en esta carpeta.", s.Issues));
                 ImGui.SameLine(0, S(4));
             }
             if (s.Direct > 0)

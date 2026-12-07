@@ -45,7 +45,7 @@ public static class Rules
         "mod.tie" => (T("Conflicts with equal priority", "Conflictos con la misma prioridad"),
             T("Two enabled mods replace the same files with the same priority, so which one wins is not up to you.",
               "Dos mods activados cambian los mismos archivos con la misma prioridad: no decides tú cuál gana.")),
-        "mod.overridden" => (T("Mods that do nothing", "Mods que no hacen nada"),
+        "mod.overridden" => (T("Mods hidden by others", "Mods tapados por otros"),
             T("Every file of the mod is replaced by mods with higher priority in that collection. Disabling it changes nothing in game.",
               "Todos sus archivos los pisan mods con más prioridad en esa colección. Desactivarlo no cambia nada en el juego.")),
         "folder.deep" => (T("Folders nested too deep", "Carpetas demasiado anidadas"),

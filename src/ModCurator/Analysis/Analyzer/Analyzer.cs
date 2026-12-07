@@ -42,6 +42,9 @@ public static partial class Analyzer
 
         foreach (var area in Enum.GetValues<Area>())
         {
+            // Only the areas of loaded plugins get a score: a missing plugin must not count as 100% tidy.
+            if (area == Area.Designs ? s.Glamourer == null : s.Penumbra == null)
+                continue;
             var penalty = r.Findings.Where(f => f.Area == area && !cfg.Ignored.Contains(f.Key))
                 .GroupBy(f => f.Rule)
                 .Sum(grp => Math.Min(20, grp.Sum(f => f.Severity switch

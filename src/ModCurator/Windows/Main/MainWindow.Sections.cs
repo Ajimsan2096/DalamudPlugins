@@ -126,19 +126,19 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The tools: Dawntrail hair conversion (with its backups) and the fitting room studio.</summary>
-    private void DrawHairSection(Report? report)
+    private void DrawToolsSection(Report? report)
     {
         Header(FontAwesomeIcon.Toolbox, T("Tools", "Herramientas"),
-               T("Extra tools that change files or the game view on request: the Dawntrail hair converter and the fitting room studio.",
-                 "Herramientas extra que cambian archivos o la vista del juego cuando lo pides: el conversor de pelo Dawntrail y el estudio del probador."), Tab.Hair);
+               T("Extra tools that change files or the game view on request: the Dawntrail hair converter and the fitting room.",
+                 "Herramientas extra que cambian archivos o la vista del juego cuando lo pides: el conversor de pelo Dawntrail y el probador."), Tab.Tools);
         if (Missing(report, true))
             return;
         var backups = plugin.Configuration.HairBackups.Count;
-        var toConvert = sectionIssues.TryGetValue(Tab.Hair, out var n) ? n.Count : 0;
+        var toConvert = sectionIssues.TryGetValue(Tab.Tools, out var n) ? n.Count : 0;
         SubTabs("##tooltabs",
                 ("overview", T("All tools", "Todas"), () => DrawToolCards(toConvert, backups)),
                 (IssuesSub, toConvert > 0 ? TF("Dawntrail hair ({0})", "Pelo Dawntrail ({0})", toConvert) : T("Dawntrail hair", "Pelo Dawntrail"),
-                 () => DrawIssueList(report, Tab.Hair)),
+                 () => DrawIssueList(report, Tab.Tools)),
                 ("backups", backups > 0 ? TF("Hair backups ({0})", "Copias del pelo ({0})", backups) : T("Hair backups", "Copias del pelo"), DrawHairBackups));
     }
 
@@ -168,14 +168,14 @@ public sealed partial class MainWindow
             ImGui.SameLine();
         using (Card(width, Pink, false, "tools"))
         {
-            IconText(FontAwesomeIcon.Camera, Pink, T("Fitting room studio", "Estudio del probador"));
+            IconText(FontAwesomeIcon.Camera, Pink, T("Fitting room", "Probador"));
             Hint(T("Glamourer dresses the game's fitting room with a design, mods included, without touching your character. The wardrobe uses it for the card pictures; here you can watch it live and see every step.",
                    "Glamourer viste el probador del juego con un diseño, mods incluidos, sin tocar a tu personaje. El vestidor lo usa para las fotos de las tarjetas; aquí puedes verlo en directo y cada paso."));
             ImGui.Spacing();
             Chip(plugin.Studio.Busy ? TF("Working: {0}", "Trabajando: {0}", plugin.Studio.StageName) : T("Ready", "Listo"),
                  plugin.Studio.Busy ? Blue : Green, plugin.Studio.Busy ? FontAwesomeIcon.Sync : FontAwesomeIcon.CheckCircle);
             ImGui.Spacing();
-            if (IconTextButton(FontAwesomeIcon.ExternalLinkAlt, T("Open the studio", "Abrir el estudio"), "openstudio"))
+            if (IconTextButton(FontAwesomeIcon.ExternalLinkAlt, T("Open the fitting room", "Abrir el probador"), "openstudio"))
                 plugin.OpenStudio(null, false);
         }
     }
@@ -341,7 +341,7 @@ public sealed partial class MainWindow
 
     private void DrawAllIssues(Report? report)
     {
-        Header(FontAwesomeIcon.ListUl, T("All issues", "Todos los avisos"),
+        Header(FontAwesomeIcon.ListUl, T("All issues", "Todos los pendientes"),
                T("Everything Mod Curator found, from every section, in one list.", "Todo lo que ha encontrado Mod Curator, de todas las secciones, en una lista."));
         if (IconTextButton(FontAwesomeIcon.ArrowLeft, T("Back to Home", "Volver a Inicio"), "backhome"))
             Select(Tab.Home);

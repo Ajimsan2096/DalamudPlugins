@@ -26,6 +26,9 @@ public sealed partial class MainWindow
     private Report? modsReport;
     private string modsKey = string.Empty;
     private List<ModEntry> modsCache = new();
+    private List<ModEntry>? modsSorted;
+    /// <summary>Mods switched on or off from the table since the last analysis (shown at once, before it refreshes).</summary>
+    private readonly Dictionary<string, bool> modToggles = new(StringComparer.OrdinalIgnoreCase);
     private Report? designsReport;
     private string designsKey = string.Empty;
     private List<DesignEntry> designsCache = new();

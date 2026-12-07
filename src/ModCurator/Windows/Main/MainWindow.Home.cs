@@ -30,20 +30,13 @@ public sealed partial class MainWindow
             return;
         var s = report.Snapshot;
 
+        // Two cards side by side when there is room, each as tall as its content (and both as tall as the taller one).
         var wide = ImGui.GetContentRegionAvail().X > S(620);
-        using (var cards = ImRaii.Table("##homecards", wide ? 2 : 1, ImGuiTableFlags.SizingStretchSame))
-        {
-            if (cards)
-            {
-                ImGui.TableNextRow();
-                ImGui.TableNextColumn();
-                StatusCard("##penumbracard", "Penumbra", PenumbraColor, s.Penumbra?.Version, () => PenumbraCard(report));
-                if (!wide)
-                    ImGui.TableNextRow();
-                ImGui.TableNextColumn();
-                StatusCard("##glamourercard", "Glamourer", GlamourerColor, s.Glamourer?.Version, () => GlamourerCard(report));
-            }
-        }
+        var cardW = wide ? MathF.Floor((ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2) : ImGui.GetContentRegionAvail().X;
+        StatusCard(cardW, "Penumbra", PenumbraColor, s.Penumbra?.Version, () => PenumbraCard(report));
+        if (wide)
+            ImGui.SameLine();
+        StatusCard(cardW, "Glamourer", GlamourerColor, s.Glamourer?.Version, () => GlamourerCard(report));
 
         ImGui.Spacing();
         var groups = topGroups;
@@ -87,7 +80,7 @@ public sealed partial class MainWindow
             }
         }
         ImGui.Spacing();
-        if (IconTextButton(FontAwesomeIcon.ListUl, TF("See all issues ({0})", "Ver todos los avisos ({0})", visibleCount), "allissues"))
+        if (IconTextButton(FontAwesomeIcon.ListUl, TF("See all issues ({0})", "Ver todos los pendientes ({0})", visibleCount), "allissues"))
             Select(Tab.Issues);
         if (reminderCount > 0)
         {
@@ -102,31 +95,25 @@ public sealed partial class MainWindow
     private static string SectionName(Tab t) => t switch
     {
         Tab.Mods => T("Mods", "Mods"),
-        Tab.Folders or Tab.Organize => T("Folders", "Carpetas"),
+        Tab.Folders => T("Folders", "Carpetas"),
         Tab.Collections => T("Collections", "Colecciones"),
-        Tab.Hair => T("Tools › Dawntrail hair", "Herramientas › Pelo"),
+        Tab.Tools => T("Tools › Dawntrail hair", "Herramientas › Pelo"),
         Tab.Wardrobe => T("Wardrobe", "Vestidor"),
         Tab.Automation => T("Automation", "Automatización"),
         _ => T("Designs", "Diseños"),
     };
 
-    /// <summary>A framed panel for one plugin: name, version, and its content.</summary>
-    private static void StatusCard(string id, string name, Vector4 color, (int, int)? version, Action body)
+    /// <summary>A card for one plugin: name, version, and its content.</summary>
+    private static void StatusCard(float width, string name, Vector4 color, (int, int)? version, Action body)
     {
-        using var bg = ImRaii.PushColor(ImGuiCol.ChildBg, color with { W = 0.06f });
-        using var border = ImRaii.PushColor(ImGuiCol.Border, color with { W = 0.35f });
-        using var rounding = ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6));
-        using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(S(12), S(10)));
-        using var child = ImRaii.Child(id, new Vector2(0, ImGui.GetFrameHeightWithSpacing() * 9 + S(28)), true);
-        if (!child)
-            return;
+        using var card = Card(width, color, false, "homestatus");
         ImGui.TextColored(color, name);
         ImGui.SameLine();
         if (version is { } v)
             ImGui.TextColored(Muted, $"API {v.Item1}.{v.Item2}");
         else
             ImGui.TextColored(Orange, T("not loaded", "no está cargado"));
-        ImGui.Separator();
+        ImGui.Spacing();
         if (version != null)
             body();
     }
@@ -145,15 +132,17 @@ public sealed partial class MainWindow
         SectionLine(Tab.Mods, FontAwesomeIcon.Cubes);
         SectionLine(Tab.Folders, FontAwesomeIcon.FolderTree);
         SectionLine(Tab.Collections, FontAwesomeIcon.LayerGroup);
-        SectionLine(Tab.Hair, FontAwesomeIcon.Cut);
+        SectionLine(Tab.Tools, FontAwesomeIcon.Cut);
     }
 
     private void GlamourerCard(Report report)
     {
         var g = report.Snapshot.Glamourer!;
         ImGui.TextUnformatted(TF("{0} designs · {1} automation sets", "{0} diseños · {1} sets de automatización", g.Designs.Count, g.Automation?.Count.ToString() ?? "?"));
+        // Counted live (pictures and favourites change without a new analysis); favourites of deleted designs don't count.
+        var favs = plugin.Configuration.FavoriteDesigns;
         ImGui.TextColored(Muted, TF("{0} with a picture · {1} favourites", "{0} con foto · {1} favoritos",
-                                    g.Designs.Count(d => plugin.Thumbnails.Has(d.Id)), plugin.Configuration.FavoriteDesigns.Count));
+                                    g.Designs.Count(d => plugin.Thumbnails.Has(d.Id)), g.Designs.Count(d => favs.Contains(d.Id))));
         Score(report, Area.Designs);
         ImGui.Spacing();
         SectionLine(Tab.Wardrobe, FontAwesomeIcon.Tshirt);

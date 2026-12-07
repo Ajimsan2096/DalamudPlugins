@@ -39,9 +39,10 @@ public sealed partial class MainWindow
         ImGui.SetNextItemWidth(S(220));
         ImGui.InputTextWithHint("##search", T("search mod, design, folder…", "buscar mod, diseño, carpeta…"), ref search, 200);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(S(150));
-        var sevNames = Enum.GetValues<Severity>().Select(s => T("From ", "Desde ") + Finding.SeverityName(s).ToLowerInvariant()).ToArray();
-        ImGui.Combo("##sev", ref minSeverity, sevNames, sevNames.Length);
+        Segmented("sev", ref minSeverity,
+                  new[] { T("All", "Todo"), T("Suggestions+", "Sugerencias+"), T("Warnings+", "Avisos+"), T("Problems", "Problemas") },
+                  new[] { Accent, Look(Severity.Suggestion).Color, Look(Severity.Warning).Color, Look(Severity.Error).Color });
+        Tooltip(T("Which issues to show: all, or only from this severity up.", "Qué mostrar: todo, o solo desde esta gravedad."));
         if (section == null)
         {
             ImGui.SameLine();
@@ -119,7 +120,7 @@ public sealed partial class MainWindow
         var total = issuesCache.Where(g => g.Max > Severity.Info).Sum(g => g.Items.Count);
         var reminders = issuesCache.Where(g => g.Max == Severity.Info).Sum(g => g.Items.Count);
         if (total > 0)
-            Caption(TF("{0} issues", "{0} avisos", total));
+            Caption(TF("{0} issues", "{0} pendientes", total));
         ImGui.Spacing();
         var remindersShown = false;
         var w = ImGui.GetContentRegionAvail().X;
