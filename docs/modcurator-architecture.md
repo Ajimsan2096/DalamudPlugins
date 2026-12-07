@@ -57,7 +57,9 @@ src/ModCurator/
    │                           Card (panel detrás de un grupo, con ChannelsSplit: sin anidar ni tablas dentro; con un
    │                           grupo, todas las tarjetas del grupo miden lo que la más alta del fotograma anterior), Chip,
    │                           Pill, ShareBar, FlatIcon; cabecera común (Header), sub-pestañas (SubTabs) y
-   │                           barra inferior fija (análisis, tareas en curso, menú único de Deshacer). Sections: cada
+   │                           barra inferior fija (análisis, tareas en curso, menú único de Deshacer). Sin análisis,
+   │                           cada sección muestra AnalysisPanel (leyendo, error o botón Analizar); con resultados
+   │                           antiguos o un error, Header añade AnalysisBanner con el botón. Sections: cada
    │                           sección; Home; Issues (lista de avisos en dos paneles: tipos a la izquierda, avisos del
    │                           tipo elegido a la derecha, filas que se despliegan y "mostrar más"; filtrable por
    │                           sección con SectionOf); Automation activa o desactiva cada set con el comando

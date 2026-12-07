@@ -22,7 +22,7 @@ public sealed partial class MainWindow
                  "Mod Curator lee Penumbra y Glamourer y te dice qué ordenar. Solo cambia algo cuando lo aplicas desde una vista previa, y todo se puede deshacer (abajo a la derecha)."));
         if (report == null)
         {
-            ImGui.TextColored(Muted, plugin.Scanner.Busy ? ReadingText() : T("No analysis yet. Press “Analyse” below.", "Aún no hay análisis. Pulsa “Analizar” abajo."));
+            AnalysisPanel();
             return;
         }
         using var scroll = ImRaii.Child("##home", Vector2.Zero, false);

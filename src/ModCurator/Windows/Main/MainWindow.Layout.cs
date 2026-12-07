@@ -231,6 +231,129 @@ public sealed partial class MainWindow
         using (ImRaii.PushColor(ImGuiCol.Text, Muted))
             ImGui.TextWrapped(about);
         ImGui.Spacing();
+        if (plugin.Scanner.Latest != null && current is not (Tab.Settings or Tab.Guide))
+            AnalysisBanner();
+    }
+
+    /// <summary>
+    /// Shown instead of a section while there is no analysis yet: a card that says it is reading, or asks to analyse
+    /// (with the button right there), or shows what went wrong.
+    /// </summary>
+    private void AnalysisPanel()
+    {
+        var busy = plugin.Scanner.Busy;
+        var error = plugin.Scanner.LastError;
+        var color = busy ? Blue : error != null ? Red : Accent;
+        var width = Math.Min(ImGui.GetContentRegionAvail().X, S(560));
+        ImGui.Dummy(new Vector2(0, S(24)));
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, (ImGui.GetContentRegionAvail().X - width) / 2));
+        using (Card(width, color, true))
+        {
+            ImGui.Dummy(new Vector2(0, S(4)));
+            var icon = busy ? FontAwesomeIcon.Sync : error != null ? FontAwesomeIcon.ExclamationTriangle : FontAwesomeIcon.Search;
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                var s = icon.ToIconString();
+                var w = ImGui.CalcTextSize(s).X;
+                var p = ImGui.GetCursorScreenPos();
+                var dl = ImGui.GetWindowDrawList();
+                var r = S(22);
+                var c = p + new Vector2(r, r);
+                dl.AddCircleFilled(c, r, ImGui.GetColorU32(color with { W = 0.18f }));
+                if (busy)
+                {
+                    // A turning arc while it reads.
+                    var a = (float)(ImGui.GetTime() * 4 % (Math.PI * 2));
+                    dl.PathArcTo(c, r - S(2), a, a + 4.2f, 24);
+                    dl.PathStroke(ImGui.GetColorU32(color), ImDrawFlags.None, S(2.5f));
+                }
+                dl.AddText(c - new Vector2(w, ImGui.GetTextLineHeight()) / 2, ImGui.GetColorU32(color), s);
+                ImGui.Dummy(new Vector2(r * 2));
+            }
+            ImGui.SameLine(0, S(14));
+            ImGui.BeginGroup();
+            if (busy)
+            {
+                ImGui.TextColored(color, T("Analysing Penumbra and Glamourer…", "Analizando Penumbra y Glamourer…"));
+                ImGui.TextColored(Muted, T("Reading your mods, collections and designs. This takes a few seconds; the sections fill in by themselves.",
+                                           "Leyendo tus mods, colecciones y diseños. Tarda unos segundos; las secciones se rellenan solas."));
+            }
+            else if (error != null)
+            {
+                ImGui.TextColored(color, T("The analysis failed", "El análisis ha fallado"));
+                ImGui.TextColored(Muted, error);
+            }
+            else
+            {
+                ImGui.TextColored(color, T("Let's look at your mods and designs", "Vamos a revisar tus mods y diseños"));
+                ImGui.TextColored(Muted, T("Mod Curator needs to read Penumbra and Glamourer first. It only reads: nothing changes until you apply something.",
+                                           "Mod Curator necesita leer Penumbra y Glamourer primero. Solo lee: nada cambia hasta que apliques algo."));
+            }
+            ImGui.EndGroup();
+            if (!busy)
+            {
+                ImGui.Spacing();
+                AnalyseButton(error != null ? T("Try again", "Reintentar") : T("Analyse now", "Analizar ahora"), "panel");
+                ImGui.SameLine(0, S(12));
+                AutoToggle();
+            }
+            ImGui.Dummy(new Vector2(0, S(2)));
+        }
+    }
+
+    /// <summary>A strip under the section header when the results are out of date or the last analysis failed.</summary>
+    private void AnalysisBanner()
+    {
+        var error = plugin.Scanner.LastError;
+        var pending = !plugin.Configuration.AutoAnalyze && plugin.Scanner.ChangesPending;
+        if (plugin.Scanner.Busy || error == null && !pending)
+            return;
+        var color = error != null ? Red : Orange;
+        using (Card(ImGui.GetContentRegionAvail().X, color))
+        {
+            ImGui.AlignTextToFramePadding();
+            Icon(error != null ? FontAwesomeIcon.ExclamationTriangle : FontAwesomeIcon.History, color);
+            ImGui.SameLine(0, S(8));
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(color, error != null ? T("The last analysis failed", "El último análisis falló")
+                                                   : T("Something changed since the last analysis", "Algo ha cambiado desde el último análisis"));
+            ImGui.SameLine(0, S(8));
+            ImGui.AlignTextToFramePadding();
+            var when = plugin.Scanner.Latest is { } r ? TF("results from {0:HH:mm}", "resultados de las {0:HH:mm}", r.Snapshot.Time) : string.Empty;
+            ImGui.TextColored(Muted, error != null ? error : when);
+            var label = error != null ? T("Try again", "Reintentar") : T("Analyse now", "Analizar ahora");
+            float iconW;
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+                iconW = ImGui.CalcTextSize(FontAwesomeIcon.Sync.ToIconString()).X;
+            var w = iconW + S(6) + ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2;
+            ImGui.SameLine(Math.Max(ImGui.GetCursorPosX() + S(8), ImGui.GetContentRegionMax().X - w - S(4)));
+            AnalyseButton(label, "banner");
+        }
+        ImGui.Spacing();
+    }
+
+    private void AnalyseButton(string label, string id)
+    {
+        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.35f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.5f })
+                   .Push(ImGuiCol.ButtonActive, Accent with { W = 0.65f }))
+        {
+            if (IconTextButton(FontAwesomeIcon.Sync, label, "analyse" + id))
+                plugin.Scanner.Request(0);
+        }
+        Tooltip(T("Reads Penumbra and Glamourer again and checks everything (also /curator scan).", "Vuelve a leer Penumbra y Glamourer y lo comprueba todo (también /curator scan)."));
+    }
+
+    private void AutoToggle()
+    {
+        ImGui.AlignTextToFramePadding();
+        var auto = plugin.Configuration.AutoAnalyze;
+        if (ImGui.Checkbox(T("Analyse by itself when something changes", "Analizar solo cuando algo cambie"), ref auto))
+        {
+            plugin.Configuration.AutoAnalyze = auto;
+            plugin.SaveConfig();
+            if (auto && plugin.Scanner.ChangesPending)
+                plugin.Scanner.Request(200);
+        }
     }
 
     /// <summary>Sub-tabs of a section. The one named in <see cref="forceSub"/> gets selected.</summary>
@@ -255,11 +378,11 @@ public sealed partial class MainWindow
         sectionIssues.TryGetValue(section, out var n) && n.Count > 0 ? TF("Issues ({0})", "Avisos ({0})", n.Count) : T("Issues", "Avisos");
 
     /// <summary>A section that needs a plugin that is not loaded.</summary>
-    private static bool Missing(Report? report, bool penumbra)
+    private bool Missing(Report? report, bool penumbra)
     {
         if (report == null)
         {
-            ImGui.TextColored(Muted, ReadingText());
+            AnalysisPanel();
             return true;
         }
         if (penumbra ? report.Snapshot.Penumbra != null : report.Snapshot.Glamourer != null)
@@ -270,7 +393,6 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private static string ReadingText() => T("Reading Penumbra and Glamourer…", "Leyendo Penumbra y Glamourer…");
 
     // ================================================================== bottom bar
 

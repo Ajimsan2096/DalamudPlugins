@@ -31,7 +31,7 @@ public sealed partial class MainWindow
     {
         if (report == null)
         {
-            ImGui.TextWrapped(ReadingText());
+            AnalysisPanel();
             return;
         }
 
