@@ -56,6 +56,8 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>Designs marked with a star in the wardrobe (shown first).</summary>
     public HashSet<Guid> FavoriteDesigns { get; set; } = new();
+    /// <summary>Home panels the user folded.</summary>
+    public HashSet<string> HomeFolded { get; set; } = new();
 
     /// <summary>No longer used (the wardrobe and the design list are separate sections now). Kept so old configs load.</summary>
     public bool DesignGallery { get; set; } = true;
