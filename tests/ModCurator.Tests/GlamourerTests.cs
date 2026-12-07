@@ -69,11 +69,17 @@ public static class GlamourerTests
         Check(plan.Moves.First(m => m.Design == clash).Clash, "moving onto an existing name is flagged");
         Check(To(D("x")) == null && !plan.Moves.Any(m => m.Design.Folder.Length > 0 && m.Design != lost), "designs already in folders stay");
 
+        Check(plan.Homes["Outfit"] == ("Clothes", true), $"the outfit folder is shown as learnt ({plan.Homes["Outfit"]})");
+        Check(plan.Homes["Hair"] == ("Hair", false), "a type with no folder shows its default");
+        Check(plan.RaceHomes.GetValueOrDefault("Miqo'te") == "Chars/Miqo" && plan.RaceHomes.GetValueOrDefault("Au Ra") == "Chars/Aura", "race folders are listed");
+        Check(plan.Counts.GetValueOrDefault("Outfit") == 5 && plan.Counts.GetValueOrDefault("Hair") == 1, $"designs counted by type (outfits {plan.Counts.GetValueOrDefault("Outfit")})");
+
         cfg.DesignFolderNames["Hair"] = "Hairstyles/";
         cfg.Ignored.Add(DesignOrganizer.NeverMoveKey(outfit.Id));
         plan = DesignOrganizer.Plan(g, cfg);
         Check(To(hair) == "Hairstyles", $"custom default folder names are used ({To(hair)})");
         Check(To(outfit) == null, "designs marked never-move are skipped");
+        Check(plan.Homes["Hair"] == ("Hairstyles", false), "the custom default folder is shown");
     }
 
     private static void Files(bool newFormat)

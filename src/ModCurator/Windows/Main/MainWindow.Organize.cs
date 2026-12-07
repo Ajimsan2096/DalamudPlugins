@@ -74,6 +74,14 @@ public sealed partial class MainWindow
             return;
         }
         var cfg = plugin.Configuration;
+        if (report.DesignPlan is { Moves.Count: > 0 } dplan)
+        {
+            ImGui.TextColored(Blue, TF("Glamourer: {0} designs could be organized too.", "Glamourer: también hay {0} diseños para ordenar.", dplan.Moves.Count));
+            ImGui.SameLine();
+            if (ImGui.SmallButton(T("Go to Designs", "Ir a Diseños")))
+                forceTab = Tab.Designs;
+            ImGui.Separator();
+        }
 
         // ---------------------------------------------------------------- options
         var scope = Math.Clamp(cfg.OrganizeScope, 0, 2);

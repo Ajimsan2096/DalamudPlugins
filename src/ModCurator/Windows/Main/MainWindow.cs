@@ -169,7 +169,8 @@ public sealed partial class MainWindow : Window
                 () => DrawOrganize(report));
         TabItem(Tab.Folders, T("Folders", "Carpetas"), () => DrawFolders(report));
         TabItem(Tab.Mods, T("Mods", "Mods"), () => DrawMods(report));
-        TabItem(Tab.Designs, T("Designs", "Diseños"), () => DrawDesigns(report));
+        TabItem(Tab.Designs, report?.DesignPlan is { Moves.Count: > 0 } dp ? $"{T("Designs", "Diseños")} ({dp.Moves.Count})###designs" : T("Designs", "Diseños") + "###designs",
+                () => DrawDesigns(report));
         TabItem(Tab.Guide, T("Good practices", "Buenas prácticas"), DrawGuide);
         TabItem(Tab.Settings, T("Settings", "Ajustes"), DrawSettings);
         forceTab = null;

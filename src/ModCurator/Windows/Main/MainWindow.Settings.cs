@@ -130,6 +130,41 @@ public sealed partial class MainWindow
             }
         }
 
+        if (ImGui.CollapsingHeader(T("Glamourer design folders", "Carpetas de diseños de Glamourer")))
+        {
+            Hint(T("Only used for types of design you have no folder for yet (otherwise your own folder is learnt). Leave empty to use the default. Use / for subfolders.",
+                   "Solo se usan para los tipos de diseño que aún no tienen carpeta tuya (si la tienen, se aprende la tuya). Déjalo vacío para usar el de por defecto. Usa / para subcarpetas."));
+            using var table = ImRaii.Table("designfolders", 3, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp);
+            if (table)
+            {
+                ImGui.TableSetupColumn(T("Design type", "Tipo de diseño"), ImGuiTableColumnFlags.WidthStretch, 1.6f);
+                ImGui.TableSetupColumn(T("Default", "Por defecto"), ImGuiTableColumnFlags.WidthStretch, 1.2f);
+                ImGui.TableSetupColumn(T("Yours", "La tuya"), ImGuiTableColumnFlags.WidthStretch, 2f);
+                ImGui.TableHeadersRow();
+                foreach (var (key, def) in DesignOrganizer.Folders)
+                {
+                    using var id = ImRaii.PushId("d" + key);
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(DesignOrganizer.KeyName(key));
+                    ImGui.TableNextColumn();
+                    ImGui.TextColored(Muted, def);
+                    ImGui.TableNextColumn();
+                    var v = cfg.DesignFolderNames.GetValueOrDefault(key, string.Empty);
+                    ImGui.SetNextItemWidth(-1);
+                    if (ImGui.InputText("##v", ref v, 100))
+                    {
+                        if (string.IsNullOrWhiteSpace(v))
+                            cfg.DesignFolderNames.Remove(key);
+                        else
+                            cfg.DesignFolderNames[key] = v;
+                    }
+                    if (ImGui.IsItemDeactivatedAfterEdit())
+                        changed = rescan = true;
+                }
+            }
+        }
+
         ImGui.Spacing();
         ImGui.TextUnformatted(T("Races you play", "Razas que juegas"));
         Hint(T("Used to tell you about hair, face and body mods that can't show on your characters. Filled in by itself when you log in.",

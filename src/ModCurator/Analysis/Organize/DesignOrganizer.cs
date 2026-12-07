@@ -26,6 +26,12 @@ public sealed class DesignPlan
     /// <summary>Designs whose type is unclear (they apply nothing Mod Curator can read).</summary>
     public int Unclear;
     public int Kept;
+    /// <summary>Designs of each type (key from <see cref="DesignOrganizer.Key"/>).</summary>
+    public readonly Dictionary<string, int> Counts = new(StringComparer.Ordinal);
+    /// <summary>Folder each type goes to, and whether it was learnt from the user's folders (else a default).</summary>
+    public readonly Dictionary<string, (string Folder, bool Learnt)> Homes = new(StringComparer.Ordinal);
+    /// <summary>Race family → folder learnt for that race's (or character's) appearance designs.</summary>
+    public readonly SortedDictionary<string, string> RaceHomes = new(StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -146,17 +152,26 @@ public static class DesignOrganizer
         // Appearance of one race: that race's (character's) folder first, so a character's looks stay together.
         if (Family(d) is { } family && map.RaceHome.TryGetValue(family, out var raceHome))
             return raceHome;
-        if (map.Home.TryGetValue(key, out var home))
-            return home;
-        if (cfg.DesignFolderNames.TryGetValue(key, out var custom) && !string.IsNullOrWhiteSpace(custom))
-            return custom.Trim().Trim('/');
-        return Folders.First(x => x.Key == key).Default;
+        return map.Home.TryGetValue(key, out var home) ? home : DefaultFolder(key, cfg);
     }
+
+    /// <summary>Folder for a type the user has no folder for: the name chosen in the settings, or the default.</summary>
+    public static string DefaultFolder(string key, Configuration cfg) =>
+        cfg.DesignFolderNames.TryGetValue(key, out var custom) && !string.IsNullOrWhiteSpace(custom)
+            ? custom.Trim().Trim('/')
+            : Folders.First(x => x.Key == key).Default;
 
     public static DesignPlan Plan(GlamourerState g, Configuration cfg)
     {
         var plan = new DesignPlan();
         var map = Learn(g);
+        foreach (var (key, _) in Folders)
+            plan.Homes[key] = map.Home.TryGetValue(key, out var learnt) ? (learnt, true) : (DefaultFolder(key, cfg), false);
+        foreach (var (race, folder) in map.RaceHome)
+            plan.RaceHomes[race] = folder;
+        foreach (var d in g.Designs)
+            if (Key(d) is { } k)
+                plan.Counts[k] = plan.Counts.GetValueOrDefault(k) + 1;
         var taken = new Dictionary<string, PlannedDesignMove>(StringComparer.OrdinalIgnoreCase);
         foreach (var d in g.Designs)
         {
