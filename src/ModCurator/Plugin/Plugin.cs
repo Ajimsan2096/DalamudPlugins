@@ -133,6 +133,7 @@ public sealed partial class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(LongCommand);
         Scanner.Completed -= OnScanCompleted;
         Scanner.Dispose();
+        Designs.Dispose();
         Thumbnails.Dispose();
         Penumbra.Dispose();
         Glamourer.Dispose();

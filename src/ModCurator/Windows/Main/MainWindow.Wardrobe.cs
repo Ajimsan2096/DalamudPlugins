@@ -434,7 +434,7 @@ public sealed partial class MainWindow
                       "Antes de hacer fotos, oculta la interfaz del juego (Bloq Despl por defecto) o usa GPose, para que no salgan menús ni el nombre. Las ventanas de Dalamud, como esta, nunca salen en las fotos."));
         }
 
-        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetContentRegionMax().X - S(110) - CardPad - S(24)));
+        SameLineAt(ImGui.GetContentRegionMax().X - S(110) - CardPad - S(24));
         Icon(FontAwesomeIcon.SearchPlus, Muted);
         ImGui.SameLine(0, S(6));
         ImGui.SetNextItemWidth(S(110));
@@ -665,8 +665,8 @@ public sealed partial class MainWindow
         using (ImRaii.Disabled(PicturesBusy))
             if (IconButton(FontAwesomeIcon.Trash, "delete", last))
                 PreviewDeleteDesigns(new[] { d });
-        Tooltip(T("Delete the design in Glamourer (asks first; a copy is kept and “Undo design delete” brings it back).",
-                  "Borrar el diseño en Glamourer (pregunta antes; se guarda una copia y “Deshacer borrar diseños” lo recupera)."));
+        Tooltip(T("Delete the design in Glamourer (asks first; a copy is kept and Undo → “Deleted designs” brings it back).",
+                  "Borrar el diseño en Glamourer (pregunta antes; se guarda una copia y Deshacer → “Diseños borrados” lo recupera)."));
     }
 
     /// <summary>A button showing only an icon, of the given width.</summary>
@@ -843,8 +843,8 @@ public sealed partial class MainWindow
             Icon = FontAwesomeIcon.Trash,
             Danger = true,
             Gallery = true,
-            Intro = T("The designs are deleted in Glamourer. Mod Curator keeps a copy of each in glamourer-backups/deleted, and “Undo design delete” creates them again in the same folder (their picture and star go with them). Mods are not touched.",
-                      "Los diseños se borran en Glamourer. Mod Curator guarda una copia de cada uno en glamourer-backups/deleted, y “Deshacer borrar diseños” los vuelve a crear en la misma carpeta (con su foto y su estrella). Los mods no se tocan."),
+            Intro = T("The designs are deleted in Glamourer. Mod Curator keeps a copy of each in glamourer-backups/deleted, and Undo → “Deleted designs” creates them again in the same folder (their picture and star go with them). Mods are not touched.",
+                      "Los diseños se borran en Glamourer. Mod Curator guarda una copia de cada uno en glamourer-backups/deleted, y Deshacer → “Diseños borrados” los vuelve a crear en la misma carpeta (con su foto y su estrella). Los mods no se tocan."),
             Items = items,
             LabelHeader = T("Design", "Diseño"),
             FromHeader = T("Folder", "Carpeta"),

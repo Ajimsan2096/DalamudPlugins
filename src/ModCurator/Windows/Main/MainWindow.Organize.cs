@@ -233,7 +233,7 @@ public sealed partial class MainWindow
         }
         var applyText = TF("Apply {0} accepted changes…", "Aplicar {0} cambios aceptados…", accepted);
         var applyW = ImGui.CalcTextSize(applyText).X + ImGui.GetStyle().FramePadding.X * 2 + S(26);
-        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetContentRegionMax().X - applyW));
+        SameLineAt(ImGui.GetContentRegionMax().X - applyW);
         using (ImRaii.Disabled(accepted == 0 || plugin.Moving))
         {
             using (ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.20f, 0.45f, 0.25f, 1f), accepted > 0)

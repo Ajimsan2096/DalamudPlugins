@@ -54,14 +54,17 @@ public sealed partial class MainWindow
         if (ImGui.Button(T("Clear selection", "Quitar selección")))
             selected.Clear();
         ImGui.SameLine();
-        var movableCount = selected.Count == 0 ? 0 : rows.Count(m => selected.Contains(m.Dir) && report.Suggested.ContainsKey(m.Dir));
+        // Only selected mods that are not in their suggested folder yet (the others would be empty moves).
+        bool Movable(ModEntry m) => selected.Contains(m.Dir) && report.Suggested.TryGetValue(m.Dir, out var s)
+                                    && !(m.Folder + "/").StartsWith(s + "/", StringComparison.OrdinalIgnoreCase);
+        var movableCount = selected.Count == 0 ? 0 : rows.Count(Movable);
         using (ImRaii.Disabled(movableCount == 0 || plugin.Moving))
         {
             if (ImGui.Button(TF("Move {0} to their suggested folder…", "Mover {0} a su carpeta sugerida…", movableCount)))
             {
                 PreviewMoves(T("Move selected mods", "Mover los mods seleccionados"),
                              T("Each selected mod goes to its suggested folder.", "Cada mod seleccionado va a su carpeta sugerida."),
-                             rows.Where(m => selected.Contains(m.Dir) && report.Suggested.ContainsKey(m.Dir))
+                             rows.Where(Movable)
                                  .Select(m => (m, report.Suggested[m.Dir], KindsOf(m), false)).ToList());
                 selected.Clear();
             }

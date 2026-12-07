@@ -36,8 +36,8 @@ public sealed partial class MainWindow
         plugin.ShowPreview(new PreviewRequest
         {
             Title = title,
-            Intro = intro + " " + T("You can change the target folder of any row (use / for subfolders; missing folders are created). Nothing changes until you apply, and “Undo move” puts them back (only the folder: later renames stay).",
-                                    "Puedes cambiar la carpeta de destino de cualquier fila (usa / para subcarpetas; las que no existan se crean). No cambia nada hasta que apliques, y “Deshacer movimiento” los devuelve (solo la carpeta: si luego los renombras, eso se queda)."),
+            Intro = intro + " " + T("You can change the target folder of any row (use / for subfolders; missing folders are created). Nothing changes until you apply, and Undo → “Mod moves” puts them back (only the folder: later renames stay).",
+                                    "Puedes cambiar la carpeta de destino de cualquier fila (usa / para subcarpetas; las que no existan se crean). No cambia nada hasta que apliques, y Deshacer → “Movimientos de mods” los devuelve (solo la carpeta: si luego los renombras, eso se queda)."),
             Items = items,
             ToHeader = T("Goes to folder", "Va a la carpeta"),
             Editable = true,
@@ -89,8 +89,8 @@ public sealed partial class MainWindow
         plugin.ShowPreview(new PreviewRequest
         {
             Title = T("Rename mods", "Renombrar mods"),
-            Intro = T("New names without versions, file extensions, “copy” or extra spaces. You can edit any of them. It changes the name in Penumbra's mod list (like right click → Rename); the mod's files stay the same. “Undo rename” reverts it (and only the name: later moves stay).",
-                      "Nombres nuevos sin versiones, extensiones, “copy” ni espacios de más. Puedes editar cualquiera. Cambia el nombre en la lista de mods de Penumbra (como clic derecho → Rename); los archivos del mod no cambian. “Deshacer renombrado” lo revierte (solo el nombre: si luego lo mueves, eso se queda)."),
+            Intro = T("New names without versions, file extensions, “copy” or extra spaces. You can edit any of them. It changes the name in Penumbra's mod list (like right click → Rename); the mod's files stay the same. Undo → “Mod renames” reverts it (and only the name: later moves stay).",
+                      "Nombres nuevos sin versiones, extensiones, “copy” ni espacios de más. Puedes editar cualquiera. Cambia el nombre en la lista de mods de Penumbra (como clic derecho → Rename); los archivos del mod no cambian. Deshacer → “Renombrados de mods” lo revierte (solo el nombre: si luego lo mueves, eso se queda)."),
             Items = items,
             LabelHeader = T("Folder", "Carpeta"),
             FromHeader = T("Name now", "Nombre ahora"),
@@ -120,8 +120,8 @@ public sealed partial class MainWindow
         plugin.ShowPreview(new PreviewRequest
         {
             Title = T("Disable mods that do nothing", "Desactivar mods que no hacen nada"),
-            Intro = T("Every file of these mods is replaced by mods with higher priority in that collection, so disabling them changes nothing in game; it only makes the collection clearer. Only that collection changes; the mods stay installed. It can be undone from the top bar.",
-                      "Todos los archivos de estos mods los pisan mods con más prioridad en esa colección, así que desactivarlos no cambia nada en el juego; solo deja la colección más clara. Solo cambia esa colección; los mods siguen instalados. Se puede deshacer desde la barra de arriba."),
+            Intro = T("Every file of these mods is replaced by mods with higher priority in that collection, so disabling them changes nothing in game; it only makes the collection clearer. Only that collection changes; the mods stay installed. It can be undone from the Undo menu (bottom right).",
+                      "Todos los archivos de estos mods los pisan mods con más prioridad en esa colección, así que desactivarlos no cambia nada en el juego; solo deja la colección más clara. Solo cambia esa colección; los mods siguen instalados. Se puede deshacer desde el menú Deshacer (abajo a la derecha)."),
             Items = items,
             FromHeader = T("Now", "Ahora"),
             ToHeader = T("After", "Después"),
@@ -144,8 +144,8 @@ public sealed partial class MainWindow
             Label = x.Mod.Name,
             From = x.MaskLocal + (x.NormalLocal != null ? $"\n+ {x.NormalLocal}" : string.Empty),
             To = TF("{0:0}% takes the hair colour → ≥ 35% everywhere", "{0:0}% toma el color de pelo → ≥ 35% en todo", (x.Lit ?? 0) * 100),
-            Note = TF("Mask: {0}\nNormal map: {1}\nBefore the change the original files are saved; Settings → Hair backups restores them.",
-                      "Máscara: {0}\nMapa de normales: {1}\nAntes del cambio se guardan los archivos originales; Ajustes → Copias del pelo los restaura.",
+            Note = TF("Mask: {0}\nNormal map: {1}\nBefore the change the original files are saved; Tools → Hair backups restores them.",
+                      "Máscara: {0}\nMapa de normales: {1}\nAntes del cambio se guardan los archivos originales; Herramientas → Copias del pelo los restaura.",
                       x.MaskLocal, x.NormalLocal ?? "—"),
             Selected = x.NeedsFix,
             Tag = x,
@@ -216,7 +216,7 @@ public sealed partial class MainWindow
         if (movable.Count > 1 && !plugin.Moving)
             Button(TF("Move all {0}…", "Mover los {0}…", movable.Count), () => PreviewFindingMoves(movable),
                    T("Opens the full list to review first.", "Abre la lista completa para revisarla antes."));
-        var renames = open.Where(f => f.RenameTo != null).ToList();
+        var renames = open.Where(f => f.Mod != null && f.RenameTo != null).ToList();
         if (renames.Count > 1 && !plugin.Moving)
             Button(TF("Rename all {0}…", "Renombrar los {0}…", renames.Count), () => PreviewRenames(renames),
                    T("Opens the list of new names to review and edit first.", "Abre la lista de nombres nuevos para revisarla y editarla antes."));
@@ -251,7 +251,6 @@ public sealed partial class MainWindow
                     PreviewDesignFindingMoves(new[] { f });
                 ImGui.SameLine();
                 any = true;
-            any = true;
             }
             if (f.RenameTo != null)
             {
@@ -259,7 +258,6 @@ public sealed partial class MainWindow
                     PreviewDesignRenames(new[] { f });
                 ImGui.SameLine();
                 any = true;
-            any = true;
             }
             if (f.Association != null)
             {
@@ -267,10 +265,10 @@ public sealed partial class MainWindow
                     PreviewRemoveAssociations(new[] { f });
                 ImGui.SameLine();
                 any = true;
-            any = true;
             }
         }
-        if (f.RenameTo != null && !plugin.Moving)
+        // Mods only: designs have their own rename button above (this one would open an empty preview).
+        if (f.Mod != null && f.RenameTo != null && !plugin.Moving)
         {
             if (ImGui.Button(T("Rename…", "Renombrar…")))
                 PreviewRenames(new[] { f });

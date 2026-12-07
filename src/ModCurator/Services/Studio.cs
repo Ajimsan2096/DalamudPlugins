@@ -62,7 +62,15 @@ public sealed unsafe class Studio : IDisposable
     public List<string> Log { get; } = new();
     public DesignEntry? Design { get; private set; }
     public bool Busy => stage != Stage.Idle;
-    public string StageName => stage.ToString();
+    /// <summary>What the studio is doing, for the user.</summary>
+    public string StageName => stage switch
+    {
+        Stage.Opening => T("opening the fitting room", "abriendo el probador"),
+        Stage.Dressing => T("dressing", "vistiendo"),
+        Stage.Waiting => T("waiting for it to load", "esperando a que cargue"),
+        Stage.Capturing => T("taking the picture", "haciendo la foto"),
+        _ => T("ready", "listo"),
+    };
     public (int Done, int Total) Progress => (Math.Max(0, total - queue.Count - (Busy ? 1 : 0)), total);
 
     /// <summary>A run finished: pictures saved and the first error, if any.</summary>

@@ -184,6 +184,20 @@ public sealed partial class MainWindow
         return ImGui.Button($"{icon.ToIconString()}##{id}", size);
     }
 
+    /// <summary>
+    /// Puts the next item at <paramref name="x"/> (window-local, e.g. the right edge minus its width) on this line when it
+    /// doesn't cover the previous item, else at that x on the next line. Right-aligned buttons never overlap others in a
+    /// narrow window.
+    /// </summary>
+    private static void SameLineAt(float x)
+    {
+        var prevEnd = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + ImGui.GetScrollX() + ImGui.GetStyle().ItemSpacing.X;
+        if (x >= prevEnd)
+            ImGui.SameLine(x);
+        else
+            ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), x));
+    }
+
     /// <summary>A muted, small-caps style label above a group of items.</summary>
     private static void Caption(string text)
     {

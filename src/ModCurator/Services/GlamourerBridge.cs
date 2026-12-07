@@ -17,7 +17,7 @@ namespace ModCurator;
 /// edits the design files, and enables it again; Glamourer then reads the new folders. Every step goes to the undo
 /// history.
 /// </summary>
-public sealed class GlamourerBridge
+public sealed class GlamourerBridge : IDisposable
 {
     private const string InternalName = "Glamourer";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(25);
@@ -54,6 +54,18 @@ public sealed class GlamourerBridge
     }
 
     public bool Busy => stage != Stage.Idle;
+
+    /// <summary>
+    /// Mod Curator is unloading in the middle of a batch: if it closed Glamourer, open it again so the user is not left
+    /// without it until the next game restart. Files not written yet stay as they were.
+    /// </summary>
+    public void Dispose()
+    {
+        if (stage != Stage.Idle && closedByUs && IsLoaded() == false)
+            Run($"/xlenableplugintemp \"{InternalName}\"");
+        stage = Stage.Idle;
+        pending = new();
+    }
 
     /// <summary>What the bridge is doing, for the toolbar; null when idle.</summary>
     public string? Status => stage switch

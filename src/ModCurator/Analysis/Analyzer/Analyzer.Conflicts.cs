@@ -35,6 +35,36 @@ public static partial class Analyzer
         return paths;
     }
 
+    /// <summary>
+    /// True when the chosen options also change metadata (EQP, IMC, RSP, attributes…) or use an IMC group: that part
+    /// is not a file and can't be overridden by file priority, so the mod still does something.
+    /// </summary>
+    private static bool ActiveMeta(ModFiles f, ModSetting s)
+    {
+        if (f.Default.Manipulations.Count > 0)
+            return true;
+        foreach (var g in f.Groups)
+        {
+            if (!s.Options.TryGetValue(g.Name, out var chosen) || chosen.Count == 0)
+                continue;
+            if (g.Type.Equals("Imc", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (g.Type.Equals("Combining", StringComparison.OrdinalIgnoreCase))
+            {
+                var index = 0;
+                for (var i = 0; i < g.Options.Count && i < 31; i++)
+                    if (chosen.Contains(g.Options[i].Name))
+                        index |= 1 << i;
+                if (index < g.Containers.Count && g.Containers[index].Manipulations.Count > 0)
+                    return true;
+                continue;
+            }
+            if (g.Options.Any(o => chosen.Contains(o.Name) && o.Manipulations.Count > 0))
+                return true;
+        }
+        return false;
+    }
+
     private static void Conflicts(Report r, PenumbraState p)
     {
         var mods = p.Mods.ToDictionary(m => m.Dir, StringComparer.OrdinalIgnoreCase);
@@ -93,7 +123,8 @@ public static partial class Analyzer
             for (var i = 0; i < active.Count; i++)
             {
                 var (m, set, paths) = active[i];
-                if (set.Inherited || paths.Count == 0 || lost[i] < paths.Count)
+                // A mod that also changes metadata still does something even when all its files lose.
+                if (set.Inherited || paths.Count == 0 || lost[i] < paths.Count || ActiveMeta(m.Files, set))
                     continue;
                 var by = winners[i].Select(w => Quote(active[w].Mod.Name)).Take(4);
                 Add(r, "mod.overridden", Severity.Info, Area.Mods, $"{m.Name}   ·  {T("in", "en")} {c.Name}", $"{c.Id}:{m.Dir}", mod: m, collection: c,

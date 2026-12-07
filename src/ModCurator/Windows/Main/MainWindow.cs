@@ -67,8 +67,18 @@ public sealed partial class MainWindow : Window
                                     : TF("Glamourer: {0} designs changed.", "Glamourer: {0} diseños cambiados.", done), error != null);
     }
 
-    private void OnMovesFinished(int moved, string? error) =>
-        SetStatus(error != null ? TF("{0} moved. {1}", "{0} movidos. {1}", moved, error) : TF("{0} mods moved.", "{0} mods movidos.", moved), error != null);
+    private void OnMovesFinished(int moved, string? error)
+    {
+        var (kind, undo) = plugin.LastMoves;
+        var done = (kind == ChangeKind.Rename, undo) switch
+        {
+            (true, true) => TF("{0} renames undone.", "{0} renombrados deshechos.", moved),
+            (true, false) => TF("{0} mods renamed.", "{0} mods renombrados.", moved),
+            (false, true) => TF("{0} moves undone.", "{0} movimientos deshechos.", moved),
+            _ => TF("{0} mods moved.", "{0} mods movidos.", moved),
+        };
+        SetStatus(error != null ? $"{done} {error}" : done, error != null);
+    }
 
     // Counters for the tab label and the overview, rebuilt only when the report or the ignored list changes.
     private Report? countsReport;

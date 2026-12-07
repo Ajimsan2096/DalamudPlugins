@@ -254,8 +254,8 @@ public sealed class HairFixer
                     Fixing = false;
                     plugin.Scanner.Request(300);
                     Finished?.Invoke(error == null
-                        ? TF("Hair converted: {0} textures in {1} mods. The originals are saved (Settings → Hair backups).",
-                             "Pelo convertido: {0} texturas en {1} mods. Los originales están guardados (Ajustes → Copias del pelo).", done, mods.Count)
+                        ? TF("Hair converted: {0} textures in {1} mods. The originals are saved (Tools → Hair backups).",
+                             "Pelo convertido: {0} texturas en {1} mods. Los originales están guardados (Herramientas → Copias del pelo).", done, mods.Count)
                         : TF("{0} textures converted. Error: {1}", "{0} texturas convertidas. Error: {1}", done, error), error != null);
                 });
             }

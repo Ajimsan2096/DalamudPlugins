@@ -236,7 +236,13 @@ public sealed class PreviewWindow : Window
         var pad = ImGui.GetStyle().FramePadding.X * 2;
         var applyW = ImGui.CalcTextSize(applyText).X + pad + S(30);
         var cancelW = ImGui.CalcTextSize(cancelText).X + pad + S(30);
-        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetContentRegionMax().X - applyW - cancelW - ImGui.GetStyle().ItemSpacing.X));
+        // Right-aligned; on the next line when the page controls leave no room (never on top of them).
+        var buttonsX = ImGui.GetContentRegionMax().X - applyW - cancelW - ImGui.GetStyle().ItemSpacing.X;
+        var prevEnd = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + ImGui.GetStyle().ItemSpacing.X;
+        if (buttonsX >= prevEnd)
+            ImGui.SameLine(buttonsX);
+        else
+            ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), buttonsX));
         if (FlatButton(FontAwesomeIcon.Times, cancelText, "cancel"))
         {
             IsOpen = false;

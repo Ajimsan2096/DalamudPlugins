@@ -27,6 +27,9 @@ public sealed partial class Plugin
         return true;
     }
 
+    /// <summary>Kind of the batch that finished last and whether it was an undo, for its message.</summary>
+    public (ChangeKind Kind, bool IsUndo) LastMoves { get; private set; }
+
     public int UndoSteps(ChangeKind kind) => History.Count(kind);
     public int LastUndoSize(ChangeKind kind) => History.Last(kind)?.Items.Count ?? 0;
 
@@ -76,6 +79,7 @@ public sealed partial class Plugin
         }
         if (items.Count == 0)
         {
+            LastMoves = (kind, true);
             MovesFinished?.Invoke(0, null);
             return true;
         }
@@ -127,6 +131,7 @@ public sealed partial class Plugin
         if (!j.IsUndo)
             History.Push(j.Kind, j.Done);
         Scanner.Request(300);
+        LastMoves = (j.Kind, j.IsUndo);
         MovesFinished?.Invoke(j.Moved, j.Error);
     }
 

@@ -62,7 +62,7 @@ public sealed partial class MainWindow
             Title = title,
             Intro = T("Each design goes to the folder of its type, learnt from your own design folders (outfits, appearance, full looks, the folder of each race / character…). You can change any target (use / for subfolders). ",
                       "Cada diseño va a la carpeta de su tipo, aprendida de tus propias carpetas de diseños (ropa, apariencia, looks completos, la carpeta de cada raza / personaje…). Puedes cambiar cualquier destino (usa / para subcarpetas). ")
-                    + ClosingNote + " " + T("“Undo design move” puts them back.", "“Deshacer mover diseños” los devuelve."),
+                    + ClosingNote + " " + T("Undo → “Design moves” puts them back.", "Deshacer → “Movimientos de diseños” los devuelve."),
             Items = items,
             ToHeader = T("Goes to folder", "Va a la carpeta"),
             Editable = true,
@@ -104,7 +104,7 @@ public sealed partial class MainWindow
                     + (plugin.Glamourer.CanUpdate
                         ? T("Your Glamourer can rename designs live.", "Tu Glamourer puede renombrar diseños en vivo.")
                         : ClosingNote)
-                    + " " + T("“Undo design rename” reverts it.", "“Deshacer renombrar diseños” lo revierte."),
+                    + " " + T("Undo → “Design renames” reverts it.", "Deshacer → “Renombrados de diseños” lo revierte."),
             Items = items,
             LabelHeader = T("Folder", "Carpeta"),
             FromHeader = T("Name now", "Nombre ahora"),
@@ -136,7 +136,7 @@ public sealed partial class MainWindow
             Intro = T("These designs enable mods that are not installed. Removing the association changes nothing in game (the mod isn't there). ",
                       "Estos diseños activan mods que no están instalados. Quitar la asociación no cambia nada en el juego (el mod no está). ")
                     + (plugin.Glamourer.CanUpdate ? T("Your Glamourer can do it live.", "Tu Glamourer puede hacerlo en vivo.") : ClosingNote)
-                    + " " + T("“Undo associations” adds them back.", "“Deshacer asociaciones” las vuelve a poner."),
+                    + " " + T("Undo → “Removed mod associations” adds them back.", "Deshacer → “Asociaciones quitadas” las vuelve a poner."),
             Items = items,
             LabelHeader = T("Design", "Diseño"),
             FromHeader = T("Mod", "Mod"),

@@ -39,9 +39,11 @@ public sealed class StudioWindow : Window
     {
         var studio = plugin.Studio;
         var muted = ImGui.GetStyle().Colors[(int)ImGuiCol.Text] with { W = 0.68f };
+        ImGui.PushTextWrapPos();
         ImGui.TextColored(new Vector4(1f, 0.72f, 0.35f, 1f),
             T("Glamourer dresses the game's fitting room with the design (appearance, gear, advanced colours and mods), without touching you. If Glamourer can't, Mod Curator dresses it itself (without advanced colours).",
               "Glamourer viste el probador del juego con el diseño (apariencia, ropa, colores avanzados y mods), sin tocarte a ti. Si Glamourer no puede, Mod Curator lo viste por su cuenta (sin colores avanzados)."));
+        ImGui.PopTextWrapPos();
         ImGui.TextUnformatted(studio.Design != null ? TF("Design: {0}", "Diseño: {0}", studio.Design.Name) : T("No design yet: use “Open in the studio” in a card's right-click menu.", "Aún no hay diseño: usa “Abrir en el estudio” en el menú del clic derecho de una tarjeta."));
 
         using (ImRaii.Disabled(studio.Busy || studio.Design == null))

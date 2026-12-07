@@ -43,7 +43,8 @@ public sealed class Thumbnails : IDisposable
         public bool Custom;
         public DateTime Written;
         public Task<IDalamudTextureWrap>? Load;
-        public DateTime LastUsed;
+        /// <summary>When the picture was last drawn (<see cref="Get"/>); <see cref="Has"/> alone doesn't keep it in memory.</summary>
+        public DateTime LastDrawn;
         /// <summary>When the design file was last changed, read at most every few seconds.</summary>
         public DateTime DesignWritten;
         public DateTime DesignChecked;
@@ -81,6 +82,18 @@ public sealed class Thumbnails : IDisposable
 
     public void Dispose()
     {
+        // Unloaded in the middle of a batch: put your look back, as the end of the batch would have.
+        if (Busy && restoreAfter)
+        {
+            try
+            {
+                plugin.Wardrobe.EndTry();
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Debug(ex, "Could not put the look back while unloading");
+            }
+        }
         foreach (var e in cache.Values)
             DisposeLoad(e, true);
         cache.Clear();
@@ -113,7 +126,6 @@ public sealed class Thumbnails : IDisposable
             e = new Entry { Exists = info.Exists, Custom = custom.Exists, Written = info.Exists ? info.LastWriteTimeUtc : default };
             cache[id] = e;
         }
-        e.LastUsed = DateTime.UtcNow;
         return e;
     }
 
@@ -166,6 +178,7 @@ public sealed class Thumbnails : IDisposable
         var e = EntryOf(id);
         if (!e.Exists)
             return null;
+        e.LastDrawn = DateTime.UtcNow;
         e.Load ??= LoadAsync(e.Custom ? CustomPathOf(id) : PathOf(id));
         return e.Load.IsCompletedSuccessfully ? e.Load.Result : null;
     }
@@ -340,10 +353,12 @@ public sealed class Thumbnails : IDisposable
         if (cache.Count > 0 && (now - lastEvict).TotalSeconds > 10)
         {
             lastEvict = now;
-            foreach (var (id, e) in cache.Where(x => x.Value.Load != null && (now - x.Value.LastUsed).TotalSeconds > 60).ToList())
+            // Only the texture goes: the entry (whether the file exists) stays, so counting pictures doesn't hit the disk.
+            // Has() is asked every frame for every design shown, so it must not keep pictures that are not drawn alive.
+            foreach (var e in cache.Values.Where(x => x.Load is { IsCompleted: true } && (now - x.LastDrawn).TotalSeconds > 60))
             {
-                cache.Remove(id);
                 DisposeLoad(e, false);
+                e.Load = null;
             }
         }
 

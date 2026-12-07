@@ -151,7 +151,8 @@ public sealed partial class MainWindow
 
     private void NavItem(Tab tab, FontAwesomeIcon icon, string label, bool enabled)
     {
-        var selected = current == tab || tab == Tab.Folders && current == Tab.Organize;
+        // "All issues" is opened from Home and Organize lives in Folders: their sidebar entry stays lit.
+        var selected = current == tab || tab == Tab.Folders && current == Tab.Organize || tab == Tab.Home && current == Tab.Issues;
         var pos = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
         var height = ImGui.GetFrameHeight() + S(6);
@@ -327,7 +328,7 @@ public sealed partial class MainWindow
             using (ImRaii.PushFont(UiBuilder.IconFont))
                 iconW = ImGui.CalcTextSize(FontAwesomeIcon.Sync.ToIconString()).X;
             var w = iconW + S(6) + ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2;
-            ImGui.SameLine(Math.Max(ImGui.GetCursorPosX() + S(8), ImGui.GetContentRegionMax().X - w - S(4)));
+            SameLineAt(ImGui.GetContentRegionMax().X - w - S(4));
             AnalyseButton(label, "banner");
         }
         ImGui.Spacing();
@@ -411,14 +412,21 @@ public sealed partial class MainWindow
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         if (error != null)
-            ImGui.TextColored(Red, TF("Error: {0}", "Error: {0}", error));
+        {
+            // A long error would push the buttons and the undo menu out of the window: cut it, full text on hover.
+            var full = TF("Error: {0}", "Error: {0}", error);
+            var shown = Fit(full.ReplaceLineEndings(" "), Math.Max(S(120), ImGui.GetContentRegionAvail().X * 0.4f));
+            ImGui.TextColored(Red, shown);
+            if (shown != full)
+                Tooltip(full);
+        }
         else if (busy)
             ImGui.TextColored(Muted, T("Analysing…", "Analizando…"));
         else if (pending)
             ImGui.TextColored(Orange, T("Changes since the last analysis", "Hay cambios desde el último análisis"));
         else if (report != null)
             ImGui.TextColored(Muted, TF("Analysed {0:HH:mm}", "Analizado {0:HH:mm}", report.Snapshot.Time));
-        if (report != null)
+        if (report != null && error == null)
             Tooltip(TF("Last analysis {0:HH:mm:ss}. Reading Penumbra/Glamourer in the game thread: {1:0} ms; files and rules in the background: {2:0} ms.",
                        "Último análisis {0:HH:mm:ss}. Lectura de Penumbra/Glamourer en el hilo del juego: {1:0} ms; archivos y reglas en segundo plano: {2:0} ms.",
                        report.Snapshot.Time, report.Snapshot.GatherTime.TotalMilliseconds, (report.Snapshot.Duration - report.Snapshot.GatherTime).TotalMilliseconds));
@@ -448,7 +456,7 @@ public sealed partial class MainWindow
         using (ImRaii.PushFont(UiBuilder.IconFont))
             undoWidth = ImGui.CalcTextSize(FontAwesomeIcon.Undo.ToIconString() + FontAwesomeIcon.CaretDown.ToIconString()).X;
         undoWidth += ImGui.CalcTextSize(undoLabel).X + ImGui.GetStyle().FramePadding.X * 2 + S(14);
-        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetContentRegionMax().X - undoWidth));
+        SameLineAt(ImGui.GetContentRegionMax().X - undoWidth);
         DrawUndoMenu(undoLabel);
     }
 

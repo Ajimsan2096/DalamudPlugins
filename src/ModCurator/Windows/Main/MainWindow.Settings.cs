@@ -35,8 +35,8 @@ public sealed partial class MainWindow
             cfg.AutoAnalyze = autoAnalyze;
             changed = true;
         }
-        Tooltip(T("Off: only when you press “Analyse again” or type /curator scan. New-mod notices need it on.",
-                  "Desactivado: solo cuando pulsas “Volver a analizar” o escribes /curator scan. Los avisos de mods nuevos necesitan que esté activado."));
+        Tooltip(T("Off: only when you press “Analyse” or type /curator scan. New-mod notices need it on.",
+                  "Desactivado: solo cuando pulsas “Analizar” o escribes /curator scan. Los avisos de mods nuevos necesitan que esté activado."));
         var notify = cfg.NotifyNewMods;
         if (ImGui.Checkbox(T("Notify me when a new mod is installed (where it goes, duplicates, problems)", "Avisarme al instalar un mod nuevo (dónde va, duplicados, problemas)"), ref notify))
         {

@@ -145,7 +145,7 @@ public sealed partial class MainWindow
                 ImGui.SameLine(0, S(4));
                 ImGui.TextColored(Muted, $"/ {s.Total}");
             }
-            if (ImGui.IsItemHovered() || s.Total != s.Direct && ImGui.IsItemHovered())
+            if (ImGui.IsItemHovered())
                 ImGui.SetTooltip(TF("{0} here, {1} with its subfolders.", "{0} aquí, {1} con sus subcarpetas.", s.Direct, s.Total));
 
             // Types as chips.
