@@ -8,6 +8,7 @@ public static class ConfigurationExtensions
     public static Configuration CopyForAnalysis(this Configuration c) => new()
     {
         Spanish = c.Spanish,
+        Language = c.Language,
         RaceSubfolders = c.RaceSubfolders,
         ArchiveFolder = c.ArchiveFolder.Trim().Trim('/'),
         FolderNames = new(c.FolderNames),

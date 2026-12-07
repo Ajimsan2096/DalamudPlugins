@@ -277,6 +277,9 @@ public static partial class GamePaths
         ["c1701"] = ("Viera ♂", "Viera ♂"), ["c1801"] = ("Viera ♀", "Viera ♀"),
     };
 
+    /// <summary>Every playable race and gender code (c0101…c1801), in the game's order.</summary>
+    public static IEnumerable<string> RaceCodes => Races.Keys;
+
     public static string RaceName(string code) =>
         Races.TryGetValue(code, out var n) ? T(n.En, n.Es) : code.StartsWith("c9") ? T("NPC", "NPC") : code;
 

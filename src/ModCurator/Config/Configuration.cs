@@ -8,7 +8,17 @@ public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 1;
 
+    /// <summary>Kept for older settings files; <see cref="Language"/> is the one used.</summary>
     public bool Spanish { get; set; } = true;
+
+    /// <summary>Interface language code ("en", "es", "de", "fr", "ja"); empty in settings saved before it existed.</summary>
+    public string Language { get; set; } = string.Empty;
+
+    /// <summary>Sync plugins (Player Sync, Lightless): VRAM above this (MiB) in what you share is flagged as heavy.</summary>
+    public int SyncVramLimitMb { get; set; } = 375;
+
+    /// <summary>Sync plugins: triangles above this in what you share are flagged as heavy.</summary>
+    public int SyncTriangleLimit { get; set; } = 165000;
 
     /// <summary>Add a race subfolder (e.g. "Hair/Viera M") for race-specific mods.</summary>
     public bool RaceSubfolders { get; set; }

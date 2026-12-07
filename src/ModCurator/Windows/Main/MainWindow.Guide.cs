@@ -9,7 +9,6 @@ namespace ModCurator.Windows;
 
 public sealed partial class MainWindow
 {
-    private string newRace = string.Empty;
 
     // ================================================================== guide
 

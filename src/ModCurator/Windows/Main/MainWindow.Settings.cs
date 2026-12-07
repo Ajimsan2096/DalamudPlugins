@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using ModCurator.Analysis;
 using ModCurator.Data;
@@ -12,90 +14,111 @@ public sealed partial class MainWindow
 {
     // ================================================================== settings
 
+    private string ignoredFilter = string.Empty;
+    private int ignoredShown = 40;
+
     private void DrawSettings()
     {
         var cfg = plugin.Configuration;
         var changed = false;
         var rescan = false;
-
-        var lang = cfg.Spanish ? 1 : 0;
-        var langs = new[] { "English", "Español" };
-        ImGui.SetNextItemWidth(S(160));
-        if (ImGui.Combo("Language / Idioma", ref lang, langs, langs.Length))
-        {
-            cfg.Spanish = lang == 1;
-            changed = rescan = true;
-        }
-
+        var full = ImGui.GetContentRegionAvail().X - S(4);
         ImGui.Spacing();
-        ImGui.TextUnformatted(T("Live help", "Ayuda en directo"));
-        var autoAnalyze = cfg.AutoAnalyze;
-        if (ImGui.Checkbox(T("Analyse automatically when Penumbra or Glamourer change", "Analizar automáticamente cuando cambian Penumbra o Glamourer"), ref autoAnalyze))
-        {
-            cfg.AutoAnalyze = autoAnalyze;
-            changed = true;
-        }
-        Tooltip(T("Off: only when you press “Analyse” or type /curator scan. New-mod notices need it on.",
-                  "Desactivado: solo cuando pulsas “Analizar” o escribes /curator scan. Los avisos de mods nuevos necesitan que esté activado."));
-        var notify = cfg.NotifyNewMods;
-        if (ImGui.Checkbox(T("Notify me when a new mod is installed (where it goes, duplicates, problems)", "Avisarme al instalar un mod nuevo (dónde va, duplicados, problemas)"), ref notify))
-        {
-            cfg.NotifyNewMods = notify;
-            changed = true;
-        }
-        var dtr = cfg.ShowDtr;
-        if (ImGui.Checkbox(T("Show the tidiness score in the server info bar", "Mostrar la nota de orden en la barra de información del servidor"), ref dtr))
-        {
-            cfg.ShowDtr = dtr;
-            changed = true;
-        }
-        var info = cfg.ShowInfo;
-        if (ImGui.Checkbox(T("Show reminders (things to keep in mind, like mods not enabled anywhere)", "Mostrar recordatorios (cosas a tener en cuenta, como mods no activados en ninguna parte)"), ref info))
-        {
-            cfg.ShowInfo = info;
-            changed = true;
-        }
 
+        // ---------------------------------------------------------------- language
+        using (Card(full, Accent))
+        {
+            IconText(FontAwesomeIcon.Language, Accent, "Language · Idioma · Sprache · Langue · 言語");
+            var lang = (int)Text.FromCode(cfg.Language);
+            if (Segmented("lang", ref lang, Text.Languages.Select(l => l.Name).ToArray()))
+            {
+                cfg.Language = Text.Code((UiLang)lang);
+                cfg.Spanish = (UiLang)lang == UiLang.Spanish;
+                changed = rescan = true;
+            }
+            if (Text.Language is UiLang.German or UiLang.French or UiLang.Japanese)
+                Hint(T("Translated from the English text. Anything not translated yet shows in English.",
+                       "Traducido del texto en inglés. Lo que aún no esté traducido se ve en inglés."));
+        }
         ImGui.Spacing();
-        ImGui.TextUnformatted(T("Suggested folders", "Carpetas sugeridas"));
-        var race = cfg.RaceSubfolders;
-        if (ImGui.Checkbox(T("Race subfolders for hair, face and body mods (Hair/Viera M)", "Subcarpetas por raza para pelo, cara y cuerpo (Hair/Viera M)"), ref race))
-        {
-            cfg.RaceSubfolders = race;
-            changed = rescan = true;
-        }
-        var archive = cfg.ArchiveFolder;
-        ImGui.SetNextItemWidth(S(200));
-        if (ImGui.InputText(T("Archive folder", "Carpeta de archivo"), ref archive, 100))
-            cfg.ArchiveFolder = archive;
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            changed = rescan = true;
-        var big = cfg.BigFolderSize;
-        ImGui.SetNextItemWidth(S(200));
-        if (ImGui.SliderInt(T("Folder is “very large” from", "Carpeta “muy grande” desde"), ref big, 20, 200))
-        {
-            cfg.BigFolderSize = big;
-            changed = rescan = true;
-        }
-        var mixed = cfg.MixedFolderSize;
-        ImGui.SetNextItemWidth(S(200));
-        if (ImGui.SliderInt(T("Check folders for mixed types from", "Revisar si una carpeta mezcla tipos desde"), ref mixed, 4, 40))
-        {
-            cfg.MixedFolderSize = mixed;
-            changed = rescan = true;
-        }
-        Tooltip(T("Folders with at least this many mods (and not “very large”) are checked: if they mix several types with a few mods each, a split is suggested.",
-                  "Las carpetas con al menos estos mods (y que no son “muy grandes”) se revisan: si mezclan varios tipos con unos cuantos mods cada uno, se propone dividirlas."));
-        var share = cfg.SameTypeShare;
-        ImGui.SetNextItemWidth(S(200));
-        if (ImGui.SliderInt(T("“Almost all the same type” from", "“Casi todo del mismo tipo” desde"), ref share, 60, 100, "%d %%"))
-        {
-            cfg.SameTypeShare = share;
-            changed = rescan = true;
-        }
-        Tooltip(T("When splitting a folder: if one type reaches this share, the folder is split by race instead of by type (and a folder of accessories by piece).",
-                  "Al dividir una carpeta: si un tipo llega a este porcentaje, se divide por raza en vez de por tipo (y una carpeta de accesorios, por pieza)."));
 
+        // ---------------------------------------------------------------- analysis
+        using (Card(full, Blue))
+        {
+            IconText(FontAwesomeIcon.Sync, Blue, T("Analysis and live help", "Análisis y ayuda en directo"));
+            var autoAnalyze = cfg.AutoAnalyze;
+            if (ImGui.Checkbox(T("Analyse automatically when Penumbra or Glamourer change", "Analizar automáticamente cuando cambian Penumbra o Glamourer"), ref autoAnalyze))
+            {
+                cfg.AutoAnalyze = autoAnalyze;
+                changed = true;
+            }
+            Tooltip(T("Off: only when you press “Analyse” or type /curator scan. New-mod notices need it on.",
+                      "Desactivado: solo cuando pulsas “Analizar” o escribes /curator scan. Los avisos de mods nuevos necesitan que esté activado."));
+            var notify = cfg.NotifyNewMods;
+            if (ImGui.Checkbox(T("Notify me when a new mod is installed (where it goes, duplicates, problems)", "Avisarme al instalar un mod nuevo (dónde va, duplicados, problemas)"), ref notify))
+            {
+                cfg.NotifyNewMods = notify;
+                changed = true;
+            }
+            var dtr = cfg.ShowDtr;
+            if (ImGui.Checkbox(T("Show the tidiness score in the server info bar", "Mostrar la nota de orden en la barra de información del servidor"), ref dtr))
+            {
+                cfg.ShowDtr = dtr;
+                changed = true;
+            }
+            var info = cfg.ShowInfo;
+            if (ImGui.Checkbox(T("Show reminders (things to keep in mind, like mods not enabled anywhere)", "Mostrar recordatorios (cosas a tener en cuenta, como mods no activados en ninguna parte)"), ref info))
+            {
+                cfg.ShowInfo = info;
+                changed = true;
+            }
+        }
+        ImGui.Spacing();
+
+        // ---------------------------------------------------------------- folders
+        using (Card(full, PenumbraColor))
+        {
+            IconText(FontAwesomeIcon.FolderTree, PenumbraColor, T("Suggested folders", "Carpetas sugeridas"));
+            var race = cfg.RaceSubfolders;
+            if (ImGui.Checkbox(T("Race subfolders for hair, face and body mods (Hair/Viera M)", "Subcarpetas por raza para pelo, cara y cuerpo (Hair/Viera M)"), ref race))
+            {
+                cfg.RaceSubfolders = race;
+                changed = rescan = true;
+            }
+            var archive = cfg.ArchiveFolder;
+            ImGui.SetNextItemWidth(S(200));
+            if (ImGui.InputText(T("Archive folder", "Carpeta de archivo"), ref archive, 100))
+                cfg.ArchiveFolder = archive;
+            if (ImGui.IsItemDeactivatedAfterEdit())
+                changed = rescan = true;
+            var big = cfg.BigFolderSize;
+            ImGui.SetNextItemWidth(S(200));
+            if (ImGui.SliderInt(T("Folder is “very large” from", "Carpeta “muy grande” desde"), ref big, 20, 200))
+            {
+                cfg.BigFolderSize = big;
+                changed = rescan = true;
+            }
+            var mixed = cfg.MixedFolderSize;
+            ImGui.SetNextItemWidth(S(200));
+            if (ImGui.SliderInt(T("Check folders for mixed types from", "Revisar si una carpeta mezcla tipos desde"), ref mixed, 4, 40))
+            {
+                cfg.MixedFolderSize = mixed;
+                changed = rescan = true;
+            }
+            Tooltip(T("Folders with at least this many mods (and not “very large”) are checked: if they mix several types with a few mods each, a split is suggested.",
+                      "Las carpetas con al menos estos mods (y que no son “muy grandes”) se revisan: si mezclan varios tipos con unos cuantos mods cada uno, se propone dividirlas."));
+            var share = cfg.SameTypeShare;
+            ImGui.SetNextItemWidth(S(200));
+            if (ImGui.SliderInt(T("“Almost all the same type” from", "“Casi todo del mismo tipo” desde"), ref share, 60, 100, "%d %%"))
+            {
+                cfg.SameTypeShare = share;
+                changed = rescan = true;
+            }
+            Tooltip(T("When splitting a folder: if one type reaches this share, the folder is split by race instead of by type (and a folder of accessories by piece).",
+                      "Al dividir una carpeta: si un tipo llega a este porcentaje, se divide por raza en vez de por tipo (y una carpeta de accesorios, por pieza)."));
+        }
+
+        // Tables can't go inside a card: the folder names stay in their foldable headers.
         if (ImGui.CollapsingHeader(T("Folder names", "Nombres de las carpetas")))
         {
             Hint(T("Leave empty to use the default. Use / for subfolders.", "Déjalo vacío para usar el de por defecto. Usa / para subcarpetas."));
@@ -164,53 +187,101 @@ public sealed partial class MainWindow
                 }
             }
         }
-
         ImGui.Spacing();
-        ImGui.TextUnformatted(T("Races you play", "Razas que juegas"));
-        Hint(T("Used to tell you about hair, face and body mods that can't show on your characters. Filled in by itself when you log in.",
-               "Sirve para avisarte de mods de pelo, cara y cuerpo que no pueden verse en tus personajes. Se rellena solo al entrar con cada personaje."));
-        var track = cfg.TrackPlayedRaces;
-        if (ImGui.Checkbox(T("Add the race of each character I log in with", "Añadir la raza de cada personaje con el que entro"), ref track))
+
+        // ---------------------------------------------------------------- races
+        using (Card(full, Purple))
         {
-            cfg.TrackPlayedRaces = track;
-            changed = true;
-        }
-        foreach (var (code, names) in cfg.PlayedRaces.ToList())
-        {
-            using var id = ImRaii.PushId(code);
-            if (ImGui.SmallButton("×"))
+            IconText(FontAwesomeIcon.Users, Purple, T("Races you play", "Razas que juegas"));
+            Hint(T("Used to tell you about hair, face and body mods that can't show on your characters. Filled in by itself when you log in.",
+                   "Sirve para avisarte de mods de pelo, cara y cuerpo que no pueden verse en tus personajes. Se rellena solo al entrar con cada personaje."));
+            var track = cfg.TrackPlayedRaces;
+            if (ImGui.Checkbox(T("Add the race of each character I log in with", "Añadir la raza de cada personaje con el que entro"), ref track))
             {
-                cfg.PlayedRaces.Remove(code);
-                changed = rescan = true;
+                cfg.TrackPlayedRaces = track;
+                changed = true;
             }
-            ImGui.SameLine();
-            ImGui.TextUnformatted($"{GamePaths.RaceName(code)} ({code})");
-            if (names.Length > 0)
+            var first = true;
+            foreach (var (code, names) in cfg.PlayedRaces.OrderBy(x => x.Key, StringComparer.Ordinal).ToList())
             {
+                if (Chip($"{GamePaths.RaceName(code)}  ×", Purple, FontAwesomeIcon.User, !first, "race" + code))
+                {
+                    cfg.PlayedRaces.Remove(code);
+                    changed = rescan = true;
+                }
+                first = false;
+                Tooltip((names.Length > 0 ? names + "\n" : string.Empty) + T("Click to remove.", "Clic para quitarla."));
+            }
+            var missing = GamePaths.RaceCodes.Where(c => !cfg.PlayedRaces.ContainsKey(c)).ToList();
+            if (missing.Count > 0)
+            {
+                ImGui.SetNextItemWidth(S(220));
+                using var combo = ImRaii.Combo("##addrace", T("Add a race…", "Añadir una raza…"));
+                if (combo)
+                    foreach (var code in missing)
+                        if (ImGui.Selectable(GamePaths.RaceName(code) + "##" + code))
+                        {
+                            cfg.PlayedRaces.TryAdd(code, string.Empty);
+                            changed = rescan = true;
+                        }
+            }
+        }
+        ImGui.Spacing();
+
+        // ---------------------------------------------------------------- ignored
+        using (Card(full, Muted))
+        {
+            IconText(FontAwesomeIcon.EyeSlash, Muted, TF("Ignored ({0})", "Ignorados ({0})", cfg.Ignored.Count));
+            if (cfg.Ignored.Count == 0)
+            {
+                Hint(T("Nothing ignored. Issues you ignore, and mods or designs marked “never move”, are listed here so you can bring them back one by one.",
+                       "Nada ignorado. Lo que ignores, y los mods o diseños marcados “no mover nunca”, aparecen aquí para recuperarlos uno a uno."));
+            }
+            else
+            {
+                ImGui.SetNextItemWidth(S(220));
+                ImGui.InputTextWithHint("##ignfilter", T("filter…", "filtrar…"), ref ignoredFilter, 100);
                 ImGui.SameLine();
-                ImGui.TextColored(Muted, names);
+                if (ImGui.Button(TF("Stop ignoring all ({0})", "Dejar de ignorar todo ({0})", cfg.Ignored.Count)))
+                    plugin.ClearIgnored();
+                var rows = cfg.Ignored.Select(k => (Key: k, Text: DescribeIgnored(k)))
+                    .Where(x => Match(ignoredFilter, x.Text))
+                    .OrderBy(x => x.Text, StringComparer.OrdinalIgnoreCase).ToList();
+                foreach (var (key, text) in rows.Take(ignoredShown))
+                {
+                    using var id = ImRaii.PushId(key);
+                    if (FlatIcon(FontAwesomeIcon.Undo, "unignore", Accent))
+                        plugin.Ignore(key, false);
+                    Tooltip(T("Stop ignoring", "Dejar de ignorar"));
+                    ImGui.SameLine(0, S(6));
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextUnformatted(text);
+                }
+                if (rows.Count > ignoredShown && ImGui.Button(TF("Show more ({0})", "Mostrar más ({0})", rows.Count - ignoredShown)))
+                    ignoredShown += 40;
             }
         }
-        ImGui.SetNextItemWidth(S(100));
-        ImGui.InputTextWithHint("##newrace", "c1701", ref newRace, 5);
-        ImGui.SameLine();
-        var valid = System.Text.RegularExpressions.Regex.IsMatch(newRace.Trim().ToLowerInvariant(), @"^c\d{4}$");
-        using (ImRaii.Disabled(!valid))
-        {
-            if (ImGui.Button(T("Add race", "Añadir raza")))
-            {
-                cfg.PlayedRaces.TryAdd(newRace.Trim().ToLowerInvariant(), string.Empty);
-                newRace = string.Empty;
-                changed = rescan = true;
-            }
-        }
-
         ImGui.Spacing();
-        using (ImRaii.Disabled(cfg.Ignored.Count == 0))
+
+        // ---------------------------------------------------------------- sync plugins
+        using (Card(full, Teal))
         {
-            if (ImGui.Button(TF("Stop ignoring all ({0})", "Dejar de ignorar todo ({0})", cfg.Ignored.Count)))
+            IconText(FontAwesomeIcon.CloudUploadAlt, Teal, T("What you share (sync plugins)", "Lo que compartes (plugins de sincronización)"));
+            Hint(T("Limits used by Tools › What you share to flag heavy mods. Player Sync and Lightless use similar ones to warn others or hide you.",
+                   "Límites que usa Herramientas › Lo que compartes para marcar los mods pesados. Player Sync y Lightless usan unos parecidos para avisar a otros u ocultarte."));
+            var vram = cfg.SyncVramLimitMb;
+            ImGui.SetNextItemWidth(S(200));
+            if (ImGui.SliderInt(T("VRAM limit", "Límite de VRAM"), ref vram, 100, 2000, "%d MiB"))
             {
-                plugin.ClearIgnored();
+                cfg.SyncVramLimitMb = vram;
+                changed = true;
+            }
+            var tris = cfg.SyncTriangleLimit / 1000;
+            ImGui.SetNextItemWidth(S(200));
+            if (ImGui.SliderInt(T("Triangle limit", "Límite de triángulos"), ref tris, 50, 1000, "%dk"))
+            {
+                cfg.SyncTriangleLimit = tris * 1000;
+                changed = true;
             }
         }
 
@@ -223,6 +294,24 @@ public sealed partial class MainWindow
         }
         if (rescan)
             plugin.Scanner.Request(300);
+    }
+
+    /// <summary>What an ignored key means, in words: the issue and its mod or design, or a “never move” mark.</summary>
+    private string DescribeIgnored(string key)
+    {
+        var report = plugin.Scanner.Latest;
+        var cut = key.IndexOf('|');
+        var rule = cut > 0 ? key[..cut] : key;
+        var id = cut > 0 ? key[(cut + 1)..] : string.Empty;
+        string ModName(string dir) => report?.Snapshot.Penumbra?.Mods.FirstOrDefault(m => m.Dir.Equals(dir, StringComparison.OrdinalIgnoreCase))?.Name ?? dir;
+        string DesignName(string g) => Guid.TryParse(g, out var guid)
+            ? report?.Snapshot.Glamourer?.Designs.FirstOrDefault(d => d.Id == guid)?.Name ?? g : g;
+        if (rule == "organize")
+            return TF("Never move the mod {0}", "No mover nunca el mod {0}", ModName(id));
+        if (rule == "dorganize")
+            return TF("Never move the design {0}", "No mover nunca el diseño {0}", DesignName(id));
+        var finding = report?.Findings.FirstOrDefault(f => f.Key == key);
+        return $"{Rules.Describe(rule).Title}: {finding?.Item ?? id}";
     }
 
     private void DrawHairBackups()

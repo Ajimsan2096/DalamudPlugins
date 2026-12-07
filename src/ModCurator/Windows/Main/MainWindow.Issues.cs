@@ -53,7 +53,7 @@ public sealed partial class MainWindow
         ImGui.SameLine();
         ImGui.Checkbox(T("Show ignored", "Ver ignorados"), ref showIgnored);
 
-        var key = $"{section}\n{search}\n{minSeverity}\n{areaFilter}\n{showIgnored}\n{plugin.IgnoreVersion}\n{plugin.Configuration.ShowInfo}\n{Text.Spanish}";
+        var key = $"{section}\n{search}\n{minSeverity}\n{areaFilter}\n{showIgnored}\n{plugin.IgnoreVersion}\n{plugin.Configuration.ShowInfo}\n{Text.Language}";
         if (report != issuesReport || key != issuesKey)
         {
             issuesReport = report;

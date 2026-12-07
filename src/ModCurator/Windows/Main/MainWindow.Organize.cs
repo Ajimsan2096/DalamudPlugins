@@ -93,7 +93,7 @@ public sealed partial class MainWindow
                 cfg.OrganizeScope = scope;
                 plugin.SaveConfig();
             }
-            ImGui.SameLine(0, S(14));
+            SameLineIfFits(CheckboxWidth(T("Use my folders", "Usar mis carpetas")), S(14));
             var mine = cfg.UseOwnFolders;
             if (ImGui.Checkbox(T("Use my folders", "Usar mis carpetas"), ref mine))
             {
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
             }
             Tooltip(T("On: each type of content goes to the folder where you already keep most mods of that type (learnt from your folders); folders only get created for types you have no folder for. Off: the suggested layout from Settings.",
                       "Activado: cada tipo de contenido va a la carpeta donde ya guardas la mayoría de mods de ese tipo (aprendido de tus carpetas); solo se crean carpetas para los tipos que no tienen ninguna. Desactivado: la estructura sugerida de Ajustes."));
-            ImGui.SameLine(0, S(14));
+            SameLineIfFits(CheckboxWidth(T("Race subfolders", "Subcarpetas por raza")), S(14));
             var race = cfg.RaceSubfolders;
             if (ImGui.Checkbox(T("Race subfolders", "Subcarpetas por raza"), ref race))
             {
@@ -121,7 +121,7 @@ public sealed partial class MainWindow
         }
         ImGui.Spacing();
 
-        var key = $"{scope}\n{cfg.UseOwnFolders}\n{cfg.RaceSubfolders}\n{plugin.IgnoreVersion}\n{Text.Spanish}";
+        var key = $"{scope}\n{cfg.UseOwnFolders}\n{cfg.RaceSubfolders}\n{plugin.IgnoreVersion}\n{Text.Language}";
         if (report != planReport || key != planKey)
         {
             planReport = report;
@@ -539,7 +539,7 @@ public sealed partial class MainWindow
             ImGui.SameLine(0, S(2));
             if (FlatIcon(FontAwesomeIcon.Ban, "never", Red, btn))
                 plugin.Ignore(Organizer.NeverMoveKey(mv.Mod.Dir), true);
-            Tooltip(T("Never move this mod (Settings → Stop ignoring all undoes it).", "No mover nunca este mod (Ajustes → Dejar de ignorar todo lo deshace)."));
+            Tooltip(T("Never move this mod (Settings › Ignored brings it back).", "No mover nunca este mod (Ajustes › Ignorados lo recupera)."));
         });
     }
 

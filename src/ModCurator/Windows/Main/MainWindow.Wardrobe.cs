@@ -38,7 +38,10 @@ public sealed partial class MainWindow
     private FolderNode wardrobeTree = new();
     private List<DesignEntry> wardrobeFavorites = new();
     private List<DesignEntry>? wardrobeSource;
-    private string wardrobeKey = string.Empty;
+    private int wardrobeKey;
+    /// <summary>Designs shown for the chosen folder, rebuilt only when the tree or the folder changes.</summary>
+    private List<DesignEntry>? shownCache;
+    private string? shownFolder;
 
     private int CompareDesigns(DesignEntry a, DesignEntry b)
     {
@@ -50,10 +53,14 @@ public sealed partial class MainWindow
     /// <summary>Rebuilds the folder tree when the filtered designs or the favourites change.</summary>
     private void RefreshWardrobe(List<DesignEntry> rows)
     {
+        // A cheap fingerprint of the favourites (no strings built every frame).
         var favs = plugin.Configuration.FavoriteDesigns;
-        var key = $"{favs.Count}\n{string.Join(',', favs)}";
+        var key = favs.Count;
+        foreach (var f in favs)
+            key = key * 31 ^ f.GetHashCode();
         if (ReferenceEquals(rows, wardrobeSource) && key == wardrobeKey)
             return;
+        shownCache = null;
         wardrobeSource = rows;
         wardrobeKey = key;
         var root = new FolderNode();
@@ -99,6 +106,22 @@ public sealed partial class MainWindow
     {
         RefreshWardrobe(rows);
         DrawWardrobeBar(rows);
+        DrawCompare();
+        CollageFinished();
+        try
+        {
+            DrawWardrobeLayout();
+        }
+        finally
+        {
+            // A drag ends when the button is released: the next click on a card is a click again.
+            if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+                dragFromCard = false;
+        }
+    }
+
+    private void DrawWardrobeLayout()
+    {
 
         using var table = ImRaii.Table("##wardrobelayout", 2, ImGuiTableFlags.Resizable | ImGuiTableFlags.BordersInnerV);
         if (!table)
@@ -137,6 +160,7 @@ public sealed partial class MainWindow
         {
             if (TreeRow(FontAwesomeIcon.ExclamationTriangle, Orange, T("(root)", "(raíz)"), wardrobeTree.Designs.Count, selected == string.Empty, "root"))
                 SelectFolder(string.Empty);
+            FolderDropTarget(string.Empty);
             Tooltip(T("Designs outside any folder. Designs › Organize can move them to the folder of their type.",
                       "Diseños fuera de cualquier carpeta. Diseños › Ordenar puede moverlos a la carpeta de su tipo."));
         }
@@ -199,6 +223,7 @@ public sealed partial class MainWindow
             open = ImGui.TreeNodeEx($"###{n.Path}", flags);
         if (ImGui.IsItemClicked() && !ImGui.IsItemToggledOpen())
             SelectFolder(n.Path);
+        FolderDropTarget(n.Path);
         var height = ImGui.GetItemRectSize().Y;
         DrawRowContent(p, width, height, x - S(2), open && n.Children.Count > 0 ? FontAwesomeIcon.FolderOpen : FontAwesomeIcon.Folder,
                        selected == n.Path ? Accent : Accent with { W = 0.65f }, n.Name, n.Total, selected == n.Path);
@@ -285,7 +310,8 @@ public sealed partial class MainWindow
         }
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
             SelectFolder(n.Path);
-        Tooltip(T("Click to fold. Right click: open this folder alone.", "Clic para plegar. Clic derecho: abrir solo esta carpeta."));
+        FolderDropTarget(n.Path);
+        Tooltip(T("Click to fold. Right click: open this folder alone. Drop cards here to move them.", "Clic para plegar. Clic derecho: abrir solo esta carpeta. Suelta tarjetas aquí para moverlas."));
         var dl = ImGui.GetWindowDrawList();
         var y = p.Y + (height - ImGui.GetTextLineHeight()) / 2;
         var x = p.X + S(4);
@@ -342,13 +368,15 @@ public sealed partial class MainWindow
         using var card = Card(ImGui.GetContentRegionAvail().X, GlamourerColor);
         using var rounding = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, S(6));
 
+        // Row 1: search and filters (chips wrap to more lines when narrow).
         ImGui.SetNextItemWidth(S(190));
         ImGui.InputTextWithHint("##wardrobefilter", T("search designs…", "buscar diseños…"), ref wardrobeFilter, 200);
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Muted, TF("{0} designs", "{0} diseños", rows.Count));
-        ImGui.SameLine(0, S(18));
+        DrawWardrobeFilterChips();
 
+        // Row 2: your look, pictures and the card size.
         using (ImRaii.Disabled(PicturesBusy))
         {
             if (wardrobe.Trying != null || wardrobe.HasSavedState)
@@ -363,6 +391,12 @@ public sealed partial class MainWindow
                 ShowResult(wardrobe.Revert(), T("Back to your game gear (and Glamourer automation).", "Vuelves a tu equipo del juego (y la automatización de Glamourer)."));
             Tooltip(T("Glamourer's “revert to automation”: your real gear plus the automation set, if any.",
                       "El “volver a la automatización” de Glamourer: tu equipo real más el conjunto automático, si lo hay."));
+            ImGui.SameLine();
+            using (ImRaii.Disabled(ShownDesigns().Count == 0 || !Wardrobe.HasCharacter))
+                if (IconTextButton(FontAwesomeIcon.Dice, T("Random", "Al azar"), "random"))
+                    TryRandom();
+            Tooltip(T("Try on a random design from those shown (outfits and full looks first). “Back to my look” undoes it.",
+                      "Probarte un diseño al azar de los mostrados (primero ropa y looks completos). “Volver a mi aspecto” lo deshace."));
         }
         ImGui.SameLine(0, S(18));
 
@@ -422,7 +456,7 @@ public sealed partial class MainWindow
             using (ImRaii.PushFont(UiBuilder.IconFont))
                 if (ImGui.Button(FontAwesomeIcon.Camera.ToIconString() + "##picmenu"))
                     ImGui.OpenPopup("##picsettings");
-            Tooltip(T("More picture options: outdated, retake, wait and framing.", "Más opciones de foto: desfasadas, repetir, espera y encuadre."));
+            Tooltip(T("More picture options: outdated, retake, collage, wait and framing.", "Más opciones de foto: desfasadas, repetir, collage, espera y encuadre."));
             DrawPictureSettings(rows);
         }
         if (!cfg.StudioPictures && !Plugin.GameGui.GameUiHidden && !Plugin.ClientState.IsGPosing)
@@ -444,6 +478,9 @@ public sealed partial class MainWindow
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.SaveConfig();
         Tooltip(T("Size of the cards.", "Tamaño de las tarjetas."));
+
+        // Row 3, only with a selection: what to do with the selected cards.
+        DrawSelectionBar();
     }
 
     private void DrawPictureSettings(List<DesignEntry> rows)
@@ -471,6 +508,11 @@ public sealed partial class MainWindow
             if (ImGui.Selectable(TF("Retake outdated pictures ({0})", "Repetir fotos desfasadas ({0})", outdated.Count)))
                 StartPictures(outdated);
         Tooltip(T("Designs changed after their picture was taken.", "Diseños que cambiaron después de hacerles la foto."));
+        using (ImRaii.Disabled(collageTask is { IsCompleted: false }))
+            if (ImGui.Selectable(T("Save a collage of these pictures", "Guardar un collage de estas fotos")))
+                ExportCollage();
+        Tooltip(T("One image with the pictures of the designs shown (up to 144), saved in Pictures › Mod Curator. Handy to share a folder of looks.",
+                  "Una imagen con las fotos de los diseños mostrados (hasta 144), guardada en Imágenes › Mod Curator. Útil para compartir una carpeta de looks."));
         ImGui.Separator();
         ImGui.SetNextItemWidth(S(180));
         var delay = cfg.ThumbnailDelay;
@@ -496,6 +538,14 @@ public sealed partial class MainWindow
     private List<DesignEntry> ShownDesigns()
     {
         var selected = plugin.Configuration.WardrobeFolder;
+        if (shownCache != null && shownFolder == selected)
+            return shownCache;
+        shownFolder = selected;
+        return shownCache = BuildShown(selected);
+    }
+
+    private List<DesignEntry> BuildShown(string? selected)
+    {
         if (selected == FavoritesKey)
             return wardrobeFavorites;
         if (selected == string.Empty)
@@ -571,8 +621,16 @@ public sealed partial class MainWindow
         var hovered = ImGui.IsItemHovered();
         // The top strip holds the star and the marks: clicks there are theirs.
         var onMarks = ImGui.GetMousePos().Y < p.Y + ImGui.GetTextLineHeight() + S(8);
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Left) && !onMarks)
-            ToggleTry(d);
+        // Click on release, so a drag onto a folder doesn't also try the design on.
+        if (ImGui.IsItemDeactivated() && hovered && !onMarks && !dragFromCard)
+        {
+            if (ImGui.GetIO().KeyCtrl || ImGui.GetIO().KeyShift)
+                ToggleSelected(d);
+            else
+                ToggleTry(d);
+        }
+        DesignDragSource(d);
+        var picked = wardrobeSelected.Contains(d.Id);
         if (hovered)
             CardTooltip(d);
         if (ImGui.BeginPopupContextItem("##cardmenu"))
@@ -580,7 +638,20 @@ public sealed partial class MainWindow
             DrawCardMenu(d);
             ImGui.EndPopup();
         }
-        if (trying || current)
+        if (picked)
+        {
+            dl.AddRectFilled(p, p + size, ImGui.GetColorU32(Accent with { W = 0.18f }), round);
+            dl.AddRect(p, p + size, ImGui.GetColorU32(Accent), round, ImDrawFlags.None, S(3));
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                var check = FontAwesomeIcon.CheckCircle.ToIconString();
+                var cs = ImGui.CalcTextSize(check);
+                var cp = p + new Vector2(S(6), size.Y - cs.Y - S(6));
+                dl.AddCircleFilled(cp + cs / 2, cs.X * 0.62f, 0xC0000000);
+                dl.AddText(cp, ImGui.GetColorU32(Accent), check);
+            }
+        }
+        else if (trying || current)
             dl.AddRect(p, p + size, ImGui.GetColorU32(trying ? Green : WearHover), round, ImDrawFlags.None, S(2));
         else if (hovered)
             dl.AddRect(p, p + size, ImGui.GetColorU32(Accent with { W = 0.7f }), round, ImDrawFlags.None, S(1.5f));
@@ -736,7 +807,8 @@ public sealed partial class MainWindow
                 ImGui.TextColored(Muted, TF("…and {0} more", "…y {0} más", d.Mods.Count - 12));
         }
         ImGui.Separator();
-        ImGui.TextColored(Muted, T("Click: try it on / back. Right click: pictures and more.", "Clic: probártelo / volver. Clic derecho: fotos y más."));
+        ImGui.TextColored(Muted, T("Click: try it on / back. Ctrl+click: select. Drag: move to a folder. Right click: pictures and more.",
+                                   "Clic: probártelo / volver. Ctrl+clic: seleccionar. Arrastrar: mover a una carpeta. Clic derecho: fotos y más."));
     }
 
     private void DrawCardMenu(DesignEntry d)
@@ -789,6 +861,15 @@ public sealed partial class MainWindow
         var fav = plugin.Configuration.FavoriteDesigns.Contains(d.Id);
         if (ImGui.MenuItem(fav ? T("Remove from favourites", "Quitar de favoritos") : T("Add to favourites", "Añadir a favoritos")))
             ToggleFavorite(d.Id);
+        ImGui.Separator();
+        if (ImGui.MenuItem(wardrobeSelected.Contains(d.Id) ? T("Unselect", "Quitar de la selección") : T("Select (Ctrl+click)", "Seleccionar (Ctrl+clic)")))
+            ToggleSelected(d);
+        var other = wardrobeSelected.Count == 1 && !wardrobeSelected.Contains(d.Id) ? SelectedDesigns().FirstOrDefault() : null;
+        using (ImRaii.Disabled(other == null))
+            if (ImGui.MenuItem(other != null ? TF("Compare with “{0}”", "Comparar con “{0}”", other.Name) : T("Compare with the selected design", "Comparar con el diseño seleccionado")))
+                Compare(other!, d);
+        if (other == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            Tooltip(T("Select one design first (Ctrl+click), then use this on another.", "Selecciona primero un diseño (Ctrl+clic) y usa esto en otro."));
     }
 
     private readonly Dalamud.Interface.ImGuiFileDialog.FileDialogManager fileDialog = new();

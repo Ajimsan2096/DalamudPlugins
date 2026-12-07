@@ -230,6 +230,22 @@ public sealed partial class MainWindow
         return changed;
     }
 
+    /// <summary>
+    /// Keeps the next item (<paramref name="width"/> wide) on this line when it fits before the right edge (of the card,
+    /// or the window), else lets it go to the next line. Rows of options wrap instead of overflowing.
+    /// </summary>
+    private static void SameLineIfFits(float width, float spacing = -1)
+    {
+        var gap = spacing < 0 ? ImGui.GetStyle().ItemSpacing.X : spacing;
+        var right = flowRight > 0 ? flowRight : ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
+        if (ImGui.GetItemRectMax().X + gap + width <= right)
+            ImGui.SameLine(0, gap);
+    }
+
+    /// <summary>Width of a checkbox with its label.</summary>
+    private static float CheckboxWidth(string label) =>
+        ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(label.Split("##")[0]).X;
+
     /// <summary>A muted, small-caps style label above a group of items.</summary>
     private static void Caption(string text)
     {

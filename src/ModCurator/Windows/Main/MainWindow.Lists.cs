@@ -15,6 +15,8 @@ public sealed partial class MainWindow
 
     private readonly HashSet<string> selected = new(StringComparer.OrdinalIgnoreCase);
     private string modFilter = string.Empty;
+    /// <summary>Only the mods directly in this folder (from Folders › show its mods), or null.</summary>
+    private string? modFolder;
     private bool onlyMisplaced;
     private bool hideArchived = true;
     private string designFilter = string.Empty;

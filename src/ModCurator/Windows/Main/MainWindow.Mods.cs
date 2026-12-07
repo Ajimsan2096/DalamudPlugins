@@ -31,7 +31,15 @@ public sealed partial class MainWindow
         ImGui.SameLine();
         ImGui.Checkbox(TF("Hide {0}", "Ocultar {0}", cfg.ArchiveFolder), ref hideArchived);
 
-        var key = $"{modFilter}\n{onlyMisplaced}\n{hideArchived}\n{cfg.ArchiveFolder}\n{Text.Spanish}";
+        if (modFolder != null)
+        {
+            ImGui.SameLine();
+            if (Chip(TF("Folder: {0}  ×", "Carpeta: {0}  ×", modFolder.Length == 0 ? RootName : modFolder), Accent, FontAwesomeIcon.Folder, false, "folderfilter"))
+                modFolder = null;
+            Tooltip(T("Only the mods directly in this folder. Click to show all.", "Solo los mods que están en esta carpeta. Clic para ver todos."));
+        }
+
+        var key = $"{modFolder}\n{modFilter}\n{onlyMisplaced}\n{hideArchived}\n{cfg.ArchiveFolder}\n{Text.Language}";
         if (report != modsReport || key != modsKey)
         {
             if (report != modsReport)
@@ -40,8 +48,10 @@ public sealed partial class MainWindow
             modsKey = key;
             modsCache = p.Mods.Where(m =>
             {
+                if (modFolder != null && !m.Folder.Equals(modFolder, StringComparison.OrdinalIgnoreCase))
+                    return false;
                 var sug = report.Suggested.GetValueOrDefault(m.Dir);
-                if (hideArchived && Organizer.InArchive(m.Folder, cfg))
+                if (modFolder == null && hideArchived && Organizer.InArchive(m.Folder, cfg))
                     return false;
                 if (onlyMisplaced && (sug == null || (m.Folder + "/").StartsWith(sug + "/", StringComparison.OrdinalIgnoreCase)))
                     return false;

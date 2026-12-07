@@ -106,9 +106,11 @@ public sealed class StudioWindow : Window
         using var log = ImRaii.Child("##studiolog", ImGui.GetContentRegionAvail(), false);
         if (!log)
             return;
+        // Follows new lines only while already at the bottom, so scrolling up to read stays put.
+        var atBottom = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - S(4);
         foreach (var line in studio.Log.ToList())
             ImGui.TextWrapped(line);
-        if (studio.Busy)
+        if (studio.Busy && atBottom)
             ImGui.SetScrollHereY(1f);
     }
 }

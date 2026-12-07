@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -62,7 +63,7 @@ public sealed partial class MainWindow
         if (!p.CollectionFilesRead)
             Hint(T("Penumbra's collection files could not be read: inheritance is unknown.", "No se pudieron leer los archivos de colecciones de Penumbra: la herencia es desconocida."));
         ImGui.Spacing();
-        var most = Math.Max(1, p.Collections.Max(c => c.Settings.Values.Count(s => s.Enabled)));
+        var most = Math.Max(1, p.Collections.Select(c => c.Settings.Values.Count(s => s.Enabled)).DefaultIfEmpty(0).Max());
         var (cols, width) = CardGrid(300);
         var i = 0;
         foreach (var c in p.Collections.OrderByDescending(c => c.Id == p.Yourself || c.Id == p.PlayerEffective)
@@ -195,11 +196,15 @@ public sealed partial class MainWindow
         if (Missing(report, false))
             return;
         var g = report!.Snapshot.Glamourer!;
-        if (report != wardrobeReport || wardrobeFilter != wardrobeRowsKey)
+        if (report != wardrobeReport)
+            RefreshWardrobeFilters(g);
+        var key = $"{wardrobeFilter}\n{wardrobeType}\n{wardrobeRace}\n{Text.Language}";
+        if (report != wardrobeReport || key != wardrobeRowsKey)
         {
             wardrobeReport = report;
-            wardrobeRowsKey = wardrobeFilter;
-            wardrobeRows = g.Designs.Where(d => Match(wardrobeFilter, d.Name, d.Folder, string.Join(' ', d.Tags), string.Join(' ', d.Mods.Select(m => m.Name)))).ToList();
+            wardrobeRowsKey = key;
+            wardrobeRows = g.Designs.Where(d => PassesWardrobeFilters(d)
+                                                && Match(wardrobeFilter, d.Name, d.Folder, string.Join(' ', d.Tags), string.Join(' ', d.Mods.Select(m => m.Name)))).ToList();
         }
         DrawWardrobe(wardrobeRows);
     }
@@ -291,6 +296,25 @@ public sealed partial class MainWindow
     /// </summary>
     private void ToggleAutomation(AutomationSet set, int index, bool on)
     {
+        var shownIndex = index;
+        // The position may have changed since the last analysis (a set added, removed or moved in Glamourer): read the
+        // file again and use the position the set has now, or refuse if its name doesn't single it out.
+        var dir = Path.Combine(Plugin.PluginInterface.ConfigDirectory.Parent?.FullName ?? string.Empty, "Glamourer");
+        if (DiskReader.ReadAutomation(dir) is { } now)
+        {
+            if (index - 1 >= now.Count || now[index - 1].Name != set.Name)
+            {
+                var same = now.Select((x, k) => (x, k)).Where(t => t.x.Name == set.Name).ToList();
+                if (same.Count != 1)
+                {
+                    SetStatus(T("The automation sets changed in Glamourer: analyse again and retry.",
+                                "Los sets de automatización cambiaron en Glamourer: vuelve a analizar y reinténtalo."), true);
+                    plugin.Scanner.Request(0);
+                    return;
+                }
+                index = same[0].k + 1;
+            }
+        }
         var verb = on ? "disable" : "enable";
         bool ok;
         try
@@ -308,7 +332,7 @@ public sealed partial class MainWindow
             return;
         }
         // Glamourer writes its file a few seconds later: until an analysis reads the new state, show the one asked for.
-        automationWanted[AutomationKey(set, index)] = (!on, DateTime.UtcNow.AddSeconds(60), DateTime.UtcNow.AddSeconds(8));
+        automationWanted[AutomationKey(set, shownIndex)] = (!on, DateTime.UtcNow.AddSeconds(60), DateTime.UtcNow.AddSeconds(8));
         SetStatus(!on ? TF("Turned on: {0}", "Activado: {0}", set.Name) : TF("Turned off: {0}", "Desactivado: {0}", set.Name));
         plugin.Scanner.Request(4000);
     }

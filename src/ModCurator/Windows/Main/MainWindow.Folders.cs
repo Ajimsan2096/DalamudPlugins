@@ -46,7 +46,7 @@ public sealed partial class MainWindow
             folderStats = FolderStats.Build(p, report, plugin.Configuration.Ignored);
             folderKey = string.Empty;
         }
-        var key = $"{folderFilter}\n{foldersWithIssues}\n{folderSort}\n{Text.Spanish}";
+        var key = $"{folderFilter}\n{foldersWithIssues}\n{folderSort}\n{Text.Language}";
         if (key != folderKey)
         {
             folderKey = key;
@@ -102,7 +102,7 @@ public sealed partial class MainWindow
         ImGui.TableSetupColumn(T("Folder", "Carpeta"), ImGuiTableColumnFlags.WidthStretch, 3f);
         ImGui.TableSetupColumn(T("Mods", "Mods"), ImGuiTableColumnFlags.WidthFixed, S(80));
         ImGui.TableSetupColumn(T("What's inside", "Qué contiene"), ImGuiTableColumnFlags.WidthStretch, 3.4f);
-        ImGui.TableSetupColumn(T("Size", "Tamaño"), ImGuiTableColumnFlags.WidthFixed, S(130));
+        ImGui.TableSetupColumn(T("Size", "Tamaño"), ImGuiTableColumnFlags.WidthFixed, S(140));
         ImGui.TableSetupColumn("##issues", ImGuiTableColumnFlags.WidthFixed, S(76));
         ImGui.TableHeadersRow();
 
@@ -172,8 +172,11 @@ public sealed partial class MainWindow
             ImGui.TableNextColumn();
             if (s.Bytes > 0)
             {
+                // Text and bar on one line: every row has the same height, so the clipper scrolls smoothly.
+                var x0 = ImGui.GetCursorPosX();
                 ImGui.TextColored(s.Depth <= 1 ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Muted, FolderStats.Size(s.Bytes)); // loc-ok
-                ShareBar((float)s.Bytes / biggest, Accent, S(110));
+                ImGui.SameLine(x0 + S(62));
+                ShareBar((float)s.Bytes / biggest, Accent, Math.Max(S(20), ImGui.GetContentRegionAvail().X));
             }
 
             // Issues and the link to the mods.
@@ -188,7 +191,8 @@ public sealed partial class MainWindow
             {
                 if (FlatIcon(FontAwesomeIcon.List, "show", Accent))
                 {
-                    modFilter = s.Path;
+                    modFilter = string.Empty;
+                    modFolder = s.Path;
                     Go(Tab.Mods, ListSub);
                 }
                 Tooltip(T("Show its mods in the Mods section.", "Ver sus mods en la sección Mods."));

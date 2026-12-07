@@ -87,10 +87,14 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         else
         {
-            // First run: the interface language follows Dalamud's (Spanish only for Spanish, English otherwise).
-            Configuration = new Configuration { Spanish = PluginInterface.UiLanguage.StartsWith("es", StringComparison.OrdinalIgnoreCase) };
+            // First run: the interface language follows Dalamud's when Mod Curator has it, English otherwise.
+            var lang = Text.FromCode(PluginInterface.UiLanguage);
+            Configuration = new Configuration { Language = Text.Code(lang), Spanish = lang == UiLang.Spanish };
         }
-        Text.Spanish = Configuration.Spanish;
+        // Settings from before the language list: Spanish or English, as they were.
+        if (Configuration.Language.Length == 0)
+            Configuration.Language = Configuration.Spanish ? "es" : "en";
+        Text.Language = Text.FromCode(Configuration.Language);
         Penumbra = new PenumbraIpc(PluginInterface);
         Glamourer = new GlamourerIpc(PluginInterface);
         History = new ChangeHistory(System.IO.Path.Combine(PluginInterface.ConfigDirectory.FullName, "undo-history.json"));
@@ -146,7 +150,8 @@ public sealed partial class Plugin : IDalamudPlugin
 
     public void SaveConfig()
     {
-        Text.Spanish = Configuration.Spanish;
+        Text.Language = Text.FromCode(Configuration.Language);
+        Configuration.Spanish = Text.Spanish;
         PluginInterface.SavePluginConfig(Configuration);
     }
 

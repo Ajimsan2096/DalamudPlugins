@@ -8,4 +8,7 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\*.json" LogicalName="ModCurator.Localization.%(Filename).json" />
+  </ItemGroup>
 </Project>

@@ -36,6 +36,8 @@ public sealed class Scanner : IDisposable
     /// </summary>
     private volatile bool designsFromIpc;
     private bool loggedDesignKeys;
+    /// <summary>What Glamourer answered for each design, with the time its file had then (only with designsFromIpc).</summary>
+    private readonly Dictionary<Guid, (DateTime Written, JObject Json)> ipcDesigns = new();
 
     private long dueAt;          // Environment.TickCount64 of the next scan; 0 = none
     private int running;         // 1 while a scan runs
@@ -209,10 +211,22 @@ public sealed class Scanner : IDisposable
             {
                 var d = new DesignEntry { Id = id, Name = name, Path = path };
                 // The design files are read later, off this thread; only designs without a file are asked for here.
-                if ((designsFromIpc || !File.Exists(DiskReader.DesignFile(glamourerConfigDir, id))) && plugin.Glamourer.Design(id) is { } j)
+                // When the files can't be trusted (designsFromIpc), Glamourer is asked only for designs whose file
+                // changed since the last scan: the others reuse what it answered then.
+                var file = new FileInfo(DiskReader.DesignFile(glamourerConfigDir, id));
+                if (designsFromIpc && file.Exists && ipcDesigns.TryGetValue(id, out var known) && known.Written == file.LastWriteTimeUtc)
+                    DiskReader.ParseDesign(known.Json, d);
+                else if ((designsFromIpc || !file.Exists) && plugin.Glamourer.Design(id) is { } j)
+                {
                     DiskReader.ParseDesign(j, d);
+                    if (file.Exists)
+                        ipcDesigns[id] = (file.LastWriteTimeUtc, j);
+                }
                 g.Designs.Add(d);
             }
+            if (ipcDesigns.Count > g.Designs.Count)
+                foreach (var gone in ipcDesigns.Keys.Except(g.Designs.Select(d => d.Id)).ToList())
+                    ipcDesigns.Remove(gone);
             g.Designs.Sort((a, b) => string.Compare(a.Path, b.Path, StringComparison.OrdinalIgnoreCase));
             snap.Glamourer = g;
         }
