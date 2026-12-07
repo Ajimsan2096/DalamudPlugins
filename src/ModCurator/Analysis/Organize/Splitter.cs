@@ -38,6 +38,8 @@ public static class Splitter
             return f.GearSlots.Count == 0 ? "Accessory sets" : "Outfits";
         if (key == "Pack")
             return "Packs";
+        if (key is "VfxSkill" or "VfxTeleport" or "VfxSwap")
+            return key switch { "VfxSkill" => "Skills", "VfxTeleport" => "Teleport", _ => "Class swaps" };
         if (f.Kind == ContentKind.Accessory && accessoryDetail)
             return f.AccessorySlots.Count switch
             {
@@ -73,7 +75,18 @@ public static class Splitter
         };
     }
 
-    private static string? RaceName(ModFiles f) => f.Races.Count == 1 ? GamePaths.RaceFolder(f.Races.First()) : null;
+    /// <summary>Race subfolder of a mod when splitting by race: its race family (Miqo'te, Viera…) or "All races".</summary>
+    private static string? RaceName(ModFiles f) => RaceFamilies.FolderFor(f);
+
+    /// <summary>The existing subfolder with that name, also when a race folder is written differently ("Aura" for Au Ra).</summary>
+    private static string? ExistingName(List<string> existing, string sub)
+    {
+        if (existing.FirstOrDefault(e => e.Equals(sub, StringComparison.OrdinalIgnoreCase)) is { } same)
+            return same;
+        return RaceFamilies.Parse(sub) is { } race
+            ? existing.FirstOrDefault(e => RaceFamilies.Parse(e) is { } r && r.Family == race.Family && r.Gender == null)
+            : null;
+    }
 
     /// <summary>Moves that split <paramref name="folder"/>, or an empty list when no useful split was found.</summary>
     public static List<PlannedMove> Plan(PenumbraState p, string folder, Configuration cfg)
@@ -118,7 +131,7 @@ public static class Splitter
         {
             if (sub == null || counts[sub] < MinPerSubfolder)
                 continue;
-            var name = existing.FirstOrDefault(e => e.Equals(sub, StringComparison.OrdinalIgnoreCase)) ?? sub;
+            var name = ExistingName(existing, sub) ?? sub;
             var move = new PlannedMove
             {
                 Mod = mod,

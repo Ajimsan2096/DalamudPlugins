@@ -342,6 +342,8 @@ public sealed class DiskReader
                 f.Races.Add(race);
             if (GamePaths.GearSlotOf(p) is { } slot)
                 f.GearSlots.Add(slot);
+            if (k == ContentKind.Hair && GamePaths.HairstyleOf(p) is { } style)
+                f.Hairstyles.Add(style);
             if (GamePaths.AccessorySlotOf(p) is { } acc)
                 f.AccessorySlots.Add(acc);
             hairTex |= GamePaths.IsLegacyHairTexture(p);
