@@ -547,7 +547,8 @@ public sealed partial class MainWindow
         ImGui.InvisibleButton("##picture", size);
         if (thumbs.Get(d.Id) is { } tex)
         {
-            dl.AddImageRounded(tex.Handle, p, p + size, Vector2.Zero, Vector2.One, 0xFFFFFFFF, round);
+            var (uv0, uv1) = CoverUv(tex.Size, size);
+            dl.AddImageRounded(tex.Handle, p, p + size, uv0, uv1, 0xFFFFFFFF, round);
         }
         else
         {
@@ -758,9 +759,25 @@ public sealed partial class MainWindow
         if (ImGui.IsItemHovered())
             Tooltip(T("Shows this design in the game's fitting room, in a window with the live view and every step (to check it or to report a problem).",
                       "Muestra este diseño en el probador del juego, en una ventana con la vista en vivo y cada paso (para comprobarlo o para avisar de un problema)."));
-        using (ImRaii.Disabled(!thumbs.Has(d.Id) || PicturesBusy))
-            if (ImGui.MenuItem(T("Delete picture", "Borrar foto")))
-                thumbs.DeletePicture(d.Id);
+        if (ImGui.MenuItem(T("Use a picture from my computer…", "Usar una foto de mi ordenador…")))
+            ChooseCustomPicture(d);
+        if (ImGui.IsItemHovered())
+            Tooltip(T("PNG, JPG, WEBP… of any size: it fills the card, cropped from the centre. It is kept until you remove it, even if you take new pictures.",
+                      "PNG, JPG, WEBP… de cualquier tamaño: llena la tarjeta, recortada desde el centro. Se queda hasta que la quites, aunque hagas fotos nuevas."));
+        if (thumbs.IsCustom(d.Id))
+        {
+            if (ImGui.MenuItem(T("Remove my picture", "Quitar mi foto")))
+            {
+                thumbs.RemoveCustom(d.Id);
+                SetStatus(T("Your picture was removed.", "Se ha quitado tu foto."));
+            }
+        }
+        else
+        {
+            using (ImRaii.Disabled(!thumbs.Has(d.Id) || PicturesBusy))
+                if (ImGui.MenuItem(T("Delete picture", "Borrar foto")))
+                    thumbs.DeletePicture(d.Id);
+        }
         ImGui.Separator();
         if (ImGui.MenuItem(T("Open in Glamourer", "Abrir en Glamourer")))
             OpenInGlamourer(d);
@@ -769,6 +786,43 @@ public sealed partial class MainWindow
         var fav = plugin.Configuration.FavoriteDesigns.Contains(d.Id);
         if (ImGui.MenuItem(fav ? T("Remove from favourites", "Quitar de favoritos") : T("Add to favourites", "Añadir a favoritos")))
             ToggleFavorite(d.Id);
+    }
+
+    private readonly Dalamud.Interface.ImGuiFileDialog.FileDialogManager fileDialog = new();
+    private string? lastPictureFolder;
+
+    /// <summary>Opens a file picker; the chosen image becomes the design's picture.</summary>
+    private void ChooseCustomPicture(DesignEntry d)
+    {
+        var filters = "Images{" + string.Join(',', Thumbnails.ImageExtensions) + "}";
+        var start = lastPictureFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        fileDialog.OpenFileDialog(TF("Picture for {0}", "Foto para {0}", d.Name), filters, (ok, files) =>
+        {
+            if (!ok || files.Count == 0)
+                return;
+            lastPictureFolder = System.IO.Path.GetDirectoryName(files[0]);
+            var error = plugin.Thumbnails.SetCustom(d.Id, files[0]);
+            SetStatus(error ?? TF("New picture for {0}.", "Nueva foto para {0}.", d.Name), error != null);
+        }, 1, start, true);
+    }
+
+    /// <summary>
+    /// UVs that make a picture fill a box without stretching ("cover"): the longer side is cropped equally on both ends,
+    /// so any image adapts to the card's size and shape.
+    /// </summary>
+    private static (Vector2 Uv0, Vector2 Uv1) CoverUv(Vector2 image, Vector2 box)
+    {
+        if (image.X <= 0 || image.Y <= 0 || box.X <= 0 || box.Y <= 0)
+            return (Vector2.Zero, Vector2.One);
+        var imageAspect = image.X / image.Y;
+        var boxAspect = box.X / box.Y;
+        if (imageAspect > boxAspect)
+        {
+            var keep = boxAspect / imageAspect;
+            return (new Vector2((1 - keep) / 2, 0), new Vector2((1 + keep) / 2, 1));
+        }
+        var keepY = imageAspect / boxAspect;
+        return (new Vector2(0, (1 - keepY) / 2), new Vector2(1, (1 + keepY) / 2));
     }
 
     /// <summary>Preview of deleting designs; the delete keeps a copy of each and can be undone.</summary>

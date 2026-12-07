@@ -57,6 +57,7 @@ public sealed partial class MainWindow
                 DrawSection(report);
         }
         DrawBottomBar(report);
+        fileDialog.Draw();
         forceSub = null;
     }
 

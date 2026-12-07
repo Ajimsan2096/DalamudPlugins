@@ -39,6 +39,8 @@ public sealed class Thumbnails : IDisposable
     private sealed class Entry
     {
         public bool Exists;
+        /// <summary>The picture is one the user chose from their computer, not a capture.</summary>
+        public bool Custom;
         public DateTime Written;
         public Task<IDalamudTextureWrap>? Load;
         public DateTime LastUsed;
@@ -89,6 +91,12 @@ public sealed class Thumbnails : IDisposable
 
     public string PathOf(Guid id) => Path.Combine(dir, $"{id}.png");
 
+    /// <summary>A picture chosen by the user (any image format the game can load), shown instead of the capture.</summary>
+    public string CustomPathOf(Guid id) => Path.Combine(dir, $"{id}.custom");
+
+    /// <summary>Image files a custom picture can be made from.</summary>
+    public static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff" };
+
     public bool Busy => stage != Stage.Idle;
     public (int Done, int Total) Progress => (Math.Max(0, total - queue.Count - (stage is Stage.Idle or Stage.Apply ? 0 : 1)), total);
     public Guid? Capturing => Busy ? currentId : null;
@@ -100,9 +108,9 @@ public sealed class Thumbnails : IDisposable
     {
         if (!cache.TryGetValue(id, out var e))
         {
-            var path = PathOf(id);
-            var info = new FileInfo(path);
-            e = new Entry { Exists = info.Exists, Written = info.Exists ? info.LastWriteTimeUtc : default };
+            var custom = new FileInfo(CustomPathOf(id));
+            var info = custom.Exists ? custom : new FileInfo(PathOf(id));
+            e = new Entry { Exists = info.Exists, Custom = custom.Exists, Written = info.Exists ? info.LastWriteTimeUtc : default };
             cache[id] = e;
         }
         e.LastUsed = DateTime.UtcNow;
@@ -111,13 +119,54 @@ public sealed class Thumbnails : IDisposable
 
     public bool Has(Guid id) => EntryOf(id).Exists;
 
+    /// <summary>True when the design shows a picture the user chose.</summary>
+    public bool IsCustom(Guid id) => EntryOf(id).Custom;
+
+    /// <summary>Uses an image from the user's computer as the design's picture. Returns an error, or null.</summary>
+    public string? SetCustom(Guid id, string file)
+    {
+        try
+        {
+            var info = new FileInfo(file);
+            if (!info.Exists)
+                return T("The file doesn't exist.", "El archivo no existe.");
+            if (!ImageExtensions.Contains(info.Extension.ToLowerInvariant()))
+                return T("That is not an image the game can show (PNG, JPG, BMP, GIF, WEBP or TIFF).", "No es una imagen que el juego pueda mostrar (PNG, JPG, BMP, GIF, WEBP o TIFF).");
+            if (info.Length > 25L << 20)
+                return T("The image is too big (more than 25 MB).", "La imagen es demasiado grande (más de 25 MB).");
+            Directory.CreateDirectory(dir);
+            File.Copy(file, CustomPathOf(id), true);
+            Invalidate(id);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Could not use a custom picture");
+            return TF("Could not use the image: {0}", "No se pudo usar la imagen: {0}", ex.Message);
+        }
+    }
+
+    /// <summary>Stops using the user's picture (the captured one, if any, shows again).</summary>
+    public void RemoveCustom(Guid id)
+    {
+        try
+        {
+            File.Delete(CustomPathOf(id));
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Could not delete a custom picture");
+        }
+        Invalidate(id);
+    }
+
     /// <summary>The picture of a design, or null while it loads (or when there is none). Loads only what is drawn.</summary>
     public IDalamudTextureWrap? Get(Guid id)
     {
         var e = EntryOf(id);
         if (!e.Exists)
             return null;
-        e.Load ??= LoadAsync(PathOf(id));
+        e.Load ??= LoadAsync(e.Custom ? CustomPathOf(id) : PathOf(id));
         return e.Load.IsCompletedSuccessfully ? e.Load.Result : null;
     }
 
@@ -125,7 +174,7 @@ public sealed class Thumbnails : IDisposable
     public bool Outdated(Guid id)
     {
         var e = EntryOf(id);
-        if (!e.Exists)
+        if (!e.Exists || e.Custom)
             return false;
         if ((DateTime.UtcNow - e.DesignChecked).TotalSeconds > 5)
         {
@@ -174,6 +223,8 @@ public sealed class Thumbnails : IDisposable
         {
             if (File.Exists(PathOf(from)))
                 File.Move(PathOf(from), PathOf(to), true);
+            if (File.Exists(CustomPathOf(from)))
+                File.Move(CustomPathOf(from), CustomPathOf(to), true);
         }
         catch (Exception ex)
         {
@@ -200,7 +251,10 @@ public sealed class Thumbnails : IDisposable
     {
         try
         {
-            return Directory.Exists(dir) ? Directory.GetFiles(dir, "*.png").Length : 0;
+            return Directory.Exists(dir)
+                ? Directory.GetFiles(dir).Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".custom", StringComparison.OrdinalIgnoreCase))
+                    .Select(Path.GetFileNameWithoutExtension).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                : 0;
         }
         catch (Exception)
         {

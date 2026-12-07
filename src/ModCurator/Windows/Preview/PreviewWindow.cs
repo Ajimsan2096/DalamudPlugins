@@ -356,7 +356,14 @@ public sealed class PreviewWindow : Window
             var round = S(8);
             var alpha = it.Selected ? 1f : 0.35f;
             if (it.Picture?.Invoke() is { } tex)
-                dl.AddImageRounded(tex.Handle, p, p + new Vector2(w, imgH), Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, alpha)), round);
+                {
+                // Fill the card without stretching: crop the longer side from the centre.
+                var ia = tex.Size.X / Math.Max(1f, tex.Size.Y);
+                var ba = w / imgH;
+                var (uv0, uv1) = ia > ba ? (new Vector2((1 - ba / ia) / 2, 0), new Vector2((1 + ba / ia) / 2, 1))
+                                         : (new Vector2(0, (1 - ia / ba) / 2), new Vector2(1, (1 + ia / ba) / 2));
+                dl.AddImageRounded(tex.Handle, p, p + new Vector2(w, imgH), uv0, uv1, ImGui.GetColorU32(new Vector4(1, 1, 1, alpha)), round);
+            }
             else
             {
                 dl.AddRectFilled(p, p + new Vector2(w, imgH), ImGui.GetColorU32(ImGuiCol.FrameBg), round);
