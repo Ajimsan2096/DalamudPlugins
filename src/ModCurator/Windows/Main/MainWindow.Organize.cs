@@ -48,7 +48,7 @@ public sealed partial class MainWindow
     private string? treeFilter;
     private string planFilter = string.Empty;
     private bool onlyChangedFolders = true;
-    private List<int> planRows = new();
+    private List<(string Target, int Move)> planRows = new();
     private string planRowsKey = string.Empty;
     private string editTarget = string.Empty;
     private string? editDir;
@@ -74,47 +74,52 @@ public sealed partial class MainWindow
             return;
         }
         var cfg = plugin.Configuration;
-        if (report.DesignPlan is { Moves.Count: > 0 } dplan)
-        {
-            ImGui.TextColored(Blue, TF("Glamourer: {0} designs could be organized too.", "Glamourer: también hay {0} diseños para ordenar.", dplan.Moves.Count));
-            ImGui.SameLine();
-            if (ImGui.SmallButton(T("Go to Designs", "Ir a Diseños")))
-                Go(Tab.Designs, OrganizeSub);
-            ImGui.Separator();
-        }
+        var full = ImGui.GetContentRegionAvail().X;
 
         // ---------------------------------------------------------------- options
         var scope = Math.Clamp(cfg.OrganizeScope, 0, 2);
-        var scopes = new[]
+        using (Card(full, PenumbraColor))
         {
-            T("Only mods in the root", "Solo los mods de la raíz"),
-            T("Root + mods in a folder of another type", "Raíz + mods en una carpeta de otro tipo"),
-            T("Everything, also mixed folders", "Todo, también carpetas mezcladas"),
-        };
-        ImGui.SetNextItemWidth(S(300));
-        if (ImGui.Combo("##scope", ref scope, scopes, scopes.Length))
-        {
-            cfg.OrganizeScope = scope;
-            plugin.SaveConfig();
+            IconText(FontAwesomeIcon.SlidersH, PenumbraColor, T("What to organize", "Qué ordenar"));
+            var scopes = new[]
+            {
+                T("Only mods in the root", "Solo los mods de la raíz"),
+                T("Root + mods in a folder of another type", "Raíz + mods en una carpeta de otro tipo"),
+                T("Everything, also mixed folders", "Todo, también carpetas mezcladas"),
+            };
+            ImGui.SetNextItemWidth(Math.Min(S(320), full - S(40)));
+            if (ImGui.Combo("##scope", ref scope, scopes, scopes.Length))
+            {
+                cfg.OrganizeScope = scope;
+                plugin.SaveConfig();
+            }
+            ImGui.SameLine(0, S(14));
+            var mine = cfg.UseOwnFolders;
+            if (ImGui.Checkbox(T("Use my folders", "Usar mis carpetas"), ref mine))
+            {
+                cfg.UseOwnFolders = mine;
+                plugin.SaveConfig();
+                plugin.Scanner.Request(200);
+            }
+            Tooltip(T("On: each type of content goes to the folder where you already keep most mods of that type (learnt from your folders); folders only get created for types you have no folder for. Off: the suggested layout from Settings.",
+                      "Activado: cada tipo de contenido va a la carpeta donde ya guardas la mayoría de mods de ese tipo (aprendido de tus carpetas); solo se crean carpetas para los tipos que no tienen ninguna. Desactivado: la estructura sugerida de Ajustes."));
+            ImGui.SameLine(0, S(14));
+            var race = cfg.RaceSubfolders;
+            if (ImGui.Checkbox(T("Race subfolders", "Subcarpetas por raza"), ref race))
+            {
+                cfg.RaceSubfolders = race;
+                plugin.SaveConfig();
+                plugin.Scanner.Request(200);
+            }
+            if (report.DesignPlan is { Moves.Count: > 0 } dplan)
+            {
+                if (Chip(TF("Glamourer: {0} designs could be organized too  ›", "Glamourer: también hay {0} diseños para ordenar  ›", dplan.Moves.Count),
+                         GlamourerColor, FontAwesomeIcon.Tshirt, false, "designs"))
+                    Go(Tab.Designs, OrganizeSub);
+                Tooltip(T("Go to Designs", "Ir a Diseños"));
+            }
         }
-        ImGui.SameLine();
-        var mine = cfg.UseOwnFolders;
-        if (ImGui.Checkbox(T("Use my folders", "Usar mis carpetas"), ref mine))
-        {
-            cfg.UseOwnFolders = mine;
-            plugin.SaveConfig();
-            plugin.Scanner.Request(200);
-        }
-        Tooltip(T("On: each type of content goes to the folder where you already keep most mods of that type (learnt from your folders); folders only get created for types you have no folder for. Off: the suggested layout from Settings.",
-                  "Activado: cada tipo de contenido va a la carpeta donde ya guardas la mayoría de mods de ese tipo (aprendido de tus carpetas); solo se crean carpetas para los tipos que no tienen ninguna. Desactivado: la estructura sugerida de Ajustes."));
-        ImGui.SameLine();
-        var race = cfg.RaceSubfolders;
-        if (ImGui.Checkbox(T("Race subfolders", "Subcarpetas por raza"), ref race))
-        {
-            cfg.RaceSubfolders = race;
-            plugin.SaveConfig();
-            plugin.Scanner.Request(200);
-        }
+        ImGui.Spacing();
 
         var key = $"{scope}\n{cfg.UseOwnFolders}\n{cfg.RaceSubfolders}\n{plugin.IgnoreVersion}\n{Text.Spanish}";
         if (report != planReport || key != planKey)
@@ -136,44 +141,76 @@ public sealed partial class MainWindow
 
         if (pl.Moves.Count == 0)
         {
-            Icon(FontAwesomeIcon.CheckCircle, Green);
-            ImGui.SameLine();
-            ImGui.TextWrapped(T("Nothing to reorganise with these options: every mod with a clear type is in a folder for it.",
-                                "Nada que reordenar con estas opciones: todos los mods con un tipo claro están en una carpeta para él."));
-            if (pl.Unclear.Count > 0)
-                Hint(TF("{0} mods have no clear type and stay where they are.", "{0} mods no tienen un tipo claro y se quedan donde están.", pl.Unclear.Count));
+            using (Card(full, Green))
+            {
+                IconText(FontAwesomeIcon.CheckCircle, Green, T("Everything is in place", "Todo está en su sitio"));
+                ImGui.TextColored(Muted, T("Nothing to reorganise with these options: every mod with a clear type is in a folder for it.",
+                                           "Nada que reordenar con estas opciones: todos los mods con un tipo claro están en una carpeta para él."));
+                if (pl.Unclear.Count > 0)
+                    ImGui.TextColored(Muted, TF("{0} mods have no clear type and stay where they are.", "{0} mods no tienen un tipo claro y se quedan donde están.", pl.Unclear.Count));
+            }
             return;
         }
 
         if (treeVersion != selectionVersion)
             BuildTree(p, pl);
 
+        // ---------------------------------------------------------------- numbers
         var accepted = pl.Moves.Count(Accepted);
-        ImGui.TextUnformatted(TF("{0} moves proposed · {1} accepted · {2} new folders · mods in the root: {3} → {4}",
-                                 "{0} movimientos propuestos · {1} aceptados · {2} carpetas nuevas · mods en la raíz: {3} → {4}",
-                                 pl.Moves.Count, accepted, newFolders, p.Mods.Count(m => m.Folder.Length == 0), rootAfter));
-        Hint(TF("Nothing changes until you press Apply. {0} mods stay where they are because they are already in a folder for their type; {1} have no clear type. Archived mods ({2}) and mods you excluded are never moved.",
-                "No cambia nada hasta que pulses Aplicar. {0} mods se quedan donde están porque ya están en una carpeta de su tipo; {1} no tienen un tipo claro. Los mods archivados ({2}) y los que excluyas no se mueven nunca.",
-                pl.Kept, pl.Unclear.Count, cfg.ArchiveFolder));
+        var rootNow = p.Mods.Count(m => m.Folder.Length == 0);
+        var tiles = new (FontAwesomeIcon Icon, Vector4 Color, string Value, string Label)[]
+        {
+            (FontAwesomeIcon.ExchangeAlt, Blue, pl.Moves.Count.ToString(), T("moves proposed", "movimientos propuestos")),
+            (FontAwesomeIcon.CheckCircle, Green, accepted.ToString(), T("accepted", "aceptados")),
+            (FontAwesomeIcon.FolderPlus, Teal, newFolders.ToString(), T("new folders", "carpetas nuevas")),
+            (FontAwesomeIcon.Inbox, rootAfter < rootNow ? Green : Muted, $"{rootNow} → {rootAfter}", T("mods in the root", "mods en la raíz")),
+        };
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var perRow = full < S(560) ? 2 : 4;
+        var tileW = MathF.Floor((full - gap * (perRow - 1)) / perRow);
+        for (var t = 0; t < tiles.Length; t++)
+        {
+            if (t % perRow != 0)
+                ImGui.SameLine();
+            using (Card(tileW, tiles[t].Color, false, "orgstats"))
+            {
+                Icon(tiles[t].Icon, tiles[t].Color);
+                ImGui.SameLine(0, S(8));
+                ImGui.TextColored(tiles[t].Color, tiles[t].Value);
+                ImGui.TextColored(Muted, tiles[t].Label);
+            }
+        }
+        ImGui.PushTextWrapPos();
+        ImGui.TextColored(Muted, TF("Nothing changes until you press Apply. {0} mods stay where they are because they are already in a folder for their type; {1} have no clear type. Archived mods ({2}) and mods you excluded are never moved.",
+                                    "No cambia nada hasta que pulses Aplicar. {0} mods se quedan donde están porque ya están en una carpeta de su tipo; {1} no tienen un tipo claro. Los mods archivados ({2}) y los que excluyas no se mueven nunca.",
+                                    pl.Kept, pl.Unclear.Count, cfg.ArchiveFolder));
+        ImGui.PopTextWrapPos();
+        ImGui.Spacing();
 
         // ---------------------------------------------------------------- body: tree | changes
-        var footer = ImGui.GetFrameHeightWithSpacing() * 1.6f;
+        var footer = ImGui.GetFrameHeight() + S(14);
         var avail = ImGui.GetContentRegionAvail();
-        var leftWidth = Math.Max(S(220), avail.X * 0.36f);
-        using (var left = ImRaii.Child("##tree", new Vector2(leftWidth, avail.Y - footer), true))
+        var leftWidth = Math.Clamp(avail.X * 0.34f, S(220), S(380));
+        using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(8)))
+        using (ImRaii.PushColor(ImGuiCol.ChildBg, ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg] with { W = 0.25f })
+                   .Push(ImGuiCol.Border, PenumbraColor with { W = 0.15f }))
         {
-            if (left)
-                DrawPreviewTree();
-        }
-        ImGui.SameLine();
-        using (var right = ImRaii.Child("##changes", new Vector2(0, avail.Y - footer), true))
-        {
-            if (right)
-                DrawChanges(pl);
+            using (var left = ImRaii.Child("##tree", new Vector2(leftWidth, avail.Y - footer), true))
+            {
+                if (left)
+                    DrawPreviewTree();
+            }
+            ImGui.SameLine();
+            using (var right = ImRaii.Child("##changes", new Vector2(0, avail.Y - footer), true))
+            {
+                if (right)
+                    DrawChanges(pl);
+            }
         }
 
         // ---------------------------------------------------------------- footer
-        if (ImGui.Button(T("Accept all", "Aceptar todos")))
+        ImGui.Dummy(new Vector2(0, S(2)));
+        if (IconTextButton(FontAwesomeIcon.CheckDouble, T("Accept all", "Aceptar todos"), "acceptall"))
         {
             foreach (var m in pl.Moves.Where(m => !m.Clash))
                 rejected.Remove(m.Mod.Dir);
@@ -181,28 +218,32 @@ public sealed partial class MainWindow
         }
         Tooltip(T("Moves with a name clash stay unticked.", "Los movimientos con nombre repetido se quedan sin marcar."));
         ImGui.SameLine();
-        if (ImGui.Button(T("Reject all", "Rechazar todos")))
+        if (IconTextButton(FontAwesomeIcon.Times, T("Reject all", "Rechazar todos"), "rejectall"))
         {
             foreach (var m in pl.Moves)
                 rejected.Add(m.Mod.Dir);
             selectionVersion++;
         }
-        ImGui.SameLine();
+        if (emptied.Count > 0)
+        {
+            ImGui.SameLine(0, S(12));
+            ImGui.AlignTextToFramePadding();
+            IconText(FontAwesomeIcon.FolderMinus, Muted, TF("{0} folders will be empty", "{0} carpetas quedarán vacías", emptied.Count), Muted);
+            Tooltip(T("Delete them in Penumbra if you like:", "Bórralas en Penumbra si quieres:") + "\n" + string.Join("\n", emptied.Take(20)));
+        }
+        var applyText = TF("Apply {0} accepted changes…", "Aplicar {0} cambios aceptados…", accepted);
+        var applyW = ImGui.CalcTextSize(applyText).X + ImGui.GetStyle().FramePadding.X * 2 + S(26);
+        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetContentRegionMax().X - applyW));
         using (ImRaii.Disabled(accepted == 0 || plugin.Moving))
         {
-            using (ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.20f, 0.45f, 0.25f, 1f), accepted > 0))
+            using (ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.20f, 0.45f, 0.25f, 1f), accepted > 0)
+                       .Push(ImGuiCol.ButtonHovered, new Vector4(0.26f, 0.56f, 0.32f, 1f), accepted > 0))
             {
-                if (ImGui.Button(TF("Apply {0} accepted changes…", "Aplicar {0} cambios aceptados…", accepted)))
+                if (IconTextButton(FontAwesomeIcon.Check, applyText, "apply", new Vector2(applyW, 0)))
                     PreviewMoves(T("Apply the organisation", "Aplicar la organización"),
                                  T("These are all the moves you accepted in Folders › Organize.", "Estos son todos los movimientos que aceptaste en Carpetas › Ordenar."),
                                  pl.Moves.Where(Accepted).Select(m => (m.Mod, TargetOf(m), m.Reason, m.Clash)));
             }
-        }
-        if (emptied.Count > 0)
-        {
-            ImGui.SameLine();
-            ImGui.TextColored(Muted, TF("{0} folders will be empty (delete them in Penumbra if you like)", "{0} carpetas quedarán vacías (bórralas en Penumbra si quieres)", emptied.Count));
-            Tooltip(string.Join("\n", emptied.Take(20)));
         }
     }
 
@@ -274,20 +315,29 @@ public sealed partial class MainWindow
 
     private void DrawPreviewTree()
     {
-        ImGui.TextUnformatted(T("How it will look", "Cómo quedará"));
-        ImGui.SameLine();
+        IconText(FontAwesomeIcon.FolderTree, PenumbraColor, T("How it will look", "Cómo quedará"));
         ImGui.Checkbox(T("Only what changes", "Solo lo que cambia"), ref onlyChangedFolders);
         if (treeFilter != null)
         {
             ImGui.SameLine();
-            if (ImGui.SmallButton(T("Show all moves", "Ver todos")))
+            if (Chip(T("Show all moves", "Ver todos"), Blue, FontAwesomeIcon.Times, false, "clearfilter"))
                 treeFilter = null;
         }
-        ImGui.Separator();
-        foreach (var c in treeRoot.Children)
-            DrawTreeNode(c);
+        ImGui.Spacing();
+        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(ImGui.GetStyle().ItemSpacing.X, S(2))))
+        {
+            foreach (var c in treeRoot.Children)
+                DrawTreeNode(c);
+        }
         if (rootAfter > 0)
-            ImGui.TextColored(Muted, TF("({0} mods stay in the root)", "({0} mods se quedan en la raíz)", rootAfter));
+        {
+            ImGui.Spacing();
+            IconText(FontAwesomeIcon.Inbox, Muted, TF("{0} mods stay in the root", "{0} mods se quedan en la raíz", rootAfter), Muted);
+        }
+        ImGui.Spacing();
+        ImGui.PushTextWrapPos();
+        ImGui.TextColored(Muted, T("Click a folder to see only the moves into it.", "Haz clic en una carpeta para ver solo lo que entra en ella."));
+        ImGui.PopTextWrapPos();
     }
 
     private void DrawTreeNode(TreeNode n)
@@ -295,46 +345,61 @@ public sealed partial class MainWindow
         if (onlyChangedFolders && !n.Changes)
             return;
         using var id = ImRaii.PushId(n.Path);
-        var pl = plan!;
-        if (n.Incoming.Count > 0)
-        {
-            var all = n.Incoming.All(i => Accepted(pl.Moves[i]));
-            var any = n.Incoming.Any(i => Accepted(pl.Moves[i]));
-            var v = all;
-            using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, 0.6f, any && !all))
-            {
-                if (ImGui.Checkbox("##all", ref v))
-                {
-                    foreach (var i in n.Incoming)
-                        SetAccepted(pl.Moves[i], v);
-                }
-            }
-            Tooltip(TF("Accept or reject the {0} moves into this folder.", "Aceptar o rechazar los {0} movimientos a esta carpeta.", n.Incoming.Count));
-            ImGui.SameLine();
-        }
         var delta = n.After - n.Now;
-        var label = $"{n.Name}  ({n.After}{(delta > 0 ? $", +{delta}" : delta < 0 ? $", {delta}" : string.Empty)})";
         var color = n.After == 0 ? Muted : n.New ? Green : delta != 0 ? Blue : ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
-        var flags = ImGuiTreeNodeFlags.DefaultOpen | ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.SpanAvailWidth;
-        if (n.Children.Count == 0 || onlyChangedFolders && n.Children.All(c => !c.Changes))
+        var flags = ImGuiTreeNodeFlags.DefaultOpen | ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.SpanAvailWidth | ImGuiTreeNodeFlags.FramePadding;
+        var leaf = n.Children.Count == 0 || onlyChangedFolders && n.Children.All(c => !c.Changes);
+        if (leaf)
             flags |= ImGuiTreeNodeFlags.Leaf;
         if (treeFilter == n.Path)
             flags |= ImGuiTreeNodeFlags.Selected;
         bool open;
-        using (ImRaii.PushColor(ImGuiCol.Text, color))
-            open = ImGui.TreeNodeEx($"{label}###n", flags);
+        using (ImRaii.PushColor(ImGuiCol.Header, color with { W = 0.18f }).Push(ImGuiCol.HeaderHovered, color with { W = 0.12f })
+                   .Push(ImGuiCol.HeaderActive, color with { W = 0.22f }))
+            open = ImGui.TreeNodeEx("###n", flags);
         if (ImGui.IsItemClicked() && !ImGui.IsItemToggledOpen())
             treeFilter = treeFilter == n.Path ? null : n.Path;
-        if (n.New && n.After > 0)
+        var hovered = ImGui.IsItemHovered();
+        var rowMin = ImGui.GetItemRectMin();
+        var rowMax = ImGui.GetItemRectMax();
+        var dl = ImGui.GetWindowDrawList();
+        var y = rowMin.Y + (rowMax.Y - rowMin.Y - ImGui.GetTextLineHeight()) / 2;
+        var x = rowMin.X + ImGui.GetTreeNodeToLabelSpacing();
+        using (ImRaii.PushFont(UiBuilder.IconFont))
         {
-            ImGui.SameLine();
-            ImGui.TextColored(Green, T("new", "nueva"));
+            var folderIcon = n.New && n.After > 0 ? FontAwesomeIcon.FolderPlus
+                             : n.After == 0 ? FontAwesomeIcon.FolderMinus
+                             : open && !leaf ? FontAwesomeIcon.FolderOpen : FontAwesomeIcon.Folder;
+            dl.AddText(new Vector2(x, y), ImGui.GetColorU32(color with { W = 0.85f }), folderIcon.ToIconString());
+            x += ImGui.CalcTextSize(FontAwesomeIcon.FolderOpen.ToIconString()).X + S(6);
         }
-        else if (n.After == 0)
+        // Right side: the count, the change in green or orange, and a tag for new or emptied folders.
+        var right = rowMax.X - S(4);
+        if (delta != 0)
         {
-            ImGui.SameLine();
-            ImGui.TextColored(Muted, T("empty", "vacía"));
+            var d = delta > 0 ? $"+{delta}" : delta.ToString();
+            var dw = ImGui.CalcTextSize(d).X + S(12);
+            var dc = delta > 0 ? Green : Orange;
+            dl.AddRectFilled(new Vector2(right - dw, y - S(1)), new Vector2(right, y + ImGui.GetTextLineHeight() + S(1)), ImGui.GetColorU32(dc with { W = 0.18f }), S(8));
+            dl.AddText(new Vector2(right - dw + S(6), y), ImGui.GetColorU32(dc), d);
+            right -= dw + S(6);
         }
+        var count = n.After.ToString();
+        right -= ImGui.CalcTextSize(count).X;
+        dl.AddText(new Vector2(right, y), ImGui.GetColorU32(Muted), count);
+        right -= S(8);
+        var tag = n.New && n.After > 0 ? T("new", "nueva") : n.After == 0 ? T("empty", "vacía") : null;
+        if (tag != null)
+        {
+            var tc = n.After == 0 ? Muted : Green;
+            var tw = ImGui.CalcTextSize(tag).X + S(10);
+            dl.AddRectFilled(new Vector2(right - tw, y - S(1)), new Vector2(right, y + ImGui.GetTextLineHeight() + S(1)), ImGui.GetColorU32(tc with { W = 0.16f }), S(8));
+            dl.AddText(new Vector2(right - tw + S(5), y), ImGui.GetColorU32(tc), tag);
+            right -= tw + S(6);
+        }
+        dl.AddText(new Vector2(x, y), ImGui.GetColorU32(color), Fit(n.Name, right - x));
+        if (hovered)
+            ImGui.SetTooltip(TF("{0}\nNow {1} mods · after {2}", "{0}\nAhora {1} mods · después {2}", n.Path, n.Now, n.After));
         if (!open)
             return;
         foreach (var c in n.Children)
@@ -344,21 +409,28 @@ public sealed partial class MainWindow
 
     // ================================================================== change list
 
+    /// <summary>Destination folders folded in the change list.</summary>
+    private readonly HashSet<string> closedTargets = new(StringComparer.OrdinalIgnoreCase);
+
     private void DrawChanges(OrganizePlan pl)
     {
-        ImGui.SetNextItemWidth(S(200));
+        IconText(FontAwesomeIcon.ExchangeAlt, Blue, T("Moves", "Movimientos"));
+        ImGui.SameLine(0, S(12));
+        ImGui.SetNextItemWidth(Math.Min(S(220), ImGui.GetContentRegionAvail().X * 0.5f));
         ImGui.InputTextWithHint("##planfilter", T("filter moves…", "filtrar movimientos…"), ref planFilter, 200);
         if (treeFilter != null)
         {
             ImGui.SameLine();
-            ImGui.TextColored(Blue, TF("Into: {0}", "Hacia: {0}", treeFilter));
+            if (Chip(TF("Into: {0}", "Hacia: {0}", treeFilter), Blue, FontAwesomeIcon.Times, false, "into"))
+                treeFilter = null;
+            Tooltip(T("Click to show every move.", "Clic para ver todos los movimientos."));
         }
 
-        var key = $"{planFilter}\n{treeFilter}\n{selectionVersion}\n{pl.GetHashCode()}";
+        var key = $"{planFilter}\n{treeFilter}\n{selectionVersion}\n{pl.GetHashCode()}\n{string.Join('|', closedTargets)}";
         if (key != planRowsKey)
         {
             planRowsKey = key;
-            planRows = Enumerable.Range(0, pl.Moves.Count).Where(i =>
+            var moves = Enumerable.Range(0, pl.Moves.Count).Where(i =>
             {
                 var m = pl.Moves[i];
                 var t = TargetOf(m);
@@ -366,13 +438,25 @@ public sealed partial class MainWindow
                     && !t.StartsWith(treeFilter + "/", StringComparison.OrdinalIgnoreCase))
                     return false;
                 return Match(planFilter, m.Mod.Name, m.Mod.Folder, t, m.Reason);
-            }).ToList();
+            });
+            planRows = new List<(string Target, int Move)>();
+            foreach (var g in moves.GroupBy(i => TargetOf(pl.Moves[i]), StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                planRows.Add((g.Key, -1));
+                if (!closedTargets.Contains(g.Key))
+                    planRows.AddRange(g.OrderBy(i => pl.Moves[i].Mod.Name, StringComparer.OrdinalIgnoreCase).Select(i => (g.Key, i)));
+            }
+        }
+        ImGui.Spacing();
+        if (planRows.Count == 0)
+        {
+            ImGui.TextColored(Muted, T("No move matches the filter.", "Ningún movimiento coincide con el filtro."));
+            return;
         }
 
-        using (var table = ImRaii.Table("plan", 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH
-                                                   | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp))
+        using (var list = ImRaii.Child("##planlist", Vector2.Zero, false))
         {
-            if (table)
+            if (list)
                 DrawPlanRows(pl);
         }
         if (openEdit)
@@ -384,63 +468,128 @@ public sealed partial class MainWindow
             DrawEditTarget(pl, edited);
     }
 
+    /// <summary>
+    /// The moves, grouped by destination: a header per folder (fold, tick all, new or existing) and a row per mod with
+    /// where it is now and why it moves. Every row is one line high so the list can be clipped.
+    /// </summary>
     private void DrawPlanRows(OrganizePlan pl)
     {
-        ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn("##ok", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFrameHeight());
-        ImGui.TableSetupColumn(T("Mod", "Mod"), ImGuiTableColumnFlags.WidthStretch, 2.5f);
-        ImGui.TableSetupColumn(T("Now", "Ahora"), ImGuiTableColumnFlags.WidthStretch, 1.6f);
-        ImGui.TableSetupColumn(T("Goes to", "Va a"), ImGuiTableColumnFlags.WidthStretch, 2f);
-        ImGui.TableSetupColumn("##act", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFrameHeight() * 2.4f);
-        ImGui.TableHeadersRow();
-
+        var line = ImGui.GetFrameHeight();
+        var btn = new Vector2(line);
         Clipped(planRows.Count, r =>
         {
-            var i = planRows[r];
-            var m = pl.Moves[i];
-            using var id = ImRaii.PushId(m.Mod.Dir);
-            ImGui.TableNextRow();
-            ImGui.TableNextColumn();
-            var on = Accepted(m);
+            var (target, i) = planRows[r];
+            var width = ImGui.GetContentRegionAvail().X;
+            var p = ImGui.GetCursorScreenPos();
+            var dl = ImGui.GetWindowDrawList();
+            if (i < 0)
+            {
+                DrawPlanHeader(pl, target, p, width, line, btn, dl);
+                return;
+            }
+
+            // ---- one mod
+            var mv = pl.Moves[i];
+            using var id = ImRaii.PushId(mv.Mod.Dir);
+            var on = Accepted(mv);
+            ImGui.Dummy(new Vector2(S(22), line));
+            ImGui.SameLine(0, 0);
             if (ImGui.Checkbox("##on", ref on))
-                SetAccepted(m, on);
-            ImGui.TableNextColumn();
-            if (m.Clash)
+                SetAccepted(mv, on);
+            ImGui.SameLine(0, S(6));
+            ImGui.AlignTextToFramePadding();
+            var buttonsX = p.X + width - (btn.X + S(2)) * 2;
+            var room = buttonsX - ImGui.GetCursorScreenPos().X - S(8);
+            if (mv.Clash)
             {
                 Icon(FontAwesomeIcon.ExclamationTriangle, Orange);
-                ImGui.SameLine();
+                ImGui.SameLine(0, S(4));
+                room -= S(20);
             }
-            ImGui.TextUnformatted(m.Mod.Name);
+            var tip = $"{mv.Mod.Name}\n{mv.Reason}. {TF("Changes: {0}", "Cambia: {0}", GamePaths.Describe(mv.Mod.Files))}"
+                      + (mv.Mod.Files.Races.Count > 0 ? " · " + string.Join(", ", mv.Mod.Files.Races.Select(GamePaths.RaceName)) : string.Empty)
+                      + (mv.Clash ? "\n" + T("Another mod already has this name in that folder: Penumbra may refuse it. Rename one first or pick another folder.",
+                                            "Otro mod ya tiene este nombre en esa carpeta: Penumbra puede rechazarlo. Renombra uno antes o elige otra carpeta.") : string.Empty);
+            var nameW = Math.Min(ImGui.CalcTextSize(mv.Mod.Name).X, room * 0.55f);
+            using (ImRaii.PushColor(ImGuiCol.Text, Muted, !on))
+                ImGui.TextUnformatted(Fit(mv.Mod.Name, nameW));
             if (ImGui.IsItemHovered())
-                Tooltip($"{m.Reason}. {TF("Changes: {0}", "Cambia: {0}", GamePaths.Describe(m.Mod.Files))}"
-                        + (m.Mod.Files.Races.Count > 0 ? " · " + string.Join(", ", m.Mod.Files.Races.Select(GamePaths.RaceName)) : string.Empty)
-                        + (m.Clash ? "\n" + T("Another mod already has this name in that folder: Penumbra may refuse it. Rename one first or pick another folder.",
-                                             "Otro mod ya tiene este nombre en esa carpeta: Penumbra puede rechazarlo. Renombra uno antes o elige otra carpeta.") : string.Empty));
-            ImGui.TableNextColumn();
-            ImGui.TextColored(Muted, m.Mod.Folder.Length == 0 ? T("(root)", "(raíz)") : m.Mod.Folder);
-            ImGui.TableNextColumn();
-            var target = TargetOf(m);
-            var isNew = !pl.Map.Existing.Contains(target);
-            ImGui.TextColored(overrides.ContainsKey(m.Mod.Dir) ? Orange : isNew ? Green : Blue, target + (isNew ? T("  (new)", "  (nueva)") : string.Empty));
-            ImGui.TableNextColumn();
-            using (ImRaii.PushFont(UiBuilder.IconFont))
+                ImGui.SetTooltip(tip);
+            // Where it comes from, and why, in muted text.
+            var rest = buttonsX - ImGui.GetItemRectMax().X - S(18);
+            if (rest > S(40))
             {
-                if (ImGui.SmallButton(FontAwesomeIcon.Pen.ToIconString()))
-                {
-                    editDir = m.Mod.Dir;
-                    editTarget = target;
-                    openEdit = true;
-                }
+                ImGui.SameLine(0, S(10));
+                var from = mv.Mod.Folder.Length == 0 ? T("root", "raíz") : mv.Mod.Folder;
+                var overridden = overrides.ContainsKey(mv.Mod.Dir);
+                var info = overridden ? TF("from {0} · your folder", "desde {0} · tu carpeta", from) : TF("from {0} · {1}", "desde {0} · {1}", from, mv.Reason);
+                ImGui.TextColored(overridden ? Orange : Muted, Fit(info, rest));
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(tip);
+            }
+            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(buttonsX, p.Y));
+            if (FlatIcon(FontAwesomeIcon.Pen, "edit", Blue, btn))
+            {
+                editDir = mv.Mod.Dir;
+                editTarget = TargetOf(mv);
+                openEdit = true;
             }
             Tooltip(T("Choose another folder for this mod.", "Elegir otra carpeta para este mod."));
-            ImGui.SameLine();
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-            {
-                if (ImGui.SmallButton(FontAwesomeIcon.Ban.ToIconString()))
-                    plugin.Ignore(Organizer.NeverMoveKey(m.Mod.Dir), true);
-            }
+            ImGui.SameLine(0, S(2));
+            if (FlatIcon(FontAwesomeIcon.Ban, "never", Red, btn))
+                plugin.Ignore(Organizer.NeverMoveKey(mv.Mod.Dir), true);
             Tooltip(T("Never move this mod (Settings → Stop ignoring all undoes it).", "No mover nunca este mod (Ajustes → Dejar de ignorar todo lo deshace)."));
         });
+    }
+
+    /// <summary>The header of one destination folder in the change list.</summary>
+    private void DrawPlanHeader(OrganizePlan pl, string target, Vector2 p, float width, float line, Vector2 btn, ImDrawListPtr dl)
+    {
+        using var hid = ImRaii.PushId("h" + target);
+        var isNew = !pl.Map.Existing.Contains(target);
+        var color = isNew ? Green : Blue;
+        var members = pl.Moves.Where(m => TargetOf(m).Equals(target, StringComparison.OrdinalIgnoreCase)).ToList();
+        var closed = closedTargets.Contains(target);
+        dl.AddRectFilled(p, p + new Vector2(width, line), ImGui.GetColorU32(color with { W = 0.10f }), S(6));
+        if (FlatIcon(closed ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown, "fold", Muted, btn))
+        {
+            if (!closedTargets.Add(target))
+                closedTargets.Remove(target);
+        }
+        Tooltip(closed ? T("Show the mods", "Ver los mods") : T("Fold", "Plegar"));
+        ImGui.SameLine(0, S(2));
+        var all = members.All(Accepted);
+        var any = members.Any(Accepted);
+        var v = all;
+        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, 0.6f, any && !all))
+        {
+            if (ImGui.Checkbox("##all", ref v))
+                foreach (var m in members)
+                    SetAccepted(m, v);
+        }
+        Tooltip(TF("Accept or reject the {0} moves into this folder.", "Aceptar o rechazar los {0} movimientos a esta carpeta.", members.Count));
+        ImGui.SameLine(0, S(8));
+        ImGui.AlignTextToFramePadding();
+        Icon(isNew ? FontAwesomeIcon.FolderPlus : FontAwesomeIcon.Folder, color);
+        ImGui.SameLine(0, S(6));
+        var newText = T("new folder", "carpeta nueva");
+        var tagW = isNew ? ChipWidth(newText, null) + S(8) : 0;
+        var countText = TF("{0} of {1}", "{0} de {1}", members.Count(Accepted), members.Count);
+        var countW = ImGui.CalcTextSize(countText).X + S(10);
+        ImGui.TextColored(color, Fit(target, p.X + width - ImGui.GetCursorScreenPos().X - tagW - countW - S(8)));
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(target);
+        var lineH = ImGui.GetTextLineHeight();
+        if (isNew)
+        {
+            var tx = ImGui.GetItemRectMax().X + S(8);
+            var tw = ChipWidth(newText, null);
+            var ty = p.Y + (line - lineH - S(4)) / 2;
+            dl.AddRectFilled(new Vector2(tx, ty), new Vector2(tx + tw, ty + lineH + S(4)), ImGui.GetColorU32(Green with { W = 0.16f }), (lineH + S(4)) / 2);
+            dl.AddText(new Vector2(tx + S(7), ty + S(2)), ImGui.GetColorU32(Green), newText);
+        }
+        dl.AddText(new Vector2(p.X + width - countW + S(2), p.Y + (line - lineH) / 2), ImGui.GetColorU32(Muted), countText);
     }
 
     private void DrawEditTarget(OrganizePlan pl, PlannedMove m)

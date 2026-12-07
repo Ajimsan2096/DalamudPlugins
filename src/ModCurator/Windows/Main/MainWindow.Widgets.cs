@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -25,7 +26,10 @@ public sealed partial class MainWindow
     /// A card: begin it, draw its content, dispose it. The background and border are drawn behind the content once it
     /// is known how tall it is. Cards must not be nested and must not contain tables.
     /// </summary>
-    private static CardScope Card(float width, Vector4 accent, bool highlighted = false) => new(width, accent, highlighted);
+    private static CardScope Card(float width, Vector4 accent, bool highlighted = false, string? group = null) => new(width, accent, highlighted, group);
+
+    /// <summary>Tallest natural height of the cards of each group: this frame's so far and last frame's.</summary>
+    private static readonly Dictionary<string, (int Frame, float Now, float Last)> cardHeights = new();
 
     private sealed class CardScope : IDisposable
     {
@@ -35,9 +39,11 @@ public sealed partial class MainWindow
         private readonly bool highlighted;
         private readonly ImDrawListPtr dl;
         private readonly float oldFlow;
+        private readonly string? group;
 
-        public CardScope(float width, Vector4 accent, bool highlighted)
+        public CardScope(float width, Vector4 accent, bool highlighted, string? group)
         {
+            this.group = group;
             this.width = width;
             this.accent = accent;
             this.highlighted = highlighted;
@@ -59,8 +65,23 @@ public sealed partial class MainWindow
             flowRight = oldFlow;
             ImGui.Unindent(CardPad);
             ImGui.Dummy(new Vector2(width, CardPad * 0.6f));
+            var tallest = 0f;
+            if (group != null)
+            {
+                // Cards of one group are all as tall as the tallest one (measured last frame), so a grid looks even.
+                var natural = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().ItemSpacing.Y - start.Y;
+                var frame = ImGui.GetFrameCount();
+                cardHeights.TryGetValue(group, out var h);
+                if (h.Frame != frame)
+                    h = (frame, 0, h.Frame == frame - 1 ? h.Now : 0);
+                h.Now = Math.Max(h.Now, natural);
+                cardHeights[group] = h;
+                tallest = h.Last;
+                if (h.Last - natural > ImGui.GetStyle().ItemSpacing.Y)
+                    ImGui.Dummy(new Vector2(width, h.Last - natural - ImGui.GetStyle().ItemSpacing.Y));
+            }
             ImGui.EndGroup();
-            var max = new Vector2(start.X + width, ImGui.GetItemRectMax().Y);
+            var max = new Vector2(start.X + width, Math.Max(ImGui.GetItemRectMax().Y, start.Y + tallest));
             dl.ChannelsSetCurrent(0);
             var bg = ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg];
             dl.AddRectFilled(start, max, ImGui.GetColorU32(bg with { W = highlighted ? 0.75f : 0.45f }), S(8));

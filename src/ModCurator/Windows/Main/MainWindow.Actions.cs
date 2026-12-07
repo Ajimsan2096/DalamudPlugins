@@ -240,8 +240,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Buttons for one finding (inside its row).</summary>
-    private void DrawFindingActions(Finding f)
+    private bool DrawFindingActions(Finding f)
     {
+        var any = false;
         if (f.Design != null && !plugin.Designs.Busy)
         {
             if (f.DesignFolder != null)
@@ -249,18 +250,24 @@ public sealed partial class MainWindow
                 if (ImGui.Button(T("Move…", "Mover…") + $"##dm{f.Key}"))
                     PreviewDesignFindingMoves(new[] { f });
                 ImGui.SameLine();
+                any = true;
+            any = true;
             }
             if (f.RenameTo != null)
             {
                 if (ImGui.Button(T("Rename…", "Renombrar…") + $"##dr{f.Key}"))
                     PreviewDesignRenames(new[] { f });
                 ImGui.SameLine();
+                any = true;
+            any = true;
             }
             if (f.Association != null)
             {
                 if (ImGui.Button(T("Remove association…", "Quitar asociación…") + $"##da{f.Key}"))
                     PreviewRemoveAssociations(new[] { f });
                 ImGui.SameLine();
+                any = true;
+            any = true;
             }
         }
         if (f.RenameTo != null && !plugin.Moving)
@@ -268,24 +275,29 @@ public sealed partial class MainWindow
             if (ImGui.Button(T("Rename…", "Renombrar…")))
                 PreviewRenames(new[] { f });
             ImGui.SameLine();
+            any = true;
         }
         if (f.Split != null && !plugin.Moving)
         {
             if (ImGui.Button(T("Split into subfolders…", "Dividir en subcarpetas…")))
                 PreviewSplit(new[] { f });
             ImGui.SameLine();
+            any = true;
         }
         if (f.Rule == "mod.overridden" && f.Mod != null && f.Collection != null)
         {
             if (ImGui.Button(TF("Disable in {0}…", "Desactivar en {0}…", f.Collection.Name)))
                 PreviewDisable(new[] { f });
             ImGui.SameLine();
+            any = true;
         }
         if (f.Hair != null && !plugin.Hair.Fixing)
         {
             if (ImGui.Button(T("Fix hair…", "Arreglar pelo…")))
                 PreviewHair(new[] { f });
             ImGui.SameLine();
+            any = true;
         }
+        return any;
     }
 }

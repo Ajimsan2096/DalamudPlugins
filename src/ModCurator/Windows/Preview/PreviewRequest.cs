@@ -27,6 +27,12 @@ public sealed class PreviewRequest
     public required Action<List<PreviewItem>> Apply { get; init; }
     /// <summary>Extra options drawn above the list (e.g. the hair shine level).</summary>
     public Action? Options { get; init; }
+    /// <summary>Icon of the title.</summary>
+    public FontAwesomeIcon Icon { get; init; } = FontAwesomeIcon.ListAlt;
+    /// <summary>The change removes something: the apply button is red.</summary>
+    public bool Danger { get; init; }
+    /// <summary>Show the items as cards with their picture instead of a list.</summary>
+    public bool Gallery { get; init; }
     /// <summary>Disables the apply button while something else runs.</summary>
     public Func<bool>? Busy { get; init; }
 }

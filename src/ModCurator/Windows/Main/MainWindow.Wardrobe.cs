@@ -781,10 +781,14 @@ public sealed partial class MainWindow
             To = T("(deleted)", "(se borra)"),
             Note = d.Mods.Count > 0 ? TF("{0} mod associations.", "{0} mods asociados.", d.Mods.Count) : string.Empty,
             Tag = d,
+            Picture = () => plugin.Thumbnails.Get(d.Id),
         }).ToList();
         plugin.ShowPreview(new PreviewRequest
         {
             Title = T("Delete designs", "Borrar diseños"),
+            Icon = FontAwesomeIcon.Trash,
+            Danger = true,
+            Gallery = true,
             Intro = T("The designs are deleted in Glamourer. Mod Curator keeps a copy of each in glamourer-backups/deleted, and “Undo design delete” creates them again in the same folder (their picture and star go with them). Mods are not touched.",
                       "Los diseños se borran en Glamourer. Mod Curator guarda una copia de cada uno en glamourer-backups/deleted, y “Deshacer borrar diseños” los vuelve a crear en la misma carpeta (con su foto y su estrella). Los mods no se tocan."),
             Items = items,

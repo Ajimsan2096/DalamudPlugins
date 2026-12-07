@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Dalamud.Interface.Textures.TextureWraps;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -23,4 +25,6 @@ public sealed class PreviewItem
     public bool Warn { get; init; }
     public bool Selected { get; set; } = true;
     public object? Tag { get; init; }
+    /// <summary>A picture for the gallery view (e.g. a design's card picture), or null.</summary>
+    public Func<IDalamudTextureWrap?>? Picture { get; init; }
 }

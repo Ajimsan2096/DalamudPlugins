@@ -94,7 +94,7 @@ public sealed partial class MainWindow
         var own = c.Settings.Values.Count(s => s.Enabled && !s.Inherited);
         var inherited = c.Settings.Values.Count(s => s.Enabled && s.Inherited);
 
-        using (Card(width, used ? Accent : Orange, c.Id == p.PlayerEffective))
+        using (Card(width, used ? Accent : Orange, c.Id == p.PlayerEffective, "collections"))
         {
             IconText(FontAwesomeIcon.LayerGroup, used ? Accent : Orange, c.Name);
             ImGui.Spacing();
@@ -146,7 +146,7 @@ public sealed partial class MainWindow
     {
         ImGui.Spacing();
         var (cols, width) = CardGrid(320);
-        using (Card(width, Purple))
+        using (Card(width, Purple, false, "tools"))
         {
             IconText(FontAwesomeIcon.Cut, Purple, T("Dawntrail hair converter", "Conversor de pelo Dawntrail"));
             Hint(T("Hair mods made before Dawntrail look flat or too shiny. The converter rewrites their textures for Dawntrail and keeps the originals, so every fix can be restored.",
@@ -166,7 +166,7 @@ public sealed partial class MainWindow
         }
         if (cols > 1)
             ImGui.SameLine();
-        using (Card(width, Pink))
+        using (Card(width, Pink, false, "tools"))
         {
             IconText(FontAwesomeIcon.Camera, Pink, T("Fitting room studio", "Estudio del probador"));
             Hint(T("Glamourer dresses the game's fitting room with a design, mods included, without touching your character. The wardrobe uses it for the card pictures; here you can watch it live and see every step.",
@@ -252,11 +252,14 @@ public sealed partial class MainWindow
                 ImGui.SameLine();
             using var id = ImRaii.PushId(i);
             var missing = set.Designs.Count(x => !byId.ContainsKey(x));
-            using (Card(width, missing > 0 ? Red : set.Enabled ? GlamourerColor : Muted))
+            using (Card(width, missing > 0 ? Red : set.Enabled ? GlamourerColor : Muted, false, "automation"))
             {
                 IconText(FontAwesomeIcon.Magic, set.Enabled ? GlamourerColor : Muted, set.Name.Length > 0 ? set.Name : T("(no name)", "(sin nombre)"));
                 ImGui.SameLine();
-                Chip(set.Enabled ? T("On", "Activo") : T("Off", "Desactivado"), set.Enabled ? Green : Muted, set.Enabled ? FontAwesomeIcon.ToggleOn : FontAwesomeIcon.ToggleOff);
+                if (Chip(set.Enabled ? T("On", "Activo") : T("Off", "Desactivado"), set.Enabled ? Green : Muted, set.Enabled ? FontAwesomeIcon.ToggleOn : FontAwesomeIcon.ToggleOff, false, "toggle"))
+                    ToggleAutomation(set, i);
+                Tooltip(set.Enabled ? T("Click to turn this set off in Glamourer.", "Clic para desactivar este set en Glamourer.")
+                                    : T("Click to turn this set on in Glamourer.", "Clic para activar este set en Glamourer."));
                 ImGui.TextColored(Muted, TF("{0} designs", "{0} diseños", set.Designs.Count));
                 if (missing > 0)
                 {
@@ -279,6 +282,33 @@ public sealed partial class MainWindow
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Turns one automation set on or off. Glamourer's IPC only has a global switch, so this uses its chat command,
+    /// which takes the set's 1-based position in the list (the order of its file).
+    /// </summary>
+    private void ToggleAutomation(AutomationSet set, int index)
+    {
+        var verb = set.Enabled ? "disable" : "enable";
+        bool ok;
+        try
+        {
+            ok = Plugin.CommandManager.ProcessCommand($"/glamour automation {verb} {index}");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Mod Curator could not toggle an automation set");
+            ok = false;
+        }
+        if (!ok)
+        {
+            SetStatus(T("Glamourer did not take the command: is it loaded?", "Glamourer no aceptó el comando: ¿está cargado?"), true);
+            return;
+        }
+        set.Enabled = !set.Enabled;
+        SetStatus(set.Enabled ? TF("Turned on: {0}", "Activado: {0}", set.Name) : TF("Turned off: {0}", "Desactivado: {0}", set.Name));
+        plugin.Scanner.Request(1500);
     }
 
     // ================================================================== all issues
