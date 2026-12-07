@@ -317,15 +317,40 @@ public sealed partial class MainWindow
         }
         else
         {
-            var missing = rows.Where(d => !thumbs.Has(d.Id)).ToList();
+            var shown = ShownDesigns();
+            var missing = shown.Where(d => !thumbs.Has(d.Id)).ToList();
             using (ImRaii.Disabled(missing.Count == 0 || !Wardrobe.HasCharacter))
-                if (ImGui.Button(TF("Take missing pictures ({0})", "Hacer fotos que faltan ({0})", missing.Count)))
+                if (ImGui.Button(TF("Missing pictures ({0})", "Fotos que faltan ({0})", missing.Count)))
                     StartPictures(missing);
             Tooltip(cfg.StudioPictures
-                ? T("Glamourer dresses the game's fitting room with each design (mods included) and its picture is saved. Your character is not touched. Only the designs that match the filter.",
-                    "Glamourer viste el probador del juego con cada diseño (mods incluidos) y se guarda su foto. Tu personaje no se toca. Solo los diseños que coinciden con el filtro.")
-                : T("Puts on each design (with its mods), waits a moment and takes a picture of your character. At the end your look is put back. Only the designs that match the filter.",
-                    "Se pone cada diseño (con sus mods), espera un momento y hace una foto de tu personaje. Al final vuelves a tu aspecto. Solo los diseños que coinciden con el filtro."));
+                ? T("Glamourer dresses the game's fitting room with each design (mods included) and its picture is saved. Your character is not touched. Only the designs shown (the folder chosen on the left).",
+                    "Glamourer viste el probador del juego con cada diseño (mods incluidos) y se guarda su foto. Tu personaje no se toca. Solo los diseños mostrados (la carpeta elegida a la izquierda).")
+                : T("Puts on each design (with its mods), waits a moment and takes a picture of your character. At the end your look is put back. Only the designs shown (the folder chosen on the left).",
+                    "Se pone cada diseño (con sus mods), espera un momento y hace una foto de tu personaje. Al final vuelves a tu aspecto. Solo los diseños mostrados (la carpeta elegida a la izquierda).")
+                  + "\n" + PicturesScope(missing.Count));
+            ImGui.SameLine();
+            using (ImRaii.Disabled(shown.Count == 0 || !Wardrobe.HasCharacter))
+                if (ImGui.Button(TF("Retake all ({0})", "Repetir todas ({0})", shown.Count)))
+                    ImGui.OpenPopup("##retakeall");
+            Tooltip(T("Takes again the picture of every design shown (the folder chosen on the left, with its subfolders), one by one.",
+                      "Vuelve a hacer la foto de cada diseño mostrado (la carpeta elegida a la izquierda, con sus subcarpetas), uno a uno.")
+                    + "\n" + PicturesScope(shown.Count));
+            using (var confirm = ImRaii.Popup("##retakeall"))
+            {
+                if (confirm)
+                {
+                    ImGui.TextUnformatted(TF("Retake the pictures of {0} designs?", "¿Repetir las fotos de {0} diseños?", shown.Count));
+                    ImGui.TextColored(Muted, PicturesScope(shown.Count));
+                    if (ImGui.Button(T("Retake them", "Repetirlas")))
+                    {
+                        StartPictures(shown);
+                        ImGui.CloseCurrentPopup();
+                    }
+                    ImGui.SameLine();
+                    if (ImGui.Button(T("Cancel", "Cancelar")))
+                        ImGui.CloseCurrentPopup();
+                }
+            }
             ImGui.SameLine();
             using (ImRaii.PushFont(UiBuilder.IconFont))
                 if (ImGui.Button(FontAwesomeIcon.Camera.ToIconString() + "##picmenu"))
@@ -372,29 +397,20 @@ public sealed partial class MainWindow
         if (studio != cfg.StudioPictures)
             plugin.SaveConfig();
         ImGui.Separator();
-        var outdated = rows.Where(d => thumbs.Outdated(d.Id)).ToList();
+        var outdated = ShownDesigns().Where(d => thumbs.Outdated(d.Id)).ToList();
         using (ImRaii.Disabled(outdated.Count == 0 || !Wardrobe.HasCharacter))
             if (ImGui.Selectable(TF("Retake outdated pictures ({0})", "Repetir fotos desfasadas ({0})", outdated.Count)))
                 StartPictures(outdated);
         Tooltip(T("Designs changed after their picture was taken.", "Diseños que cambiaron después de hacerles la foto."));
-        using (ImRaii.Disabled(rows.Count == 0 || !Wardrobe.HasCharacter))
-            if (ImGui.Selectable(TF("Retake all shown ({0})", "Repetir todas las mostradas ({0})", rows.Count), false, ImGuiSelectableFlags.DontClosePopups)
-                && ImGui.GetIO().KeyCtrl)
-            {
-                StartPictures(rows);
-                ImGui.CloseCurrentPopup();
-            }
-        Tooltip(T("Hold Ctrl and click. Takes the picture of every design that matches the filter again.",
-                  "Mantén Ctrl y haz clic. Vuelve a hacer la foto de todos los diseños que coinciden con el filtro."));
         ImGui.Separator();
         ImGui.SetNextItemWidth(S(180));
         var delay = cfg.ThumbnailDelay;
-        if (ImGui.SliderFloat(T("Wait (seconds)", "Espera (segundos)"), ref delay, 0.5f, 6f, "%.1f"))
+        if (ImGui.SliderFloat(T("Margin (seconds)", "Margen (segundos)"), ref delay, 0.3f, 6f, "%.1f"))
             cfg.ThumbnailDelay = delay;
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.SaveConfig();
-        Tooltip(T("Time after putting on each design before the picture, so gear, mods and textures finish loading. Raise it if some pictures come out with the previous clothes.",
-                  "Tiempo tras ponerse cada diseño antes de la foto, para que terminen de cargar ropa, mods y texturas. Súbelo si alguna foto sale con la ropa anterior."));
+        Tooltip(T("Extra time after each design has loaded (in the fitting room the plugin waits for the model to load first), for textures and mods. Raise it if some pictures come out half loaded.",
+                  "Tiempo extra después de que cada diseño haya cargado (en el probador el plugin espera primero a que cargue el modelo), para texturas y mods. Súbelo si alguna foto sale a medio cargar."));
         using var framing = ImRaii.Disabled(cfg.StudioPictures);
         ImGui.SetNextItemWidth(S(180));
         var zoom = cfg.ThumbnailZoom;
@@ -405,6 +421,27 @@ public sealed partial class MainWindow
         Tooltip(T("1 = head to feet. Raise it if heads or hats are cut off, lower it for a closer picture.",
                   "1 = de la cabeza a los pies. Súbelo si se cortan cabezas o sombreros; bájalo para una foto más cercana."));
         ImGui.TextColored(Muted, TF("{0} pictures saved.", "{0} fotos guardadas.", thumbs.Count()));
+    }
+
+    /// <summary>The designs shown on the right: the chosen folder with its subfolders, the root, the favourites or all.</summary>
+    private List<DesignEntry> ShownDesigns()
+    {
+        var selected = plugin.Configuration.WardrobeFolder;
+        if (selected == FavoritesKey)
+            return wardrobeFavorites;
+        if (selected == string.Empty)
+            return wardrobeTree.Designs;
+        var node = selected == null ? wardrobeTree : FindFolder(wardrobeTree, selected);
+        return node == null ? new List<DesignEntry>() : node.Designs.Concat(Descendants(node).SelectMany(n => n.Designs)).ToList();
+    }
+
+    /// <summary>Roughly how long a run of pictures takes, for the tooltips.</summary>
+    private string PicturesScope(int count)
+    {
+        var seconds = count * (Math.Clamp(plugin.Configuration.ThumbnailDelay, 0.3f, 10f) + 1.2f);
+        return TF("About {0} min. Each design starts from your current look, waits until it has fully loaded and only then the picture is taken.",
+                  "Unos {0} min. Cada diseño parte de tu aspecto actual, espera a que termine de cargar y solo entonces se hace la foto.",
+                  Math.Max(1, (int)Math.Ceiling(seconds / 60)));
     }
 
     private bool PicturesBusy => plugin.Thumbnails.Busy || plugin.Studio.Busy;

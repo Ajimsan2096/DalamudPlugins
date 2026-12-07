@@ -103,3 +103,7 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 - Fotos: por defecto en el probador (estudio), vestido por Glamourer; "Mi personaje" es el método antiguo, en
   pantalla. "Abrir en el estudio" (clic derecho en una tarjeta, o `/curator studio`) enseña la vista en vivo y el
   registro de cada paso.
+- Cada foto del estudio: el probador vuelve a tu aspecto (ApplyState con tu estado al empezar), Glamourer aplica el
+  diseño, se espera a que el modelo cargue (`HasModelInSlotLoaded` y `HasModelFilesInSlotLoaded` a 0) y al margen
+  elegido, y se guarda. Los botones de fotos actúan sobre la carpeta elegida en el árbol (con sus subcarpetas).
+

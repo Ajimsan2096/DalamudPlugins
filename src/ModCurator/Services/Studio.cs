@@ -55,6 +55,9 @@ public sealed unsafe class Studio : IDisposable
     private int total;
     private int taken;
     private string? lastError;
+    private DateTime? loadedSince;
+    /// <summary>Your look when the run started: the fitting room goes back to it before each design.</summary>
+    private string? baseState;
 
     public List<string> Log { get; } = new();
     public DesignEntry? Design { get; private set; }
@@ -144,6 +147,7 @@ public sealed unsafe class Studio : IDisposable
         batch = isBatch;
         savePicture = save;
         Design = queue.Peek();
+        baseState = plugin.Wardrobe.SaveStateCopy();
         Log.Clear();
         Note(isBatch ? $"{total} designs to picture." : $"Design “{Design.Name}” ({Design.Id}), {Design.GearSlots} gear slots, {Design.Mods.Count} mod associations.");
         var agent = Agent;
@@ -218,9 +222,27 @@ public sealed unsafe class Studio : IDisposable
                     SetStage(Stage.Waiting);
                     break;
                 case Stage.Waiting:
-                    if (elapsed >= Math.Clamp(plugin.Configuration.ThumbnailDelay, 0.3f, 10f) + 1)
+                {
+                    // Wait until the model and its files are loaded, then the chosen margin (textures, mods).
+                    var now = DateTime.UtcNow;
+                    if (IsLoaded())
+                        loadedSince ??= now;
+                    else
+                        loadedSince = null;
+                    var margin = Math.Clamp(plugin.Configuration.ThumbnailDelay, 0.3f, 10f);
+                    if (elapsed >= 0.4 && loadedSince is { } since && (now - since).TotalSeconds >= margin)
+                    {
+                        if (!batch)
+                            Note($"Loaded; picture after {elapsed:0.0} s.");
                         SetStage(Stage.Capturing);
+                    }
+                    else if (elapsed > 15)
+                    {
+                        Note($"“{Design?.Name}” still loading after 15 s: picture taken anyway.");
+                        SetStage(Stage.Capturing);
+                    }
                     break;
+                }
                 case Stage.Capturing:
                     if (saving == null)
                     {
@@ -273,6 +295,16 @@ public sealed unsafe class Studio : IDisposable
         }
     }
 
+    /// <summary>The fitting room character is drawn and every model and file of it has loaded.</summary>
+    private static bool IsLoaded()
+    {
+        var chara = StudioCharacter();
+        if (chara == null || chara->GameObject.DrawObject == null)
+            return false;
+        var cb = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)chara->GameObject.DrawObject;
+        return cb->HasModelInSlotLoaded == 0 && cb->HasModelFilesInSlotLoaded == 0;
+    }
+
     /// <summary>The next design of the run, or the end.</summary>
     private void Next()
     {
@@ -282,6 +314,7 @@ public sealed unsafe class Studio : IDisposable
             return;
         }
         Design = queue.Dequeue();
+        loadedSince = null;
         SetStage(Stage.Dressing);
     }
 
@@ -340,6 +373,14 @@ public sealed unsafe class Studio : IDisposable
         // without touching you. The studio's own dressing is only the fallback.
         try
         {
+            // Start every design from your current look, so a design that only changes some slots doesn't keep the
+            // previous design's other ones (like "Wear this" on you).
+            if (baseState != null)
+            {
+                var rc = plugin.Glamourer.ApplyState(baseState, index);
+                if (rc is not (0 or 1))
+                    Note($"Glamourer.ApplyState (your look) on the fitting room → {rc}");
+            }
             var ec = plugin.Glamourer.ApplyDesign(Design.Id, index);
             if (ec is 0 or 1)
             {
