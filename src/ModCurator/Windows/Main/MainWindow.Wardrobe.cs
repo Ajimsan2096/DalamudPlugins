@@ -551,35 +551,40 @@ public sealed partial class MainWindow
         if (name != d.Name)
             Tooltip(d.Name);
 
-        // Wear
-        var icon = ImGui.GetFrameHeight();
-        var half = MathF.Floor((w - icon - style.ItemSpacing.X * 2) / 2);
+        // Wear (full width), then three equal icon buttons: try, edit, delete. Icons fit at any card size.
+        var third = MathF.Floor((w - style.ItemSpacing.X * 2) / 3);
+        var last = w - third * 2 - style.ItemSpacing.X * 2;
         using (ImRaii.Disabled(PicturesBusy))
         {
             using (ImRaii.PushColor(ImGuiCol.Button, WearColor).Push(ImGuiCol.ButtonHovered, WearHover))
-                if (ImGui.Button(T("Wear this", "Ponérmelo"), new Vector2(w, 0)))
+                if (ImGui.Button(Fit(T("Wear this", "Ponérmelo"), w - style.FramePadding.X * 2), new Vector2(w, 0)))
                     ShowResult(wardrobe.Wear(d.Id), TF("You are wearing “{0}”.", "Llevas puesto “{0}”.", d.Name));
             Tooltip(T("Applies the design and its mods to your character (Glamourer's apply).", "Aplica el diseño y sus mods a tu personaje (el aplicar de Glamourer)."));
 
-            // Try, edit, delete
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-            using (ImRaii.PushColor(ImGuiCol.Button, ImGui.GetStyle().Colors[(int)ImGuiCol.ButtonActive], trying))
-                if (ImGui.Button((trying ? FontAwesomeIcon.Undo : FontAwesomeIcon.Bolt).ToIconString(), new Vector2(icon, 0)))
+            using (ImRaii.PushColor(ImGuiCol.Button, style.Colors[(int)ImGuiCol.ButtonActive], trying))
+                if (IconButton(trying ? FontAwesomeIcon.Undo : FontAwesomeIcon.Bolt, "try", third))
                     ToggleTry(d);
             Tooltip(trying ? T("Back to the look you had before trying designs on.", "Volver al aspecto que tenías antes de probarte diseños.")
                            : T("Try it on: your current look is kept and “Back to my look” puts it back.",
                                "Probártelo: se guarda tu aspecto actual y “Volver a mi aspecto” lo devuelve."));
         }
         ImGui.SameLine();
-        if (ImGui.Button(T("Edit", "Editar"), new Vector2(half, 0)))
+        if (IconButton(FontAwesomeIcon.Edit, "edit", third))
             OpenInGlamourer(d);
-        Tooltip(T("Open it in Glamourer.", "Abrirlo en Glamourer."));
+        Tooltip(T("Edit: open it in Glamourer.", "Editar: abrirlo en Glamourer."));
         ImGui.SameLine();
         using (ImRaii.Disabled(PicturesBusy))
-            if (ImGui.Button(T("Delete", "Borrar"), new Vector2(half, 0)))
+            if (IconButton(FontAwesomeIcon.Trash, "delete", last))
                 PreviewDeleteDesigns(new[] { d });
         Tooltip(T("Delete the design in Glamourer (asks first; a copy is kept and “Undo design delete” brings it back).",
                   "Borrar el diseño en Glamourer (pregunta antes; se guarda una copia y “Deshacer borrar diseños” lo recupera)."));
+    }
+
+    /// <summary>A button showing only an icon, of the given width.</summary>
+    private static bool IconButton(FontAwesomeIcon icon, string id, float width)
+    {
+        using var font = ImRaii.PushFont(UiBuilder.IconFont);
+        return ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0));
     }
 
     /// <summary>Cuts a name with "…" so it fits in the card.</summary>
