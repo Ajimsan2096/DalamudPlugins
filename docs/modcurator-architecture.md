@@ -15,7 +15,11 @@ src/ModCurator/
 │  ├─ Configuration.cs         Ajustes del usuario
 │  ├─ HairBackup.cs            Copias de seguridad del arreglo de pelo
 │  └─ ConfigurationExtensions.cs  Copia de los ajustes para el análisis en segundo plano
-├─ Localization/Text.cs        T() / TF(): cada texto visible en inglés y en español
+├─ Localization/
+│  ├─ Text.cs                  T() / TF(): cada texto visible se escribe en inglés y en español en el código; alemán,
+│  │                           francés y japonés salen de tablas (Text.Language, UiLang)
+│  └─ de.json, fr.json, ja.json  Tablas incrustadas (EmbeddedResource), con el texto inglés como clave; lo que falte
+│                              sale en inglés. scripts/check_modcurator_text.py comprueba marcadores y cobertura
 ├─ Ipc/                        Hablar con Penumbra y Glamourer (solo IPC, sin lógica)
 ├─ Services/
 │  ├─ Scanner.cs               Lee Penumbra + Glamourer + disco en segundo plano y lanza el análisis
@@ -30,6 +34,9 @@ src/ModCurator/
 │                              (tu estado de Glamourer + diseño: DrawData, SetItemSlotData, mods temporales). Guarda
 │                              su textura como foto; en tanda, un diseño tras otro. Usa estructuras internas
 │                              (FFXIVClientStructs): puede romperse con un parche (queda el método "Mi personaje")
+│  ├─ SyncWeight.cs            Lo que compartes con plugins de sincronización (Player Sync, Lightless): pide a Penumbra
+│                              las rutas que usa tu personaje (GetGameObjectResourcePaths) y mide en segundo plano
+│  ├─ Collage.cs               Collage PNG de las fotos mostradas en el Vestidor (lee las texturas con TextureReadback)
 │  └─ Thumbnails.cs            Fotos de los diseños: se pone cada uno, espera, captura la imagen del juego antes de
 │                              dibujar las ventanas de Dalamud, recorta alrededor del personaje y guarda un PNG 300×400
 │                              en thumbnails/; carga solo las fotos visibles y libera las que no se ven
@@ -38,6 +45,8 @@ src/ModCurator/
 │  ├─ Paths/                   GamePaths (qué cambia cada ruta del juego), ContentKind, HairRole,
 │  │                           Jobs (job de un mod de skills; teletransporte, class swap), RaceFamilies
 │  │                           (raza sin género y nombres de carpetas de raza: "Aura", "Miqote", "OmniRace"…)
+│  ├─ SyncFiles.cs             VRAM de cada textura (tamaño − cabecera de 80 bytes), triángulos de cada .mdl (LOD0)
+│  │                           y a qué mod pertenece cada archivo
 │  └─ DiskReader.cs            Lee los mods del disco (con caché por fecha) y resume su contenido
 ├─ Analysis/                   Qué está mal y cómo ordenarlo (se puede probar fuera del juego)
 │  ├─ Finding.cs, Report.cs, Rules.cs, Severity.cs, Area.cs
@@ -65,13 +74,18 @@ src/ModCurator/
    │                           sección con SectionOf); Automation activa o desactiva cada set con el comando
    │                           /glamour automation enable|disable <posición> (la IPC solo tiene el interruptor global);
    │                           Organize (dentro de Carpetas), Folders, Mods, Designs, Guide, Settings, Diagnostics; Actions (botones de
-   │                           cada aviso); Wardrobe (tarjetas del Vestidor)
+   │                           cada aviso); Wardrobe (tarjetas del Vestidor) y WardrobeTools (selección con Ctrl/Mayús+clic,
+   │                           arrastrar tarjetas a carpetas, "Mover a…", comparar dos diseños, aleatorio y collage)
+   ├─ UiKit.cs                 Paleta (Accent, Muted, colores de Penumbra/Glamourer…), S() para escalar, Icon(), Fit(),
+   │                           IconTextButton (acción principal) y FlatIcon (secundaria); todos los Windows lo usan con
+   │                           `using static`. Widgets añade Segmented (selector de opciones), SameLineIfFits y CheckboxWidth
    ├─ Studio/                  StudioWindow: el probador experimental, con la vista en vivo y el registro de cada paso
    └─ Preview/                 Ventana de vista previa paginada (PreviewWindow, PreviewItem, PreviewRequest): lista, o
                                galería con fotos (PreviewRequest.Gallery, PreviewItem.Picture) para borrar diseños;
                                Danger pinta en rojo el botón de aplicar
 
-tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pelo, lector de texturas
+tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pelo, lector de texturas, peso para
+                               sincronización e idiomas
 ```
 
 ## Flujo de un análisis
