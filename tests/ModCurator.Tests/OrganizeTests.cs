@@ -261,6 +261,24 @@ public static class OrganizeTests
         Check(accSplit.Select(x => x.To).Distinct().OrderBy(x => x).SequenceEqual(new[] { "Gear/Accessories/Accessory sets", "Gear/Accessories/Bracelets", "Gear/Accessories/Earrings", "Gear/Accessories/Necklaces", "Gear/Accessories/Rings" }),
               "accessories folder splits by piece");
 
+        // ---------------------------------------------------------------- sizes, folder stats, thresholds
+        Check(F("Just Shoes").Bytes == 10 * 6 + 2 + 3, "mod size = its files, each once: " + F("Just Shoes").Bytes);
+        var stats = FolderStats.Build(p2, r2, new HashSet<string>()).ToDictionary(s => s.Path);
+        var female = stats["Gear/Gear - Female"];
+        Check(female.Direct == 2 && female.Total == 9 && female.Subfolders == 4, $"stats of Gear - Female: {female.Direct} here, {female.Total} total, {female.Subfolders} subfolders");
+        Check(stats["Gear/Small"].Types.Count == 3 && stats["Gear/Small"].Types[0].Count == 4, "stats list the types of a folder, most common first");
+        Check(stats["Gear/Small"].Issues >= 1, "stats count the open findings of a folder");
+        Check(stats[""].Total == p2.Mods.Count && stats[""].Bytes == p2.Mods.Sum(m => m.Files.Bytes), "root totals every mod and byte");
+        Check(stats.Keys.ToList().IndexOf("Gear/Gear - Female/Body") == stats.Keys.ToList().IndexOf("Gear/Gear - Female") + 1, "folders come in tree order");
+        var strict = new Configuration { MixedFolderSize = 12 };
+        Check(!Analyzer.Run(new Snapshot { Penumbra = p2 }, strict).Findings.Any(f => f.Rule == "folder.mixed" && f.Item == "Gear/Small"),
+              "a higher “mixed folder” size leaves the 9-mod folder alone");
+        var shoesOnly = new Configuration { SameTypeShare = 40 };
+        Check(Splitter.Plan(p2, "Gear/Small", shoesOnly).Select(x => x.To).Distinct().OrderBy(x => x)
+                  .SequenceEqual(Splitter.Plan(p2, "Gear/Small", cfg).Select(x => x.To).Distinct().OrderBy(x => x)),
+              "a low “same type” share tries race first, and falls back to type when race tells nothing apart");
+        Check(FolderStats.Size(1536) == "2 KB" && FolderStats.Size(3L << 30) == "3.0 GB", "sizes are readable");
+
         Directory.Delete(root, true);
     }
 }

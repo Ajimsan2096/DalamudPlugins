@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 
 namespace ModCurator.Fixes;
@@ -79,6 +80,19 @@ public static class HairChecks
         if (Key(fullPath) is { } k)
             Errors[k] = message;
         Set(fullPath, Failed);
+    }
+
+    /// <summary>How many textures could not be checked.</summary>
+    public static int FailedCount => Results.Values.Count(v => v == Failed);
+
+    /// <summary>Forgets the failed checks, so the next check tries those textures again.</summary>
+    public static void ClearFailed()
+    {
+        foreach (var (k, v) in Results)
+            if (v == Failed)
+                Results.TryRemove(k, out _);
+        Errors.Clear();
+        Save();
     }
 
     public static string? Error(string fullPath) => Key(fullPath) is { } k && Errors.TryGetValue(k, out var e) ? e : null;

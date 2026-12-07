@@ -56,9 +56,6 @@ public static partial class Analyzer
         return r;
     }
 
-    /// <summary>Folders with at least this many mods directly inside are checked for mixed types.</summary>
-    private const int MixedFolderMin = 8;
-
     private static bool InArchive(ModEntry m, Configuration cfg) => Organizer.InArchive(m.Folder, cfg);
 
     private static string Quote(string s) => $"“{s}”";

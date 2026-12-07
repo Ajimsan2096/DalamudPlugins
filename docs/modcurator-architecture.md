@@ -7,7 +7,7 @@ Un mapa para orientarse. Cada carpeta tiene una sola responsabilidad y cada arch
 src/ModCurator/
 ├─ Plugin/                     Punto de entrada (IDalamudPlugin), repartido por responsabilidad
 │  ├─ Plugin.cs                Servicios de Dalamud, arranque y cierre, ventanas, comandos, análisis
-│  ├─ Plugin.Changes.cs        Cola de movimientos/renombrados (4 ms por frame), deshacer, desactivar mods
+│  ├─ Plugin.Changes.cs        Cola de movimientos/renombrados (4 ms por frame), desactivar mods, deshacer por tipo
 │  ├─ Plugin.Preview.cs        Abre la ventana de vista previa con los cambios de una acción
 │  ├─ Plugin.Ignore.cs         Avisos ignorados
 │  └─ Plugin.Feedback.cs       Notificaciones de mods nuevos y entrada de la barra del servidor (DTR)
@@ -17,7 +17,9 @@ src/ModCurator/
 │  └─ ConfigurationExtensions.cs  Copia de los ajustes para el análisis en segundo plano
 ├─ Localization/Text.cs        T() / TF(): cada texto visible en inglés y en español
 ├─ Ipc/                        Hablar con Penumbra y Glamourer (solo IPC, sin lógica)
-├─ Services/Scanner.cs         Lee Penumbra + Glamourer + disco en segundo plano y lanza el análisis
+├─ Services/
+│  ├─ Scanner.cs               Lee Penumbra + Glamourer + disco en segundo plano y lanza el análisis
+│  └─ ChangeHistory.cs         Historial de deshacer (movimientos, renombrados, desactivados), guardado en disco
 ├─ Data/                       Lo que se lee, sin nada de interfaz
 │  ├─ Model/                   Snapshot, PenumbraState, ModEntry, ModFiles, CollectionEntry, DesignEntry…
 │  ├─ Paths/                   GamePaths (qué cambia cada ruta del juego), ContentKind, HairRole
@@ -26,12 +28,13 @@ src/ModCurator/
 │  ├─ Finding.cs, Report.cs, Rules.cs, Severity.cs, Area.cs
 │  ├─ Analyzer/                Las reglas, un archivo por zona: Mods, Conflicts, Folders, Collections, Designs
 │  └─ Organize/                Organizer (dónde va cada mod), FolderScheme (claves y familias), Splitter (dividir
-│                              carpetas por pieza/tipo/raza), Names (limpiar nombres), FolderMap, PlannedMove…
+│                              carpetas por pieza/tipo/raza), Names (limpiar nombres), FolderStats (estadísticas
+│                              de la pestaña Carpetas), FolderMap, PlannedMove…
 ├─ Fixes/Hair/                 Pelo pre-Dawntrail: comprobar (HairChecks, HairPairs), convertir (HairMath),
 │                              leer .tex (TexReader) y aplicar con copia de seguridad (HairFixer)
 └─ Windows/
-   ├─ Main/                    Ventana principal: un archivo por pestaña (Overview, Issues, Mods, Designs,
-   │                           Organize, Guide, Settings, Diagnostics) + Actions (botones de cada aviso)
+   ├─ Main/                    Ventana principal: un archivo por pestaña (Overview, Issues, Organize, Folders, Mods,
+   │                           Designs, Guide, Settings, Diagnostics) + Actions (botones de cada aviso)
    └─ Preview/                 Ventana de vista previa paginada (PreviewWindow, PreviewItem, PreviewRequest)
 
 tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pelo, lector de texturas
@@ -44,7 +47,9 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 3. `Analyzer.Run` aplica las reglas y devuelve un `Report` con los `Finding`, cada uno con su explicación y arreglo.
    `Organizer.Plan` calcula dónde debería ir cada mod; `Splitter.Plan` cómo dividir una carpeta.
 4. `MainWindow` lo muestra. Cada acción pasa por `PreviewWindow` antes de aplicarse.
-5. `Plugin.Changes` aplica los cambios poco a poco (sin congelar el juego) y guarda cómo deshacerlos.
+5. `Plugin.Changes` aplica los cambios poco a poco (sin congelar el juego) y los apunta en `ChangeHistory`
+   (`undo-history.json`). Cada tipo se deshace por separado: deshacer un movimiento solo devuelve la carpeta y deshacer
+   un renombrado solo el nombre, así no se pisan.
 
 ## Reglas
 
@@ -56,4 +61,7 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
   `Config/`, `Localization/` y `Services/` están en `ModCurator`.
 - Los tipos de `Config/` se guardan en el archivo de configuración: renombrarlos o moverlos de namespace rompe la
   configuración de los usuarios.
-- Ningún cambio se aplica sin vista previa, y todo se puede deshacer (movimientos, nombres, desactivar, pelo).
+- Ningún cambio se aplica sin vista previa, y todo se puede deshacer (movimientos, nombres, desactivar, pelo), también
+  tras reiniciar el juego.
+- El lector BC7 propio se compara con el de Penumbra en la primera textura BC7 de cada sesión; si no coinciden, el
+  BC7 se lee con Penumbra hasta el siguiente reinicio.

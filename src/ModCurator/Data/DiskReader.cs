@@ -262,6 +262,8 @@ public sealed class DiskReader
         content.Add($"{game}={size}");
         if (local.Length > 0)
             content.Add($"\u0001{game}\u0002{local}");
+        if (local.Length > 0 && size >= 0)
+            content.Add($"\u0003{local}\u0002{size}");
     }
 
     private static void AddSwap(ModOption opt, string gamePath, string target, List<string> content)
@@ -318,6 +320,17 @@ public sealed class DiskReader
             f.FileMap.Add((line[1..cut], line[(cut + 1)..]));
         }
         content.RemoveAll(l => l.StartsWith('\u0001'));
+
+        // Sizes of the files the mod uses (marked with \u0003), each file counted once even if several options use it.
+        var sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in content.Where(l => l.StartsWith('\u0003')))
+        {
+            var cut = line.IndexOf('\u0002');
+            if (long.TryParse(line.AsSpan(cut + 1), out var size))
+                sizes[line[1..cut]] = size;
+        }
+        f.Bytes = sizes.Values.Sum();
+        content.RemoveAll(l => l.StartsWith('\u0003'));
 
         var counts = new Dictionary<ContentKind, int>();
         bool hairTex = false, hairNew = false, gearOld = false, gearId = false;

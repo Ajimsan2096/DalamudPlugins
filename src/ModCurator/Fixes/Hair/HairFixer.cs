@@ -52,17 +52,48 @@ public sealed class HairFixer
 
     public static List<HairPair> Pairs(string modDirectory, ModEntry m) => HairPairs.Find(modDirectory, m);
 
+    private const uint FormatBc7 = 0x6432;
+
+    /// <summary>
+    /// Whether Mod Curator's BC7 reader gave the same pixels as Penumbra's on the first BC7 texture of this session
+    /// (null: not compared yet). BC7 is the most complex format; if they ever disagree, Penumbra reads BC7 from then on.
+    /// </summary>
+    private bool? bc7Agrees;
+
     /// <summary>Reads a texture with Mod Curator's own reader; only formats it doesn't know go through Penumbra.</summary>
     private async Task<RgbaImage> Decode(string tex)
     {
+        RgbaImage own;
         try
         {
-            return TexReader.Read(await File.ReadAllBytesAsync(tex));
+            if (bc7Agrees == false && HairMath.TexInfo(tex).Format == FormatBc7)
+                return await DecodeWithPenumbra(tex);
+            own = TexReader.Read(await File.ReadAllBytesAsync(tex));
         }
         catch (NotSupportedException)
         {
             return await DecodeWithPenumbra(tex);
         }
+        if (bc7Agrees == null && HairMath.TexInfo(tex).Format == FormatBc7)
+        {
+            try
+            {
+                var theirs = await DecodeWithPenumbra(tex);
+                var diff = HairMath.MeanDifference(own, theirs);
+                bc7Agrees = diff <= 3;
+                if (bc7Agrees == false)
+                {
+                    Plugin.Log.Warning($"Mod Curator's BC7 reader differs from Penumbra's on {tex} (mean difference {diff:0.0}); using Penumbra for BC7.");
+                    return theirs;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Penumbra could not read it either: keep Mod Curator's result and compare on the next BC7 texture.
+                Plugin.Log.Debug(ex, "BC7 comparison with Penumbra failed");
+            }
+        }
+        return own;
     }
 
     private async Task<RgbaImage> DecodeWithPenumbra(string tex)
@@ -139,6 +170,15 @@ public sealed class HairFixer
                 plugin.Scanner.Request(100);
             }
         });
+    }
+
+    /// <summary>Tries again the textures that could not be checked (after an update of the reader or of the mod).</summary>
+    public void RetryFailed(Report report)
+    {
+        if (Checking || Fixing)
+            return;
+        HairChecks.ClearFailed();
+        CheckPending(report);
     }
 
     /// <summary>Converts the given masks (and their normal maps) to Dawntrail, saving the originals first.</summary>

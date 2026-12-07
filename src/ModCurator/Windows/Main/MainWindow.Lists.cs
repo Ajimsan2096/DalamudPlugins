@@ -51,9 +51,9 @@ public sealed partial class MainWindow
         clipper.Destroy();
     }
 
-    private void Move(IReadOnlyCollection<(ModEntry Mod, string To)> moves)
+    private void Move(IReadOnlyCollection<(ModEntry Mod, string To)> moves, ChangeKind kind = ChangeKind.Move)
     {
-        if (!plugin.StartMoves(moves))
+        if (!plugin.StartMoves(moves, kind))
             SetStatus(T("Wait until the current moves finish.", "Espera a que terminen los movimientos en curso."), true);
     }
 }

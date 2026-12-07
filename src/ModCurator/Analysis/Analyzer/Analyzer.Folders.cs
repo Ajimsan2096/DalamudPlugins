@@ -55,7 +55,7 @@ public static partial class Analyzer
         }
 
         // Smaller folders are checked too: a folder that mixes several types, each with a few mods, reads better split.
-        foreach (var (folder, count) in direct.Where(kv => kv.Value >= MixedFolderMin && kv.Value <= cfg.BigFolderSize))
+        foreach (var (folder, count) in direct.Where(kv => kv.Value >= Math.Max(4, cfg.MixedFolderSize) && kv.Value <= cfg.BigFolderSize))
         {
             var leaf = folder[(folder.LastIndexOf('/') + 1)..];
             if (Splitter.GearFolders.Contains(leaf) || Organizer.InArchive(folder, cfg))

@@ -40,20 +40,19 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly PreviewWindow previewWindow = new();
     private IDtrBarEntry? dtr;
 
-    private const int MaxUndoSteps = 30;
+    /// <summary>Moves, renames and disables done by Mod Curator, saved so they can be undone even after a restart.</summary>
+    public ChangeHistory History { get; }
 
-    /// <summary>Moves done by Mod Curator, newest batch last, so they can be undone: (dir, name, old path, new path).</summary>
-    private readonly List<List<(string Dir, string Name, string From, string To)>> undo = new();
-
-    /// <summary>Moves in progress. They run a few per frame so a big reorganisation never freezes the game.</summary>
+    /// <summary>Moves or renames in progress. They run a few per frame so a big reorganisation never freezes the game.</summary>
     private sealed class MoveJob
     {
         public required List<(string Dir, string Name, string From, string To)> Items;
+        public required ChangeKind Kind;
         public required bool IsUndo;
         public int Next;
         public int Moved;
         public string? Error;
-        public readonly List<(string, string, string, string)> Done = new();
+        public readonly List<ChangeItem> Done = new();
     }
 
     private MoveJob? job;
@@ -78,6 +77,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Text.Spanish = Configuration.Spanish;
         Penumbra = new PenumbraIpc(PluginInterface);
         Glamourer = new GlamourerIpc(PluginInterface);
+        History = new ChangeHistory(System.IO.Path.Combine(PluginInterface.ConfigDirectory.FullName, "undo-history.json"));
         Hair = new HairFixer(this);
         Scanner = new Scanner(this);
         Scanner.Completed += OnScanCompleted;

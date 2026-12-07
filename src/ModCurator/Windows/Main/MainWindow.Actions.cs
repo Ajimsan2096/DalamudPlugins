@@ -36,8 +36,8 @@ public sealed partial class MainWindow
         plugin.ShowPreview(new PreviewRequest
         {
             Title = title,
-            Intro = intro + " " + T("You can change the target folder of any row (use / for subfolders; missing folders are created). Nothing changes until you apply, and “Undo last move” reverts it.",
-                                    "Puedes cambiar la carpeta de destino de cualquier fila (usa / para subcarpetas; las que no existan se crean). No cambia nada hasta que apliques, y “Deshacer último movimiento” lo revierte."),
+            Intro = intro + " " + T("You can change the target folder of any row (use / for subfolders; missing folders are created). Nothing changes until you apply, and “Undo rename” reverts it (and only the name: later moves stay).",
+                                    "Puedes cambiar la carpeta de destino de cualquier fila (usa / para subcarpetas; las que no existan se crean). No cambia nada hasta que apliques, y “Deshacer renombrado” lo revierte (solo el nombre: si luego lo mueves, eso se queda)."),
             Items = items,
             ToHeader = T("Goes to folder", "Va a la carpeta"),
             Editable = true,
@@ -89,8 +89,8 @@ public sealed partial class MainWindow
         plugin.ShowPreview(new PreviewRequest
         {
             Title = T("Rename mods", "Renombrar mods"),
-            Intro = T("New names without versions, file extensions, “copy” or extra spaces. You can edit any of them. It changes the name in Penumbra's mod list (like right click → Rename); the mod's files stay the same. “Undo last move” reverts it.",
-                      "Nombres nuevos sin versiones, extensiones, “copy” ni espacios de más. Puedes editar cualquiera. Cambia el nombre en la lista de mods de Penumbra (como clic derecho → Rename); los archivos del mod no cambian. “Deshacer último movimiento” lo revierte."),
+            Intro = T("New names without versions, file extensions, “copy” or extra spaces. You can edit any of them. It changes the name in Penumbra's mod list (like right click → Rename); the mod's files stay the same. “Undo rename” reverts it (and only the name: later moves stay).",
+                      "Nombres nuevos sin versiones, extensiones, “copy” ni espacios de más. Puedes editar cualquiera. Cambia el nombre en la lista de mods de Penumbra (como clic derecho → Rename); los archivos del mod no cambian. “Deshacer renombrado” lo revierte (solo el nombre: si luego lo mueves, eso se queda)."),
             Items = items,
             LabelHeader = T("Folder", "Carpeta"),
             FromHeader = T("Name now", "Nombre ahora"),
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
                 var m = (ModEntry)i.Tag!;
                 var name = i.To.Trim().Replace('/', '-');
                 return (m, m.Folder.Length > 0 ? $"{m.Folder}/{name}" : name);
-            }).ToList()),
+            }).ToList(), ChangeKind.Rename),
         });
     }
 
@@ -220,6 +220,11 @@ public sealed partial class MainWindow
         if (hair.Count > 1 && !plugin.Hair.Fixing)
             Button(TF("Fix hair of {0} mods…", "Arreglar el pelo de {0} mods…", hair.Count), () => PreviewHair(hair),
                    T("Opens the list of textures to review first.", "Abre la lista de texturas para revisarla antes."));
+        if (rule == "mod.legacyhair" && Fixes.HairChecks.FailedCount is var failed and > 0 && !plugin.Hair.Checking && !plugin.Hair.Fixing
+            && plugin.Scanner.Latest is { } latest)
+            Button(TF("Check again {0} that failed", "Volver a comprobar {0} que fallaron", failed), () => plugin.Hair.RetryFailed(latest),
+                   T("Textures that could not be read are tried again (each finding says why it failed). Useful after updating the mod, Penumbra or Mod Curator.",
+                     "Se vuelven a intentar las texturas que no se pudieron leer (cada aviso dice por qué falló). Útil tras actualizar el mod, Penumbra o Mod Curator."));
     }
 
     /// <summary>Buttons for one finding (inside its row).</summary>

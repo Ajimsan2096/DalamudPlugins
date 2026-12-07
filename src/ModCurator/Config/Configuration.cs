@@ -41,6 +41,12 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowInfo { get; set; } = true;
     public int BigFolderSize { get; set; } = 60;
 
+    /// <summary>Folders with at least this many mods (and fewer than <see cref="BigFolderSize"/>) are checked for mixed types.</summary>
+    public int MixedFolderSize { get; set; } = 8;
+
+    /// <summary>Percentage of a folder one type must reach to count as "all the same type" when splitting (then it splits by race).</summary>
+    public int SameTypeShare { get; set; } = 85;
+
     /// <summary>Shine of converted hair: 0 Soft, 1 Matte, 2 Natural (see the guide, part A4).</summary>
     public int HairShine { get; set; }
 

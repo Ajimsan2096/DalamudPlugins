@@ -1,26 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Dalamud.Game.Gui.Dtr;
-using Dalamud.Game.Text.SeStringHandling;
-using Dalamud.Interface.ImGuiNotification;
-using Dalamud.Interface.Windowing;
-using Dalamud.IoC;
-using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using ModCurator.Data;
-using ModCurator.Ipc;
-using ModCurator.Windows;
 using static ModCurator.Text;
 
 namespace ModCurator;
 
+/// <summary>Changes in Penumbra's mod list (move, rename, disable), applied gradually and recorded so they can be undone.</summary>
 public sealed partial class Plugin
 {
-    // ------------------------------------------------------------------ actions
-
-    /// <summary>Queues moves in Penumbra's list (one undo step). Returns false if another batch is still running.</summary>
-    public bool StartMoves(IEnumerable<(ModEntry Mod, string To)> moves)
+    /// <summary>
+    /// Queues moves or renames in Penumbra's list (one undo step of that kind). Returns false if another batch is
+    /// still running or there is nothing to change.
+    /// </summary>
+    public bool StartMoves(IEnumerable<(ModEntry Mod, string To)> moves, ChangeKind kind = ChangeKind.Move)
     {
         if (job != null)
             return false;
@@ -28,20 +22,49 @@ public sealed partial class Plugin
             .Select(x => (x.Mod.Dir, x.Mod.Name, x.Mod.Path, x.To)).ToList();
         if (items.Count == 0)
             return false;
-        job = new MoveJob { Items = items, IsUndo = false };
+        job = new MoveJob { Items = items, Kind = kind, IsUndo = false };
         return true;
     }
 
-    public int UndoSteps => undo.Count;
-    public int LastUndoSize => undo.Count > 0 ? undo[^1].Count : 0;
+    public int UndoSteps(ChangeKind kind) => History.Count(kind);
+    public int LastUndoSize(ChangeKind kind) => History.Last(kind)?.Items.Count ?? 0;
 
-    public bool Undo()
+    /// <summary>Undoes the newest step of one kind. Disables are undone at once and return their result in <paramref name="result"/>.</summary>
+    public bool Undo(ChangeKind kind, out (int Done, string? Error)? result)
     {
-        if (job != null || undo.Count == 0)
+        result = null;
+        if (job != null || History.Last(kind) == null)
             return false;
-        var batch = undo[^1];
-        undo.RemoveAt(undo.Count - 1);
-        job = new MoveJob { Items = batch.Select(b => (b.Dir, b.Name, b.To, b.From)).Reverse().ToList(), IsUndo = true };
+        var step = History.Pop(kind)!;
+        if (kind == ChangeKind.Disable)
+        {
+            result = SetEnabled(step.Items.Select(i => (i.Collection, i.Dir, i.Name)).ToList(), true, false);
+            return true;
+        }
+        // Where each mod is now: a later move or rename of the same mod is kept, only this step's part is reverted.
+        var items = new List<(string, string, string, string)>();
+        foreach (var it in Enumerable.Reverse(step.Items))
+        {
+            string current;
+            try
+            {
+                current = Penumbra.ModPath(it.Dir, it.Name) ?? it.To;
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "GetModPath failed");
+                current = it.To;
+            }
+            var target = ChangeHistory.UndoTarget(kind, it, current);
+            if (!target.Equals(current, StringComparison.Ordinal))
+                items.Add((it.Dir, it.Name, current, target));
+        }
+        if (items.Count == 0)
+        {
+            MovesFinished?.Invoke(0, null);
+            return true;
+        }
+        job = new MoveJob { Items = items, Kind = kind, IsUndo = true };
         return true;
     }
 
@@ -69,7 +92,7 @@ public sealed partial class Plugin
             if (ec == 0)
             {
                 j.Moved++;
-                j.Done.Add((dir, name, from, to));
+                j.Done.Add(new ChangeItem { Dir = dir, Name = name, From = from, To = to });
             }
             else
             {
@@ -85,13 +108,41 @@ public sealed partial class Plugin
         if (j.Next < j.Items.Count)
             return;
         job = null;
-        if (!j.IsUndo && j.Done.Count > 0)
-        {
-            undo.Add(j.Done);
-            if (undo.Count > MaxUndoSteps)
-                undo.RemoveAt(0);
-        }
+        if (!j.IsUndo)
+            History.Push(j.Kind, j.Done);
         Scanner.Request(300);
         MovesFinished?.Invoke(j.Moved, j.Error);
+    }
+
+    // ------------------------------------------------------------------ disable
+
+    /// <summary>Disables mods in collections (one undo step). Returns how many changed and the first error.</summary>
+    public (int Done, string? Error) Disable(IReadOnlyList<(Guid Collection, string Dir, string Name)> items) => SetEnabled(items, false, true);
+
+    private (int Done, string? Error) SetEnabled(IReadOnlyList<(Guid Collection, string Dir, string Name)> items, bool enabled, bool remember)
+    {
+        var done = new List<ChangeItem>();
+        string? error = null;
+        foreach (var (coll, dir, name) in items)
+        {
+            try
+            {
+                var ec = Penumbra.SetEnabled(coll, dir, name, enabled);
+                if (ec is 0 or 1)
+                    done.Add(new ChangeItem { Collection = coll, Dir = dir, Name = name });
+                else
+                    error ??= TF("{0}: Penumbra answered error {1}.", "{0}: Penumbra respondió el error {1}.", name, ec);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "TrySetMod failed");
+                error ??= T("Penumbra is not available.", "Penumbra no está disponible.");
+                break;
+            }
+        }
+        if (remember)
+            History.Push(ChangeKind.Disable, done);
+        Scanner.Request(300);
+        return (done.Count, error);
     }
 }

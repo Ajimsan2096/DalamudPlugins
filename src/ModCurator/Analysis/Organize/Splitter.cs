@@ -88,12 +88,13 @@ public static class Splitter
 
         // By type first; if that puts (nearly) everything in one group, split that type by race instead.
         // A folder of accessories is split by piece (earrings, necklaces…).
-        var accessories = inside.Count(m => m.Files.Kind == ContentKind.Accessory) * 100 >= inside.Count * 85;
+        var share = Math.Clamp(cfg.SameTypeShare, 50, 100);
+        var accessories = inside.Count(m => m.Files.Kind == ContentKind.Accessory) * 100 >= inside.Count * share;
         var byType = inside.Select(m => (Mod: m, Sub: TypeName(m.Files, accessories))).ToList();
         var groups = byType.Where(x => x.Sub != null).GroupBy(x => x.Sub!, StringComparer.OrdinalIgnoreCase).ToList();
         List<(ModEntry Mod, string? Sub)> chosen;
         string reason;
-        if (groups.Count >= 2 && groups.Max(g => g.Count()) * 100 < inside.Count * 85)
+        if (groups.Count >= 2 && groups.Max(g => g.Count()) * 100 < inside.Count * share)
         {
             chosen = byType;
             reason = T("Split by type", "Dividir por tipo");

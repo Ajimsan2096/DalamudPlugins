@@ -106,6 +106,20 @@ public static class HairMath
     }
 
     /// <summary>Format code and mip count from a game .tex header.</summary>
+    /// <summary>
+    /// Mean difference (0–255) between two images of the same size, over every channel; <see cref="double.MaxValue"/>
+    /// when the sizes differ. Used to compare Mod Curator's texture reader with Penumbra's.
+    /// </summary>
+    public static double MeanDifference(RgbaImage a, RgbaImage b)
+    {
+        if (a.Width != b.Width || a.Height != b.Height || a.Pixels.Length != b.Pixels.Length || a.Pixels.Length == 0)
+            return double.MaxValue;
+        long sum = 0;
+        for (var i = 0; i < a.Pixels.Length; i++)
+            sum += Math.Abs(a.Pixels[i] - b.Pixels[i]);
+        return (double)sum / a.Pixels.Length;
+    }
+
     public static (uint Format, int Mips, int Width, int Height) TexInfo(string file)
     {
         using var s = File.OpenRead(file);

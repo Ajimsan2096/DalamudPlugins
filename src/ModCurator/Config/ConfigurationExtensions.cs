@@ -14,6 +14,8 @@ public static class ConfigurationExtensions
         Ignored = new(c.Ignored),
         PlayedRaces = new(c.PlayedRaces),
         BigFolderSize = c.BigFolderSize,
+        MixedFolderSize = c.MixedFolderSize,
+        SameTypeShare = c.SameTypeShare,
         UseOwnFolders = c.UseOwnFolders,
     };
 }

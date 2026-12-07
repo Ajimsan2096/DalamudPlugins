@@ -19,6 +19,7 @@ public sealed partial class MainWindow : Window
         Overview,
         Issues,
         Organize,
+        Folders,
         Mods,
         Designs,
         Guide,
@@ -163,6 +164,7 @@ public sealed partial class MainWindow : Window
         TabItem(Tab.Issues, report == null ? T("Issues", "Problemas") : $"{T("Issues", "Problemas")} ({visibleCount})###issues", () => DrawIssues(report));
         TabItem(Tab.Organize, report?.Plan is { Moves.Count: > 0 } pl ? $"{T("Organize", "Ordenar")} ({pl.Moves.Count})###organize" : T("Organize", "Ordenar") + "###organize",
                 () => DrawOrganize(report));
+        TabItem(Tab.Folders, T("Folders", "Carpetas"), () => DrawFolders(report));
         TabItem(Tab.Mods, T("Mods", "Mods"), () => DrawMods(report));
         TabItem(Tab.Designs, T("Designs", "Diseños"), () => DrawDesigns(report));
         TabItem(Tab.Guide, T("Good practices", "Buenas prácticas"), DrawGuide);
@@ -179,6 +181,27 @@ public sealed partial class MainWindow : Window
         using var child = ImRaii.Child($"##body{t}", Vector2.Zero, false);
         if (child)
             body();
+    }
+
+    /// <summary>Undo button for one kind of change, with when it was done and how many steps are left in the tooltip.</summary>
+    private void DrawUndoButton(ChangeKind kind, string idleLabel, string label, bool alwaysShown)
+    {
+        var last = plugin.History.Last(kind);
+        if (last == null && !alwaysShown)
+            return;
+        ImGui.SameLine();
+        using (ImRaii.Disabled(last == null || plugin.Moving))
+        {
+            if (ImGui.Button((last == null ? idleLabel : string.Format(label, last.Items.Count)) + $"###undo{kind}") && plugin.Undo(kind, out var result))
+            {
+                if (result is var (done, error))
+                    SetStatus(error ?? TF("{0} mods enabled again.", "{0} mods activados de nuevo.", done), error != null);
+            }
+        }
+        if (last != null)
+            Tooltip(TF("Done {0:g}. {1} step(s) of this kind can be undone, also after restarting the game. Undoing a move only puts back the folder, undoing a rename only the name.",
+                       "Hecho el {0:g}. Se pueden deshacer {1} paso(s) de este tipo, también tras reiniciar el juego. Deshacer un movimiento solo devuelve la carpeta; deshacer un renombrado, solo el nombre.",
+                       last.Time, plugin.UndoSteps(kind)));
     }
 
     private void DrawToolbar(Report? report)
@@ -200,22 +223,9 @@ public sealed partial class MainWindow : Window
         }
         Tooltip(T("On: analyses again by itself a moment after you install, move or change mods, or edit designs. Off: only when you press “Analyse again” (or /curator scan). Your own actions here (moving, ignoring, settings) always refresh the results.",
                   "Activado: vuelve a analizar solo poco después de instalar, mover o cambiar mods o editar diseños. Desactivado: solo cuando pulsas “Volver a analizar” (o /curator scan). Lo que haces aquí (mover, ignorar, ajustes) siempre actualiza los resultados."));
-        ImGui.SameLine();
-        using (ImRaii.Disabled(plugin.UndoSteps == 0 || plugin.Moving))
-        {
-            if (ImGui.Button(plugin.UndoSteps == 0 ? T("Undo move", "Deshacer movimiento")
-                                                   : TF("Undo last move ({0})", "Deshacer último movimiento ({0})", plugin.LastUndoSize)))
-                plugin.Undo();
-        }
-        if (plugin.LastDisabledCount > 0)
-        {
-            ImGui.SameLine();
-            if (ImGui.Button(TF("Undo disable ({0})", "Deshacer desactivar ({0})", plugin.LastDisabledCount)))
-            {
-                var (done, error) = plugin.UndoDisable();
-                SetStatus(error == null ? TF("{0} mods enabled again.", "{0} mods activados de nuevo.", done) : error, error != null);
-            }
-        }
+        DrawUndoButton(ChangeKind.Move, T("Undo move", "Deshacer movimiento"), T("Undo last move ({0})", "Deshacer último movimiento ({0})"), true);
+        DrawUndoButton(ChangeKind.Rename, string.Empty, T("Undo rename ({0})", "Deshacer renombrado ({0})"), false);
+        DrawUndoButton(ChangeKind.Disable, string.Empty, T("Undo disable ({0})", "Deshacer desactivar ({0})"), false);
         ImGui.SameLine();
         if (plugin.Hair.Checking || plugin.Hair.Fixing)
         {

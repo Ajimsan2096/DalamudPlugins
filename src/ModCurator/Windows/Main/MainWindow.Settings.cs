@@ -77,6 +77,24 @@ public sealed partial class MainWindow
             cfg.BigFolderSize = big;
             changed = rescan = true;
         }
+        var mixed = cfg.MixedFolderSize;
+        ImGui.SetNextItemWidth(S(200));
+        if (ImGui.SliderInt(T("Check folders for mixed types from", "Revisar si una carpeta mezcla tipos desde"), ref mixed, 4, 40))
+        {
+            cfg.MixedFolderSize = mixed;
+            changed = rescan = true;
+        }
+        Tooltip(T("Folders with at least this many mods (and not “very large”) are checked: if they mix several types with a few mods each, a split is suggested.",
+                  "Las carpetas con al menos estos mods (y que no son “muy grandes”) se revisan: si mezclan varios tipos con unos cuantos mods cada uno, se propone dividirlas."));
+        var share = cfg.SameTypeShare;
+        ImGui.SetNextItemWidth(S(200));
+        if (ImGui.SliderInt(T("“Almost all the same type” from", "“Casi todo del mismo tipo” desde"), ref share, 60, 100, "%d %%"))
+        {
+            cfg.SameTypeShare = share;
+            changed = rescan = true;
+        }
+        Tooltip(T("When splitting a folder: if one type reaches this share, the folder is split by race instead of by type (and a folder of accessories by piece).",
+                  "Al dividir una carpeta: si un tipo llega a este porcentaje, se divide por raza en vez de por tipo (y una carpeta de accesorios, por pieza)."));
 
         if (ImGui.CollapsingHeader(T("Folder names", "Nombres de las carpetas")))
         {
