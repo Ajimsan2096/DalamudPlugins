@@ -93,6 +93,16 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 - El lector BC7 propio se compara con el de Penumbra en la primera textura BC7 de cada sesión; si no coinciden, el
   BC7 se lee con Penumbra hasta el siguiente reinicio.
 
+## Género y packs (organizador)
+
+- `Genders` lee el género de un mod de sus rutas (código de raza: impar ♂, par ♀; ≥ 85 % de un género, si no unisex) y,
+  si no dicen nada, de su nombre (TBSE, HRBody ♂; Bibo, Gen3, YAB… ♀). Las carpetas, de su nombre o de un padre
+  ("Gear - Female", "Bodies/TBSE"), o aprendido de sus mods (`FolderMap.LearntGender`).
+- Solo para equipo, cuerpos y el resto (`UsesGender`); pelo, caras, orejas y colas van por carpeta de raza.
+- `GenderHome` = carpeta del usuario por tipo y género. Si solo hay carpeta del otro género se usa la misma ruta con el
+  género cambiado (`Genders.Swap`). Un mod en una carpeta de su género y de su familia se respeta.
+- `GearPack` ("Gear/Refits & Packs"): mods de equipo que cambian ≥ 6 modelos distintos (refits, upscales).
+
 ## Ventana principal
 
 - Los avisos se muestran en la sección que los arregla (`SectionOf(rule)`): mod.legacyhair → Pelo; mod.root,

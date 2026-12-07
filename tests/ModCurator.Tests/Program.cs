@@ -6,6 +6,7 @@ Run("Texture reader", TexReaderTests.Run);
 Run("Undo history", ChangeHistoryTests.Run);
 Run("VFX roles and race folders", VfxAndRaceTests.Run);
 Run("Glamourer designs", GlamourerTests.Run);
+Run("Male / female and refit packs", GenderTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

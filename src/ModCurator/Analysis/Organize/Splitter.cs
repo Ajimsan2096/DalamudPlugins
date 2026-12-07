@@ -18,7 +18,7 @@ public static class Splitter
     /// <summary>Subfolder names used for equipment, so a mod in the wrong one can be spotted later.</summary>
     public static readonly HashSet<string> GearFolders = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Head", "Body", "Hands", "Legs", "Feet", "Accessories", "Outfits", "Weapons", "Earrings", "Necklaces", "Bracelets", "Rings", "Accessory sets",
+        "Head", "Body", "Hands", "Legs", "Feet", "Accessories", "Outfits", "Weapons", "Refits & Packs", "Earrings", "Necklaces", "Bracelets", "Rings", "Accessory sets",
     };
 
     public static bool IsAccessoryFolder(string name) =>
@@ -38,6 +38,8 @@ public static class Splitter
             return f.GearSlots.Count == 0 ? "Accessory sets" : "Outfits";
         if (key == "Pack")
             return "Packs";
+        if (key == "GearPack")
+            return "Refits & Packs";
         if (key is "VfxSkill" or "VfxTeleport" or "VfxSwap")
             return key switch { "VfxSkill" => "Skills", "VfxTeleport" => "Teleport", _ => "Class swaps" };
         if (f.Kind == ContentKind.Accessory && accessoryDetail)

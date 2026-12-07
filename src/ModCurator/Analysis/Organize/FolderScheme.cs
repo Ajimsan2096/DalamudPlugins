@@ -28,6 +28,7 @@ public static class FolderScheme
         ("GearLegs", "Gear/Legs"),
         ("GearFeet", "Gear/Feet"),
         ("Outfit", "Gear/Outfits"),
+        ("GearPack", "Gear/Refits & Packs"),
         ("Accessory", "Accessories"),
         ("Weapon", "Weapons"),
         ("Animation", "Animations"),
@@ -44,6 +45,9 @@ public static class FolderScheme
         ("Pack", "Packs"),
     };
 
+    /// <summary>Different equipment/accessory models from which a gear mod is a refit or texture pack.</summary>
+    public const int PackItems = 6;
+
     public static string Name(Configuration cfg, string key)
     {
         if (cfg.FolderNames.TryGetValue(key, out var custom) && !string.IsNullOrWhiteSpace(custom))
@@ -54,6 +58,9 @@ public static class FolderScheme
     /// <summary>Scheme key for a mod, or null when its content is unclear.</summary>
     public static string? Key(ModFiles f)
     {
+        // Many different items (refits of a whole wardrobe for a body, texture upscales): a pack, not an outfit.
+        if (f.Items >= PackItems && (GamePaths.IsGear(f.Kind) || f.Kind == ContentKind.Accessory))
+            return "GearPack";
         // Two or more pieces of equipment (e.g. halter + bottoms, coat + trousers + boots, top + necklace) is a set.
         var gearMod = GamePaths.IsGear(f.Kind) || f.Kind == ContentKind.Accessory;
         if (gearMod && f.GearSlots.Count >= 1 && f.Pieces >= 2 || f.Kinds.Count(GamePaths.IsGear) >= 3)
@@ -97,7 +104,7 @@ public static class FolderScheme
     public static string Family(string key) => key switch
     {
         "Body" or "Ears" or "Tail" or "Skeleton" or "Scaling" or "Face" or "Eyes" or "FacePaint" or "Hair" => "Character",
-        "GearHead" or "GearBody" or "GearHands" or "GearLegs" or "GearFeet" or "Outfit" or "Accessory" or "Weapon" => "Gear",
+        "GearHead" or "GearBody" or "GearHands" or "GearLegs" or "GearFeet" or "Outfit" or "GearPack" or "Accessory" or "Weapon" => "Gear",
         "Animation" or "Emote" or "Vfx" or "VfxSkill" or "VfxTeleport" or "VfxSwap" or "Sound" => "Performance",
         _ => key,
     };

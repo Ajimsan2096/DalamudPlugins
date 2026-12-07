@@ -111,6 +111,8 @@ public sealed partial class MainWindow
             var kinds = m.Files.Kinds.Count == 0 && m.Files.Pieces == 0 ? "—" : GamePaths.Describe(m.Files);
             if (m.Files.Races.Count > 0)
                 kinds += " · " + string.Join(", ", m.Files.Races.Select(GamePaths.RaceName));
+            else if (m.Files.Gender is { } gender)
+                kinds += gender == 'M' ? " · ♂" : " · ♀";
             ImGui.TextUnformatted(kinds);
             ImGui.TableNextColumn();
             if (report.Suggested.TryGetValue(m.Dir, out var sug))

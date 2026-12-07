@@ -16,6 +16,15 @@ public sealed class FolderMap
     public readonly Dictionary<string, string> Home = new(StringComparer.Ordinal);
     /// <summary>"key|race" → the user's folder with most mods of that type and race.</summary>
     public readonly Dictionary<string, string> RaceHome = new(StringComparer.Ordinal);
+    /// <summary>"key|M" / "key|F" → the user's folder with most mods of that type for that gender.</summary>
+    public readonly Dictionary<string, string> GenderHome = new(StringComparer.Ordinal);
+    /// <summary>Folder → gender most of its mods are for (≥ 80 %, at least 2 mods), learnt from their files.</summary>
+    public readonly Dictionary<string, char> LearntGender = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Gender a folder is for: from its name (or a parent's), else learnt from its mods. Null when unisex or unknown.</summary>
+    public char? GenderOf(string folder) =>
+        Genders.OfFolder(folder) ?? (LearntGender.TryGetValue(folder, out var g) ? g : null);
+
     /// <summary>Full paths of every mod now ("Folder/Name"), to detect name clashes.</summary>
     public readonly HashSet<string> Paths = new(StringComparer.OrdinalIgnoreCase);
 }

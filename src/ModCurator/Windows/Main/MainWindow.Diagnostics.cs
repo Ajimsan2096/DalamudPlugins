@@ -83,6 +83,7 @@ public sealed partial class MainWindow
         "Scaling" => T("Race scaling only (RSP)", "Solo escalado de raza (RSP)"),
         "Outfit" => T("Gear for 3+ slots", "Equipo de 3+ piezas"),
         "Pack" => T("Mixed packs", "Packs mezclados"),
+        "GearPack" => T("Gear refits and packs (many items)", "Refits y packs de equipo (muchas piezas)"),
         "Emote" => T("Emotes", "Emotes"),
         "VfxSkill" => T("Job skill effects", "Efectos de skills de un job"),
         "VfxTeleport" => T("Teleport effects", "Efectos de teletransporte"),

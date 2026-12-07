@@ -358,6 +358,8 @@ public sealed class DiskReader
         f.LegacyGear = gearOld && !gearId;
 
         f.Emote = f.AllPaths.Any(GamePaths.IsEmotePath);
+        f.Gender = Genders.FromPaths(f.AllPaths) ?? Genders.FromName(f.Name);
+        f.Items = Genders.Items(f.AllPaths);
         var total = counts.Values.Sum();
         if (total > 0)
         {

@@ -34,6 +34,10 @@ public sealed class ModFiles
     public readonly HashSet<string> Races = new(StringComparer.Ordinal);
     /// <summary>Hairstyle numbers the mod changes ("h0101"…).</summary>
     public readonly SortedSet<string> Hairstyles = new(StringComparer.Ordinal);
+    /// <summary>'M' or 'F' when the mod is for one gender (from its files, else its name), null for unisex or unknown.</summary>
+    public char? Gender;
+    /// <summary>Distinct equipment and accessory models it changes; many of them is a refit or texture pack.</summary>
+    public int Items;
     public bool LegacyHair;
     public bool LegacyGear;
     /// <summary>Animations, effects or sounds used by emotes.</summary>

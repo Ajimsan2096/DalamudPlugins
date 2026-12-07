@@ -42,6 +42,14 @@ public static class Organizer
 
         var homeScore = new Dictionary<string, int>(StringComparer.Ordinal);
         var raceScore = new Dictionary<string, int>(StringComparer.Ordinal);
+        var genderScore = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (folder, mods) in byFolder)
+        {
+            var gendered = mods.Where(m => m.Files.Gender != null).ToList();
+            if (gendered.Count >= 2 && gendered.GroupBy(m => m.Files.Gender!.Value).OrderByDescending(g => g.Count()).First() is var main
+                && main.Count() * 100 >= gendered.Count * 80)
+                map.LearntGender[folder] = main.Key;
+        }
         foreach (var (folder, mods) in byFolder)
         {
             var keyed = mods.Select(m => (Mod: m, Key: FolderScheme.Key(m.Files))).Where(x => x.Key != null).ToList();
@@ -55,9 +63,23 @@ public static class Organizer
             foreach (var race in top.GroupBy(x => Race(x.Mod.Files)).Where(g => g.Key != null))
                 if (race.Count() * 100 >= top.Count() * 80)
                     Consider(map.RaceHome, raceScore, $"{top.Key}|{race.Key}", folder, race.Count());
+            if (UsesGender(top.Key) && map.GenderOf(folder) is { } gender)
+                Consider(map.GenderHome, genderScore, $"{top.Key}|{gender}", folder, top.Count(x => x.Mod.Files.Gender != Other(gender)));
         }
         return map;
     }
+
+    private static char Other(char gender) => gender == 'M' ? 'F' : 'M';
+
+    /// <summary>True when a folder is for the other gender than the mod (both known).</summary>
+    public static bool WrongGender(ModFiles f, string folder, FolderMap map) =>
+        f.Gender is { } g && FolderScheme.Key(f) is { } key && UsesGender(key) && map.GenderOf(folder) is { } fg && fg != g;
+
+    /// <summary>
+    /// Types sorted by gender: gear, bodies and the rest. Hair, faces, ears and tails go by race folder (which already
+    /// carries the gender when the user splits it), so gender is left to the race logic for them.
+    /// </summary>
+    private static bool UsesGender(string key) => FolderScheme.Family(key) != "Character" || key == "Body";
 
     private static void Consider(Dictionary<string, string> homes, Dictionary<string, int> scores, string key, string folder, int score)
     {
@@ -91,8 +113,21 @@ public static class Organizer
         if (!useMine)
             return FolderScheme.Suggest(cfg, f);
         var race = Race(f);
-        if (race != null && map.RaceHome.TryGetValue($"{key}|{race}", out var rh))
+        if (race != null && map.RaceHome.TryGetValue($"{key}|{race}", out var rh) && !WrongGender(f, rh, map))
             return rh;
+        if (f.Gender is { } gender && UsesGender(key))
+        {
+            // Male mods to the user's male folder for that type, female ones to the female one.
+            if (map.GenderHome.TryGetValue($"{key}|{gender}", out var gh))
+                return cfg.RaceSubfolders && race != null ? $"{gh}/{GamePaths.RaceFolder(race)}" : gh;
+            if (map.Home.TryGetValue(key, out var h) && map.GenderOf(h) is { } hg && hg != gender)
+            {
+                // Only a folder for the other gender: the same path with the gender swapped ("Gear - Female" → "Gear - Male").
+                var swapped = Genders.Swap(h, gender) ?? $"{h}/{(gender == 'M' ? "Male" : "Female")}";
+                var existing = map.Existing.FirstOrDefault(e => e.Equals(swapped, StringComparison.OrdinalIgnoreCase));
+                return existing ?? swapped;
+            }
+        }
         if (key == "Emote" && !map.Home.ContainsKey(key))
         {
             // No emote folder yet: put them under the user's folder for that kind of content (e.g. Animations/Emotes, VFX/Emotes).
@@ -303,6 +338,18 @@ public static class Organizer
             else if (folder.Length == 0)
             {
                 reason = T("In the root", "En la raíz");
+            }
+            else if (scope >= OrganizeScope.Misplaced && WrongGender(m.Files, folder, map) && !WrongGender(m.Files, target, map)
+                     && !folder.Equals(target, StringComparison.OrdinalIgnoreCase))
+            {
+                reason = m.Files.Gender == 'M'
+                    ? T("Male mod in a folder for female (read from its files)", "Mod masculino en una carpeta de femenino (según sus archivos)")
+                    : T("Female mod in a folder for male (read from its files)", "Mod femenino en una carpeta de masculino (según sus archivos)");
+            }
+            else if (m.Files.Gender != null && UsesGender(key) && map.GenderOf(folder) == m.Files.Gender
+                     && (FolderFamily(folder, map, cfg) is not { } own2 ? Genders.OfFolder(folder) != null : FolderScheme.Families(m.Files).Contains(own2)))
+            {
+                // In a folder for its gender and its kind of content (e.g. a TBSE skin in Bodies/TBSE): the user's choice.
             }
             else if (folder.Equals(target, StringComparison.OrdinalIgnoreCase) || folder.StartsWith(target + "/", StringComparison.OrdinalIgnoreCase)
                      || FolderIsFor(folder, key, map))
