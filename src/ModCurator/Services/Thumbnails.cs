@@ -9,6 +9,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
+using ModCurator.Data;
 using static ModCurator.Text;
 
 namespace ModCurator;
@@ -31,6 +32,8 @@ public sealed class Thumbnails : IDisposable
     {
         Idle,
         Apply,
+        Collection,
+        Wear,
         Wait,
         Shoot,
         Saving,
@@ -67,6 +70,9 @@ public sealed class Thumbnails : IDisposable
     private Task? saving;
     private bool applyEach;
     private bool restoreAfter;
+    /// <summary>A linked collection was shown during this run: your character is redrawn without it at the end.</summary>
+    private bool usedCollection;
+    private bool collectionChanged;
     private int total;
     private int taken;
     private DateTime lastEvict;
@@ -289,7 +295,8 @@ public sealed class Thumbnails : IDisposable
         if (Busy)
             return false;
         queue.Clear();
-        foreach (var id in ids.Distinct())
+        // Designs of the same linked collection one after another, so each collection is set only once.
+        foreach (var id in ids.Distinct().OrderBy(id => Design(id) is { } d ? plugin.LinkedCollection(d)?.Id ?? Guid.Empty : Guid.Empty))
             queue.Enqueue(id);
         if (queue.Count == 0)
             return false;
@@ -297,6 +304,8 @@ public sealed class Thumbnails : IDisposable
         taken = 0;
         LastError = null;
         applyEach = true;
+        usedCollection = false;
+        plugin.Overlay.ResetErrors();
         // Trying a design on already saved the look from before; otherwise save it now.
         restoreAfter = !plugin.Wardrobe.HasSavedState && plugin.Wardrobe.SaveState();
         SetStage(Stage.Apply);
@@ -374,6 +383,29 @@ public sealed class Thumbnails : IDisposable
                     break;
                 }
                 currentId = queue.Dequeue();
+                // The collection of the design's folder (if linked) first; the design's own mods are left to Glamourer.
+                if (Design(currentId) is { } design)
+                {
+                    var link = plugin.LinkedCollection(design);
+                    plugin.Overlay.Show(link?.Id, link?.Name ?? string.Empty, 0);
+                    plugin.Overlay.Yield(design.Mods.Select(m => m.Directory).Where(d => d.Length > 0));
+                }
+                else
+                {
+                    plugin.Overlay.Show(null, string.Empty, 0);
+                }
+                usedCollection |= plugin.Overlay.Target != null;
+                collectionChanged = plugin.Overlay.Working;
+                SetStage(collectionChanged ? Stage.Collection : Stage.Wear);
+                break;
+            case Stage.Collection:
+                if (!plugin.Overlay.Step(4))
+                    break;
+                if (collectionChanged)
+                    plugin.Penumbra.RedrawObject(0);
+                SetStage(Stage.Wear);
+                break;
+            case Stage.Wear:
                 if (plugin.Wardrobe.Apply(currentId) is { } error)
                 {
                     Fail(error);
@@ -409,6 +441,9 @@ public sealed class Thumbnails : IDisposable
                 else
                 {
                     taken++;
+                    plugin.PictureTakenWith(currentId, applyEach
+                        ? plugin.Overlay.Target
+                        : Design(currentId) is { } d ? plugin.LinkedCollection(d)?.Id : null);
                 }
                 Invalidate(currentId);
                 saving = null;
@@ -428,6 +463,14 @@ public sealed class Thumbnails : IDisposable
 
     private void Finish()
     {
+        if (usedCollection || plugin.Overlay.Count > 0)
+        {
+            plugin.Overlay.Clear();
+            plugin.Penumbra.RedrawObject(0);
+            usedCollection = false;
+        }
+        if (taken > 0)
+            plugin.SaveConfig();
         if (restoreAfter)
             plugin.Wardrobe.EndTry();
         else if (applyEach && plugin.Wardrobe.Trying is { } trying)
@@ -512,4 +555,7 @@ public sealed class Thumbnails : IDisposable
 
     /// <summary>Called from the framework thread when a picture was saved elsewhere (the studio).</summary>
     public void PictureSaved(Guid id) => Invalidate(id);
+
+    /// <summary>A design of the last analysis, by id.</summary>
+    private DesignEntry? Design(Guid id) => plugin.Scanner.Latest?.Snapshot.Glamourer?.Designs.FirstOrDefault(d => d.Id == id);
 }

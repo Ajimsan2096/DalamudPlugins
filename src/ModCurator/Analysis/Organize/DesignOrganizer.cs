@@ -206,6 +206,12 @@ public static class DesignOrganizer
         {
             if (cfg.Ignored.Contains(NeverMoveKey(d.Id)))
                 continue;
+            // A folder linked to a Penumbra collection was arranged by hand (its pictures use that collection).
+            if (CollectionLinks.For(d.Folder, cfg.FolderCollections) != null)
+            {
+                plan.Kept++;
+                continue;
+            }
             if (Key(d) is not { } key)
             {
                 plan.Unclear++;

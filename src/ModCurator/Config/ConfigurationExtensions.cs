@@ -13,6 +13,7 @@ public static class ConfigurationExtensions
         ArchiveFolder = c.ArchiveFolder.Trim().Trim('/'),
         FolderNames = new(c.FolderNames),
         DesignFolderNames = new(c.DesignFolderNames),
+        FolderCollections = new(c.FolderCollections),
         Ignored = new(c.Ignored),
         PlayedRaces = new(c.PlayedRaces),
         BigFolderSize = c.BigFolderSize,

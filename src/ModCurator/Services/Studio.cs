@@ -32,6 +32,7 @@ public sealed unsafe class Studio : IDisposable
     {
         Idle,
         Opening,
+        Collection,
         Dressing,
         Waiting,
         Capturing,
@@ -58,6 +59,8 @@ public sealed unsafe class Studio : IDisposable
     private DateTime? loadedSince;
     /// <summary>Your look when the run started: the fitting room goes back to it before each design.</summary>
     private string? baseState;
+    /// <summary>The linked collection's settings changed for this design: the fitting room is redrawn before dressing.</summary>
+    private bool collectionChanged;
 
     public List<string> Log { get; } = new();
     public DesignEntry? Design { get; private set; }
@@ -66,6 +69,7 @@ public sealed unsafe class Studio : IDisposable
     public string StageName => stage switch
     {
         Stage.Opening => T("opening the fitting room", "abriendo el probador"),
+        Stage.Collection => T("setting the folder's collection", "poniendo la colección de la carpeta"),
         Stage.Dressing => T("dressing", "vistiendo"),
         Stage.Waiting => T("waiting for it to load", "esperando a que cargue"),
         Stage.Capturing => T("taking the picture", "haciendo la foto"),
@@ -145,7 +149,8 @@ public sealed unsafe class Studio : IDisposable
         if (Busy)
             return false;
         queue.Clear();
-        foreach (var d in designs.DistinctBy(d => d.Id))
+        // Designs of the same linked collection one after another, so each collection is set only once.
+        foreach (var d in designs.DistinctBy(d => d.Id).OrderBy(d => plugin.LinkedCollection(d)?.Id ?? Guid.Empty))
             queue.Enqueue(d);
         if (queue.Count == 0)
             return false;
@@ -156,6 +161,7 @@ public sealed unsafe class Studio : IDisposable
         savePicture = save;
         Design = queue.Peek();
         baseState = plugin.Wardrobe.SaveStateCopy();
+        plugin.Overlay.ResetErrors();
         Log.Clear();
         Note(isBatch ? $"{total} designs to picture." : $"Design “{Design.Name}” ({Design.Id}), {Design.GearSlots} gear slots, {Design.Mods.Count} mod associations.");
         var agent = Agent;
@@ -194,13 +200,29 @@ public sealed unsafe class Studio : IDisposable
         }
         shown = false;
         ClearMods();
+        ClearCollection();
+    }
+
+    /// <summary>Takes the linked collection's settings off your collection (they were only for the pictures).</summary>
+    private void ClearCollection()
+    {
+        if (plugin.Overlay.Target == null && plugin.Overlay.Count == 0)
+            return;
+        var name = plugin.Overlay.TargetName;
+        plugin.Overlay.Clear();
+        Note($"Collection settings for {name} removed: your collection is as it was.");
     }
 
     /// <summary>Called every frame from Dalamud's draw event.</summary>
     public void Tick()
     {
         if (stage == Stage.Idle)
+        {
+            // The fitting room was closed by hand after a single design: the linked collection's settings go too.
+            if (plugin.Overlay.Target != null && !plugin.Thumbnails.Busy && StudioCharacter() == null)
+                ClearCollection();
             return;
+        }
         var elapsed = (DateTime.UtcNow - stageSince).TotalSeconds;
         try
         {
@@ -225,6 +247,18 @@ public sealed unsafe class Studio : IDisposable
                     }
                     break;
                 }
+                case Stage.Collection:
+                    if (!plugin.Overlay.Step(4))
+                        break;
+                    var redraw = collectionChanged ? StudioCharacter() : null;
+                    if (redraw != null)
+                    {
+                        plugin.Penumbra.RedrawObject(redraw->GameObject.ObjectIndex);
+                        if (!batch)
+                            Note("Collection settings set; fitting room redrawn.");
+                    }
+                    SetStage(Stage.Dressing);
+                    break;
                 case Stage.Dressing:
                     Dress();
                     SetStage(Stage.Waiting);
@@ -286,7 +320,10 @@ public sealed unsafe class Studio : IDisposable
                         taken++;
                         Note(batch ? $"Saved “{Design?.Name}”." : "Picture saved as the card's picture.");
                         if (Design != null)
+                        {
+                            plugin.PictureTakenWith(Design.Id, plugin.Overlay.Target);
                             plugin.Thumbnails.PictureSaved(Design.Id);
+                        }
                     }
                     saving = null;
                     Next();
@@ -323,18 +360,39 @@ public sealed unsafe class Studio : IDisposable
         }
         Design = queue.Dequeue();
         loadedSince = null;
-        SetStage(Stage.Dressing);
+        PrepareCollection(Design);
+    }
+
+    /// <summary>
+    /// Sets the collection of the design's folder (if it is linked) on the fitting room, and lets Glamourer set the
+    /// design's own mods. Goes on to dressing when there is nothing to change.
+    /// </summary>
+    private void PrepareCollection(DesignEntry design)
+    {
+        var chara = StudioCharacter();
+        var index = chara != null ? chara->GameObject.ObjectIndex : (ushort)0;
+        var link = plugin.LinkedCollection(design);
+        var note = plugin.Overlay.Show(link?.Id, link?.Name ?? string.Empty, index);
+        if (note.Length > 0)
+            Note(note);
+        plugin.Overlay.Yield(design.Mods.Select(m => m.Directory).Where(d => d.Length > 0));
+        collectionChanged = plugin.Overlay.Working;
+        SetStage(collectionChanged ? Stage.Collection : Stage.Dressing);
     }
 
     private void Finish()
     {
         stage = Stage.Idle;
         queue.Clear();
+        if (plugin.Overlay.Errors > 0)
+            Note($"Collection settings Penumbra refused: {plugin.Overlay.Errors} (first: {plugin.Overlay.FirstError}). Another plugin may hold those mods.");
         if (batch)
         {
             Note($"Finished: {taken} of {total} pictures.");
             Close();
         }
+        if (taken > 0)
+            plugin.SaveConfig();
         Finished?.Invoke(taken, lastError);
     }
 

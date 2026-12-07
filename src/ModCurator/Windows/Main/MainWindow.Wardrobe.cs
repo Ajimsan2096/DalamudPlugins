@@ -58,26 +58,34 @@ public sealed partial class MainWindow
         var key = favs.Count;
         foreach (var f in favs)
             key = key * 31 ^ f.GetHashCode();
+        foreach (var (folder, id) in plugin.Configuration.FolderCollections)
+            key = key * 31 ^ folder.GetHashCode() ^ id.GetHashCode();
         if (ReferenceEquals(rows, wardrobeSource) && key == wardrobeKey)
             return;
         shownCache = null;
         wardrobeSource = rows;
         wardrobeKey = key;
         var root = new FolderNode();
-        foreach (var d in rows)
+        FolderNode NodeOf(string folder)
         {
             var node = root;
-            if (d.Folder.Length > 0)
-                foreach (var part in d.Folder.Split('/'))
+            if (folder.Length > 0)
+                foreach (var part in folder.Split('/'))
                 {
                     var path = node.Path.Length == 0 ? part : $"{node.Path}/{part}";
-                    var child = node.Children.FirstOrDefault(c => c.Path == path);
+                    var child = node.Children.FirstOrDefault(c => c.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
                     if (child == null)
                         node.Children.Add(child = new FolderNode { Name = part, Path = path });
                     node = child;
                 }
-            node.Designs.Add(d);
+            return node;
         }
+        foreach (var d in rows)
+            NodeOf(d.Folder).Designs.Add(d);
+        // Folders linked to a collection show up even before they hold a design, so cards can be dropped on them.
+        foreach (var folder in plugin.Configuration.FolderCollections.Keys)
+            if (folder.Trim('/').Length > 0)
+                NodeOf(folder.Trim('/'));
         Finish(root);
         wardrobeTree = root;
         wardrobeFavorites = rows.Where(d => favs.Contains(d.Id)).ToList();
@@ -107,6 +115,7 @@ public sealed partial class MainWindow
         RefreshWardrobe(rows);
         DrawWardrobeBar(rows);
         DrawCompare();
+        DrawSubfolders();
         CollageFinished();
         try
         {
@@ -153,6 +162,14 @@ public sealed partial class MainWindow
         ImGui.Dummy(new Vector2(0, S(2)));
         if (TreeRow(FontAwesomeIcon.LayerGroup, Accent, T("All designs", "Todos los diseños"), wardrobeTree.Total, selected == null, "all"))
             SelectFolder(null);
+        if (ImGui.BeginPopupContextItem("##allmenu"))
+        {
+            if (ImGui.MenuItem(T("Sort all designs by collection…", "Ordenar todos los diseños por colección…")))
+                SortByCollection(null);
+            if (ImGui.IsItemHovered())
+                Tooltip(SortTooltip);
+            ImGui.EndPopup();
+        }
         if (TreeRow(FontAwesomeIcon.Star, Gold, T("Favourites", "Favoritos"), wardrobeFavorites.Count, selected == FavoritesKey, "favs"))
             SelectFolder(FavoritesKey);
         Tooltip(T("Designs marked with the star of their card.", "Diseños marcados con la estrella de su tarjeta."));
@@ -184,7 +201,8 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Icon, label and count (right aligned) drawn over a row.</summary>
-    private static void DrawRowContent(Vector2 p, float width, float height, float x, FontAwesomeIcon icon, Vector4 color, string label, int count, bool selected)
+    private static void DrawRowContent(Vector2 p, float width, float height, float x, FontAwesomeIcon icon, Vector4 color, string label, int count, bool selected,
+                                       (FontAwesomeIcon Icon, Vector4 Color)? badge = null)
     {
         var dl = ImGui.GetWindowDrawList();
         var y = p.Y + (height - ImGui.GetTextLineHeight()) / 2;
@@ -199,6 +217,15 @@ public sealed partial class MainWindow
         var textColor = ImGui.GetStyle().Colors[(int)ImGuiCol.Text] with { W = selected ? 1f : 0.85f };
         var labelX = p.X + x + S(22);
         var room = p.X + width - countW - S(14) - labelX;
+        if (badge is { } b)
+        {
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                var bw = ImGui.CalcTextSize(b.Icon.ToIconString()).X;
+                dl.AddText(new Vector2(p.X + width - countW - S(14) - bw, y), ImGui.GetColorU32(b.Color), b.Icon.ToIconString());
+                room -= bw + S(6);
+            }
+        }
         dl.AddText(new Vector2(labelX, y), ImGui.GetColorU32(textColor), Fit(label, room));
         dl.AddText(new Vector2(p.X + width - countW - S(8), y), ImGui.GetColorU32(Muted), countText);
     }
@@ -224,9 +251,15 @@ public sealed partial class MainWindow
         if (ImGui.IsItemClicked() && !ImGui.IsItemToggledOpen())
             SelectFolder(n.Path);
         FolderDropTarget(n.Path);
+        LinkTooltip(n.Path);
         var height = ImGui.GetItemRectSize().Y;
+        if (ImGui.BeginPopupContextItem($"##foldermenu{n.Path}"))
+        {
+            DrawFolderMenu(n.Path);
+            ImGui.EndPopup();
+        }
         DrawRowContent(p, width, height, x - S(2), open && n.Children.Count > 0 ? FontAwesomeIcon.FolderOpen : FontAwesomeIcon.Folder,
-                       selected == n.Path ? Accent : Accent with { W = 0.65f }, n.Name, n.Total, selected == n.Path);
+                       selected == n.Path ? Accent : Accent with { W = 0.65f }, n.Name, n.Total, selected == n.Path, LinkBadge(n.Path));
         if (open)
         {
             foreach (var c in n.Children)
@@ -256,6 +289,12 @@ public sealed partial class MainWindow
             return;
         }
         var node = selected == null ? wardrobeTree : FindFolder(wardrobeTree, selected);
+        if (node != null && node.Total == 0 && selected != null && plugin.LinkedCollection(selected) is { } link && wardrobeFilter.Length == 0)
+        {
+            Hint(TF("This folder is empty and linked to the collection {0}: drag cards onto it in the tree, or right click the folder that holds the designs › Sort its designs by collection.",
+                    "Esta carpeta está vacía y vinculada a la colección {0}: arrastra tarjetas sobre ella en el árbol, o clic derecho en la carpeta que tiene los diseños › Ordenar sus diseños por colección.", link.Name));
+            return;
+        }
         if (node == null || node.Total == 0)
         {
             Hint(T("No designs here match the filter.", "Ningún diseño de aquí coincide con el filtro."));
@@ -335,6 +374,16 @@ public sealed partial class MainWindow
         var pill = new Vector2(x + S(10), y - S(1));
         dl.AddRectFilled(pill, pill + cs + new Vector2(S(12), S(2)), ImGui.GetColorU32(Accent with { W = 0.18f }), S(8));
         dl.AddText(pill + new Vector2(S(6), S(1)), ImGui.GetColorU32(Accent), count);
+        if (plugin.LinkedCollection(n.Path) is { } link)
+        {
+            var lx = pill.X + cs.X + S(22);
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                dl.AddText(new Vector2(lx, y), ImGui.GetColorU32(PenumbraColor), FontAwesomeIcon.Link.ToIconString());
+                lx += ImGui.CalcTextSize(FontAwesomeIcon.Link.ToIconString()).X + S(6);
+            }
+            dl.AddText(new Vector2(lx, y), ImGui.GetColorU32(Muted), link.Name);
+        }
         dl.AddLine(new Vector2(p.X, p.Y + height), new Vector2(p.X + width, p.Y + height), ImGui.GetColorU32(Accent with { W = 0.20f }));
         ImGui.Dummy(new Vector2(0, S(4)));
         if (open)
@@ -503,11 +552,12 @@ public sealed partial class MainWindow
         if (studio != cfg.StudioPictures)
             plugin.SaveConfig();
         ImGui.Separator();
-        var outdated = ShownDesigns().Where(d => thumbs.Outdated(d.Id)).ToList();
+        var outdated = ShownDesigns().Where(d => thumbs.Outdated(d.Id) || plugin.PictureCollectionChanged(d)).ToList();
         using (ImRaii.Disabled(outdated.Count == 0 || !Wardrobe.HasCharacter))
             if (ImGui.Selectable(TF("Retake outdated pictures ({0})", "Repetir fotos desfasadas ({0})", outdated.Count)))
                 StartPictures(outdated);
-        Tooltip(T("Designs changed after their picture was taken.", "Diseños que cambiaron después de hacerles la foto."));
+        Tooltip(T("Designs changed after their picture was taken, and pictures taken with another collection than the one of their folder.",
+                  "Diseños que cambiaron después de hacerles la foto, y fotos hechas con otra colección que la de su carpeta."));
         using (ImRaii.Disabled(collageTask is { IsCompleted: false }))
             if (ImGui.Selectable(T("Save a collage of these pictures", "Guardar un collage de estas fotos")))
                 ExportCollage();
@@ -702,6 +752,21 @@ public sealed partial class MainWindow
             }
             Tooltip(T("The design changed after this picture was taken. Right click the picture to take it again.",
                       "El diseño cambió después de hacer esta foto. Clic derecho en la foto para repetirla."));
+        }
+        if (plugin.PictureCollectionChanged(d))
+        {
+            var label = FontAwesomeIcon.Unlink.ToIconString();
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                right -= ImGui.CalcTextSize(label).X + S(4);
+                ImGui.SetCursorScreenPos(new Vector2(right, p.Y + S(4)));
+                ImGui.TextColored(Orange, label);
+            }
+            Tooltip(plugin.LinkedCollection(d) is { } link
+                ? TF("This picture was taken without the collection of its folder ({0}). Right click the picture to take it again.",
+                     "Esta foto se hizo sin la colección de su carpeta ({0}). Clic derecho en la foto para repetirla.", link.Name)
+                : T("This picture was taken with a collection its folder no longer uses. Right click the picture to take it again.",
+                    "Esta foto se hizo con una colección que su carpeta ya no usa. Clic derecho en la foto para repetirla."));
         }
         ImGui.SetCursorScreenPos(after);
 

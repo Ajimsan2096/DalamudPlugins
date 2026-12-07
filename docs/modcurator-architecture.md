@@ -36,6 +36,10 @@ src/ModCurator/
 │                              (FFXIVClientStructs): puede romperse con un parche (queda el método "Mi personaje")
 │  ├─ SyncWeight.cs            Lo que compartes con plugins de sincronización (Player Sync, Lightless): pide a Penumbra
 │                              las rutas que usa tu personaje (GetGameObjectResourcePaths) y mide en segundo plano
+│  ├─ CollectionOverlay.cs     Fotos de carpetas vinculadas a una colección: Penumbra viste el probador con TU colección
+│  │                           (lo trata como tú) y las colecciones temporales no admiten ajustes de mods, así que pone
+│  │                           como ajustes temporales (con clave) las diferencias con la colección vinculada en tu
+│  │                           colección, pocos por fotograma, y los quita al terminar (Studio y Thumbnails)
 │  ├─ Collage.cs               Collage PNG de las fotos mostradas en el Vestidor (lee las texturas con TextureReadback)
 │  └─ Thumbnails.cs            Fotos de los diseños: se pone cada uno, espera, captura la imagen del juego antes de
 │                              dibujar las ventanas de Dalamud, recorta alrededor del personaje y guarda un PNG 300×400
@@ -45,6 +49,9 @@ src/ModCurator/
 │  ├─ Paths/                   GamePaths (qué cambia cada ruta del juego), ContentKind, HairRole,
 │  │                           Jobs (job de un mod de skills; teletransporte, class swap), RaceFamilies
 │  │                           (raza sin género y nombres de carpetas de raza: "Aura", "Miqote", "OmniRace"…)
+│  ├─ CollectionLinks.cs       Carpeta de diseños → colección (la subcarpeta hereda; la más cercana gana)
+│  ├─ CollectionDiff.cs        Qué ajustes temporales hacen que una colección muestre los mods de otra
+│  ├─ DesignPieces.cs          Piezas de ropa de un diseño (e6062_top…) y qué colección las explica mejor
 │  ├─ SyncFiles.cs             VRAM de cada textura (tamaño − cabecera de 80 bytes), triángulos de cada .mdl (LOD0)
 │  │                           y a qué mod pertenece cada archivo
 │  └─ DiskReader.cs            Lee los mods del disco (con caché por fecha) y resume su contenido
@@ -75,7 +82,9 @@ src/ModCurator/
    │                           /glamour automation enable|disable <posición> (la IPC solo tiene el interruptor global);
    │                           Organize (dentro de Carpetas), Folders, Mods, Designs, Guide, Settings, Diagnostics; Actions (botones de
    │                           cada aviso); Wardrobe (tarjetas del Vestidor) y WardrobeTools (selección con Ctrl/Mayús+clic,
-   │                           arrastrar tarjetas a carpetas, "Mover a…", comparar dos diseños, aleatorio y collage)
+   │                           arrastrar tarjetas a carpetas, "Mover a…", comparar dos diseños, aleatorio y collage) y
+   │                           WardrobeCollections (clic derecho en una carpeta: colección de sus fotos, una subcarpeta
+   │                           por colección, ordenar diseños por colección)
    ├─ UiKit.cs                 Paleta (Accent, Muted, colores de Penumbra/Glamourer…), S() para escalar, Icon(), Fit(),
    │                           IconTextButton (acción principal) y FlatIcon (secundaria); todos los Windows lo usan con
    │                           `using static`. Widgets añade Segmented (selector de opciones), SameLineIfFits y CheckboxWidth

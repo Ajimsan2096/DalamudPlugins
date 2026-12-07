@@ -46,6 +46,8 @@ public sealed partial class Plugin : IDalamudPlugin
     public Thumbnails Thumbnails { get; }
     /// <summary>EXPERIMENTAL: pictures from the game's fitting room, without touching your character.</summary>
     public Studio Studio { get; }
+    /// <summary>Another collection's mods shown for now, for the pictures of designs in a linked folder.</summary>
+    public CollectionOverlay Overlay { get; }
     public SyncWeight Sync { get; }
 
     private readonly WindowSystem windows = new("ModCurator");
@@ -103,6 +105,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Designs = new GlamourerBridge(this);
         Wardrobe = new Wardrobe(this);
         Thumbnails = new Thumbnails(this);
+        Overlay = new CollectionOverlay(this);
         Studio = new Studio(this);
         Sync = new SyncWeight(this);
         Scanner = new Scanner(this);
@@ -136,6 +139,7 @@ public sealed partial class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw -= Thumbnails.Tick;
         PluginInterface.UiBuilder.Draw -= Studio.Tick;
         Studio.Dispose();
+        Overlay.Clear();
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMain;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         CommandManager.RemoveHandler(Command);

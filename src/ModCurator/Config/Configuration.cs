@@ -75,6 +75,15 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Folder shown in the wardrobe: null = all designs, "" = the root, "★" = favourites, else a folder path.</summary>
     public string? WardrobeFolder { get; set; }
 
+    /// <summary>
+    /// Glamourer design folders linked to a Penumbra collection (folder path → collection id). Pictures of the designs in
+    /// a linked folder (or its subfolders) are taken with that collection's mods.
+    /// </summary>
+    public Dictionary<string, Guid> FolderCollections { get; set; } = new();
+
+    /// <summary>Collection each picture was taken with (design id → collection id; missing = your own collection).</summary>
+    public Dictionary<Guid, Guid> PictureCollections { get; set; } = new();
+
     /// <summary>Wardrobe card width (1 = 150 px at 100 % scale).</summary>
     public float CardScale { get; set; } = 1f;
 

@@ -10,6 +10,7 @@ Run("Male / female and refit packs", GenderTests.Run);
 Run("Conflicts", ConflictTests.Run);
 Run("What you share (sync plugins)", SyncTests.Run);
 Run("Interface languages", LanguageTests.Run);
+Run("Folders linked to collections", CollectionTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

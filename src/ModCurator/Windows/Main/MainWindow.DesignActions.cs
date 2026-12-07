@@ -46,7 +46,10 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Preview of design moves; the target folder of each can be edited.</summary>
-    private void PreviewDesignMoves(string title, IEnumerable<(DesignEntry Design, string Folder, string Note, bool Warn)> moves)
+    /// <param name="intro">What the preview says first; null: the text of the organizer (folder of each type).</param>
+    /// <param name="applying">Called with the moves chosen, right before they start.</param>
+    private void PreviewDesignMoves(string title, IEnumerable<(DesignEntry Design, string Folder, string Note, bool Warn)> moves,
+                                    string? intro = null, Action<List<DesignEdit>>? applying = null)
     {
         var items = moves.Select(x => new PreviewItem
         {
@@ -61,19 +64,24 @@ public sealed partial class MainWindow
         plugin.ShowPreview(new PreviewRequest
         {
             Title = title,
-            Intro = T("Each design goes to the folder of its type, learnt from your own design folders (outfits, appearance, full looks, the folder of each race / character…). You can change any target (use / for subfolders). ",
-                      "Cada diseño va a la carpeta de su tipo, aprendida de tus propias carpetas de diseños (ropa, apariencia, looks completos, la carpeta de cada raza / personaje…). Puedes cambiar cualquier destino (usa / para subcarpetas). ")
+            Intro = (intro ?? T("Each design goes to the folder of its type, learnt from your own design folders (outfits, appearance, full looks, the folder of each race / character…). You can change any target (use / for subfolders). ",
+                      "Cada diseño va a la carpeta de su tipo, aprendida de tus propias carpetas de diseños (ropa, apariencia, looks completos, la carpeta de cada raza / personaje…). Puedes cambiar cualquier destino (usa / para subcarpetas). "))
                     + ClosingNote + " " + T("Undo → “Design moves” puts them back.", "Deshacer → “Movimientos de diseños” los devuelve."),
             Items = items,
             ToHeader = T("Goes to folder", "Va a la carpeta"),
             Editable = true,
             ApplyLabel = T("Move {0} designs", "Mover {0} diseños"),
             Busy = () => plugin.Designs.Busy,
-            Apply = chosen => StartDesigns(chosen.Select(i =>
+            Apply = chosen =>
             {
-                var d = (DesignEntry)i.Tag!;
-                return new DesignEdit { Id = d.Id, Leaf = d.Leaf, Folder = CleanFolder(i.To), OldFolder = d.Folder, OldName = d.Name };
-            }).Where(e => e.Folder != e.OldFolder).ToList(), ChangeKind.DesignMove),
+                var edits = chosen.Select(i =>
+                {
+                    var d = (DesignEntry)i.Tag!;
+                    return new DesignEdit { Id = d.Id, Leaf = d.Leaf, Folder = CleanFolder(i.To), OldFolder = d.Folder, OldName = d.Name };
+                }).Where(e => e.Folder != e.OldFolder).ToList();
+                applying?.Invoke(edits);
+                StartDesigns(edits, ChangeKind.DesignMove);
+            },
         });
     }
 
