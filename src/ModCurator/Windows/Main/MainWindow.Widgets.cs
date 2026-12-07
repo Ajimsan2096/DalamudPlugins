@@ -1,0 +1,184 @@
+using System;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+
+namespace ModCurator.Windows;
+
+/// <summary>
+/// Small drawing pieces shared by the sections: cards (a rounded panel behind a group of items, as tall as its
+/// content), chips (a coloured label in a rounded box), count pills and icon buttons, so every view has the same look.
+/// </summary>
+public sealed partial class MainWindow
+{
+    private static readonly Vector4 Pink = new(1f, 0.55f, 0.75f, 1f);
+    private static readonly Vector4 Purple = new(0.72f, 0.58f, 1f, 1f);
+    private static readonly Vector4 Teal = new(0.35f, 0.85f, 0.80f, 1f);
+
+    /// <summary>Right edge (screen x) for chips that wrap; set by <see cref="Card"/>, else the window's content edge.</summary>
+    private static float flowRight;
+
+    private static float CardPad => S(12);
+
+    /// <summary>
+    /// A card: begin it, draw its content, dispose it. The background and border are drawn behind the content once it
+    /// is known how tall it is. Cards must not be nested and must not contain tables.
+    /// </summary>
+    private static CardScope Card(float width, Vector4 accent, bool highlighted = false) => new(width, accent, highlighted);
+
+    private sealed class CardScope : IDisposable
+    {
+        private readonly Vector2 start;
+        private readonly float width;
+        private readonly Vector4 accent;
+        private readonly bool highlighted;
+        private readonly ImDrawListPtr dl;
+        private readonly float oldFlow;
+
+        public CardScope(float width, Vector4 accent, bool highlighted)
+        {
+            this.width = width;
+            this.accent = accent;
+            this.highlighted = highlighted;
+            dl = ImGui.GetWindowDrawList();
+            dl.ChannelsSplit(2);
+            dl.ChannelsSetCurrent(1);
+            start = ImGui.GetCursorScreenPos();
+            ImGui.BeginGroup();
+            ImGui.Dummy(new Vector2(width, CardPad * 0.75f));
+            ImGui.Indent(CardPad);
+            oldFlow = flowRight;
+            flowRight = start.X + width - CardPad;
+            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width - CardPad * 2);
+        }
+
+        public void Dispose()
+        {
+            ImGui.PopTextWrapPos();
+            flowRight = oldFlow;
+            ImGui.Unindent(CardPad);
+            ImGui.Dummy(new Vector2(width, CardPad * 0.6f));
+            ImGui.EndGroup();
+            var max = new Vector2(start.X + width, ImGui.GetItemRectMax().Y);
+            dl.ChannelsSetCurrent(0);
+            var bg = ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg];
+            dl.AddRectFilled(start, max, ImGui.GetColorU32(bg with { W = highlighted ? 0.75f : 0.45f }), S(8));
+            dl.AddRect(start, max, ImGui.GetColorU32(accent with { W = highlighted ? 0.55f : 0.18f }), S(8), ImDrawFlags.None, highlighted ? 1.5f : 1f);
+            dl.AddRectFilled(start + new Vector2(0, S(8)), new Vector2(start.X + S(3), max.Y - S(8)), ImGui.GetColorU32(accent with { W = 0.85f }), S(2));
+            dl.ChannelsMerge();
+        }
+    }
+
+    /// <summary>Columns of cards that fill the width: how many and how wide.</summary>
+    private static (int Cols, float Width) CardGrid(float minWidth)
+    {
+        var avail = ImGui.GetContentRegionAvail().X;
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var cols = Math.Max(1, (int)((avail + gap) / (S(minWidth) + gap)));
+        return (cols, MathF.Floor((avail - gap * (cols - 1)) / cols));
+    }
+
+    /// <summary>Width of a chip with this text (and icon).</summary>
+    private static float ChipWidth(string text, FontAwesomeIcon? icon)
+    {
+        var w = ImGui.CalcTextSize(text).X + S(14);
+        if (icon is { } i)
+        {
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+                w += ImGui.CalcTextSize(i.ToIconString()).X + S(5);
+        }
+        return w;
+    }
+
+    /// <summary>
+    /// A chip: coloured text in a rounded box. With <paramref name="flow"/> it goes on the same line as the previous
+    /// item when it fits, else on the next one. Returns true when clicked.
+    /// </summary>
+    private static bool Chip(string text, Vector4 color, FontAwesomeIcon? icon = null, bool flow = false, string? id = null)
+    {
+        var w = ChipWidth(text, icon);
+        if (flow)
+        {
+            var right = flowRight > 0 ? flowRight : ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
+            if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + w <= right)
+                ImGui.SameLine(0, S(5));
+        }
+        var h = ImGui.GetTextLineHeight() + S(4);
+        var p = ImGui.GetCursorScreenPos();
+        var clicked = ImGui.InvisibleButton($"##chip{id ?? text}", new Vector2(w, h));
+        var hovered = ImGui.IsItemHovered();
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(p, p + new Vector2(w, h), ImGui.GetColorU32(color with { W = hovered && id != null ? 0.30f : 0.16f }), h / 2);
+        var x = p.X + S(7);
+        if (icon is { } i)
+        {
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                dl.AddText(new Vector2(x, p.Y + S(2)), ImGui.GetColorU32(color), i.ToIconString());
+                x += ImGui.CalcTextSize(i.ToIconString()).X + S(5);
+            }
+        }
+        dl.AddText(new Vector2(x, p.Y + S(2)), ImGui.GetColorU32(color), text);
+        return clicked;
+    }
+
+    /// <summary>A small count in a rounded box, on the current line (nothing for 0 unless <paramref name="showZero"/>).</summary>
+    private static void Pill(int count, Vector4 color, bool showZero = false)
+    {
+        if (count == 0 && !showZero)
+        {
+            ImGui.Dummy(Vector2.Zero);
+            return;
+        }
+        var text = count.ToString();
+        var size = ImGui.CalcTextSize(text);
+        var pad = new Vector2(S(7), S(1));
+        var p = ImGui.GetCursorScreenPos();
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(p, p + size + pad * 2, ImGui.GetColorU32(color with { W = 0.20f }), S(9));
+        dl.AddText(p + pad, ImGui.GetColorU32(color), text);
+        ImGui.Dummy(size + pad * 2);
+    }
+
+    /// <summary>An icon in a colour, then a text, on one line.</summary>
+    private static void IconText(FontAwesomeIcon icon, Vector4 iconColor, string text, Vector4? textColor = null)
+    {
+        Icon(icon, iconColor);
+        ImGui.SameLine(0, S(6));
+        if (textColor is { } c)
+            ImGui.TextColored(c, text);
+        else
+            ImGui.TextUnformatted(text);
+    }
+
+    /// <summary>A flat icon button (no frame until hovered), in a colour.</summary>
+    private static bool FlatIcon(FontAwesomeIcon icon, string id, Vector4 color, Vector2 size = default)
+    {
+        using var transparent = ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero)
+            .Push(ImGuiCol.ButtonHovered, color with { W = 0.20f })
+            .Push(ImGuiCol.ButtonActive, color with { W = 0.32f })
+            .Push(ImGuiCol.Text, color);
+        using var font = ImRaii.PushFont(UiBuilder.IconFont);
+        return ImGui.Button($"{icon.ToIconString()}##{id}", size);
+    }
+
+    /// <summary>A muted, small-caps style label above a group of items.</summary>
+    private static void Caption(string text)
+    {
+        ImGui.TextColored(Muted, text.ToUpperInvariant());
+    }
+
+    /// <summary>A thin bar showing a share (0–1), e.g. a folder's size against the largest.</summary>
+    private static void ShareBar(float share, Vector4 color, float width)
+    {
+        var p = ImGui.GetCursorScreenPos();
+        var h = S(4);
+        var y = p.Y + (ImGui.GetTextLineHeight() - h) / 2;
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(new Vector2(p.X, y), new Vector2(p.X + width, y + h), ImGui.GetColorU32(color with { W = 0.12f }), h / 2);
+        if (share > 0)
+            dl.AddRectFilled(new Vector2(p.X, y), new Vector2(p.X + Math.Max(h, width * Math.Clamp(share, 0, 1)), y + h), ImGui.GetColorU32(color with { W = 0.75f }), h / 2);
+        ImGui.Dummy(new Vector2(width, ImGui.GetTextLineHeight()));
+    }
+}

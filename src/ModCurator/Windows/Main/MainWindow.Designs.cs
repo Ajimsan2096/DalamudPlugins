@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using Dalamud.Interface;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using ModCurator.Analysis;
@@ -33,50 +35,122 @@ public sealed partial class MainWindow
         }
         var rows = designsCache;
         ImGui.SameLine();
+        ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Muted, TF("{0} of {1} designs", "{0} de {1} diseños", rows.Count, g.Designs.Count));
 
-        using var table = ImRaii.Table("designs", 6, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH
-                                                     | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp);
+        ImGui.Spacing();
+        using var cell = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, new Vector2(S(6), S(5)));
+        using var table = ImRaii.Table("designs", 6, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.PadOuterX
+                                                     | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable);
         if (!table)
             return;
         ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn(T("Design", "Diseño"), ImGuiTableColumnFlags.WidthStretch, 3f);
-        ImGui.TableSetupColumn(T("Type", "Tipo"), ImGuiTableColumnFlags.WidthStretch, 1.5f);
+        ImGui.TableSetupColumn(T("Design", "Diseño"), ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.DefaultSort, 3f);
+        ImGui.TableSetupColumn(T("Type", "Tipo"), ImGuiTableColumnFlags.WidthStretch, 2f);
         ImGui.TableSetupColumn(T("Folder", "Carpeta"), ImGuiTableColumnFlags.WidthStretch, 2f);
-        ImGui.TableSetupColumn(T("Tags", "Etiquetas"), ImGuiTableColumnFlags.WidthStretch, 1.5f);
-        ImGui.TableSetupColumn(T("Mods", "Mods"), ImGuiTableColumnFlags.WidthFixed, S(50));
-        ImGui.TableSetupColumn(T("Issues", "Avisos"), ImGuiTableColumnFlags.WidthFixed, S(56));
+        ImGui.TableSetupColumn(T("Tags", "Etiquetas"), ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoSort, 1.5f);
+        ImGui.TableSetupColumn(T("Mods", "Mods"), ImGuiTableColumnFlags.WidthFixed, S(56));
+        ImGui.TableSetupColumn(T("Issues", "Avisos"), ImGuiTableColumnFlags.WidthFixed, S(60));
         ImGui.TableHeadersRow();
+        var specs = ImGui.TableGetSortSpecs();
+        if (specs.SpecsDirty || !ReferenceEquals(designsSorted, designsCache))
+        {
+            if (specs.SpecsCount > 0)
+            {
+                var spec = specs.Specs;
+                Func<DesignEntry, IComparable> by = spec.ColumnIndex switch
+                {
+                    1 => d => DesignType(d),
+                    2 => d => d.Folder,
+                    4 => d => d.Mods.Count,
+                    5 => d => designIssues.GetValueOrDefault(d.Id),
+                    _ => d => d.Name,
+                };
+                designsCache = (spec.SortDirection == ImGuiSortDirection.Descending ? designsCache.OrderByDescending(by) : designsCache.OrderBy(by)).ToList();
+                rows = designsCache;
+            }
+            designsSorted = designsCache;
+            specs.SpecsDirty = false;
+        }
         Clipped(rows.Count, i =>
         {
             var d = rows[i];
             using var id = ImRaii.PushId(d.Id.ToString());
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
+            var (icon, color) = DesignLook(d);
+            Icon(icon, color);
+            ImGui.SameLine(0, S(8));
             if (ImGui.Selectable(d.Name + "##open", false))
                 OpenInGlamourer(d);
             if (ImGui.IsItemHovered())
                 Tooltip(T("Click to open it in Glamourer.", "Clic para abrirlo en Glamourer.")
                         + (d.Mods.Count > 0 ? "\n" + TF("Mods: {0}", "Mods: {0}", string.Join(", ", d.Mods.Select(m => m.Name))) : string.Empty));
             ImGui.TableNextColumn();
-            ImGui.TextColored(Muted, DesignType(d));
+            var type = DesignOrganizer.Key(d) is null ? DesignType(d) : DesignTypeName(d);
+            Chip(type, color, id: "type");
+            if (d.RaceCode is { } code && RaceFamilies.Of(code) is { } race)
+            {
+                ImGui.SameLine(0, S(4));
+                var male = RaceFamilies.Gender(code) == 'M';
+                Chip($"{race} {(male ? "♂" : "♀")}", male ? Blue : Pink, id: "race");
+            }
             ImGui.TableNextColumn();
-            ImGui.TextColored(d.Folder.Length == 0 ? Orange : Muted, d.Folder.Length == 0 ? T("(root)", "(raíz)") : d.Folder);
+            if (d.Folder.Length == 0)
+            {
+                IconText(FontAwesomeIcon.ExclamationTriangle, Orange, T("(root)", "(raíz)"), Orange);
+            }
+            else
+            {
+                IconText(FontAwesomeIcon.Folder, Accent with { W = 0.6f }, d.Folder.Replace("/", " › "), Muted);
+            }
             ImGui.TableNextColumn();
-            ImGui.TextColored(Muted, string.Join(", ", d.Tags));
+            var firstTag = true;
+            foreach (var tag in d.Tags.Take(3))
+            {
+                if (!firstTag)
+                    ImGui.SameLine(0, S(4));
+                firstTag = false;
+                Chip(tag, Teal, id: "tag" + tag);
+            }
             ImGui.TableNextColumn();
-            ImGui.TextUnformatted(d.Mods.Count > 0 ? d.Mods.Count.ToString() : "");
+            if (d.Mods.Count > 0)
+            {
+                Pill(d.Mods.Count, Purple);
+                Tooltip(string.Join("\n", d.Mods.Select(m => m.Name)));
+            }
             ImGui.TableNextColumn();
             if (designIssues.TryGetValue(d.Id, out var n))
             {
-                if (ImGui.SmallButton($"{n}##issues"))
-                {
+                if (Chip(n.ToString(), Orange, FontAwesomeIcon.ExclamationTriangle, id: "issues"))
                     ShowIssues(Tab.Designs, d.Name);
-                }
                 Tooltip(T("Show its issues.", "Ver sus avisos."));
             }
         });
     }
+
+    private List<DesignEntry>? designsSorted;
+
+    /// <summary>Icon and colour of a design by what it applies.</summary>
+    private static (FontAwesomeIcon Icon, Vector4 Color) DesignLook(DesignEntry d) => DesignOrganizer.Key(d) switch
+    {
+        "Outfit" => (FontAwesomeIcon.Tshirt, Pink),
+        "Appearance" => (FontAwesomeIcon.UserEdit, Purple),
+        "Look" => (FontAwesomeIcon.UserTie, Accent),
+        "Hair" => (FontAwesomeIcon.Cut, Teal),
+        null => (FontAwesomeIcon.QuestionCircle, Muted),
+        _ => (FontAwesomeIcon.Cubes, Blue),
+    };
+
+    /// <summary>The type of a design without the race (the race has its own chip).</summary>
+    private static string DesignTypeName(DesignEntry d) => DesignOrganizer.Key(d) switch
+    {
+        "Outfit" => T("Outfit", "Ropa"),
+        "Appearance" => T("Appearance", "Apariencia"),
+        "Look" => T("Full look", "Look completo"),
+        "Hair" => T("Hair", "Pelo"),
+        _ => T("Mods", "Mods"),
+    };
 
     private static string DesignType(DesignEntry d)
     {

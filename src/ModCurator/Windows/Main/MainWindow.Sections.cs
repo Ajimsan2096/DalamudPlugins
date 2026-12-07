@@ -61,60 +61,123 @@ public sealed partial class MainWindow
     {
         if (!p.CollectionFilesRead)
             Hint(T("Penumbra's collection files could not be read: inheritance is unknown.", "No se pudieron leer los archivos de colecciones de Penumbra: la herencia es desconocida."));
-        using var table = ImRaii.Table("collections", 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH
-                                                         | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp);
-        if (!table)
-            return;
-        ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn(T("Collection", "Colección"), ImGuiTableColumnFlags.WidthStretch, 2f);
-        ImGui.TableSetupColumn(T("Used for", "Se usa para"), ImGuiTableColumnFlags.WidthStretch, 2f);
-        ImGui.TableSetupColumn(T("Mods enabled", "Mods activados"), ImGuiTableColumnFlags.WidthStretch, 1f);
-        ImGui.TableSetupColumn(T("Inherits from", "Hereda de"), ImGuiTableColumnFlags.WidthStretch, 2f);
-        ImGui.TableHeadersRow();
-        foreach (var c in p.Collections.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
+        ImGui.Spacing();
+        var most = Math.Max(1, p.Collections.Max(c => c.Settings.Values.Count(s => s.Enabled)));
+        var (cols, width) = CardGrid(300);
+        var i = 0;
+        foreach (var c in p.Collections.OrderByDescending(c => c.Id == p.Yourself || c.Id == p.PlayerEffective)
+                     .ThenByDescending(c => c.Id == p.Default).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            ImGui.TableNextRow();
-            ImGui.TableNextColumn();
-            ImGui.TextUnformatted(c.Name);
-            ImGui.TableNextColumn();
-            var roles = new List<string>();
-            if (c.Id == p.Yourself)
-                roles.Add(T("your character", "tu personaje"));
-            if (c.Id == p.PlayerEffective && c.Id != p.Yourself)
-                roles.Add(T("your character now", "tu personaje ahora"));
-            if (c.Id == p.Default)
-                roles.Add(T("base", "base"));
-            if (c.Id == p.Interface)
-                roles.Add(T("interface", "interfaz"));
-            if (c.Id == p.Current)
-                roles.Add(T("selected in Penumbra", "seleccionada en Penumbra"));
-            if (roles.Count == 0 && c.ReferencedByOthers)
-                roles.Add(T("inherited by others", "la heredan otras"));
-            if (roles.Count > 0)
-                ImGui.TextColored(Green, string.Join(" · ", roles));
-            else
-                ImGui.TextColored(Muted, "—");
-            ImGui.TableNextColumn();
-            var own = c.Settings.Values.Count(s => s.Enabled && !s.Inherited);
-            var inherited = c.Settings.Values.Count(s => s.Enabled && s.Inherited);
-            ImGui.TextUnformatted(inherited > 0 ? TF("{0} (+{1} inherited)", "{0} (+{1} heredados)", own, inherited) : own.ToString());
-            ImGui.TableNextColumn();
-            ImGui.TextColored(Muted, c.Inherits.Count > 0 ? string.Join(", ", c.Inherits.Select(i => p.Collections.FirstOrDefault(x => x.Id.ToString() == i)?.Name ?? i)) : "—");
+            if (i++ % cols != 0)
+                ImGui.SameLine();
+            DrawCollectionCard(p, c, width, most);
         }
     }
 
+    private void DrawCollectionCard(PenumbraState p, CollectionEntry c, float width, int most)
+    {
+        using var id = ImRaii.PushId(c.Id.ToString());
+        var roles = new List<(string Text, Vector4 Color, FontAwesomeIcon Icon)>();
+        if (c.Id == p.Yourself)
+            roles.Add((T("Your character", "Tu personaje"), Green, FontAwesomeIcon.User));
+        if (c.Id == p.PlayerEffective && c.Id != p.Yourself)
+            roles.Add((T("Your character now", "Tu personaje ahora"), Green, FontAwesomeIcon.User));
+        if (c.Id == p.Default)
+            roles.Add((T("Base", "Base"), Blue, FontAwesomeIcon.Globe));
+        if (c.Id == p.Interface)
+            roles.Add((T("Interface", "Interfaz"), Teal, FontAwesomeIcon.Desktop));
+        if (c.Id == p.Current)
+            roles.Add((T("Selected in Penumbra", "Seleccionada en Penumbra"), Muted, FontAwesomeIcon.MousePointer));
+        if (c.ReferencedByOthers)
+            roles.Add((T("Inherited by others", "La heredan otras"), Purple, FontAwesomeIcon.Sitemap));
+        var used = roles.Count > 0 || p.ActiveCollectionsText.Contains(c.Id.ToString(), StringComparison.OrdinalIgnoreCase);
+        var own = c.Settings.Values.Count(s => s.Enabled && !s.Inherited);
+        var inherited = c.Settings.Values.Count(s => s.Enabled && s.Inherited);
+
+        using (Card(width, used ? Accent : Orange, c.Id == p.PlayerEffective))
+        {
+            IconText(FontAwesomeIcon.LayerGroup, used ? Accent : Orange, c.Name);
+            ImGui.Spacing();
+            if (roles.Count == 0)
+                Chip(used ? T("Assigned to someone", "Asignada a alguien") : T("Not used by anything", "No la usa nada"), used ? Muted : Orange,
+                     used ? FontAwesomeIcon.UserFriends : FontAwesomeIcon.ExclamationTriangle);
+            var firstRole = true;
+            foreach (var (text, color, icon) in roles)
+            {
+                Chip(text, color, icon, !firstRole);
+                firstRole = false;
+            }
+            ImGui.Spacing();
+            ImGui.TextUnformatted(TF("{0} mods enabled", "{0} mods activados", own));
+            if (inherited > 0)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(Muted, TF("+{0} inherited", "+{0} heredados", inherited));
+            }
+            ShareBar((float)(own + inherited) / most, Accent, width - CardPad * 2);
+            if (c.Inherits.Count > 0)
+            {
+                Icon(FontAwesomeIcon.LevelUpAlt, Muted);
+                ImGui.SameLine(0, S(6));
+                ImGui.TextColored(Muted, TF("Inherits from {0}", "Hereda de {0}",
+                    string.Join(", ", c.Inherits.Select(x => p.Collections.FirstOrDefault(o => o.Id.ToString() == x)?.Name ?? x))));
+            }
+        }
+    }
+
+    /// <summary>The tools: Dawntrail hair conversion (with its backups) and the fitting room studio.</summary>
     private void DrawHairSection(Report? report)
     {
-        Header(FontAwesomeIcon.Cut, T("Dawntrail hair", "Pelo Dawntrail"),
-               T("Hair mods made before Dawntrail look wrong (flat or too shiny) until their textures are converted. Mod Curator converts them and keeps the originals, so every fix can be restored.",
-                 "Los mods de pelo hechos antes de Dawntrail se ven mal (planos o demasiado brillantes) hasta convertir sus texturas. Mod Curator las convierte y guarda los originales, así que todo arreglo se puede restaurar."), Tab.Hair);
+        Header(FontAwesomeIcon.Toolbox, T("Tools", "Herramientas"),
+               T("Extra tools that change files or the game view on request: the Dawntrail hair converter and the fitting room studio.",
+                 "Herramientas extra que cambian archivos o la vista del juego cuando lo pides: el conversor de pelo Dawntrail y el estudio del probador."), Tab.Hair);
         if (Missing(report, true))
             return;
         var backups = plugin.Configuration.HairBackups.Count;
-        SubTabs("##hairtabs",
-                (IssuesSub, sectionIssues.TryGetValue(Tab.Hair, out var n) && n.Count > 0 ? TF("To convert ({0})", "Por convertir ({0})", n.Count) : T("To convert", "Por convertir"),
+        var toConvert = sectionIssues.TryGetValue(Tab.Hair, out var n) ? n.Count : 0;
+        SubTabs("##tooltabs",
+                ("overview", T("All tools", "Todas"), () => DrawToolCards(toConvert, backups)),
+                (IssuesSub, toConvert > 0 ? TF("Dawntrail hair ({0})", "Pelo Dawntrail ({0})", toConvert) : T("Dawntrail hair", "Pelo Dawntrail"),
                  () => DrawIssueList(report, Tab.Hair)),
-                ("backups", backups > 0 ? TF("Backups ({0})", "Copias ({0})", backups) : T("Backups", "Copias"), DrawHairBackups));
+                ("backups", backups > 0 ? TF("Hair backups ({0})", "Copias del pelo ({0})", backups) : T("Hair backups", "Copias del pelo"), DrawHairBackups));
+    }
+
+    private void DrawToolCards(int toConvert, int backups)
+    {
+        ImGui.Spacing();
+        var (cols, width) = CardGrid(320);
+        using (Card(width, Purple))
+        {
+            IconText(FontAwesomeIcon.Cut, Purple, T("Dawntrail hair converter", "Conversor de pelo Dawntrail"));
+            Hint(T("Hair mods made before Dawntrail look flat or too shiny. The converter rewrites their textures for Dawntrail and keeps the originals, so every fix can be restored.",
+                   "Los mods de pelo de antes de Dawntrail se ven planos o demasiado brillantes. El conversor reescribe sus texturas para Dawntrail y guarda los originales, así que todo arreglo se puede restaurar."));
+            ImGui.Spacing();
+            if (toConvert > 0)
+                Chip(TF("{0} mods to convert", "{0} mods por convertir", toConvert), Orange, FontAwesomeIcon.ExclamationTriangle);
+            else
+                Chip(T("All hair is up to date", "Todo el pelo está al día"), Green, FontAwesomeIcon.CheckCircle);
+            Chip(TF("{0} backups", "{0} copias", backups), Muted, FontAwesomeIcon.Archive, true);
+            ImGui.Spacing();
+            if (IconTextButton(FontAwesomeIcon.ArrowRight, T("Review hair mods", "Revisar mods de pelo"), "gohair"))
+                forceSub = IssuesSub;
+            ImGui.SameLine();
+            if (IconTextButton(FontAwesomeIcon.Archive, T("Backups", "Copias"), "gobackups"))
+                forceSub = "backups";
+        }
+        if (cols > 1)
+            ImGui.SameLine();
+        using (Card(width, Pink))
+        {
+            IconText(FontAwesomeIcon.Camera, Pink, T("Fitting room studio", "Estudio del probador"));
+            Hint(T("Glamourer dresses the game's fitting room with a design, mods included, without touching your character. The wardrobe uses it for the card pictures; here you can watch it live and see every step.",
+                   "Glamourer viste el probador del juego con un diseño, mods incluidos, sin tocar a tu personaje. El vestidor lo usa para las fotos de las tarjetas; aquí puedes verlo en directo y cada paso."));
+            ImGui.Spacing();
+            Chip(plugin.Studio.Busy ? TF("Working: {0}", "Trabajando: {0}", plugin.Studio.StageName) : T("Ready", "Listo"),
+                 plugin.Studio.Busy ? Blue : Green, plugin.Studio.Busy ? FontAwesomeIcon.Sync : FontAwesomeIcon.CheckCircle);
+            ImGui.Spacing();
+            if (IconTextButton(FontAwesomeIcon.ExternalLinkAlt, T("Open the studio", "Abrir el estudio"), "openstudio"))
+                plugin.OpenStudio(null, false);
+        }
     }
 
     // ================================================================== Glamourer
@@ -138,11 +201,6 @@ public sealed partial class MainWindow
             wardrobeRowsKey = wardrobeFilter;
             wardrobeRows = g.Designs.Where(d => Match(wardrobeFilter, d.Name, d.Folder, string.Join(' ', d.Tags), string.Join(' ', d.Mods.Select(m => m.Name)))).ToList();
         }
-        ImGui.SetNextItemWidth(S(220));
-        ImGui.InputTextWithHint("##wardrobefilter", T("search designs…", "buscar diseños…"), ref wardrobeFilter, 200);
-        ImGui.SameLine();
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextColored(Muted, TF("{0} of {1} designs", "{0} de {1} diseños", wardrobeRows.Count, g.Designs.Count));
         DrawWardrobe(wardrobeRows);
     }
 
@@ -184,36 +242,41 @@ public sealed partial class MainWindow
             Hint(T("No automation sets.", "No hay sets de automatización."));
             return;
         }
-        var byId = g.Designs.ToDictionary(d => d.Id);
-        using var table = ImRaii.Table("automation", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH
-                                                        | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp);
-        if (!table)
-            return;
-        ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn(T("Set", "Set"), ImGuiTableColumnFlags.WidthStretch, 2f);
-        ImGui.TableSetupColumn(T("State", "Estado"), ImGuiTableColumnFlags.WidthFixed, S(90));
-        ImGui.TableSetupColumn(T("Designs", "Diseños"), ImGuiTableColumnFlags.WidthStretch, 4f);
-        ImGui.TableHeadersRow();
+        var byId = g.Designs.GroupBy(d => d.Id).ToDictionary(x => x.Key, x => x.First());
+        ImGui.Spacing();
+        var (cols, width) = CardGrid(380);
+        var i = 0;
         foreach (var set in sets)
         {
-            ImGui.TableNextRow();
-            ImGui.TableNextColumn();
-            ImGui.TextUnformatted(set.Name.Length > 0 ? set.Name : T("(no name)", "(sin nombre)"));
-            ImGui.TableNextColumn();
-            if (set.Enabled)
-                ImGui.TextColored(Green, T("on", "activo"));
-            else
-                ImGui.TextColored(Muted, T("off", "desactivado"));
-            ImGui.TableNextColumn();
-            var missing = set.Designs.Count(id => !byId.ContainsKey(id));
-            var names = set.Designs.Where(byId.ContainsKey).Select(id => byId[id].Name).Distinct().ToList();
-            ImGui.TextUnformatted(names.Count == 0 ? "—" : string.Join(", ", names.Take(6)) + (names.Count > 6 ? " …" : string.Empty));
-            if (names.Count > 6 && ImGui.IsItemHovered())
-                ImGui.SetTooltip(string.Join("\n", names));
-            if (missing > 0)
-            {
+            if (i++ % cols != 0)
                 ImGui.SameLine();
-                ImGui.TextColored(Red, TF("({0} deleted)", "({0} borrados)", missing));
+            using var id = ImRaii.PushId(i);
+            var missing = set.Designs.Count(x => !byId.ContainsKey(x));
+            using (Card(width, missing > 0 ? Red : set.Enabled ? GlamourerColor : Muted))
+            {
+                IconText(FontAwesomeIcon.Magic, set.Enabled ? GlamourerColor : Muted, set.Name.Length > 0 ? set.Name : T("(no name)", "(sin nombre)"));
+                ImGui.SameLine();
+                Chip(set.Enabled ? T("On", "Activo") : T("Off", "Desactivado"), set.Enabled ? Green : Muted, set.Enabled ? FontAwesomeIcon.ToggleOn : FontAwesomeIcon.ToggleOff);
+                ImGui.TextColored(Muted, TF("{0} designs", "{0} diseños", set.Designs.Count));
+                if (missing > 0)
+                {
+                    ImGui.SameLine();
+                    ImGui.TextColored(Red, TF("· {0} deleted", "· {0} borrados", missing));
+                }
+                ImGui.Spacing();
+                var first = true;
+                foreach (var d in set.Designs.Where(byId.ContainsKey).Select(x => byId[x]).DistinctBy(d => d.Id))
+                {
+                    if (Chip(d.Name, Pink, FontAwesomeIcon.Tshirt, !first, d.Id.ToString()))
+                        OpenInGlamourer(d);
+                    first = false;
+                    Tooltip(TF("{0}\nClick to open it in Glamourer.", "{0}\nClic para abrirlo en Glamourer.", d.Path));
+                }
+                for (var k = 0; k < missing; k++)
+                {
+                    Chip(T("deleted design", "diseño borrado"), Red, FontAwesomeIcon.Unlink, !first, $"missing{k}");
+                    first = false;
+                }
             }
         }
     }

@@ -90,7 +90,7 @@ public sealed partial class MainWindow
         Tab.Mods => T("Mods", "Mods"),
         Tab.Folders or Tab.Organize => T("Folders", "Carpetas"),
         Tab.Collections => T("Collections", "Colecciones"),
-        Tab.Hair => T("Dawntrail hair", "Pelo Dawntrail"),
+        Tab.Hair => T("Tools › Dawntrail hair", "Herramientas › Pelo"),
         Tab.Wardrobe => T("Wardrobe", "Vestidor"),
         Tab.Automation => T("Automation", "Automatización"),
         _ => T("Designs", "Diseños"),

@@ -52,8 +52,10 @@ src/ModCurator/
 │                              leer .tex (TexReader) y aplicar con copia de seguridad (HairFixer)
 └─ Windows/
    ├─ Main/                    Ventana principal. Layout: barra lateral agrupada por plugin (Inicio; Penumbra: Mods,
-   │                           Carpetas, Colecciones, Pelo Dawntrail; Glamourer: Vestidor, Diseños, Automatización;
-   │                           Ajustes y Buenas prácticas abajo), cabecera común (Header), sub-pestañas (SubTabs) y
+   │                           Carpetas, Colecciones; Glamourer: Vestidor, Diseños, Automatización; abajo Herramientas
+   │                           (Tab.Hair: pelo Dawntrail, copias y estudio), Ajustes y Buenas prácticas). Widgets:
+   │                           Card (panel detrás de un grupo, con ChannelsSplit: sin anidar ni tablas dentro), Chip,
+   │                           Pill, ShareBar, FlatIcon; cabecera común (Header), sub-pestañas (SubTabs) y
    │                           barra inferior fija (análisis, tareas en curso, menú único de Deshacer). Sections: cada
    │                           sección; Home; Issues (lista de avisos, filtrable por sección con SectionOf);
    │                           Organize, Folders, Mods, Designs, Guide, Settings, Diagnostics; Actions (botones de
@@ -114,7 +116,7 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 
 ## Ventana principal
 
-- Los avisos se muestran en la sección que los arregla (`SectionOf(rule)`): mod.legacyhair → Pelo; mod.root,
+- Los avisos se muestran en la sección que los arregla (`SectionOf(rule)`): mod.legacyhair → Herramientas (pelo); mod.root,
   mod.misfiled y folder.* → Carpetas; el resto de mod.* → Mods; coll.* → Colecciones; auto.* → Automatización; design.*
   y dfolder.* → Diseños. "Todos los avisos" (Inicio) los junta.
 - `MainWindow.Tab` se guarda como int en `Configuration.LastSection`: solo se añaden valores al final.

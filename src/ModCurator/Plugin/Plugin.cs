@@ -149,7 +149,13 @@ public sealed partial class Plugin : IDalamudPlugin
     private void ToggleMain() => mainWindow.Toggle();
 
     /// <summary>Opens the experimental studio with a design.</summary>
-    public void OpenStudio(DesignEntry design, bool save) => studioWindow.Start(design, save);
+    public void OpenStudio(DesignEntry? design, bool save)
+    {
+        if (design == null)
+            studioWindow.IsOpen = true;
+        else
+            studioWindow.Start(design, save);
+    }
     private void OpenSettings() => mainWindow.Open(MainWindow.Tab.Settings);
 
     private void OnLogin() => Scanner.RequestAuto(5000);

@@ -121,7 +121,6 @@ public sealed partial class MainWindow
         NavItem(Tab.Mods, FontAwesomeIcon.Cubes, T("Mods", "Mods"), penumbra);
         NavItem(Tab.Folders, FontAwesomeIcon.FolderTree, T("Folders", "Carpetas"), penumbra);
         NavItem(Tab.Collections, FontAwesomeIcon.LayerGroup, T("Collections", "Colecciones"), penumbra);
-        NavItem(Tab.Hair, FontAwesomeIcon.Cut, T("Dawntrail hair", "Pelo Dawntrail"), penumbra);
 
         GroupTitle("GLAMOURER", GlamourerColor, glamourer, report);
         NavItem(Tab.Wardrobe, FontAwesomeIcon.Tshirt, T("Wardrobe", "Vestidor"), glamourer);
@@ -129,9 +128,10 @@ public sealed partial class MainWindow
         NavItem(Tab.Automation, FontAwesomeIcon.Magic, T("Automation", "Automatización"), glamourer);
 
         // Settings and help at the bottom of the sidebar.
-        var rest = ImGui.GetContentRegionAvail().Y - (ImGui.GetFrameHeight() + S(6) + ImGui.GetStyle().ItemSpacing.Y) * 2 - S(4);
+        var rest = ImGui.GetContentRegionAvail().Y - (ImGui.GetFrameHeight() + S(6) + ImGui.GetStyle().ItemSpacing.Y) * 3 - S(4);
         if (rest > 0)
             ImGui.Dummy(new Vector2(0, rest));
+        NavItem(Tab.Hair, FontAwesomeIcon.Toolbox, T("Tools", "Herramientas"), penumbra);
         NavItem(Tab.Settings, FontAwesomeIcon.Cog, T("Settings", "Ajustes"), true);
         NavItem(Tab.Guide, FontAwesomeIcon.QuestionCircle, T("Good practices", "Buenas prácticas"), true);
     }

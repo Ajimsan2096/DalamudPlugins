@@ -127,32 +127,61 @@ public sealed partial class MainWindow
     private void DrawFolderTree()
     {
         var selected = plugin.Configuration.WardrobeFolder;
-        const ImGuiTreeNodeFlags leaf = ImGuiTreeNodeFlags.Leaf | ImGuiTreeNodeFlags.NoTreePushOnOpen | ImGuiTreeNodeFlags.SpanAvailWidth;
-        ImGui.TreeNodeEx($"{T("All designs", "Todos los diseños")} ({wardrobeTree.Total})###all", leaf | (selected == null ? ImGuiTreeNodeFlags.Selected : 0));
-        if (ImGui.IsItemClicked())
+        ImGui.Dummy(new Vector2(0, S(2)));
+        if (TreeRow(FontAwesomeIcon.LayerGroup, Accent, T("All designs", "Todos los diseños"), wardrobeTree.Total, selected == null, "all"))
             SelectFolder(null);
-        using (ImRaii.PushColor(ImGuiCol.Text, Gold))
-            ImGui.TreeNodeEx($"{T("Favourites", "Favoritos")} ({wardrobeFavorites.Count})###favs", leaf | (selected == FavoritesKey ? ImGuiTreeNodeFlags.Selected : 0));
-        if (ImGui.IsItemClicked())
+        if (TreeRow(FontAwesomeIcon.Star, Gold, T("Favourites", "Favoritos"), wardrobeFavorites.Count, selected == FavoritesKey, "favs"))
             SelectFolder(FavoritesKey);
         Tooltip(T("Designs marked with the star of their card.", "Diseños marcados con la estrella de su tarjeta."));
-        ImGui.Separator();
         if (wardrobeTree.Designs.Count > 0)
         {
-            using (ImRaii.PushColor(ImGuiCol.Text, Orange))
-                ImGui.TreeNodeEx($"{T("(root)", "(raíz)")} ({wardrobeTree.Designs.Count})###root", leaf | (selected == string.Empty ? ImGuiTreeNodeFlags.Selected : 0));
-            if (ImGui.IsItemClicked())
+            if (TreeRow(FontAwesomeIcon.ExclamationTriangle, Orange, T("(root)", "(raíz)"), wardrobeTree.Designs.Count, selected == string.Empty, "root"))
                 SelectFolder(string.Empty);
-            Tooltip(T("Designs outside any folder. The List view can move them to the folder of their type.",
-                      "Diseños fuera de cualquier carpeta. La vista Lista puede moverlos a la carpeta de su tipo."));
+            Tooltip(T("Designs outside any folder. Designs › Organize can move them to the folder of their type.",
+                      "Diseños fuera de cualquier carpeta. Diseños › Ordenar puede moverlos a la carpeta de su tipo."));
         }
+        ImGui.Spacing();
+        Caption(T("Folders", "Carpetas"));
         foreach (var c in wardrobeTree.Children)
             DrawFolderNode(c, selected);
     }
 
+    /// <summary>A row of the folder tree that is not a folder (all, favourites, root). True when clicked.</summary>
+    private static bool TreeRow(FontAwesomeIcon icon, Vector4 color, string label, int count, bool selected, string id)
+    {
+        var p = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        var height = ImGui.GetTextLineHeight() + S(8);
+        bool clicked;
+        using (ImRaii.PushColor(ImGuiCol.Header, Accent with { W = 0.22f }).Push(ImGuiCol.HeaderHovered, Accent with { W = 0.12f }))
+            clicked = ImGui.Selectable($"##{id}", selected, ImGuiSelectableFlags.None, new Vector2(width, height));
+        DrawRowContent(p, width, height, S(6), icon, color, label, count, selected);
+        return clicked;
+    }
+
+    /// <summary>Icon, label and count (right aligned) drawn over a row.</summary>
+    private static void DrawRowContent(Vector2 p, float width, float height, float x, FontAwesomeIcon icon, Vector4 color, string label, int count, bool selected)
+    {
+        var dl = ImGui.GetWindowDrawList();
+        var y = p.Y + (height - ImGui.GetTextLineHeight()) / 2;
+        float iconW;
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            iconW = ImGui.CalcTextSize(icon.ToIconString()).X;
+            dl.AddText(new Vector2(p.X + x + (S(16) - iconW) / 2, y), ImGui.GetColorU32(color), icon.ToIconString());
+        }
+        var countText = count.ToString();
+        var countW = ImGui.CalcTextSize(countText).X;
+        var textColor = ImGui.GetStyle().Colors[(int)ImGuiCol.Text] with { W = selected ? 1f : 0.85f };
+        var labelX = p.X + x + S(22);
+        var room = p.X + width - countW - S(14) - labelX;
+        dl.AddText(new Vector2(labelX, y), ImGui.GetColorU32(textColor), Fit(label, room));
+        dl.AddText(new Vector2(p.X + width - countW - S(8), y), ImGui.GetColorU32(Muted), countText);
+    }
+
     private void DrawFolderNode(FolderNode n, string? selected)
     {
-        var flags = ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.OpenOnDoubleClick | ImGuiTreeNodeFlags.SpanAvailWidth;
+        var flags = ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.OpenOnDoubleClick | ImGuiTreeNodeFlags.SpanAvailWidth | ImGuiTreeNodeFlags.FramePadding;
         if (n.Children.Count == 0)
             flags |= ImGuiTreeNodeFlags.Leaf;
         if (selected == n.Path)
@@ -160,9 +189,19 @@ public sealed partial class MainWindow
         // Open the way to the selected folder.
         if (selected != null && selected.StartsWith(n.Path + "/", StringComparison.Ordinal))
             ImGui.SetNextItemOpen(true, ImGuiCond.Once);
-        var open = ImGui.TreeNodeEx($"{n.Name} ({n.Total})###{n.Path}", flags);
+        var p = ImGui.GetCursorScreenPos();
+        var x = ImGui.GetTreeNodeToLabelSpacing();
+        var width = ImGui.GetContentRegionAvail().X;
+        bool open;
+        using (ImRaii.PushColor(ImGuiCol.Header, Accent with { W = 0.22f }).Push(ImGuiCol.HeaderHovered, Accent with { W = 0.12f })
+                   .Push(ImGuiCol.FrameBg, Vector4.Zero))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(S(4), S(4))))
+            open = ImGui.TreeNodeEx($"###{n.Path}", flags);
         if (ImGui.IsItemClicked() && !ImGui.IsItemToggledOpen())
             SelectFolder(n.Path);
+        var height = ImGui.GetItemRectSize().Y;
+        DrawRowContent(p, width, height, x - S(2), open && n.Children.Count > 0 ? FontAwesomeIcon.FolderOpen : FontAwesomeIcon.Folder,
+                       selected == n.Path ? Accent : Accent with { W = 0.65f }, n.Name, n.Total, selected == n.Path);
         if (open)
         {
             foreach (var c in n.Children)
@@ -224,15 +263,54 @@ public sealed partial class MainWindow
         }
     }
 
+    private readonly HashSet<string> closedSections = new(StringComparer.Ordinal);
+
+    /// <summary>A subfolder's cards under a header with its path and count; the header folds them.</summary>
     private void DrawSection(FolderNode n, string label)
     {
         if (n.Designs.Count == 0)
             return;
-        ImGui.Spacing();
-        var open = ImGui.CollapsingHeader($"{label.Replace("/", "  ›  ")}  ({n.Designs.Count})###sec{n.Path}", ImGuiTreeNodeFlags.DefaultOpen);
+        ImGui.Dummy(new Vector2(0, S(6)));
+        var open = !closedSections.Contains(n.Path);
+        var p = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        var height = ImGui.GetTextLineHeight() + S(10);
+        using (ImRaii.PushColor(ImGuiCol.HeaderHovered, Accent with { W = 0.10f }).Push(ImGuiCol.HeaderActive, Accent with { W = 0.16f }))
+        {
+            if (ImGui.Selectable($"##sec{n.Path}", false, ImGuiSelectableFlags.None, new Vector2(width, height)))
+            {
+                if (!closedSections.Remove(n.Path))
+                    closedSections.Add(n.Path);
+            }
+        }
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
             SelectFolder(n.Path);
-        Tooltip(T("Right click: open this folder alone.", "Clic derecho: abrir solo esta carpeta."));
+        Tooltip(T("Click to fold. Right click: open this folder alone.", "Clic para plegar. Clic derecho: abrir solo esta carpeta."));
+        var dl = ImGui.GetWindowDrawList();
+        var y = p.Y + (height - ImGui.GetTextLineHeight()) / 2;
+        var x = p.X + S(4);
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            dl.AddText(new Vector2(x, y), ImGui.GetColorU32(Muted), (open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight).ToIconString());
+            x += S(18);
+            dl.AddText(new Vector2(x, y), ImGui.GetColorU32(Accent), FontAwesomeIcon.FolderOpen.ToIconString());
+            x += S(22);
+        }
+        var parts = label.Split('/');
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var last = i == parts.Length - 1;
+            var text = last ? parts[i] : parts[i] + "  ›  ";
+            dl.AddText(new Vector2(x, y), ImGui.GetColorU32(last ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Muted), text);
+            x += ImGui.CalcTextSize(text).X;
+        }
+        var count = n.Designs.Count.ToString();
+        var cs = ImGui.CalcTextSize(count);
+        var pill = new Vector2(x + S(10), y - S(1));
+        dl.AddRectFilled(pill, pill + cs + new Vector2(S(12), S(2)), ImGui.GetColorU32(Accent with { W = 0.18f }), S(8));
+        dl.AddText(pill + new Vector2(S(6), S(1)), ImGui.GetColorU32(Accent), count);
+        dl.AddLine(new Vector2(p.X, p.Y + height), new Vector2(p.X + width, p.Y + height), ImGui.GetColorU32(Accent with { W = 0.20f }));
+        ImGui.Dummy(new Vector2(0, S(4)));
         if (open)
             DrawGrid(n.Designs);
     }
@@ -261,6 +339,15 @@ public sealed partial class MainWindow
         var wardrobe = plugin.Wardrobe;
         var thumbs = plugin.Thumbnails;
         var cfg = plugin.Configuration;
+        using var card = Card(ImGui.GetContentRegionAvail().X, GlamourerColor);
+        using var rounding = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, S(6));
+
+        ImGui.SetNextItemWidth(S(190));
+        ImGui.InputTextWithHint("##wardrobefilter", T("search designs…", "buscar diseños…"), ref wardrobeFilter, 200);
+        ImGui.SameLine();
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(Muted, TF("{0} designs", "{0} diseños", rows.Count));
+        ImGui.SameLine(0, S(18));
 
         using (ImRaii.Disabled(PicturesBusy))
         {
@@ -277,10 +364,7 @@ public sealed partial class MainWindow
             Tooltip(T("Glamourer's “revert to automation”: your real gear plus the automation set, if any.",
                       "El “volver a la automatización” de Glamourer: tu equipo real más el conjunto automático, si lo hay."));
         }
-        ImGui.SameLine();
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextColored(Muted, "|");
-        ImGui.SameLine();
+        ImGui.SameLine(0, S(18));
 
         // Pictures
         if (PicturesBusy)
@@ -350,7 +434,9 @@ public sealed partial class MainWindow
                       "Antes de hacer fotos, oculta la interfaz del juego (Bloq Despl por defecto) o usa GPose, para que no salgan menús ni el nombre. Las ventanas de Dalamud, como esta, nunca salen en las fotos."));
         }
 
-        ImGui.SameLine(ImGui.GetContentRegionMax().X - S(110));
+        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetContentRegionMax().X - S(110) - CardPad - S(24)));
+        Icon(FontAwesomeIcon.SearchPlus, Muted);
+        ImGui.SameLine(0, S(6));
         ImGui.SetNextItemWidth(S(110));
         var scale = cfg.CardScale;
         if (ImGui.SliderFloat("##cardscale", ref scale, 0.6f, 2f, T("size %.1f", "tamaño %.1f")))
@@ -457,19 +543,27 @@ public sealed partial class MainWindow
         var current = wardrobe.Current == d.Id;
 
         // Picture (click: try it on / back; right click: more)
+        var round = S(8);
+        ImGui.InvisibleButton("##picture", size);
         if (thumbs.Get(d.Id) is { } tex)
         {
-            ImGui.Image(tex.Handle, size);
+            dl.AddImageRounded(tex.Handle, p, p + size, Vector2.Zero, Vector2.One, 0xFFFFFFFF, round);
         }
         else
         {
-            ImGui.Dummy(size);
-            dl.AddRectFilled(p, p + size, ImGui.GetColorU32(ImGuiCol.FrameBg));
+            dl.AddRectFilled(p, p + size, ImGui.GetColorU32(ImGuiCol.FrameBg), round);
             var text = thumbs.Capturing == d.Id ? T("Taking…", "Haciendo…")
                        : thumbs.Has(d.Id) ? "…" : T("No picture", "Sin foto");
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                var icon = FontAwesomeIcon.Camera.ToIconString();
+                var isz = ImGui.CalcTextSize(icon);
+                dl.AddText(p + new Vector2((size.X - isz.X) / 2, size.Y / 2 - isz.Y - S(4)), ImGui.GetColorU32(Muted with { W = 0.5f }), icon);
+            }
             var ts = ImGui.CalcTextSize(text);
-            dl.AddText(p + (size - ts) / 2, ImGui.GetColorU32(Muted), text);
+            dl.AddText(p + new Vector2((size.X - ts.X) / 2, size.Y / 2 + S(2)), ImGui.GetColorU32(Muted), text);
         }
+
         var hovered = ImGui.IsItemHovered();
         // The top strip holds the star and the marks: clicks there are theirs.
         var onMarks = ImGui.GetMousePos().Y < p.Y + ImGui.GetTextLineHeight() + S(8);
@@ -483,14 +577,24 @@ public sealed partial class MainWindow
             ImGui.EndPopup();
         }
         if (trying || current)
-            dl.AddRect(p, p + size, ImGui.GetColorU32(trying ? Green : WearHover), 0, ImDrawFlags.None, 2f);
+            dl.AddRect(p, p + size, ImGui.GetColorU32(trying ? Green : WearHover), round, ImDrawFlags.None, S(2));
         else if (hovered)
-            dl.AddRect(p, p + size, ImGui.GetColorU32(ImGuiCol.ButtonHovered), 0, ImDrawFlags.None, 1f);
+            dl.AddRect(p, p + size, ImGui.GetColorU32(Accent with { W = 0.7f }), round, ImDrawFlags.None, S(1.5f));
+        if (trying)
+        {
+            var label = T("Trying on", "Probándote");
+            var ls = ImGui.CalcTextSize(label);
+            var lp = new Vector2(p.X + (size.X - ls.X) / 2 - S(8), p.Y + size.Y - ls.Y - S(12));
+            dl.AddRectFilled(lp, lp + ls + new Vector2(S(16), S(6)), ImGui.GetColorU32(Green with { W = 0.85f }), S(10));
+            dl.AddText(lp + new Vector2(S(8), S(3)), 0xFF000000, label);
+        }
 
         // Star, outdated mark and issues over the picture
         var after = ImGui.GetCursorScreenPos();
         var fav = plugin.Configuration.FavoriteDesigns.Contains(d.Id);
         ImGui.SetCursorScreenPos(p + new Vector2(S(5), S(4)));
+        // A dark dot behind the star keeps it readable over light pictures.
+        dl.AddCircleFilled(p + new Vector2(S(5), S(4)) + new Vector2(ImGui.GetTextLineHeight() / 2), ImGui.GetTextLineHeight() * 0.72f, 0x70000000);
         using (ImRaii.PushFont(UiBuilder.IconFont))
             ImGui.TextColored(fav ? Gold : Muted with { W = 0.85f }, FontAwesomeIcon.Star.ToIconString());
         if (ImGui.IsItemClicked())
@@ -537,6 +641,7 @@ public sealed partial class MainWindow
         // Wear (full width), then three equal icon buttons: try, edit, delete. Icons fit at any card size.
         var third = MathF.Floor((w - style.ItemSpacing.X * 2) / 3);
         var last = w - third * 2 - style.ItemSpacing.X * 2;
+        using var rounding = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, S(6));
         using (ImRaii.Disabled(PicturesBusy))
         {
             using (ImRaii.PushColor(ImGuiCol.Button, WearColor).Push(ImGuiCol.ButtonHovered, WearHover))
@@ -566,6 +671,11 @@ public sealed partial class MainWindow
     /// <summary>A button showing only an icon, of the given width.</summary>
     private static bool IconButton(FontAwesomeIcon icon, string id, float width)
     {
+        var danger = icon == FontAwesomeIcon.Trash;
+        var bg = ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg];
+        using var colors = ImRaii.PushColor(ImGuiCol.Button, bg with { W = 0.8f })
+            .Push(ImGuiCol.ButtonHovered, danger ? Red with { W = 0.35f } : Accent with { W = 0.30f })
+            .Push(ImGuiCol.ButtonActive, danger ? Red with { W = 0.5f } : Accent with { W = 0.45f });
         using var font = ImRaii.PushFont(UiBuilder.IconFont);
         return ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0));
     }
