@@ -11,8 +11,10 @@ using static ModCurator.Text;
 namespace ModCurator.Windows;
 
 /// <summary>
-/// The wardrobe: the designs as cards with a picture of your character wearing each one (mods included). Wear a
-/// design, try it on and go back, open it in Glamourer, delete it (undoable), mark favourites and take the pictures.
+/// The wardrobe: the designs as cards with a picture of your character wearing each one (mods included), organized by
+/// Glamourer's own folders: a folder tree on the left, the cards of the chosen folder on the right, one section per
+/// subfolder. Wear a design, try it on and go back, open it in Glamourer, delete it (undoable), mark favourites and
+/// take the pictures.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -20,8 +22,21 @@ public sealed partial class MainWindow
     private static readonly Vector4 WearHover = new(0.34f, 0.62f, 0.40f, 1f);
     private static readonly Vector4 Gold = new(1f, 0.82f, 0.25f, 1f);
 
-    private bool onlyFavorites;
-    private List<DesignEntry> wardrobeRows = new();
+    /// <summary>Value of <see cref="Configuration.WardrobeFolder"/> that shows the favourites.</summary>
+    private const string FavoritesKey = "★";
+
+    /// <summary>A folder of the wardrobe tree: its designs and subfolders (only those with designs that pass the filter).</summary>
+    private sealed class FolderNode
+    {
+        public string Name = string.Empty;
+        public string Path = string.Empty;
+        public readonly List<FolderNode> Children = new();
+        public readonly List<DesignEntry> Designs = new();
+        public int Total;
+    }
+
+    private FolderNode wardrobeTree = new();
+    private List<DesignEntry> wardrobeFavorites = new();
     private List<DesignEntry>? wardrobeSource;
     private string wardrobeKey = string.Empty;
 
@@ -30,7 +45,7 @@ public sealed partial class MainWindow
         var gallery = plugin.Configuration.DesignGallery;
         if (ImGui.RadioButton(T("Wardrobe", "Vestidor"), gallery) && !gallery)
             SetGallery(true);
-        Tooltip(T("Cards with a picture of your character wearing each design.", "Tarjetas con una foto de tu personaje con cada diseño puesto."));
+        Tooltip(T("Cards with a picture of your character wearing each design, by folder.", "Tarjetas con una foto de tu personaje con cada diseño puesto, por carpetas."));
         ImGui.SameLine();
         if (ImGui.RadioButton(T("List", "Lista"), !gallery) && gallery)
             SetGallery(false);
@@ -43,55 +58,220 @@ public sealed partial class MainWindow
         plugin.SaveConfig();
     }
 
+    private int CompareDesigns(DesignEntry a, DesignEntry b)
+    {
+        var favs = plugin.Configuration.FavoriteDesigns;
+        var f = favs.Contains(b.Id).CompareTo(favs.Contains(a.Id));
+        return f != 0 ? f : StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+    }
+
+    /// <summary>Rebuilds the folder tree when the filtered designs or the favourites change.</summary>
+    private void RefreshWardrobe(List<DesignEntry> rows)
+    {
+        var favs = plugin.Configuration.FavoriteDesigns;
+        var key = $"{favs.Count}\n{string.Join(',', favs)}";
+        if (ReferenceEquals(rows, wardrobeSource) && key == wardrobeKey)
+            return;
+        wardrobeSource = rows;
+        wardrobeKey = key;
+        var root = new FolderNode();
+        foreach (var d in rows)
+        {
+            var node = root;
+            if (d.Folder.Length > 0)
+                foreach (var part in d.Folder.Split('/'))
+                {
+                    var path = node.Path.Length == 0 ? part : $"{node.Path}/{part}";
+                    var child = node.Children.FirstOrDefault(c => c.Path == path);
+                    if (child == null)
+                        node.Children.Add(child = new FolderNode { Name = part, Path = path });
+                    node = child;
+                }
+            node.Designs.Add(d);
+        }
+        Finish(root);
+        wardrobeTree = root;
+        wardrobeFavorites = rows.Where(d => favs.Contains(d.Id)).ToList();
+        wardrobeFavorites.Sort(CompareDesigns);
+
+        int Finish(FolderNode n)
+        {
+            n.Designs.Sort(CompareDesigns);
+            n.Children.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name));
+            n.Total = n.Designs.Count + n.Children.Sum(Finish);
+            return n.Total;
+        }
+    }
+
+    private static FolderNode? FindFolder(FolderNode root, string path)
+    {
+        if (root.Path == path)
+            return root;
+        foreach (var c in root.Children)
+            if (path == c.Path || path.StartsWith(c.Path + "/", StringComparison.Ordinal))
+                return FindFolder(c, path);
+        return null;
+    }
+
     private void DrawWardrobe(List<DesignEntry> rows)
     {
+        RefreshWardrobe(rows);
         DrawWardrobeBar(rows);
-        var cfg = plugin.Configuration;
-        var key = $"{onlyFavorites}\n{cfg.FavoriteDesigns.Count}\n{string.Join(',', cfg.FavoriteDesigns)}";
-        if (!ReferenceEquals(rows, wardrobeSource) || key != wardrobeKey)
-        {
-            wardrobeSource = rows;
-            wardrobeKey = key;
-            wardrobeRows = rows.Where(d => !onlyFavorites || cfg.FavoriteDesigns.Contains(d.Id))
-                .OrderByDescending(d => cfg.FavoriteDesigns.Contains(d.Id))
-                .ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        }
-        if (wardrobeRows.Count == 0)
-        {
-            Hint(onlyFavorites ? T("No favourite designs here yet: click the star of a card.", "Aún no hay diseños favoritos aquí: pulsa la estrella de una tarjeta.")
-                               : T("No designs match the filter.", "Ningún diseño coincide con el filtro."));
-            return;
-        }
 
-        using var child = ImRaii.Child("##wardrobe", Vector2.Zero, false);
-        if (!child)
+        using var table = ImRaii.Table("##wardrobelayout", 2, ImGuiTableFlags.Resizable | ImGuiTableFlags.BordersInnerV);
+        if (!table)
             return;
+        ImGui.TableSetupColumn("##tree", ImGuiTableColumnFlags.WidthFixed, S(210));
+        ImGui.TableSetupColumn("##cards", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableNextRow();
+        ImGui.TableNextColumn();
+        using (var tree = ImRaii.Child("##wardrobetree", ImGui.GetContentRegionAvail(), false))
+        {
+            if (tree)
+                DrawFolderTree();
+        }
+        ImGui.TableNextColumn();
+        using var cards = ImRaii.Child("##wardrobecards", ImGui.GetContentRegionAvail(), false);
+        if (cards)
+            DrawFolderCards();
+    }
+
+    private void SelectFolder(string? path)
+    {
+        plugin.Configuration.WardrobeFolder = path;
+        plugin.SaveConfig();
+    }
+
+    private void DrawFolderTree()
+    {
+        var selected = plugin.Configuration.WardrobeFolder;
+        const ImGuiTreeNodeFlags leaf = ImGuiTreeNodeFlags.Leaf | ImGuiTreeNodeFlags.NoTreePushOnOpen | ImGuiTreeNodeFlags.SpanAvailWidth;
+        ImGui.TreeNodeEx($"{T("All designs", "Todos los diseños")} ({wardrobeTree.Total})###all", leaf | (selected == null ? ImGuiTreeNodeFlags.Selected : 0));
+        if (ImGui.IsItemClicked())
+            SelectFolder(null);
+        using (ImRaii.PushColor(ImGuiCol.Text, Gold))
+            ImGui.TreeNodeEx($"{T("Favourites", "Favoritos")} ({wardrobeFavorites.Count})###favs", leaf | (selected == FavoritesKey ? ImGuiTreeNodeFlags.Selected : 0));
+        if (ImGui.IsItemClicked())
+            SelectFolder(FavoritesKey);
+        Tooltip(T("Designs marked with the star of their card.", "Diseños marcados con la estrella de su tarjeta."));
+        ImGui.Separator();
+        if (wardrobeTree.Designs.Count > 0)
+        {
+            using (ImRaii.PushColor(ImGuiCol.Text, Orange))
+                ImGui.TreeNodeEx($"{T("(root)", "(raíz)")} ({wardrobeTree.Designs.Count})###root", leaf | (selected == string.Empty ? ImGuiTreeNodeFlags.Selected : 0));
+            if (ImGui.IsItemClicked())
+                SelectFolder(string.Empty);
+            Tooltip(T("Designs outside any folder. The List view can move them to the folder of their type.",
+                      "Diseños fuera de cualquier carpeta. La vista Lista puede moverlos a la carpeta de su tipo."));
+        }
+        foreach (var c in wardrobeTree.Children)
+            DrawFolderNode(c, selected);
+    }
+
+    private void DrawFolderNode(FolderNode n, string? selected)
+    {
+        var flags = ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.OpenOnDoubleClick | ImGuiTreeNodeFlags.SpanAvailWidth;
+        if (n.Children.Count == 0)
+            flags |= ImGuiTreeNodeFlags.Leaf;
+        if (selected == n.Path)
+            flags |= ImGuiTreeNodeFlags.Selected;
+        // Open the way to the selected folder.
+        if (selected != null && selected.StartsWith(n.Path + "/", StringComparison.Ordinal))
+            ImGui.SetNextItemOpen(true, ImGuiCond.Once);
+        var open = ImGui.TreeNodeEx($"{n.Name} ({n.Total})###{n.Path}", flags);
+        if (ImGui.IsItemClicked() && !ImGui.IsItemToggledOpen())
+            SelectFolder(n.Path);
+        if (open)
+        {
+            foreach (var c in n.Children)
+                DrawFolderNode(c, selected);
+            ImGui.TreePop();
+        }
+    }
+
+    /// <summary>Card size: width, picture height and the whole card's height.</summary>
+    private (float W, float ImgH, float CardH) CardSize()
+    {
         var style = ImGui.GetStyle();
-        var w = MathF.Round(S(150) * Math.Clamp(cfg.CardScale, 0.6f, 2f));
+        var w = MathF.Round(S(150) * Math.Clamp(plugin.Configuration.CardScale, 0.6f, 2f));
         var imgH = MathF.Round(w * Thumbnails.Height / Thumbnails.Width);
         var cardH = imgH + style.ItemSpacing.Y + ImGui.GetTextLineHeightWithSpacing() + ImGui.GetFrameHeightWithSpacing() + ImGui.GetFrameHeight();
-        var cols = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + style.ItemSpacing.X) / (w + style.ItemSpacing.X)));
-        var lines = (wardrobeRows.Count + cols - 1) / cols;
+        return (w, imgH, cardH);
+    }
 
-        var clipper = ImGui.ImGuiListClipper();
-        clipper.Begin(lines, cardH + style.ItemSpacing.Y);
-        while (clipper.Step())
+    private void DrawFolderCards()
+    {
+        var selected = plugin.Configuration.WardrobeFolder;
+        if (selected == FavoritesKey)
         {
-            for (var line = clipper.DisplayStart; line < clipper.DisplayEnd; line++)
-            {
-                for (var c = 0; c < cols; c++)
-                {
-                    var i = line * cols + c;
-                    if (i >= wardrobeRows.Count)
-                        break;
-                    if (c > 0)
-                        ImGui.SameLine();
-                    DrawCard(wardrobeRows[i], w, imgH);
-                }
-            }
+            if (wardrobeFavorites.Count == 0)
+                Hint(T("No favourite designs yet: click the star of a card.", "Aún no hay diseños favoritos: pulsa la estrella de una tarjeta."));
+            DrawGrid(wardrobeFavorites);
+            return;
         }
-        clipper.End();
-        clipper.Destroy();
+        var node = selected == null ? wardrobeTree : FindFolder(wardrobeTree, selected);
+        if (node == null || node.Total == 0)
+        {
+            Hint(T("No designs here match the filter.", "Ningún diseño de aquí coincide con el filtro."));
+            return;
+        }
+        // The root alone: only its own designs (its folders are in the tree).
+        if (selected == string.Empty)
+        {
+            DrawGrid(node.Designs);
+            return;
+        }
+        // The folder's own designs first, then one section per subfolder that has designs. In "All" the loose designs
+        // of the root get their own section, so they don't look like part of the first folder.
+        if (selected == null && node.Children.Count > 0)
+            DrawSection(node, T("(root)", "(raíz)"));
+        else
+            DrawGrid(node.Designs);
+        var prefix = node.Path.Length == 0 ? 0 : node.Path.Length + 1;
+        foreach (var sub in Descendants(node).Where(n => n.Designs.Count > 0))
+            DrawSection(sub, sub.Path[prefix..]);
+    }
+
+    private static IEnumerable<FolderNode> Descendants(FolderNode n)
+    {
+        foreach (var c in n.Children)
+        {
+            yield return c;
+            foreach (var d in Descendants(c))
+                yield return d;
+        }
+    }
+
+    private void DrawSection(FolderNode n, string label)
+    {
+        if (n.Designs.Count == 0)
+            return;
+        ImGui.Spacing();
+        var open = ImGui.CollapsingHeader($"{label.Replace("/", "  ›  ")}  ({n.Designs.Count})###sec{n.Path}", ImGuiTreeNodeFlags.DefaultOpen);
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
+            SelectFolder(n.Path);
+        Tooltip(T("Right click: open this folder alone.", "Clic derecho: abrir solo esta carpeta."));
+        if (open)
+            DrawGrid(n.Designs);
+    }
+
+    /// <summary>Cards in rows that fill the width. Cards out of view are only a placeholder (their picture isn't loaded).</summary>
+    private void DrawGrid(List<DesignEntry> designs)
+    {
+        if (designs.Count == 0)
+            return;
+        var (w, imgH, cardH) = CardSize();
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var cols = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + spacing) / (w + spacing)));
+        for (var i = 0; i < designs.Count; i++)
+        {
+            if (i % cols != 0)
+                ImGui.SameLine();
+            if (ImGui.IsRectVisible(new Vector2(w, cardH)))
+                DrawCard(designs[i], w, imgH);
+            else
+                ImGui.Dummy(new Vector2(w, cardH));
+        }
     }
 
     private void DrawWardrobeBar(List<DesignEntry> rows)
@@ -100,87 +280,91 @@ public sealed partial class MainWindow
         var thumbs = plugin.Thumbnails;
         var cfg = plugin.Configuration;
 
-        if (wardrobe.Trying != null || wardrobe.HasSavedState)
-        {
-            using (ImRaii.PushColor(ImGuiCol.Button, WearColor).Push(ImGuiCol.ButtonHovered, WearHover))
-            {
-                using (ImRaii.Disabled(thumbs.Busy))
-                    if (ImGui.Button(T("Back to my look", "Volver a mi aspecto")))
-                        ShowResult(wardrobe.EndTry(), T("Your previous look is back.", "Vuelves a tener tu aspecto de antes."));
-            }
-            Tooltip(T("Puts back what you wore before trying designs on.", "Devuelve lo que llevabas antes de probarte diseños."));
-            ImGui.SameLine();
-        }
         using (ImRaii.Disabled(thumbs.Busy))
         {
+            if (wardrobe.Trying != null || wardrobe.HasSavedState)
+            {
+                using (ImRaii.PushColor(ImGuiCol.Button, WearColor).Push(ImGuiCol.ButtonHovered, WearHover))
+                    if (ImGui.Button(T("Back to my look", "Volver a mi aspecto")))
+                        ShowResult(wardrobe.EndTry(), T("Your previous look is back.", "Vuelves a tener tu aspecto de antes."));
+                Tooltip(T("Puts back what you wore before trying designs on.", "Devuelve lo que llevabas antes de probarte diseños."));
+                ImGui.SameLine();
+            }
             if (ImGui.Button(T("Revert to game look", "Quitar glamour")))
                 ShowResult(wardrobe.Revert(), T("Back to your game gear (and Glamourer automation).", "Vuelves a tu equipo del juego (y la automatización de Glamourer)."));
+            Tooltip(T("Glamourer's “revert to automation”: your real gear plus the automation set, if any.",
+                      "El “volver a la automatización” de Glamourer: tu equipo real más el conjunto automático, si lo hay."));
         }
-        Tooltip(T("Glamourer's “revert to automation”: your real gear plus the automation set, if any.",
-                  "El “volver a la automatización” de Glamourer: tu equipo real más el conjunto automático, si lo hay."));
+        ImGui.SameLine();
+        ImGui.TextColored(Muted, "|");
+        ImGui.SameLine();
 
-        ImGui.SameLine();
-        ImGui.Checkbox(T("Only favourites", "Solo favoritos"), ref onlyFavorites);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(S(90));
+        // Pictures
+        if (thumbs.Busy)
+        {
+            var (done, total) = thumbs.Progress;
+            ImGui.ProgressBar(total == 0 ? 0 : (float)done / total, new Vector2(S(200), 0), TF("Pictures {0}/{1}", "Fotos {0}/{1}", done, total));
+            ImGui.SameLine();
+            if (ImGui.Button(T("Stop", "Parar")))
+                thumbs.Stop();
+            Tooltip(T("Keep your character on screen and don't move the camera.", "Deja tu personaje en pantalla y no muevas la cámara."));
+        }
+        else
+        {
+            var missing = rows.Where(d => !thumbs.Has(d.Id)).Select(d => d.Id).ToList();
+            using (ImRaii.Disabled(missing.Count == 0 || !Wardrobe.HasCharacter))
+                if (ImGui.Button(TF("Take missing pictures ({0})", "Hacer fotos que faltan ({0})", missing.Count)))
+                    StartPictures(missing);
+            Tooltip(T("Puts on each design (with its mods), waits a moment and takes a picture of your character. At the end your look is put back. Only the designs that match the filter.",
+                      "Se pone cada diseño (con sus mods), espera un momento y hace una foto de tu personaje. Al final vuelves a tu aspecto. Solo los diseños que coinciden con el filtro."));
+            ImGui.SameLine();
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+                if (ImGui.Button(FontAwesomeIcon.Camera.ToIconString() + "##picmenu"))
+                    ImGui.OpenPopup("##picsettings");
+            Tooltip(T("More picture options: outdated, retake, wait and framing.", "Más opciones de foto: desfasadas, repetir, espera y encuadre."));
+            DrawPictureSettings(rows);
+        }
+        if (!Plugin.GameGui.GameUiHidden && !Plugin.ClientState.IsGPosing)
+        {
+            ImGui.SameLine();
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+                ImGui.TextColored(Orange, FontAwesomeIcon.ExclamationTriangle.ToIconString());
+            Tooltip(T("Before taking pictures, hide the game interface (Scroll Lock by default) or use GPose, so menus and name plates don't show in them. Dalamud windows like this one are never in the pictures.",
+                      "Antes de hacer fotos, oculta la interfaz del juego (Bloq Despl por defecto) o usa GPose, para que no salgan menús ni el nombre. Las ventanas de Dalamud, como esta, nunca salen en las fotos."));
+        }
+
+        ImGui.SameLine(ImGui.GetContentRegionMax().X - S(110));
+        ImGui.SetNextItemWidth(S(110));
         var scale = cfg.CardScale;
         if (ImGui.SliderFloat("##cardscale", ref scale, 0.6f, 2f, T("size %.1f", "tamaño %.1f")))
             cfg.CardScale = scale;
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.SaveConfig();
         Tooltip(T("Size of the cards.", "Tamaño de las tarjetas."));
-
-        // Pictures
-        if (thumbs.Busy)
-        {
-            var (done, total) = thumbs.Progress;
-            ImGui.ProgressBar(total == 0 ? 0 : (float)done / total, new Vector2(S(220), 0), TF("Pictures {0}/{1}", "Fotos {0}/{1}", done, total));
-            ImGui.SameLine();
-            if (ImGui.Button(T("Stop", "Parar")))
-                thumbs.Stop();
-            ImGui.SameLine();
-            ImGui.TextColored(Muted, T("Keep your character on screen and don't move the camera.", "Deja tu personaje en pantalla y no muevas la cámara."));
-        }
-        else
-        {
-            var missing = rows.Where(d => !thumbs.Has(d.Id)).Select(d => d.Id).ToList();
-            var outdated = rows.Where(d => thumbs.Outdated(d.Id)).Select(d => d.Id).ToList();
-            using (ImRaii.Disabled(missing.Count == 0 || !Wardrobe.HasCharacter))
-                if (ImGui.Button(TF("Take missing pictures ({0})", "Hacer fotos que faltan ({0})", missing.Count)))
-                    StartPictures(missing);
-            Tooltip(T("Puts on each design (with its mods), waits a moment and takes a picture of your character. At the end your look is put back.",
-                      "Se pone cada diseño (con sus mods), espera un momento y hace una foto de tu personaje. Al final vuelves a tu aspecto."));
-            if (outdated.Count > 0)
-            {
-                ImGui.SameLine();
-                using (ImRaii.Disabled(!Wardrobe.HasCharacter))
-                    if (ImGui.Button(TF("Retake outdated ({0})", "Repetir desfasadas ({0})", outdated.Count)))
-                        StartPictures(outdated);
-                Tooltip(T("Designs changed after their picture was taken.", "Diseños que cambiaron después de hacerles la foto."));
-            }
-            ImGui.SameLine();
-            using (ImRaii.Disabled(rows.Count == 0 || !Wardrobe.HasCharacter))
-                if (ImGui.Button(TF("Retake all shown ({0})", "Repetir todas las mostradas ({0})", rows.Count)) && ImGui.GetIO().KeyCtrl)
-                    StartPictures(rows.Select(d => d.Id).ToList());
-            Tooltip(T("Hold Ctrl and click. Takes the picture of every design that matches the filter again.",
-                      "Mantén Ctrl y haz clic. Vuelve a hacer la foto de todos los diseños que coinciden con el filtro."));
-            ImGui.SameLine();
-            if (ImGui.SmallButton(T("Picture settings", "Ajustes de foto")))
-                ImGui.OpenPopup("##picsettings");
-            DrawPictureSettings();
-        }
-        if (!Plugin.GameGui.GameUiHidden && !Plugin.ClientState.IsGPosing)
-            Hint(T("Tip: hide the game interface (Scroll Lock by default) or use GPose before taking pictures, so menus and name plates don't show in them. Dalamud windows like this one are never in the pictures.",
-                   "Consejo: oculta la interfaz del juego (Bloq Despl por defecto) o usa GPose antes de hacer las fotos, para que no salgan menús ni el nombre. Las ventanas de Dalamud, como esta, nunca salen en las fotos."));
-        ImGui.Spacing();
     }
 
-    private void DrawPictureSettings()
+    private void DrawPictureSettings(List<DesignEntry> rows)
     {
         using var popup = ImRaii.Popup("##picsettings");
         if (!popup)
             return;
         var cfg = plugin.Configuration;
+        var thumbs = plugin.Thumbnails;
+        var outdated = rows.Where(d => thumbs.Outdated(d.Id)).Select(d => d.Id).ToList();
+        using (ImRaii.Disabled(outdated.Count == 0 || !Wardrobe.HasCharacter))
+            if (ImGui.Selectable(TF("Retake outdated pictures ({0})", "Repetir fotos desfasadas ({0})", outdated.Count)))
+                StartPictures(outdated);
+        Tooltip(T("Designs changed after their picture was taken.", "Diseños que cambiaron después de hacerles la foto."));
+        using (ImRaii.Disabled(rows.Count == 0 || !Wardrobe.HasCharacter))
+            if (ImGui.Selectable(TF("Retake all shown ({0})", "Repetir todas las mostradas ({0})", rows.Count), false, ImGuiSelectableFlags.DontClosePopups)
+                && ImGui.GetIO().KeyCtrl)
+            {
+                StartPictures(rows.Select(d => d.Id).ToList());
+                ImGui.CloseCurrentPopup();
+            }
+        Tooltip(T("Hold Ctrl and click. Takes the picture of every design that matches the filter again.",
+                  "Mantén Ctrl y haz clic. Vuelve a hacer la foto de todos los diseños que coinciden con el filtro."));
+        ImGui.Separator();
         ImGui.SetNextItemWidth(S(180));
         var delay = cfg.ThumbnailDelay;
         if (ImGui.SliderFloat(T("Wait (seconds)", "Espera (segundos)"), ref delay, 0.5f, 6f, "%.1f"))
@@ -197,7 +381,7 @@ public sealed partial class MainWindow
             plugin.SaveConfig();
         Tooltip(T("1 = head to feet. Raise it if heads or hats are cut off, lower it for a closer picture.",
                   "1 = de la cabeza a los pies. Súbelo si se cortan cabezas o sombreros; bájalo para una foto más cercana."));
-        ImGui.TextColored(Muted, TF("{0} pictures saved.", "{0} fotos guardadas.", plugin.Thumbnails.Count()));
+        ImGui.TextColored(Muted, TF("{0} pictures saved.", "{0} fotos guardadas.", thumbs.Count()));
     }
 
     private void StartPictures(List<Guid> ids)

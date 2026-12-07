@@ -60,6 +60,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Designs tab: show the wardrobe (cards with pictures) instead of the table.</summary>
     public bool DesignGallery { get; set; } = true;
 
+    /// <summary>Folder shown in the wardrobe: null = all designs, "" = the root, "★" = favourites, else a folder path.</summary>
+    public string? WardrobeFolder { get; set; }
+
     /// <summary>Wardrobe card width (1 = 150 px at 100 % scale).</summary>
     public float CardScale { get; set; } = 1f;
 

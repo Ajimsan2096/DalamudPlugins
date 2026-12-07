@@ -87,6 +87,9 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 
 - `Thumbnails.Tick` va en `UiBuilder.Draw` (también con la ventana cerrada): la captura, el recorte (`WorldToScreen` de
   pies y cabeza; la altura sale de raza, sexo y altura del personaje) y las llamadas a Glamourer van en ese hilo.
+- Se ordena con las carpetas de Glamourer: árbol a la izquierda (Todos, Favoritos, raíz y carpetas, con su número de
+  diseños según el filtro) y, a la derecha, las tarjetas de la carpeta elegida y una sección plegable por subcarpeta.
+  Solo se cargan las fotos de las tarjetas visibles.
 - En GPose se usa la copia del personaje (objeto 201); fuera, el personaje del mundo (objeto 0).
 - Hacer fotos guarda antes tu aspecto y lo devuelve al terminar. Si el personaje no se ve entero, la tanda se para.
 - Una foto está desfasada cuando el archivo del diseño en Glamourer es más nuevo que la foto.
