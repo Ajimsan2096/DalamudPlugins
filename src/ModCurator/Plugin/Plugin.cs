@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Game.Command;
-using Dalamud.Game.Gui.Dtr;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
@@ -27,7 +26,6 @@ public sealed partial class Plugin : IDalamudPlugin
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
-    [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
     [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
     [PluginService] internal static IDataManager Data { get; private set; } = null!;
@@ -59,7 +57,6 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly MainWindow mainWindow;
     private readonly PreviewWindow previewWindow;
     private readonly StudioWindow studioWindow;
-    private IDtrBarEntry? dtr;
 
     /// <summary>Moves, renames and disables done by Mod Curator, saved so they can be undone even after a restart.</summary>
     public ChangeHistory History { get; }
@@ -160,7 +157,6 @@ public sealed partial class Plugin : IDalamudPlugin
         Thumbnails.Dispose();
         Penumbra.Dispose();
         Glamourer.Dispose();
-        dtr?.Remove();
         windows.RemoveAllWindows();
     }
 

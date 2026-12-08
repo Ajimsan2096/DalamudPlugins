@@ -10,7 +10,7 @@ src/ModCurator/
 │  ├─ Plugin.Changes.cs        Cola de movimientos/renombrados (4 ms por frame), desactivar mods, deshacer por tipo
 │  ├─ Plugin.Preview.cs        Abre la ventana de vista previa con los cambios de una acción
 │  ├─ Plugin.Ignore.cs         Avisos ignorados
-│  └─ Plugin.Feedback.cs       Notificaciones de mods nuevos y entrada de la barra del servidor (DTR)
+│  └─ Plugin.Feedback.cs       Notificaciones de mods nuevos
 ├─ Config/                     Configuración guardada (¡no cambiar nombres ni namespace de estos tipos!)
 │  ├─ Configuration.cs         Ajustes del usuario
 │  ├─ HairBackup.cs            Copias de seguridad del arreglo de pelo

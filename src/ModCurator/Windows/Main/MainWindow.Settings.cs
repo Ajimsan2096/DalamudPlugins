@@ -67,12 +67,6 @@ public sealed partial class MainWindow
                 cfg.NotifyNewMods = notify;
                 changed = true;
             }
-            var dtr = cfg.ShowDtr;
-            if (ImGui.Checkbox(T("Show the tidiness score in the server info bar", "Mostrar la nota de orden en la barra de información del servidor"), ref dtr))
-            {
-                cfg.ShowDtr = dtr;
-                changed = true;
-            }
             var info = cfg.ShowInfo;
             if (ImGui.Checkbox(T("Show reminders (things to keep in mind, like mods not enabled anywhere)", "Mostrar recordatorios (cosas a tener en cuenta, como mods no activados en ninguna parte)"), ref info))
             {
@@ -299,10 +293,7 @@ public sealed partial class MainWindow
         DrawDiagnostics();
 
         if (changed)
-        {
             plugin.SaveConfig();
-            plugin.UpdateDtr();
-        }
         if (rescan)
             plugin.Scanner.Request(300);
     }

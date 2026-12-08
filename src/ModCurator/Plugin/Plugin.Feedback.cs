@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Dalamud.Game.Gui.Dtr;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.IoC;
@@ -21,7 +20,6 @@ public sealed partial class Plugin
 
     private void OnScanCompleted(Report report, IReadOnlyList<string> added)
     {
-        UpdateDtr(report);
         Hair.CheckPending(report);
         if (!Configuration.NotifyNewMods || added.Count == 0)
             return;
@@ -42,26 +40,5 @@ public sealed partial class Plugin
             });
             n.Click += _ => mainWindow.ShowMod(dir);
         }
-    }
-
-    public void UpdateDtr(Report? report = null)
-    {
-        report ??= Scanner.Latest;
-        if (!Configuration.ShowDtr || report == null)
-        {
-            dtr?.Remove();
-            dtr = null;
-            return;
-        }
-        var open = report.Findings.Where(f => !Configuration.Ignored.Contains(f.Key)).ToList();
-        var problems = open.Count(f => f.Severity >= Severity.Warning);
-        var score = report.Scores.Count > 0 ? (int)report.Scores.Values.Average() : 100;
-        dtr ??= DtrBar.Get("Mod Curator");
-        dtr.Text = new SeStringBuilder().AddText(problems > 0 ? $"Curator {score}% · {problems}" : $"Curator {score}%").Build();
-        dtr.Tooltip = new SeStringBuilder().AddText(TF("Mod Curator: tidiness {0}%, {1} warnings/problems, {2} suggestions. Click to open.",
-                                                       "Mod Curator: orden {0}%, {1} avisos/problemas, {2} sugerencias. Clic para abrir.",
-                                                       score, problems, open.Count(f => f.Severity == Severity.Suggestion))).Build();
-        dtr.OnClick = _ => mainWindow.Toggle();
-        dtr.Shown = true;
     }
 }

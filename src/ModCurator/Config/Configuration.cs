@@ -51,7 +51,6 @@ public sealed class Configuration : IPluginConfiguration
     public bool AutoAnalyze { get; set; } = true;
 
     public bool NotifyNewMods { get; set; } = true;
-    public bool ShowDtr { get; set; } = true;
     public bool ShowInfo { get; set; } = true;
     public int BigFolderSize { get; set; } = 60;
 
