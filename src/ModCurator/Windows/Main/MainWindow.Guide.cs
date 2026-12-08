@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using ModCurator.Data;
 using static ModCurator.Text;
@@ -31,6 +32,15 @@ public sealed partial class MainWindow
     {
         Hint(T("Short rules that keep Penumbra and Glamourer easy to maintain when they grow. Mod Curator checks most of them for you: each section shows its issues.",
                "Reglas cortas para que Penumbra y Glamourer sigan siendo fáciles de mantener cuando crecen. Mod Curator comprueba casi todas por ti: cada sección muestra lo que tiene pendiente."));
+        ImGui.Spacing();
+
+        using (Card(ImGui.GetContentRegionAvail().X - S(4), Green))
+        {
+            IconText(FontAwesomeIcon.GraduationCap, Green, T("Guided tours", "Visitas guiadas"));
+            Hint(T("Prefer to be shown around? A tour points at each part of the window and explains every button. “Whole window” first, then the one of each section.",
+                   "¿Prefieres que te lo enseñen? Una visita señala cada parte de la ventana y explica cada botón. Primero “Toda la ventana” y después la de cada sección."));
+            DrawTourButtons();
+        }
         ImGui.Spacing();
 
         Section(T("1. Penumbra folders", "1. Carpetas de Penumbra"),

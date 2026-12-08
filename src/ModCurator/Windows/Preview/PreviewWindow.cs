@@ -7,6 +7,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using ModCurator.Tutorial;
 using static ModCurator.Text;
 using static ModCurator.Windows.UiKit;
 
@@ -31,8 +32,11 @@ public sealed class PreviewWindow : Window
     private string rowsKey = string.Empty;
     private int version;
 
-    public PreviewWindow() : base("###ModCuratorPreview")
+    private readonly TutorialService tutorial;
+
+    public PreviewWindow(TutorialService tutorial) : base("###ModCuratorPreview")
     {
+        this.tutorial = tutorial;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(520, 320), MaximumSize = new Vector2(4000, 4000) };
         Size = new Vector2(900, 600);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -48,6 +52,7 @@ public sealed class PreviewWindow : Window
         version++;
         IsOpen = true;
         BringToFront();
+        tutorial.ShowTip(TourContent.FirstPreviewTip);
     }
 
     public override void OnClose() => request = null;
@@ -78,6 +83,7 @@ public sealed class PreviewWindow : Window
             IsOpen = false;
             return;
         }
+        tutorial.AnchorWindow("preview.window");
         var tone = r.Danger ? Red : Accent;
         using var rounding = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, S(6));
 
@@ -236,7 +242,9 @@ public sealed class PreviewWindow : Window
             using (ImRaii.PushColor(ImGuiCol.Button, color).Push(ImGuiCol.ButtonHovered, (color * 1.2f) with { W = 1f }).Push(ImGuiCol.ButtonActive, (color * 1.35f) with { W = 1f }))
             {
                 var start = ImGui.GetCursorScreenPos();
-                if (ImGui.Button("##apply", new Vector2(applyW, ImGui.GetFrameHeight())))
+                var applied = ImGui.Button("##apply", new Vector2(applyW, ImGui.GetFrameHeight()));
+                tutorial.AnchorRect("preview.apply", ImGui.GetItemRectMin() - new Vector2(cancelW + ImGui.GetStyle().ItemSpacing.X, 0), ImGui.GetItemRectMax());
+                if (applied)
                 {
                     var chosen = r.Items.Where(x => x.Selected).ToList();
                     r.Apply(chosen);

@@ -99,6 +99,15 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Section of the main window shown last (MainWindow.Tab as int).</summary>
     public int LastSection { get; set; }
 
+    /// <summary>Show one-time tips and the offers to start a guided tour.</summary>
+    public bool TipsEnabled { get; set; } = true;
+
+    /// <summary>Tips (and tour offers) already shown and closed.</summary>
+    public HashSet<string> SeenTips { get; set; } = new();
+
+    /// <summary>Guided tours finished or skipped (they are not offered again).</summary>
+    public HashSet<string> CompletedTours { get; set; } = new();
+
     /// <summary>Original textures saved before each hair conversion, so it can be undone.</summary>
     public List<HairBackup> HairBackups { get; set; } = new();
 }

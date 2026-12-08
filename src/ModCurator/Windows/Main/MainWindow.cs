@@ -115,6 +115,23 @@ public sealed partial class MainWindow : Window
         sectionIssues = open.GroupBy(f => SectionOf(f.Rule)).ToDictionary(g => g.Key, g => (g.Count(), g.Max(f => f.Severity)));
     }
 
+    /// <summary>The section on screen.</summary>
+    internal Tab CurrentTab => current;
+
+    /// <summary>True once there is an analysis to show (sections have their content).</summary>
+    internal bool SectionReady => plugin.Scanner.Latest != null;
+
+    /// <summary>Opens the window at a section and sub-tab for a step of a guided tour.</summary>
+    internal void ShowForTour(Tab tab, string? sub)
+    {
+        IsOpen = true;
+        Go(tab, sub);
+    }
+
+    /// <summary>Guided tour checks: something typed in the mod filter, an issue unfolded.</summary>
+    internal bool TourModFilterUsed => modFilter.Length > 0;
+    internal bool TourFindingOpen => openFindings.Count > 0;
+
     public void Open(Tab tab)
     {
         IsOpen = true;

@@ -6,6 +6,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using ModCurator.Analysis;
 using ModCurator.Data;
+using ModCurator.Tutorial;
 using static ModCurator.Text;
 using static ModCurator.Windows.UiKit;
 
@@ -41,6 +42,11 @@ public sealed partial class MainWindow
                 Hint(T("Translated from the English text. Anything not translated yet shows in English.",
                        "Traducido del texto en inglés. Lo que aún no esté traducido se ve en inglés."));
         }
+        plugin.Tutorial.Anchor("settings.language");
+        ImGui.Spacing();
+
+        // ---------------------------------------------------------------- guided tours
+        DrawTutorialCard(full);
         ImGui.Spacing();
 
         // ---------------------------------------------------------------- analysis
@@ -74,6 +80,7 @@ public sealed partial class MainWindow
                 changed = true;
             }
         }
+        plugin.Tutorial.Anchor("settings.analysis");
         ImGui.Spacing();
 
         // ---------------------------------------------------------------- folders
@@ -188,6 +195,7 @@ public sealed partial class MainWindow
                 }
             }
         }
+        plugin.Tutorial.Anchor("settings.folders");
         ImGui.Spacing();
 
         // ---------------------------------------------------------------- races
@@ -227,6 +235,7 @@ public sealed partial class MainWindow
                         }
             }
         }
+        plugin.Tutorial.Anchor("settings.races");
         ImGui.Spacing();
 
         // ---------------------------------------------------------------- ignored
@@ -262,6 +271,7 @@ public sealed partial class MainWindow
                     ignoredShown += 40;
             }
         }
+        plugin.Tutorial.Anchor("settings.ignored");
         ImGui.Spacing();
 
         // ---------------------------------------------------------------- sync plugins
@@ -295,6 +305,57 @@ public sealed partial class MainWindow
         }
         if (rescan)
             plugin.Scanner.Request(300);
+    }
+
+    /// <summary>Guided tours and tips: a button for each tour, the tips switch and "show them again".</summary>
+    private void DrawTutorialCard(float width)
+    {
+        var cfg = plugin.Configuration;
+        using (Card(width, Green))
+        {
+            IconText(FontAwesomeIcon.GraduationCap, Green, T("Guided tours and tips", "Visitas guiadas y consejos"));
+            Hint(T("Bubbles that point at each part of the window and explain every button. Skip them at any moment.",
+                   "Burbujas que señalan cada parte de la ventana y explican cada botón. Puedes saltarlas en cualquier momento."));
+            DrawTourButtons();
+            ImGui.Spacing();
+            var tips = cfg.TipsEnabled;
+            if (ImGui.Checkbox(T("Show tips and offer the tour of each section the first time", "Mostrar consejos y ofrecer la visita de cada sección la primera vez"), ref tips))
+                plugin.Tutorial.SetTipsEnabled(tips);
+            SameLineIfFits(ImGui.CalcTextSize(T("Show every tip again", "Volver a mostrar todos los consejos")).X + ImGui.GetStyle().FramePadding.X * 2, S(14));
+            if (ImGui.Button(T("Show every tip again", "Volver a mostrar todos los consejos")))
+            {
+                plugin.Tutorial.ResetTips();
+                SetStatus(T("Tips and tour offers will show again.", "Los consejos y las ofertas de visita se volverán a mostrar."));
+            }
+            Tooltip(T("Tips already closed and tours already done or skipped are shown again.", "Se vuelven a mostrar los consejos ya cerrados y las visitas ya hechas o saltadas."));
+            ImGui.TextColored(Muted, T("From the chat: /curator tour, /curator tour <section>, /curator tips on|off.", "Desde el chat: /curator tour, /curator tour <sección>, /curator tips on|off."));
+        }
+        plugin.Tutorial.Anchor("settings.tutorial");
+    }
+
+    /// <summary>One button per guided tour (a tick on those already done), wrapping to more lines when narrow.</summary>
+    private void DrawTourButtons()
+    {
+        var first = true;
+        foreach (var tour in TourContent.Tours)
+        {
+            var done = plugin.Configuration.CompletedTours.Contains(tour.Id);
+            var label = tour.Id == TourContent.MainTourId ? T("Whole window", "Toda la ventana") : tour.Name;
+            float iconW;
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+                iconW = ImGui.CalcTextSize(tour.Icon.ToIconString()).X;
+            var w = iconW + S(6) + ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2;
+            if (!first)
+                SameLineIfFits(w);
+            first = false;
+            using (ImRaii.PushColor(ImGuiCol.Button, Green with { W = 0.22f }, done))
+            {
+                if (IconTextButton(tour.Icon, label, "tour" + tour.Id))
+                    plugin.Tutorial.StartTour(tour.Id);
+            }
+            Tooltip(done ? TF("Start the tour “{0}” again (already done).", "Volver a empezar la visita “{0}” (ya hecha).", tour.Name)
+                         : TF("Start the tour “{0}” ({1} steps).", "Empezar la visita “{0}” ({1} pasos).", tour.Name, tour.Steps.Count));
+        }
     }
 
     /// <summary>What an ignored key means, in words: the issue and its mod or design, or a “never move” mark.</summary>

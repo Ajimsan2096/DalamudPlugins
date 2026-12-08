@@ -25,6 +25,7 @@ public sealed partial class MainWindow
         }
         ImGui.SetNextItemWidth(S(240));
         ImGui.InputTextWithHint("##designfilter", T("filter by name, folder, tag, mod…", "filtrar por nombre, carpeta, etiqueta, mod…"), ref designFilter, 200);
+        plugin.Tutorial.Anchor("designs.filter");
         var key = $"{designFilter}\n{plugin.IgnoreVersion}";
         if (report != designsReport || key != designsKey)
         {
@@ -188,6 +189,7 @@ public sealed partial class MainWindow
                     : T("Organize designs…", "Ordenar diseños…")))
                 PreviewDesignPlan(dplan);
         }
+        plugin.Tutorial.Anchor("designs.organize");
         Tooltip(T("Designs in the root (and appearance designs in another race's folder) go to the folder of their type, learnt from your folders. Preview first; can be undone.",
                   "Los diseños de la raíz (y los de apariencia en la carpeta de otra raza) van a la carpeta de su tipo, aprendida de tus carpetas. Con vista previa; se puede deshacer."));
         ImGui.SameLine();

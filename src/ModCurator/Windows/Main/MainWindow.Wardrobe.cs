@@ -142,12 +142,18 @@ public sealed partial class MainWindow
         using (var tree = ImRaii.Child("##wardrobetree", ImGui.GetContentRegionAvail(), false))
         {
             if (tree)
+            {
+                plugin.Tutorial.AnchorWindow("wardrobe.tree");
                 DrawFolderTree();
+            }
         }
         ImGui.TableNextColumn();
         using var cards = ImRaii.Child("##wardrobecards", ImGui.GetContentRegionAvail(), false);
         if (cards)
+        {
+            plugin.Tutorial.AnchorWindow("wardrobe.cards");
             DrawFolderCards();
+        }
     }
 
     private void SelectFolder(string? path)
@@ -428,6 +434,7 @@ public sealed partial class MainWindow
         // Row 1: search and filters (chips wrap to more lines when narrow).
         ImGui.SetNextItemWidth(S(190));
         ImGui.InputTextWithHint("##wardrobefilter", T("search designs…", "buscar diseños…"), ref wardrobeFilter, 200);
+        plugin.Tutorial.Anchor("wardrobe.search");
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         ImGui.TextColored(Muted, TF("{0} designs", "{0} diseños", rows.Count));
@@ -444,14 +451,18 @@ public sealed partial class MainWindow
                 Tooltip(T("Puts back what you wore before trying designs on.", "Devuelve lo que llevabas antes de probarte diseños."));
                 ImGui.SameLine();
             }
+            var lookStart = ImGui.GetItemRectMin();
             if (IconTextButton(FontAwesomeIcon.Eraser, T("Back to game gear", "Volver al equipo del juego"), "revert"))
                 ShowResult(wardrobe.Revert(), T("Back to your game gear (and Glamourer automation).", "Vuelves a tu equipo del juego (y la automatización de Glamourer)."));
+            if (wardrobe.Trying == null && !wardrobe.HasSavedState)
+                lookStart = ImGui.GetItemRectMin();
             Tooltip(T("Glamourer's “revert to automation”: your real gear plus the automation set, if any.",
                       "El “volver a la automatización” de Glamourer: tu equipo real más el conjunto automático, si lo hay."));
             ImGui.SameLine();
             using (ImRaii.Disabled(ShownDesigns().Count == 0 || !Wardrobe.HasCharacter))
                 if (IconTextButton(FontAwesomeIcon.Dice, T("Random", "Al azar"), "random"))
                     TryRandom();
+            plugin.Tutorial.AnchorRect("wardrobe.revert", lookStart, ImGui.GetItemRectMax());
             Tooltip(T("Try on a random design from those shown (outfits and full looks first). “Back to my look” undoes it.",
                       "Probarte un diseño al azar de los mostrados (primero ropa y looks completos). “Volver a mi aspecto” lo deshace."));
         }
@@ -480,6 +491,7 @@ public sealed partial class MainWindow
             using (ImRaii.Disabled(missing.Count == 0 || !Wardrobe.HasCharacter))
                 if (IconTextButton(FontAwesomeIcon.Camera, TF("Missing pictures ({0})", "Fotos que faltan ({0})", missing.Count), "missingpics"))
                     StartPictures(missing);
+            var picturesStart = ImGui.GetItemRectMin();
             Tooltip(cfg.StudioPictures
                 ? T("Glamourer dresses the game's fitting room with each design (mods included) and its picture is saved. Your character is not touched. Only the designs shown (the folder chosen on the left).",
                     "Glamourer viste el probador del juego con cada diseño (mods incluidos) y se guarda su foto. Tu personaje no se toca. Solo los diseños mostrados (la carpeta elegida a la izquierda).")
@@ -490,6 +502,7 @@ public sealed partial class MainWindow
             using (ImRaii.Disabled(shown.Count == 0 || !Wardrobe.HasCharacter))
                 if (IconTextButton(FontAwesomeIcon.Redo, TF("Retake all ({0})", "Repetir todas ({0})", shown.Count), "retakeall"))
                     ImGui.OpenPopup("##retakeall");
+            plugin.Tutorial.AnchorRect("wardrobe.pictures", picturesStart, ImGui.GetItemRectMax());
             Tooltip(T("Takes again the picture of every design shown (the folder chosen on the left, with its subfolders), one by one.",
                       "Vuelve a hacer la foto de cada diseño mostrado (la carpeta elegida a la izquierda, con sus subcarpetas), uno a uno.")
                     + "\n" + PicturesScope(shown.Count));
@@ -513,6 +526,7 @@ public sealed partial class MainWindow
             using (ImRaii.PushFont(UiBuilder.IconFont))
                 if (ImGui.Button(FontAwesomeIcon.Camera.ToIconString() + "##picmenu"))
                     ImGui.OpenPopup("##picsettings");
+            plugin.Tutorial.Anchor("wardrobe.picmenu");
             Tooltip(T("More picture options: outdated, retake, collage, wait and framing.", "Más opciones de foto: desfasadas, repetir, collage, espera y encuadre."));
             DrawPictureSettings(rows);
         }

@@ -51,12 +51,14 @@ public sealed partial class MainWindow
                     ? TF("Nothing to fix. {0} reminders are there if you want to have a look.", "Nada que arreglar. Tienes {0} recordatorios por si quieres echar un vistazo.", reminderCount)
                     : T("Nothing to fix: enjoy your mods.", "Nada que arreglar: disfruta de tus mods."));
             }
+            plugin.Tutorial.Anchor("home.first");
             DrawHomeStats(report);
             return;
         }
         ImGui.Spacing();
         ImGui.TextColored(Accent, T("What to look at first", "Qué mirar primero"));
         ImGui.Separator();
+        var topStart = ImGui.GetCursorScreenPos();
         using (var t = ImRaii.Table("##top", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
         {
             if (t)
@@ -80,9 +82,11 @@ public sealed partial class MainWindow
                 }
             }
         }
+        plugin.Tutorial.AnchorRect("home.first", topStart, new Vector2(topStart.X + ImGui.GetContentRegionAvail().X, ImGui.GetItemRectMax().Y));
         ImGui.Spacing();
         if (IconTextButton(FontAwesomeIcon.ListUl, TF("See all issues ({0})", "Ver todos los pendientes ({0})", visibleCount), "allissues"))
             Select(Tab.Issues);
+        plugin.Tutorial.Anchor("home.allissues");
         if (reminderCount > 0)
         {
             ImGui.SameLine(0, S(10));
