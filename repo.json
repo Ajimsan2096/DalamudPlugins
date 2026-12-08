@@ -42,7 +42,7 @@
     "Author": "Ajimsan2096",
     "Name": "Mod Curator",
     "InternalName": "ModCurator",
-    "AssemblyVersion": "0.13.1.0",
+    "AssemblyVersion": "0.13.2.0",
     "Description": "Finds what makes Penumbra and Glamourer hard to maintain and fixes it: loose or misfiled mods, duplicates, noisy names, broken mod associations, pre-Dawntrail hair and more. Every change is previewed first and can be undone. Guided tours show every part and button.\n\nAlso a wardrobe of your designs with pictures (folders can use their own Penumbra collection), and how heavy your look is for Player Sync and Lightless.\n\nEnglish, Spanish, German, French and Japanese.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -71,7 +71,7 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/ModCurator/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/ModCurator/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1796727855,
+    "LastUpdate": 1796753528,
     "DownloadCount": 0
   }
 ]
