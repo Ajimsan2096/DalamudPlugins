@@ -13,9 +13,10 @@ namespace ModCurator.Data;
 
 /// <summary>
 /// Reads Penumbra's and Glamourer's files without ever writing to them. Runs off the framework thread.
-/// Mods are cached by the write time of their json files, so a new scan only re-reads what changed.
+/// Mods are cached by the write time of their json files, so a new scan only re-reads what changed; the cache is
+/// saved to disk (see DiskReader.Cache.cs), so this also holds after restarting the game or updating the plugin.
 /// </summary>
-public sealed class DiskReader
+public sealed partial class DiskReader
 {
     private readonly ConcurrentDictionary<string, (long Stamp, ModFiles Files)> modCache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -122,6 +123,7 @@ public sealed class DiskReader
 
         Summarize(files, content);
         modCache[dir] = (stamp, files);
+        cacheDirty = true;
         return files;
     }
 
@@ -129,8 +131,8 @@ public sealed class DiskReader
     {
         var keep = new HashSet<string>(installed, StringComparer.OrdinalIgnoreCase);
         foreach (var key in modCache.Keys)
-            if (!keep.Contains(key))
-                modCache.TryRemove(key, out _);
+            if (!keep.Contains(key) && modCache.TryRemove(key, out _))
+                cacheDirty = true;
     }
 
     private static bool IsGroupList(JArray arr) =>
@@ -304,15 +306,6 @@ public sealed class DiskReader
 
     private static void Summarize(ModFiles f, List<string> content)
     {
-        IEnumerable<ModOption> all = new[] { f.Default };
-        foreach (var g in f.Groups)
-            all = all.Concat(g.Options).Concat(g.Containers);
-        foreach (var o in all)
-        {
-            f.AllPaths.UnionWith(o.Paths);
-            f.AllManipulations.UnionWith(o.Manipulations);
-        }
-
         // File map entries travel in the content list (marked with \u0001), so every option is covered without a second pass.
         foreach (var line in content.Where(l => l.StartsWith('\u0001')).Distinct())
         {
@@ -331,6 +324,28 @@ public sealed class DiskReader
         }
         f.Bytes = sizes.Values.Sum();
         content.RemoveAll(l => l.StartsWith('\u0003'));
+
+        Classify(f);
+
+        // Same game paths AND same file sizes: two mods that merely replace the same item have different files.
+        var sorted = string.Join('\n', content.Distinct().OrderBy(p => p, StringComparer.Ordinal));
+        f.Fingerprint = sorted.Length == 0 ? string.Empty : Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(sorted)));
+    }
+
+    /// <summary>
+    /// What the mod is (kind, pieces, races, legacy hair…), from its options, name and file map. Kept apart from the
+    /// reading so a mod loaded from the saved cache is classified with this version's rules.
+    /// </summary>
+    internal static void Classify(ModFiles f)
+    {
+        IEnumerable<ModOption> all = new[] { f.Default };
+        foreach (var g in f.Groups)
+            all = all.Concat(g.Options).Concat(g.Containers);
+        foreach (var o in all)
+        {
+            f.AllPaths.UnionWith(o.Paths);
+            f.AllManipulations.UnionWith(o.Manipulations);
+        }
 
         var counts = new Dictionary<ContentKind, int>();
         bool hairTex = false, hairNew = false, gearOld = false, gearId = false;
@@ -377,17 +392,14 @@ public sealed class DiskReader
                 f.Kinds.Insert(0, only);
             }
         }
-
-        // Same game paths AND same file sizes: two mods that merely replace the same item have different files.
-        var sorted = string.Join('\n', content.Distinct().OrderBy(p => p, StringComparer.Ordinal));
-        f.Fingerprint = sorted.Length == 0 ? string.Empty : Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(sorted)));
     }
 
     /// <summary>
     /// Hash of the bytes of every file the mod uses (with its game path), to tell real copies from mods that only
     /// replace the same files with files of the same size (recolours, variants). Cached by the files' sizes and dates.
     /// </summary>
-    public static void ComputeContentHash(string modDirectory, string dir, ModFiles f)
+    /// <returns>True when the hash was computed now (false: the cached one still holds).</returns>
+    public static bool ComputeContentHash(string modDirectory, string dir, ModFiles f)
     {
         var root = Path.Combine(modDirectory, dir);
         var infos = f.FileMap.Select(x => (x.Game, File: new FileInfo(Path.Combine(root, x.Local.Replace('/', Path.DirectorySeparatorChar)))))
@@ -396,7 +408,7 @@ public sealed class DiskReader
         foreach (var (_, file) in infos)
             stamp = unchecked(stamp * 31 + (file.Exists ? file.Length * 17 + file.LastWriteTimeUtc.Ticks : -1));
         if (f.ContentHash != null && f.ContentStamp == stamp)
-            return;
+            return false;
         using var total = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
         var buffer = new byte[1 << 16];
         foreach (var (game, file) in infos)
@@ -420,6 +432,7 @@ public sealed class DiskReader
         total.AppendData(Encoding.UTF8.GetBytes(f.Fingerprint));
         f.ContentHash = Convert.ToHexString(total.GetHashAndReset());
         f.ContentStamp = stamp;
+        return true;
     }
 
     // ------------------------------------------------------------------ Penumbra collections

@@ -170,6 +170,36 @@ public static class OrganizeTests
         var dup = r.Findings.Where(f => f.Rule == "mod.duplicate").Select(f => f.Mod!.Path).OrderBy(x => x).ToList();
         Check(dup.SequenceEqual(new[] { "Bodies/Tattoos/Copy", "Bodies/Tattoos/V1" }), "duplicates: only the byte-identical copy, not same-size recolours: " + string.Join(", ", dup));
 
+        // The mod cache saved to disk gives the same mods (and the same analysis) in the next session, without
+        // reading the mods or hashing their files again; a mod changed meanwhile is read again.
+        var cachePath = Path.Combine(root, "mod-cache.json.gz");
+        disk.LoadCache(cachePath, root);
+        disk.MarkDirty();
+        disk.SaveCache(root);
+        Check(File.Exists(cachePath), "mod cache saved");
+        var next = new DiskReader();
+        next.LoadCache(cachePath, root);
+        Check(next.LoadedFromCache == mods.Count, $"mod cache loaded: {next.LoadedFromCache}/{mods.Count}");
+        var again = mods.Select(m => new ModEntry { Dir = m.Dir, Name = m.Name, Path = m.Path, Files = next.ReadMod(root, m.Dir) }).ToList();
+        Check(mods.Zip(again).All(x => x.First.Files.Kind == x.Second.Files.Kind && x.First.Files.Fingerprint == x.Second.Files.Fingerprint
+                                       && x.First.Files.ContentHash == x.Second.Files.ContentHash && x.First.Files.Bytes == x.Second.Files.Bytes
+                                       && x.First.Files.AllPaths.SetEquals(x.Second.Files.AllPaths) && x.First.Files.FileMap.SequenceEqual(x.Second.Files.FileMap)
+                                       && x.First.Files.Kinds.SequenceEqual(x.Second.Files.Kinds) && x.First.Files.LegacyHair == x.Second.Files.LegacyHair),
+              "cached mods match the mods read from disk");
+        foreach (var m in again.Where(m => m.Files.Fingerprint.Length > 0).GroupBy(m => m.Files.Fingerprint).Where(g => g.Count() > 1).SelectMany(g => g))
+            Check(!DiskReader.ComputeContentHash(root, m.Dir, m.Files), $"cached content hash reused: {m.Path}");
+        var pCached = new PenumbraState { ModDirectory = root, Mods = again, Version = (5, 19) };
+        pCached.Collections.Add(c);
+        var rCached = Analyzer.Run(new Snapshot { Penumbra = pCached }, cfg);
+        static string Keys(Report rep) => string.Join("\n", rep.Findings.Select(f => $"{f.Rule}|{f.Mod?.Path}").OrderBy(x => x, StringComparer.Ordinal));
+        Check(Keys(r) == Keys(rCached), "same findings from the cached mods");
+        var otherRoot = new DiskReader();
+        otherRoot.LoadCache(cachePath, root + "-elsewhere");
+        Check(otherRoot.LoadedFromCache == 0, "cache of another mod folder is ignored");
+        var changed = mods.First(m => m.Path == "Bodies/Tattoos/V2");
+        File.SetLastWriteTimeUtc(Path.Combine(root, changed.Dir, "default_mod.json"), DateTime.UtcNow.AddMinutes(1));
+        Check(!ReferenceEquals(next.ReadMod(root, changed.Dir), again.First(m => m.Dir == changed.Dir).Files), "a mod changed since the cache was saved is read again");
+
         var moves = r.Plan!.Moves.ToDictionary(x => x.Mod.Path, x => x.To);
         foreach (var (k, v) in moves) Console.WriteLine($"   move {k} → {v}");
         Check(!moves.ContainsKey("Animations/Emotes/Dote circle"), "emote VFX stays in Animations/Emotes");

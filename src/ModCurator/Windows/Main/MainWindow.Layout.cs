@@ -443,8 +443,8 @@ public sealed partial class MainWindow
             if (auto && plugin.Scanner.ChangesPending)
                 plugin.Scanner.Request(200);
         }
-        Tooltip(T("On: analyses again by itself a moment after you install, move or change mods, or edit designs. Off: only when you press “Analyse”. Your own actions here always refresh the results.",
-                  "Activado: vuelve a analizar solo poco después de instalar, mover o cambiar mods o editar diseños. Desactivado: solo al pulsar “Analizar”. Lo que haces aquí siempre actualiza los resultados."));
+        Tooltip(T("On: analyses again by itself a moment after you install, move or change mods, or edit designs. Off: only when you press “Analyse” (and once when the game starts). Your own actions here always refresh the results.",
+                  "Activado: vuelve a analizar solo poco después de instalar, mover o cambiar mods o editar diseños. Desactivado: solo al pulsar “Analizar” (y una vez al iniciar el juego). Lo que haces aquí siempre actualiza los resultados."));
 
         DrawTasks();
 

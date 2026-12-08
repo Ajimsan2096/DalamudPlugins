@@ -54,7 +54,8 @@ src/ModCurator/
 │  ├─ DesignPieces.cs          Piezas de ropa de un diseño (e6062_top…) y qué colección las explica mejor
 │  ├─ SyncFiles.cs             VRAM de cada textura (tamaño − cabecera de 80 bytes), triángulos de cada .mdl (LOD0)
 │  │                           y a qué mod pertenece cada archivo
-│  └─ DiskReader.cs            Lee los mods del disco (con caché por fecha) y resume su contenido
+│  ├─ DiskReader.cs            Lee los mods del disco (con caché por fecha) y resume su contenido
+│  └─ DiskReader.Cache.cs      Guarda esa caché en `mod-cache.json.gz` para la sesión siguiente
 ├─ Analysis/                   Qué está mal y cómo ordenarlo (se puede probar fuera del juego)
 │  ├─ Finding.cs, Report.cs, Rules.cs, Severity.cs, Area.cs
 │  ├─ Analyzer/                Las reglas, un archivo por zona: Mods, Conflicts, Folders, Collections, Designs
@@ -101,6 +102,11 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 
 1. `Plugin` pide un análisis (al abrir, al cambiar mods o a mano) y `Scanner` lo hace en segundo plano.
 2. `Scanner` lee Penumbra y Glamourer por IPC, y `DiskReader` lee los archivos de cada mod (con caché).
+   La caché se guarda en `mod-cache.json.gz` (carpeta de configuración) tras cada análisis que la cambia, y el primer
+   análisis de la sesión parte de ella: solo se leen los mods que cambiaron y no se vuelven a calcular los hashes de
+   los posibles duplicados. Solo guarda lo leído (opciones, mapa de archivos, tamaños, huella, hash); el tipo de cada
+   mod se recalcula al cargar (`DiskReader.Classify`), así una actualización aplica sus reglas nuevas sin borrarla.
+   Si cambia la forma de LEER los archivos, sube `CacheFormat` en `DiskReader.Cache.cs`.
 3. `Analyzer.Run` aplica las reglas y devuelve un `Report` con los `Finding`, cada uno con su explicación y arreglo.
    `Organizer.Plan` calcula dónde debería ir cada mod; `Splitter.Plan` cómo dividir una carpeta.
 4. `MainWindow` lo muestra. Cada acción pasa por `PreviewWindow` antes de aplicarse.

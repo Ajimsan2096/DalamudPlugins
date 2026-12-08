@@ -27,6 +27,7 @@ public sealed class Scanner : IDisposable
     private readonly DiskReader disk = new();
     private readonly string penumbraConfigDir;
     private readonly string glamourerConfigDir;
+    private readonly string cacheFile;
     private readonly List<FileSystemWatcher> watchers = new();
     private readonly ConcurrentQueue<string> newMods = new();
 
@@ -56,6 +57,7 @@ public sealed class Scanner : IDisposable
         var configs = Plugin.PluginInterface.ConfigDirectory.Parent?.FullName ?? string.Empty;
         penumbraConfigDir = Path.Combine(configs, "Penumbra");
         glamourerConfigDir = Path.Combine(configs, "Glamourer");
+        cacheFile = Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "mod-cache.json.gz");
 
         plugin.Penumbra.Changed += OnChanged;
         plugin.Penumbra.ModAdded += OnModAdded;
@@ -69,7 +71,9 @@ public sealed class Scanner : IDisposable
             path.Contains($"{Path.DirectorySeparatorChar}collections{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith("active_collections.json", StringComparison.OrdinalIgnoreCase));
         Plugin.Framework.Update += OnUpdate;
-        RequestAuto(3000);
+        // The first analysis always runs, even with automatic analysis off: with the saved mod cache it only reads
+        // the mods that changed since the last session, so the results are back a few seconds after starting.
+        Request(3000);
     }
 
     public void Dispose()
@@ -166,6 +170,8 @@ public sealed class Scanner : IDisposable
                 snap.Duration = sw.Elapsed;
                 latest = report;
                 LastError = null;
+                if (snap.Penumbra is { ModDirectory.Length: > 0 } pen)
+                    disk.SaveCache(pen.ModDirectory);
                 Plugin.Framework.RunOnFrameworkThread(() => Completed?.Invoke(report, added));
             }
             catch (Exception ex)
@@ -266,6 +272,9 @@ public sealed class Scanner : IDisposable
         if (snap.Penumbra is { } p)
         {
             // Mods are independent and the cache is thread-safe: read them in parallel (only changed mods hit the disk).
+            // The first scan of the session starts from the cache saved by the previous one.
+            if (p.ModDirectory.Length > 0)
+                disk.LoadCache(cacheFile, p.ModDirectory);
             if (p.ModDirectory.Length > 0)
                 Parallel.ForEach(p.Mods, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) },
                                  m => m.Files = disk.ReadMod(p.ModDirectory, m.Dir));
@@ -273,7 +282,8 @@ public sealed class Scanner : IDisposable
             // Mods with the same paths and file sizes might be copies: compare their bytes (only these few are read).
             if (p.ModDirectory.Length > 0)
                 foreach (var m in p.Mods.Where(m => m.Files.Fingerprint.Length > 0).GroupBy(m => m.Files.Fingerprint).Where(g => g.Count() > 1).SelectMany(g => g))
-                    DiskReader.ComputeContentHash(p.ModDirectory, m.Dir, m.Files);
+                    if (DiskReader.ComputeContentHash(p.ModDirectory, m.Dir, m.Files))
+                        disk.MarkDirty();
             p.CollectionFilesRead = disk.ReadCollectionFiles(penumbraConfigDir, p);
         }
         if (snap.Glamourer is { } g)
