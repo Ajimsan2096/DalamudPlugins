@@ -1123,7 +1123,6 @@
  "“Wear this” and trying on change your character's collection in Penumbra, so the mods of that collection show (and sync plugins send them). A design from an unlinked folder, “Back to game gear” and “Back to my look” put back the one it had.": "「着る」と試着でPenumbraのキャラクターのコレクションが変わり、そのコレクションのModが表示されます（同期プラグインも送信します）。関連付けのないフォルダーのデザイン、「ゲームの装備に戻す」、「自分の見た目に戻す」で元のコレクションに戻ります。",
  "Wear it automatically": "自動で着る",
  "Your character has no Glamourer automation set with a design. Create one in Glamourer › Automation (choose any design), then use this.": "キャラクターにデザイン付きの Glamourer オートメーションセットがありません。Glamourer › Automation で作成し（どのデザインでも可）、その後これを使ってください。",
- "{0} (disabled)": "{0}（無効）",
  "(unknown design)": "（不明なデザイン）",
  "(revert)": "（元に戻す）",
  "Replaces “{0}” in the automation set “{1}” with this design, so it is put on when you log in. Its folder's collection stays as your character's. Glamourer closes for a moment; a copy of the automation is kept in glamourer-backups.": "オートメーションセット「{1}」の「{0}」をこのデザインに置き換え、ログイン時に着るようにします。フォルダーのコレクションがキャラクターのコレクションとして残ります。Glamourer は一時的に閉じます。オートメーションのコピーは glamourer-backups に保存されます。",
@@ -1133,5 +1132,9 @@
  "The automation did not change: {0}": "オートメーションは変更されませんでした：{0}",
  "“{0}” is now your automation: you get it when you log in.": "「{0}」がオートメーションになりました：ログイン時に着用します。",
  "Nothing changed.": "何も変わりませんでした。",
- "The automation set changed in Glamourer: try again.": "Glamourer でオートメーションセットが変更されました：もう一度試してください。"
+ "The automation set changed in Glamourer: try again.": "Glamourer でオートメーションセットが変更されました：もう一度試してください。",
+ "Already automatic: your automation set “{0}” is on and puts it on when you log in.": "すでに自動です：オートメーションセット「{0}」が有効で、ログイン時に着用します。",
+ "None of your character's automation sets is on, and none has this design. Turn one on in Glamourer › Automation, or create a set with this design.": "キャラクターのオートメーションセットはどれも有効ではなく、このデザインを持つものもありません。Glamourer › Automation で有効にするか、このデザインでセットを作成してください。",
+ "Turns on your automation set “{0}”, which has this design, so you get it when you log in. Its folder's collection stays as your character's.": "このデザインを持つオートメーションセット「{0}」を有効にし、ログイン時に着用します。フォルダーのコレクションがキャラクターのコレクションとして残ります。",
+ " Glamourer turns off “{0}”.": " Glamourer は「{0}」を無効にします。"
 }

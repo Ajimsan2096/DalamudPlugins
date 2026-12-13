@@ -39,42 +39,103 @@ public sealed partial class MainWindow
     {
         var sets = MyAutomationSets();
         var busy = PicturesBusy || plugin.Designs.Busy;
-        var rows = sets.SelectMany(s => s.Rows.Select(r => (Set: s, Row: r))).ToList();
-        if (rows.Count == 0)
+        var label = T("Wear it automatically", "Ponérmelo automáticamente");
+        var id = d.Id.ToString();
+
+        // A set that already has this design (one set per look): turning it on is enough, Glamourer stays open.
+        var own = sets.Where(s => s.Rows.Any(r => string.Equals(r.Design, id, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(s => s.Enabled).ThenBy(s => s.Rows.Count).FirstOrDefault();
+        if (own != null)
         {
-            using (ImRaii.Disabled())
-                ImGui.MenuItem(T("Wear it automatically", "Ponérmelo automáticamente"));
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Tooltip(T("Your character has no Glamourer automation set with a design. Create one in Glamourer › Automation (choose any design), then use this.",
-                          "Tu personaje no tiene un set de automatización de Glamourer con un diseño. Crea uno en Glamourer › Automatización (elige cualquier diseño) y usa esto después."));
+            if (own.Enabled)
+            {
+                using (ImRaii.Disabled())
+                    ImGui.MenuItem(label, string.Empty, true);
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    Tooltip(TF("Already automatic: your automation set “{0}” is on and puts it on when you log in.",
+                               "Ya es automático: tu set de automatización “{0}” está activado y te lo pone al entrar.", own.Name));
+                return;
+            }
+            using (ImRaii.Disabled(busy))
+                if (ImGui.MenuItem(label))
+                    TurnOnSet(d, own, sets.FirstOrDefault(s => s.Enabled));
+            if (ImGui.IsItemHovered())
+            {
+                var on = sets.FirstOrDefault(s => s.Enabled);
+                Tooltip(TF("Turns on your automation set “{0}”, which has this design, so you get it when you log in. Its folder's collection stays as your character's.",
+                           "Activa tu set de automatización “{0}”, que tiene este diseño, para que te lo pongas al entrar. La colección de su carpeta se queda como la de tu personaje.", own.Name)
+                        + (on != null ? TF(" Glamourer turns off “{0}”.", " Glamourer desactiva “{0}”.", on.Name) : string.Empty));
+            }
             return;
         }
-        if (rows.Count == 1)
+
+        // No set has it: change the design of the enabled set (Glamourer closes a moment to change its file).
+        var enabled = sets.FirstOrDefault(s => s.Enabled);
+        if (enabled == null || enabled.Rows.Count == 0)
+        {
+            using (ImRaii.Disabled())
+                ImGui.MenuItem(label);
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                Tooltip(sets.Count == 0
+                    ? T("Your character has no Glamourer automation set with a design. Create one in Glamourer › Automation (choose any design), then use this.",
+                        "Tu personaje no tiene un set de automatización de Glamourer con un diseño. Crea uno en Glamourer › Automatización (elige cualquier diseño) y usa esto después.")
+                    : T("None of your character's automation sets is on, and none has this design. Turn one on in Glamourer › Automation, or create a set with this design.",
+                        "Ninguno de los sets de automatización de tu personaje está activado y ninguno tiene este diseño. Activa uno en Glamourer › Automatización, o crea un set con este diseño."));
+            return;
+        }
+        if (enabled.Rows.Count == 1)
         {
             using (ImRaii.Disabled(busy))
-                if (ImGui.MenuItem(T("Wear it automatically", "Ponérmelo automáticamente")))
-                    MakeAutomatic(d, rows[0].Set, rows[0].Row);
+                if (ImGui.MenuItem(label))
+                    MakeAutomatic(d, enabled, enabled.Rows[0]);
             if (ImGui.IsItemHovered())
-                Tooltip(AutomaticTooltip(rows[0].Set, rows[0].Row));
+                Tooltip(AutomaticTooltip(enabled, enabled.Rows[0]));
             return;
         }
         using (ImRaii.Disabled(busy))
         {
-            if (!ImGui.BeginMenu(T("Wear it automatically", "Ponérmelo automáticamente")))
+            if (!ImGui.BeginMenu(label))
                 return;
-            foreach (var set in sets)
+            ImGui.TextColored(Muted, enabled.Name);
+            foreach (var row in enabled.Rows)
             {
-                ImGui.TextColored(Muted, set.Enabled ? set.Name : TF("{0} (disabled)", "{0} (desactivado)", set.Name));
-                foreach (var row in set.Rows)
-                {
-                    if (ImGui.MenuItem($"#{row.Index + 1}  {RowDesignName(row)}##{set.SetIndex}-{row.Index}"))
-                        MakeAutomatic(d, set, row);
-                    if (ImGui.IsItemHovered())
-                        Tooltip(AutomaticTooltip(set, row));
-                }
+                if (ImGui.MenuItem($"#{row.Index + 1}  {RowDesignName(row)}##{enabled.SetIndex}-{row.Index}"))
+                    MakeAutomatic(d, enabled, row);
+                if (ImGui.IsItemHovered())
+                    Tooltip(AutomaticTooltip(enabled, row));
             }
             ImGui.EndMenu();
         }
+    }
+
+    /// <summary>Turns on the automation set that has the design (Glamourer's command; it turns off the one that was on).</summary>
+    private void TurnOnSet(DesignEntry d, AutomationTarget set, AutomationTarget? wasOn)
+    {
+        bool ok;
+        try
+        {
+            ok = Plugin.CommandManager.ProcessCommand($"/glamour automation enable {set.SetIndex + 1}");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Mod Curator could not turn on an automation set");
+            ok = false;
+        }
+        if (!ok)
+        {
+            SetStatus(T("Glamourer did not take the command: is it loaded?", "Glamourer no aceptó el comando: ¿está cargado?"), true);
+            return;
+        }
+        automationTargets = null;
+        var wear = plugin.Wardrobe.Wear(d.Id);
+        plugin.Wardrobe.KeepCollection();
+        // Until an analysis reads Glamourer's file again, the Automation section shows the new state.
+        automationWanted[AutomationKey(new AutomationSet { Name = set.Name }, set.SetIndex + 1)] = (true, DateTime.UtcNow.AddSeconds(60), DateTime.UtcNow.AddSeconds(8));
+        if (wasOn != null)
+            automationWanted[AutomationKey(new AutomationSet { Name = wasOn.Name }, wasOn.SetIndex + 1)] = (false, DateTime.UtcNow.AddSeconds(60), DateTime.UtcNow.AddSeconds(8));
+        plugin.Scanner.Request(4000);
+        SetStatus(TF("“{0}” is now your automation: you get it when you log in.", "“{0}” es ahora tu automatización: te lo pones al entrar.", d.Name)
+                  + (wear != null ? " " + wear : plugin.Wardrobe.CollectionNote), wear != null);
     }
 
     private string RowDesignName(AutomationRow row) =>
