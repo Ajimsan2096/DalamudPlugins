@@ -1,0 +1,101 @@
+using System;
+using System.Numerics;
+using ModCurator.Fixes;
+using Newtonsoft.Json;
+
+namespace SkinStudio.Core;
+
+/// <summary>What a layer changes: the colour of the skin or its relief (normal map).</summary>
+public enum LayerKind
+{
+    Color,
+    Normal,
+}
+
+/// <summary>How a colour layer mixes with the skin under it.</summary>
+public enum BlendMode
+{
+    Normal,
+    Multiply,
+    Screen,
+    Overlay,
+}
+
+/// <summary>How a layer is placed: flat on the texture (UV) or projected from a point of view onto the body (3D).</summary>
+public enum PlacementMode
+{
+    Uv,
+    Projected,
+}
+
+/// <summary>
+/// One picture or normal map placed on the skin. Saved in the project as it is (the picture by path); the decoded
+/// picture is loaded at runtime.
+/// </summary>
+public sealed class Layer
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = string.Empty;
+    public string ImagePath { get; set; } = string.Empty;
+    public LayerKind Kind { get; set; } = LayerKind.Color;
+    public bool Visible { get; set; } = true;
+    public float Opacity { get; set; } = 1f;
+
+    // ---- colour layers
+    public BlendMode Blend { get; set; } = BlendMode.Normal;
+    /// <summary>Multiplies the picture (white keeps its colours).</summary>
+    public Vector4 Tint { get; set; } = Vector4.One;
+
+    // ---- normal layers
+    /// <summary>0 = flat, 1 = as in the picture, up to 2 = twice as deep.</summary>
+    public float Strength { get; set; } = 1f;
+    /// <summary>The picture is an OpenGL normal map (green up): its green is flipped to match the game.</summary>
+    public bool OpenGlNormal { get; set; }
+
+    /// <summary>Mirror the picture left-right.</summary>
+    public bool Mirror { get; set; }
+
+    // ---- placement
+    public PlacementMode Mode { get; set; } = PlacementMode.Uv;
+
+    /// <summary>UV placement: the skin (texture set) it is painted on, see <see cref="SkinGroup.Key"/>.</summary>
+    public string GroupKey { get; set; } = string.Empty;
+    /// <summary>UV placement: centre of the picture in texture space (0–1, top-left origin).</summary>
+    public Vector2 Center { get; set; } = new(0.5f, 0.5f);
+    /// <summary>UV placement: width and height in texture space.</summary>
+    public Vector2 Size { get; set; } = new(0.2f, 0.2f);
+    /// <summary>Rotation in radians (clockwise on screen, for both placements).</summary>
+    public float Rotation { get; set; }
+
+    /// <summary>3D placement: where on the body the picture's centre is.</summary>
+    public Vector3 Origin { get; set; }
+    /// <summary>3D placement: the direction the picture is projected in (from the viewer into the body).</summary>
+    public Vector3 Direction { get; set; } = -Vector3.UnitZ;
+    /// <summary>3D placement: the picture's "up" before rotation.</summary>
+    public Vector3 Up { get; set; } = Vector3.UnitY;
+    /// <summary>3D placement: width and height in model units (metres).</summary>
+    public Vector2 WorldSize { get; set; } = new(0.15f, 0.15f);
+    /// <summary>3D placement: how far in front of and behind the centre the picture reaches (metres).</summary>
+    public float Depth { get; set; } = 0.12f;
+    /// <summary>3D placement: surfaces turned further than this from the projection (degrees) get nothing.</summary>
+    public float MaxAngle { get; set; } = 80f;
+
+    /// <summary>The decoded picture (RGBA), loaded from <see cref="ImagePath"/>.</summary>
+    [JsonIgnore]
+    public RgbaImage? Image { get; set; }
+
+    /// <summary>Why the picture could not be opened (null while loading or once loaded).</summary>
+    [JsonIgnore]
+    public string? ImageError { get; set; }
+
+    /// <summary>A copy as a new layer (new id).</summary>
+    public Layer Clone()
+    {
+        var c = (Layer)MemberwiseClone();
+        c.Id = Guid.NewGuid();
+        return c;
+    }
+
+    /// <summary>A frozen copy for a bake running in the background (same id and picture).</summary>
+    public Layer Snapshot() => (Layer)MemberwiseClone();
+}

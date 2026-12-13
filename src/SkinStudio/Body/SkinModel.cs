@@ -1,0 +1,64 @@
+using System.Collections.Generic;
+using System.Linq;
+using ModCurator.Fixes;
+using SkinStudio.Core;
+using SkinStudio.Formats;
+
+namespace SkinStudio.Body;
+
+/// <summary>A skin texture: the game path it replaces, where it was read from and its pixels.</summary>
+public sealed class SkinTexture
+{
+    public required string GamePath { get; init; }
+    /// <summary>The file it was read from (a disk path for a modded file, otherwise the game path).</summary>
+    public required string Source { get; init; }
+    public required TextureRole Role { get; init; }
+    public required RgbaImage Image { get; init; }
+
+    public string FileName => System.IO.Path.GetFileName(GamePath);
+}
+
+/// <summary>One model of the body (top, hands, legs or feet) and its skin meshes.</summary>
+public sealed class SkinPart
+{
+    public required BodySlot Slot { get; init; }
+    public required string ModelGamePath { get; init; }
+    public required string ModelSource { get; init; }
+    public required List<BakeSurface> Surfaces { get; init; }
+}
+
+public enum BodySlot
+{
+    Body,
+    Hands,
+    Legs,
+    Feet,
+    Other,
+}
+
+/// <summary>
+/// A skin: the meshes that share the same colour and normal textures (often the whole body, sometimes one per
+/// part), so one layer placed on it is painted on every part that uses it.
+/// </summary>
+public sealed class SkinGroup
+{
+    /// <summary>Stable id while the same textures are used (colour and normal game paths).</summary>
+    public required string Key { get; init; }
+    public SkinTexture? Diffuse { get; init; }
+    public SkinTexture? Normal { get; init; }
+    public required List<SkinPart> Parts { get; init; }
+
+    public IEnumerable<BakeSurface> Surfaces => Parts.SelectMany(p => p.Surfaces);
+
+    public IEnumerable<BodySlot> Slots => Parts.Select(p => p.Slot).Distinct().OrderBy(s => s);
+}
+
+/// <summary>What was found on your character.</summary>
+public sealed class BodyScan
+{
+    public required List<SkinGroup> Groups { get; init; }
+    /// <summary>Problems worth telling (a model or texture that could not be read, gear covering the body...).</summary>
+    public required List<string> Notes { get; init; }
+    public required System.Guid Collection { get; init; }
+    public required string CollectionName { get; init; }
+}

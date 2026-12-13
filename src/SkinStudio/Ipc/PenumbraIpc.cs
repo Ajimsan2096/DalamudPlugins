@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Ipc;
+
+namespace SkinStudio.Ipc;
+
+/// <summary>
+/// The parts of Penumbra's public IPC Skin Studio uses (labels and types as in Penumbra.Api 5): reading what your
+/// character wears, the live preview (a temporary mod) and saving the result as a mod. Every call must run on the
+/// framework thread.
+/// </summary>
+public sealed class PenumbraIpc
+{
+    public const int TexBc7Tex = 7;
+    public const string Tag = "SkinStudio";
+    public const int PreviewPriority = 9999;
+
+    private readonly ICallGateSubscriber<(int, int)> apiVersion;
+    private readonly ICallGateSubscriber<string> modDirectory;
+    private readonly ICallGateSubscriber<int, (bool, bool, (Guid, string))> collectionForObject;
+    private readonly ICallGateSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]> resourcePaths;
+    private readonly ICallGateSubscriber<string, string> resolvePlayerPath;
+    private readonly ICallGateSubscriber<string, Guid, Dictionary<string, string>, string, int, int> addTempMod;
+    private readonly ICallGateSubscriber<string, Guid, int, int> removeTempMod;
+    private readonly ICallGateSubscriber<int, int, object> redrawObject;
+    private readonly ICallGateSubscriber<byte[], int, string, int, bool, Task> convertTextureData;
+    private readonly ICallGateSubscriber<string, int> addMod;
+    private readonly ICallGateSubscriber<string, string, int> reloadMod;
+    private readonly ICallGateSubscriber<Guid, string, string, bool, int> trySetMod;
+    private readonly ICallGateSubscriber<Guid, string, string, int, int> trySetModPriority;
+    private readonly ICallGateSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)> allModSettings;
+
+    public PenumbraIpc(IDalamudPluginInterface pi)
+    {
+        apiVersion = pi.GetIpcSubscriber<(int, int)>("Penumbra.ApiVersion.V5");
+        modDirectory = pi.GetIpcSubscriber<string>("Penumbra.GetModDirectory");
+        collectionForObject = pi.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5");
+        resourcePaths = pi.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>("Penumbra.GetGameObjectResourcePaths.V5");
+        resolvePlayerPath = pi.GetIpcSubscriber<string, string>("Penumbra.ResolvePlayerPath.V5");
+        addTempMod = pi.GetIpcSubscriber<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5");
+        removeTempMod = pi.GetIpcSubscriber<string, Guid, int, int>("Penumbra.RemoveTemporaryMod.V5");
+        redrawObject = pi.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5");
+        convertTextureData = pi.GetIpcSubscriber<byte[], int, string, int, bool, Task>("Penumbra.ConvertTextureData");
+        addMod = pi.GetIpcSubscriber<string, int>("Penumbra.AddMod.V5");
+        reloadMod = pi.GetIpcSubscriber<string, string, int>("Penumbra.ReloadMod.V5");
+        trySetMod = pi.GetIpcSubscriber<Guid, string, string, bool, int>("Penumbra.TrySetMod.V5");
+        trySetModPriority = pi.GetIpcSubscriber<Guid, string, string, int, int>("Penumbra.TrySetModPriority.V5");
+        allModSettings = pi.GetIpcSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)>("Penumbra.GetAllModSettings");
+    }
+
+    /// <summary>True when Penumbra is loaded and speaks API 5.</summary>
+    public bool Available
+    {
+        get
+        {
+            try { return apiVersion.InvokeFunc().Item1 == 5; }
+            catch { return false; }
+        }
+    }
+
+    public string ModDirectory() => modDirectory.InvokeFunc();
+
+    /// <summary>The collection your character (object 0) uses, or null.</summary>
+    public (Guid Id, string Name)? PlayerCollection()
+    {
+        var (valid, _, c) = collectionForObject.InvokeFunc(0);
+        return valid ? c : null;
+    }
+
+    /// <summary>Files your character uses now: actual file (disk path or game path) → the game paths it stands for.</summary>
+    public Dictionary<string, HashSet<string>>? PlayerResources() =>
+        resourcePaths.InvokeFunc(new ushort[] { 0 }) is { Length: > 0 } r ? r[0] : null;
+
+    /// <summary>The file your character's collection uses for a game path (a disk path when a mod replaces it).</summary>
+    public string ResolvePlayer(string gamePath) => resolvePlayerPath.InvokeFunc(gamePath);
+
+    public int AddTemporaryMod(Guid collection, Dictionary<string, string> files) =>
+        addTempMod.InvokeFunc(Tag, collection, files, string.Empty, PreviewPriority);
+
+    public int RemoveTemporaryMod(Guid collection) => removeTempMod.InvokeFunc(Tag, collection, PreviewPriority);
+
+    public void RedrawPlayer() => redrawObject.InvokeAction(0, 0);
+
+    /// <summary>Writes RGBA pixels as a texture with Penumbra's texture tools (BC7 with mipmaps for the saved mod).</summary>
+    public Task ConvertTextureData(byte[] rgba, int width, string output, int type, bool mipMaps) =>
+        convertTextureData.InvokeFunc(rgba, width, output, type, mipMaps);
+
+    /// <summary>Makes Penumbra load a mod folder that was created in its mod directory. 0 = success.</summary>
+    public int AddMod(string folderName) => addMod.InvokeFunc(folderName);
+
+    /// <summary>Makes Penumbra read a mod's files again. 0 = success.</summary>
+    public int ReloadMod(string folderName) => reloadMod.InvokeFunc(folderName, string.Empty);
+
+    public int SetEnabled(Guid collection, string dir, bool enabled) => trySetMod.InvokeFunc(collection, dir, string.Empty, enabled);
+
+    public int SetPriority(Guid collection, string dir, int priority) => trySetModPriority.InvokeFunc(collection, dir, string.Empty, priority);
+
+    /// <summary>The highest priority of an enabled mod in a collection (0 when none).</summary>
+    public int HighestPriority(Guid collection)
+    {
+        var (ec, dict) = allModSettings.InvokeFunc(collection, false, true, 0);
+        var max = 0;
+        if (ec == 0 && dict != null)
+            foreach (var s in dict.Values)
+                if (s.Item1)
+                    max = Math.Max(max, s.Item2);
+        return max;
+    }
+}

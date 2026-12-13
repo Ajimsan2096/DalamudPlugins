@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using SkinStudio.Body;
+using SkinStudio.Core;
+using SkinStudio.Formats;
+using SkinStudio.Services;
+using static SkinStudio.Tests.Assert;
+
+namespace SkinStudio.Tests;
+
+public static class BodyTests
+{
+    private sealed class FakeFiles : IGameFiles
+    {
+        public Dictionary<string, string> LoadedMap { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, byte[]> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> Resolved { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public IReadOnlyDictionary<string, string> Loaded => LoadedMap;
+        public string Resolve(string gamePath) => Resolved.TryGetValue(gamePath, out var r) ? r : gamePath;
+        public byte[]? Read(string source) => Files.TryGetValue(source, out var b) ? b : null;
+    }
+
+    private static byte[] Tri(string material) => Builders.Mdl(
+        new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY }, new[] { Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ },
+        new[] { Vector2.Zero, Vector2.UnitX, Vector2.UnitY }, new ushort[] { 0, 1, 2 }, material);
+
+    public static void Run()
+    {
+        const string body = "chara/human/c1801/obj/body/b0001";
+        var tex = TexWriter.ToBytes(Builders.Solid(16, 16, 200, 150, 120));
+        var nrm = TexWriter.ToBytes(Builders.Solid(16, 16, 128, 128, 255));
+        var skin = Builders.Mtrl("skin.shpk", ($"{body}/texture/c1801b0001_base.tex", MtrlReader.SamplerDiffuse, false),
+                                              ($"{body}/texture/c1801b0001_norm.tex", MtrlReader.SamplerNormal, false));
+        var cloth = Builders.Mtrl("character.shpk", ("chara/equipment/e0100/texture/v01_c0201e0100_top_base.tex", MtrlReader.SamplerDiffuse, false));
+
+        var f = new FakeFiles();
+        // Gear on the torso (a skin mesh named for Hyur, loaded for Miqo'te) and modded legs on disk.
+        f.LoadedMap["chara/equipment/e0100/model/c0201e0100_top.mdl"] = "chara/equipment/e0100/model/c0201e0100_top.mdl";
+        f.Files["chara/equipment/e0100/model/c0201e0100_top.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
+        f.LoadedMap[$"{body}/material/v0001/mt_c1801b0001_a.mtrl"] = @"C:\mods\body\skin.mtrl";
+        f.Files[@"C:\mods\body\skin.mtrl"] = skin;
+        f.LoadedMap["chara/equipment/e0000/model/c1801e0000_dwn.mdl"] = @"C:\mods\body\legs.mdl";
+        f.Files[@"C:\mods\body\legs.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
+        // Hands: only cloth on the gloves model, so the race's own hands are used.
+        f.LoadedMap["chara/equipment/e0100/model/c0201e0100_glv.mdl"] = "chara/equipment/e0100/model/c0201e0100_glv.mdl";
+        f.Files["chara/equipment/e0100/model/c0201e0100_glv.mdl"] = Tri("/mt_c0201e0100_glv_a.mtrl");
+        f.Files["chara/equipment/e0100/material/v0001/mt_c0201e0100_glv_a.mtrl"] = cloth;
+        f.Files["chara/human/c0201/obj/body/b0001/model/c0201b0001_glv.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
+        f.LoadedMap[$"{body}/texture/c1801b0001_base.tex"] = @"C:\mods\body\base.tex";
+        f.Files[@"C:\mods\body\base.tex"] = tex;
+        f.Files[$"{body}/texture/c1801b0001_norm.tex"] = nrm;
+
+        Check(BodyLoader.MaterialPath(f, "/mt_c0201b0001_a.mtrl", "x") == $"{body}/material/v0001/mt_c1801b0001_a.mtrl",
+              "material: skin named for another race uses the loaded one");
+        Check(BodyLoader.MaterialPath(f, "/mt_c0201b0001_b.mtrl", "x") == "chara/human/c0201/obj/body/b0001/material/v0001/mt_c0201b0001_b.mtrl",
+              "material: built path when not loaded");
+        Check(BodyLoader.MaterialPath(f, "/mt_c0201e0100_glv_a.mtrl", "x") == "chara/equipment/e0100/material/v0001/mt_c0201e0100_glv_a.mtrl",
+              "material: gear path");
+
+        var notes = new List<string>();
+        var groups = BodyLoader.Load(f, notes);
+        Check(groups.Count == 1, $"body: one skin ({groups.Count})");
+        var g = groups.FirstOrDefault();
+        Check(g != null && g.Slots.SequenceEqual(new[] { BodySlot.Body, BodySlot.Hands, BodySlot.Legs }), "body: torso, hands (fallback) and legs share it");
+        Check(g?.Diffuse?.Source == @"C:\mods\body\base.tex" && g.Diffuse.Image.Width == 16, "body: colour texture read from the mod");
+        Check(g?.Normal?.Image.Pixels[0] == 128, "body: normal texture read from the game");
+        Check(notes.Count == 0, "body: nothing failed: " + string.Join("; ", notes));
+
+        // Planning: one job per texture, layers routed by kind and skin.
+        var pic = Builders.Solid(2, 2, 0, 0, 0);
+        var layers = new List<Layer>
+        {
+            new() { Image = pic, Kind = LayerKind.Color, GroupKey = g!.Key },
+            new() { Image = pic, Kind = LayerKind.Normal, GroupKey = "other" },
+            new() { Image = pic, Kind = LayerKind.Normal, Mode = PlacementMode.Projected },
+        };
+        var jobs = TextureJob.Plan(groups, layers);
+        Check(jobs.Count == 2, "plan: colour and normal textures");
+        Check(jobs.Single(j => j.Kind == LayerKind.Normal).Layers.Count == 1, "plan: a flat layer of another skin is left out, a projected one reaches it");
+        Check(jobs.Single(j => j.Kind == LayerKind.Color).Surfaces.Count == 3, "plan: every part's surfaces");
+    }
+}

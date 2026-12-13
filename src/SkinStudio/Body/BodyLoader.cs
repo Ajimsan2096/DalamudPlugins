@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using SkinStudio.Core;
+using SkinStudio.Formats;
+using ModCurator.Fixes;
+
+namespace SkinStudio.Body;
+
+/// <summary>
+/// Finds the body your character shows: the top, hands, legs and feet models it uses now (gear or the body of a body
+/// mod), the meshes of those models drawn with the skin shader, and the colour and normal textures of those meshes.
+/// Slots where nothing is loaded (or where gear covers the skin) fall back to the race's base body models, as your
+/// collection resolves them.
+/// </summary>
+public static class BodyLoader
+{
+    private static readonly Regex GearModel = new(@"^chara/equipment/e(\d{4})/model/c(\d{4})e\d{4}_(top|glv|dwn|sho)\.mdl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex HumanBodyModel = new(@"^chara/human/c(\d{4})/obj/body/b(\d{4})/model/c\d{4}b\d{4}_(top|glv|dwn|sho)\.mdl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex BodyMaterialName = new(@"^/?mt_c(\d{4})b(\d{4})_.+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex SkinMaterialFile = new(@"/mt_c\d{4}b\d{4}_[^/]+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex SkinMaterialPath = new(@"^chara/human/c(\d{4})/obj/body/b\d{4}/material/", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex GearMaterialName = new(@"^/?mt_c(\d{4})e(\d{4})_.+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static BodySlot SlotOf(string suffix) => suffix.ToLowerInvariant() switch
+    {
+        "top" => BodySlot.Body,
+        "glv" => BodySlot.Hands,
+        "dwn" => BodySlot.Legs,
+        "sho" => BodySlot.Feet,
+        _ => BodySlot.Other,
+    };
+
+    private static string Suffix(BodySlot slot) => slot switch
+    {
+        BodySlot.Body => "top",
+        BodySlot.Hands => "glv",
+        BodySlot.Legs => "dwn",
+        _ => "sho",
+    };
+
+    /// <summary>Reads the body. <paramref name="notes"/> receives what could not be read, in plain words.</summary>
+    public static List<SkinGroup> Load(IGameFiles files, List<string> notes)
+    {
+        var models = new Dictionary<BodySlot, string>();
+        // Race codes to look for base bodies in: your skin's race first, then those of the models you wear (gear of
+        // some races borrows another race's models).
+        var races = new List<string>();
+        foreach (var game in files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal))
+            if (SkinMaterialPath.Match(game) is { Success: true } sm && !races.Contains(sm.Groups[1].Value))
+                races.Add(sm.Groups[1].Value);
+        foreach (var game in files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            var m = GearModel.Match(game);
+            var h = m.Success ? m : HumanBodyModel.Match(game);
+            if (!h.Success)
+                continue;
+            var slot = SlotOf(h.Groups[3].Value);
+            var race = h.Groups[m.Success ? 2 : 1].Value;
+            if (!races.Contains(race))
+                races.Add(race);
+            // A body model of the human beats gear in the same slot only when no gear is there.
+            if (!models.ContainsKey(slot) || m.Success)
+                models[slot] = game;
+        }
+
+        var parts = new List<(SkinPart Part, string Material, MtrlData Mtrl)>();
+        foreach (var slot in new[] { BodySlot.Body, BodySlot.Hands, BodySlot.Legs, BodySlot.Feet })
+        {
+            var found = models.TryGetValue(slot, out var game) ? ReadPart(files, slot, game, notes) : new();
+            // Nothing with skin in that slot: the race's own body (or smallclothes) as your collection has them.
+            foreach (var fallback in races.SelectMany(race => new[]
+                     {
+                         $"chara/human/c{race}/obj/body/b0001/model/c{race}b0001_{Suffix(slot)}.mdl",
+                         $"chara/equipment/e0000/model/c{race}e0000_{Suffix(slot)}.mdl",
+                     }))
+            {
+                if (found.Count > 0)
+                    break;
+                found = ReadPart(files, slot, fallback, null);
+            }
+            parts.AddRange(found);
+        }
+
+        // Group the parts by the textures they paint on.
+        var groups = new Dictionary<string, (SkinTexture? D, SkinTexture? N, List<SkinPart> Parts)>();
+        var textures = new Dictionary<string, SkinTexture?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (part, material, mtrl) in parts)
+        {
+            var d = mtrl.Textures.FirstOrDefault(t => t.Role == TextureRole.Diffuse);
+            var n = mtrl.Textures.FirstOrDefault(t => t.Role == TextureRole.Normal);
+            var key = $"{d?.GamePath}|{n?.GamePath}".ToLowerInvariant();
+            if (!groups.TryGetValue(key, out var g))
+                groups[key] = g = (Texture(files, d, textures, notes), Texture(files, n, textures, notes), new List<SkinPart>());
+            g.Parts.Add(part);
+        }
+        return groups.Select(kv => new SkinGroup { Key = kv.Key, Diffuse = kv.Value.D, Normal = kv.Value.N, Parts = kv.Value.Parts })
+                     .Where(g => g.Diffuse != null || g.Normal != null)
+                     .OrderBy(g => g.Parts.Min(p => p.Slot))
+                     .ToList();
+    }
+
+    private static SkinTexture? Texture(IGameFiles files, MtrlTexture? tex, Dictionary<string, SkinTexture?> cache, List<string> notes)
+    {
+        if (tex == null)
+            return null;
+        if (cache.TryGetValue(tex.GamePath, out var known))
+            return known;
+        SkinTexture? result = null;
+        var source = Source(files, tex.GamePath);
+        try
+        {
+            var bytes = files.Read(source);
+            if (bytes == null)
+                notes.Add($"texture not found: {tex.GamePath}");
+            else
+                result = new SkinTexture { GamePath = tex.GamePath, Source = source, Role = tex.Role, Image = TexReader.Read(bytes) };
+        }
+        catch (Exception ex)
+        {
+            notes.Add($"{Path.GetFileName(tex.GamePath)}: {ex.Message}");
+        }
+        cache[tex.GamePath] = result;
+        return result;
+    }
+
+    /// <summary>The file in use for a game path: what your character loaded, else what your collection resolves.</summary>
+    private static string Source(IGameFiles files, string gamePath) =>
+        files.Loaded.TryGetValue(gamePath.ToLowerInvariant(), out var actual) ? actual : files.Resolve(gamePath);
+
+    private static List<(SkinPart, string, MtrlData)> ReadPart(IGameFiles files, BodySlot slot, string modelGame, List<string>? notes)
+    {
+        var result = new List<(SkinPart, string, MtrlData)>();
+        var source = Source(files, modelGame);
+        MdlData mdl;
+        try
+        {
+            var bytes = files.Read(source);
+            if (bytes == null)
+                return result;
+            mdl = MdlReader.Read(bytes);
+        }
+        catch (Exception ex)
+        {
+            notes?.Add($"{Path.GetFileName(modelGame)}: {ex.Message}");
+            return result;
+        }
+
+        // Meshes by material, kept only for skin materials.
+        foreach (var byMaterial in mdl.Meshes.GroupBy(m => m.MaterialIndex))
+        {
+            if (byMaterial.Key >= mdl.MaterialNames.Length)
+                continue;
+            var name = mdl.MaterialNames[byMaterial.Key];
+            var materialGame = MaterialPath(files, name, modelGame);
+            if (materialGame == null)
+                continue;
+            MtrlData mtrl;
+            try
+            {
+                var bytes = files.Read(Source(files, materialGame));
+                if (bytes == null)
+                    continue;
+                mtrl = MtrlReader.Read(bytes);
+            }
+            catch (Exception ex)
+            {
+                notes?.Add($"{Path.GetFileName(materialGame)}: {ex.Message}");
+                continue;
+            }
+            if (!mtrl.IsSkin)
+                continue;
+            var surfaces = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Indices = m.Indices }).ToList();
+            result.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, Surfaces = surfaces }, materialGame, mtrl));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// The game path of a material a model names. Short names ("/mt_c0201b0001_a.mtrl") are found among the
+    /// materials your character loaded, else built the way the game builds them.
+    /// </summary>
+    public static string? MaterialPath(IGameFiles files, string name, string modelGame)
+    {
+        if (!name.StartsWith('/'))
+            return name.Length > 0 ? name.ToLowerInvariant() : null;
+        var file = name[1..].ToLowerInvariant();
+        var loaded = files.Loaded.Keys.Where(k => k.EndsWith("/" + file, StringComparison.OrdinalIgnoreCase)).OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
+        if (loaded != null)
+            return loaded;
+        var b = BodyMaterialName.Match(file);
+        if (b.Success)
+        {
+            // Skin materials named by gear are loaded for your own race and body ("/mt_c0201b0001_a.mtrl" can load
+            // mt_c1801b0001_a.mtrl): the loaded skin material with the same ending is the one in use.
+            var ending = file[(file.IndexOf('_', 3) + 1)..];
+            var sameEnding = files.Loaded.Keys.Where(k => SkinMaterialFile.IsMatch(k) && k.EndsWith("_" + ending, StringComparison.OrdinalIgnoreCase))
+                                  .OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
+            return sameEnding ?? $"chara/human/c{b.Groups[1].Value}/obj/body/b{b.Groups[2].Value}/material/v0001/{file}";
+        }
+        var e = GearMaterialName.Match(file);
+        if (e.Success)
+            return $"chara/equipment/e{e.Groups[2].Value}/material/v0001/{file}";
+        return null;
+    }
+}

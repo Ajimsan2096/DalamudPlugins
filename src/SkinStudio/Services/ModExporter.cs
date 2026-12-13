@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using SkinStudio.Formats;
+using SkinStudio.Ipc;
+
+namespace SkinStudio.Services;
+
+/// <summary>
+/// Saves the painted textures as a Penumbra mod: a folder in Penumbra's mod directory (meta.json, default_mod.json
+/// and the textures, BC7 with mipmaps), loaded into Penumbra, enabled above your other mods in your collection, and
+/// optionally packed as a .pmp to share. The layers are saved in the mod too (skinstudio/project.json and the
+/// pictures), so the project can be opened again later.
+/// </summary>
+internal sealed class ModExporter
+{
+    public const string ProjectFolder = "skinstudio";
+
+    private readonly Plugin plugin;
+
+    public ModExporter(Plugin plugin) => this.plugin = plugin;
+
+    public bool Saving { get; private set; }
+    public string? Status { get; private set; }
+
+    public async Task Save()
+    {
+        if (Saving)
+            return;
+        Saving = true;
+        Status = Text.T("Painting at full size…", "Pintando a tamaño completo…");
+        try
+        {
+            var cfg = plugin.Configuration;
+            var name = string.IsNullOrWhiteSpace(cfg.ModName) ? "Skin Studio" : cfg.ModName.Trim();
+            var results = await plugin.Workspace.BakeForSave();
+            if (results.Count == 0)
+                throw new InvalidOperationException(Text.T("There is nothing to save: add a layer first.", "No hay nada que guardar: añade una capa primero."));
+
+            var (modRoot, collection) = await Plugin.Framework.RunOnFrameworkThread(() =>
+                (plugin.Penumbra.ModDirectory(), plugin.Workspace.Scan?.Collection ?? Guid.Empty));
+            if (string.IsNullOrEmpty(modRoot) || !Directory.Exists(modRoot))
+                throw new InvalidOperationException(Text.T("Penumbra's mod folder was not found.", "No se encontró la carpeta de mods de Penumbra."));
+
+            var folderName = FolderName(modRoot, name, out var existing);
+            var dir = Path.Combine(modRoot, folderName);
+            Directory.CreateDirectory(dir);
+
+            // Textures: BC7 through Penumbra; an uncompressed texture if that fails.
+            var files = new Dictionary<string, string>();
+            var i = 0;
+            foreach (var (job, image) in results)
+            {
+                i++;
+                Status = Text.TF("Compressing texture {0} of {1}…", "Comprimiendo textura {0} de {1}…", i, results.Count);
+                var relative = job.Texture.GamePath.Replace('/', Path.DirectorySeparatorChar);
+                var file = Path.Combine(dir, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                try
+                {
+                    // Started on the framework thread (IPC), awaited here.
+                    Task? conversion = null;
+                    await Plugin.Framework.RunOnFrameworkThread(() =>
+                    {
+                        conversion = plugin.Penumbra.ConvertTextureData(image.Pixels, image.Width, file, PenumbraIpc.TexBc7Tex, true);
+                    });
+                    await conversion!;
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.Warning(ex, "Skin Studio: BC7 conversion failed, saving uncompressed");
+                    TexWriter.Write(file, image);
+                }
+                files[job.Texture.GamePath] = relative.Replace('/', '\\');
+            }
+
+            Status = Text.T("Writing the mod…", "Escribiendo el mod…");
+            WriteJson(Path.Combine(dir, "meta.json"), new JObject
+            {
+                ["FileVersion"] = 3,
+                ["Name"] = name,
+                ["Author"] = cfg.ModAuthor,
+                ["Description"] = Text.T("Made with Skin Studio.", "Hecho con Skin Studio."),
+                ["Version"] = DateTime.Now.ToString("yyyy.MM.dd.HHmm"),
+                ["Website"] = string.Empty,
+                ["ModTags"] = new JArray("Skin Studio"),
+            });
+            WriteJson(Path.Combine(dir, "default_mod.json"), new JObject
+            {
+                ["Name"] = string.Empty,
+                ["Priority"] = 0,
+                ["Files"] = JObject.FromObject(files),
+                ["FileSwaps"] = new JObject(),
+                ["Manipulations"] = new JArray(),
+            });
+            SaveProject(dir);
+
+            Status = Text.T("Loading it in Penumbra…", "Cargándolo en Penumbra…");
+            var message = await Plugin.Framework.RunOnFrameworkThread(() =>
+            {
+                var ec = existing ? plugin.Penumbra.ReloadMod(folderName) : plugin.Penumbra.AddMod(folderName);
+                if (ec != 0)
+                    return Text.TF("The mod was written, but Penumbra answered error {0}: reload mods in Penumbra.",
+                                   "El mod se escribió, pero Penumbra respondió el error {0}: recarga los mods en Penumbra.", ec);
+                if (cfg.EnableAfterSave && collection != Guid.Empty)
+                {
+                    var top = plugin.Penumbra.HighestPriority(collection);
+                    plugin.Penumbra.SetEnabled(collection, folderName, true);
+                    plugin.Penumbra.SetPriority(collection, folderName, top + 1);
+                    plugin.Workspace.StopPreview();
+                    plugin.Penumbra.RedrawPlayer();
+                }
+                return null;
+            });
+
+            if (!string.IsNullOrWhiteSpace(cfg.PmpFolder))
+            {
+                Status = Text.T("Packing the .pmp…", "Empaquetando el .pmp…");
+                Directory.CreateDirectory(cfg.PmpFolder);
+                var pmp = Path.Combine(cfg.PmpFolder, folderName + ".pmp");
+                if (File.Exists(pmp))
+                    File.Delete(pmp);
+                ZipFile.CreateFromDirectory(dir, pmp, CompressionLevel.Optimal, false);
+            }
+
+            Status = message ?? Text.TF("Saved as “{0}”.", "Guardado como “{0}”.", folderName);
+            Plugin.Notify(Status, message != null);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Skin Studio: saving the mod failed");
+            Status = Text.TF("Could not save: {0}", "No se pudo guardar: {0}", ex.Message);
+            Plugin.Notify(Status, true);
+        }
+        finally
+        {
+            Saving = false;
+        }
+    }
+
+    /// <summary>
+    /// A folder for the mod: the same folder again when it was made by Skin Studio (saving again updates the mod),
+    /// otherwise a free name.
+    /// </summary>
+    private static string FolderName(string root, string name, out bool existing)
+    {
+        var clean = new string(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
+        if (clean.Length == 0)
+            clean = "Skin Studio";
+        for (var n = 1; ; n++)
+        {
+            var candidate = n == 1 ? clean : $"{clean} ({n})";
+            var dir = Path.Combine(root, candidate);
+            if (!Directory.Exists(dir))
+            {
+                existing = false;
+                return candidate;
+            }
+            if (File.Exists(Path.Combine(dir, ProjectFolder, "project.json")))
+            {
+                existing = true;
+                return candidate;
+            }
+        }
+    }
+
+    private static void WriteJson(string file, JObject obj) => File.WriteAllText(file, obj.ToString(Formatting.Indented));
+
+    /// <summary>The layers and copies of their pictures, inside the mod.</summary>
+    private void SaveProject(string modDir)
+    {
+        var dir = Path.Combine(modDir, ProjectFolder);
+        Directory.CreateDirectory(dir);
+        var layers = plugin.Configuration.Layers.Select(l => l.Snapshot()).ToList();
+        foreach (var l in layers)
+        {
+            if (!File.Exists(l.ImagePath))
+                continue;
+            var copy = $"{l.Id:N}{Path.GetExtension(l.ImagePath)}";
+            try
+            {
+                var target = Path.Combine(dir, copy);
+                if (!string.Equals(Path.GetFullPath(l.ImagePath), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+                    File.Copy(l.ImagePath, target, true);
+                l.ImagePath = copy;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Debug(ex, $"Skin Studio: could not copy {l.ImagePath}");
+            }
+        }
+        File.WriteAllText(Path.Combine(dir, "project.json"), JsonConvert.SerializeObject(new { Version = 1, Layers = layers }, Formatting.Indented));
+    }
+}

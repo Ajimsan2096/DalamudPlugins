@@ -1,0 +1,376 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Components;
+using Dalamud.Interface.Utility.Raii;
+using SkinStudio.Body;
+using SkinStudio.Core;
+using SkinStudio.Services;
+using static SkinStudio.Text;
+
+namespace SkinStudio.Windows;
+
+internal sealed partial class MainWindow
+{
+    private bool viewNormal;
+
+    private static string SlotName(BodySlot slot) => slot switch
+    {
+        BodySlot.Body => T("Torso", "Torso"),
+        BodySlot.Hands => T("Hands", "Manos"),
+        BodySlot.Legs => T("Legs", "Piernas"),
+        BodySlot.Feet => T("Feet", "Pies"),
+        _ => T("Other", "Otro"),
+    };
+
+    private static string GroupLabel(SkinGroup g) =>
+        string.Join(" + ", g.Slots.Select(SlotName)) + "  ·  " + (g.Diffuse?.FileName ?? g.Normal?.FileName ?? "?");
+
+    private SkinGroup? CurrentGroup
+    {
+        get
+        {
+            var scan = Ws.Scan;
+            if (scan == null || scan.Groups.Count == 0)
+                return null;
+            var g = selectedGroup != null ? scan.Groups.FirstOrDefault(x => x.Key == selectedGroup) : null;
+            g ??= scan.Groups[0];
+            selectedGroup = g.Key;
+            return g;
+        }
+    }
+
+    private void DrawLeft()
+    {
+        FitNewLayers();
+
+        // ---- skins
+        ImGui.TextColored(Accent, T("Skin", "Piel"));
+        var current = CurrentGroup;
+        if (Ws.Scan is { } scan)
+            foreach (var g in scan.Groups)
+            {
+                if (ImGui.Selectable(GroupLabel(g) + "##" + g.Key, g == current))
+                    selectedGroup = g.Key;
+                Tooltip((g.Diffuse != null ? T("Colour: ", "Color: ") + g.Diffuse.GamePath + "\n" : string.Empty) +
+                        (g.Normal != null ? T("Normal map: ", "Normal map: ") + g.Normal.GamePath : string.Empty));
+            }
+        else
+            ImGui.TextColored(Muted, T("Not read yet.", "Aún no se ha leído."));
+
+        ImGui.Spacing();
+        if (ImGui.RadioButton(T("Colour", "Color"), !viewNormal))
+            viewNormal = false;
+        ImGui.SameLine();
+        if (ImGui.RadioButton(T("Normal map", "Normal map"), viewNormal))
+            viewNormal = true;
+        Tooltip(T("Which texture of the skin the canvas shows.", "Qué textura de la piel muestra el lienzo."));
+
+        ImGui.Separator();
+
+        // ---- layers
+        ImGui.TextColored(Accent, T("Layers", "Capas"));
+        using (ImRaii.Disabled(current == null))
+        {
+            if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Image, T("Picture", "Imagen")))
+                AddLayer(LayerKind.Color);
+            Tooltip(T("Add a picture (tattoo, freckles, make-up…). PNG with transparency works best.",
+                      "Añade una imagen (tatuaje, pecas, maquillaje…). Mejor un PNG con transparencia."));
+            ImGui.SameLine();
+            if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Mountain, T("Normal map", "Normal map")))
+                AddLayer(LayerKind.Normal);
+            Tooltip(T("Add a normal map (scars, muscles, stitches…): it is blended with the skin's own relief.",
+                      "Añade un normal map (cicatrices, músculos, costuras…): se mezcla con el relieve propio de la piel."));
+        }
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!history.CanUndo))
+            if (ImGuiComponents.IconButton(FontAwesomeIcon.Undo))
+                Undo();
+        Tooltip(T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)"));
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!history.CanRedo))
+            if (ImGuiComponents.IconButton(FontAwesomeIcon.Redo))
+                Redo();
+        Tooltip(T("Redo (Ctrl+Y)", "Rehacer (Ctrl+Y)"));
+
+        var listHeight = Math.Min(Cfg.Layers.Count, 7) * ImGui.GetFrameHeightWithSpacing() + ImGui.GetStyle().WindowPadding.Y;
+        using (var list = ImRaii.Child("##layers", new Vector2(0, Math.Max(listHeight, ImGui.GetFrameHeight() * 2)), true))
+        {
+            if (list)
+            {
+                if (Cfg.Layers.Count == 0)
+                    ImGui.TextColored(Muted, T("No layers yet.", "Todavía no hay capas."));
+                // Top of the list = drawn last (on top), like in painting programs.
+                for (var i = Cfg.Layers.Count - 1; i >= 0; i--)
+                    DrawLayerRow(Cfg.Layers[i], i);
+            }
+        }
+
+        if (SelectedLayer is { } sel)
+            DrawProperties(sel);
+    }
+
+    private void DrawLayerRow(Layer l, int index)
+    {
+        using var id = ImRaii.PushId(l.Id.ToString());
+        var visible = l.Visible;
+        if (ImGui.Checkbox("##vis", ref visible))
+        {
+            Remember();
+            l.Visible = visible;
+            Ws.Save();
+        }
+        Tooltip(T("Show or hide", "Mostrar u ocultar"));
+        ImGui.SameLine();
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+            ImGui.TextColored(Muted, (l.Kind == LayerKind.Color ? FontAwesomeIcon.Image : FontAwesomeIcon.Mountain).ToIconString());
+        ImGui.SameLine();
+        var onOther = l.Mode == PlacementMode.Uv && l.GroupKey != selectedGroup;
+        var label = (l.Name.Length > 0 ? l.Name : Path.GetFileName(l.ImagePath)) + (l.Image != null ? string.Empty : l.ImageError != null ? T("  (can't open)", "  (no se puede abrir)") : T("  (loading…)", "  (cargando…)"));
+        using (ImRaii.PushColor(ImGuiCol.Text, Muted, onOther))
+            if (ImGui.Selectable(label, selectedLayer == l.Id))
+            {
+                selectedLayer = l.Id;
+                if (onOther && Ws.Group(l.GroupKey) != null)
+                    selectedGroup = l.GroupKey;
+            }
+        if (l.ImageError != null)
+            Tooltip(l.ImagePath + "\n" + l.ImageError);
+        else if (onOther && Ws.Group(l.GroupKey) is { } g)
+            Tooltip(TF("On another skin: {0}", "En otra piel: {0}", GroupLabel(g)));
+    }
+
+    private void DrawProperties(Layer l)
+    {
+        ImGui.Separator();
+        using var id = ImRaii.PushId("props" + l.Id);
+        ImGui.TextColored(Accent, T("Selected layer", "Capa seleccionada"));
+
+        // Order and actions
+        var index = Cfg.Layers.IndexOf(l);
+        using (ImRaii.Disabled(index >= Cfg.Layers.Count - 1))
+            if (ImGuiComponents.IconButton(FontAwesomeIcon.ArrowUp))
+            {
+                Remember();
+                (Cfg.Layers[index], Cfg.Layers[index + 1]) = (Cfg.Layers[index + 1], Cfg.Layers[index]);
+                Ws.Save();
+            }
+        Tooltip(T("Move up (drawn over the layers below)", "Subir (se pinta encima de las de abajo)"));
+        ImGui.SameLine();
+        using (ImRaii.Disabled(index <= 0))
+            if (ImGuiComponents.IconButton(FontAwesomeIcon.ArrowDown))
+            {
+                Remember();
+                (Cfg.Layers[index], Cfg.Layers[index - 1]) = (Cfg.Layers[index - 1], Cfg.Layers[index]);
+                Ws.Save();
+            }
+        Tooltip(T("Move down", "Bajar"));
+        ImGui.SameLine();
+        if (ImGuiComponents.IconButton(FontAwesomeIcon.Copy))
+        {
+            Remember();
+            var copy = l.Clone();
+            copy.Center += new Vector2(0.03f, 0.03f);
+            Cfg.Layers.Insert(index + 1, copy);
+            selectedLayer = copy.Id;
+            Ws.Save();
+        }
+        Tooltip(T("Duplicate", "Duplicar"));
+        ImGui.SameLine();
+        if (ImGuiComponents.IconButton(FontAwesomeIcon.FolderOpen))
+            ChangePicture(l);
+        Tooltip(T("Change the picture", "Cambiar la imagen") + "\n" + l.ImagePath);
+        ImGui.SameLine();
+        if (ImGuiComponents.IconButton(FontAwesomeIcon.Trash))
+            DeleteLayer(l);
+        Tooltip(T("Delete (Del)", "Borrar (Supr)"));
+
+        var w = S(200);
+        var name = l.Name;
+        ImGui.SetNextItemWidth(w);
+        if (ImGui.InputText(T("Name", "Nombre"), ref name, 80))
+            l.Name = name;
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.SaveConfig();
+
+        var kind = (int)l.Kind;
+        ImGui.SetNextItemWidth(w);
+        var kinds = new[] { T("Colour (picture)", "Color (imagen)"), T("Relief (normal map)", "Relieve (normal map)") };
+        if (ImGui.Combo(T("Type", "Tipo"), ref kind, kinds, kinds.Length))
+            Edit(() => l.Kind = (LayerKind)kind);
+
+        SliderEdit(T("Opacity", "Opacidad"), l.Opacity, 0f, 1f, "%.2f", v => l.Opacity = v);
+
+        if (l.Kind == LayerKind.Color)
+        {
+            var blend = (int)l.Blend;
+            var blends = new[] { T("Normal", "Normal"), T("Multiply", "Multiplicar"), T("Screen", "Trama"), T("Overlay", "Superponer") };
+            ImGui.SetNextItemWidth(w);
+            if (ImGui.Combo(T("Blend", "Fusión"), ref blend, blends, blends.Length))
+                Edit(() => l.Blend = (BlendMode)blend);
+            Tooltip(T("Multiply darkens like ink and keeps the skin's shading; Normal paints the picture as it is.",
+                      "Multiplicar oscurece como la tinta y conserva el sombreado de la piel; Normal pinta la imagen tal cual."));
+            var tint = l.Tint;
+            ImGui.SetNextItemWidth(w);
+            if (ImGui.ColorEdit4(T("Tint", "Tinte"), ref tint, ImGuiColorEditFlags.AlphaPreviewHalf))
+                l.Tint = tint;
+            TrackEdit();
+        }
+        else
+        {
+            SliderEdit(T("Strength", "Intensidad"), l.Strength, 0f, 2f, "%.2f", v => l.Strength = v);
+            var gl = l.OpenGlNormal;
+            if (ImGui.Checkbox(T("OpenGL normal map (green up)", "Normal map OpenGL (verde arriba)"), ref gl))
+                Edit(() => l.OpenGlNormal = gl);
+            Tooltip(T("Turn this on if bumps look like dents (Blender and many sites make OpenGL normal maps).",
+                      "Actívalo si los bultos parecen hundidos (Blender y muchas webs hacen normal maps OpenGL)."));
+        }
+
+        var mirror = l.Mirror;
+        if (ImGui.Checkbox(T("Mirror", "Espejo"), ref mirror))
+            Edit(() => l.Mirror = mirror);
+
+        if (l.Mode == PlacementMode.Uv && Ws.Scan is { } scan && scan.Groups.Count > 1)
+        {
+            var gi = Math.Max(0, scan.Groups.FindIndex(g => g.Key == l.GroupKey));
+            var labels = scan.Groups.Select(GroupLabel).ToArray();
+            ImGui.SetNextItemWidth(w);
+            if (ImGui.Combo(T("Skin", "Piel"), ref gi, labels, labels.Length))
+                Edit(() => l.GroupKey = scan.Groups[gi].Key);
+        }
+
+        ImGui.Spacing();
+        ImGui.TextColored(Muted, T("Placement (drag on the canvas)", "Posición (arrastra en el lienzo)"));
+        var center = l.Center;
+        ImGui.SetNextItemWidth(w);
+        if (ImGui.DragFloat2(T("Position", "Posición"), ref center, 0.001f, -0.5f, 1.5f, "%.3f"))
+            l.Center = center;
+        TrackEdit();
+        var size = l.Size;
+        ImGui.SetNextItemWidth(w);
+        if (ImGui.DragFloat2(T("Size", "Tamaño"), ref size, 0.001f, 0.002f, 2f, "%.3f"))
+            l.Size = Vector2.Max(size, new Vector2(0.002f));
+        TrackEdit();
+        var deg = l.Rotation * 180f / MathF.PI;
+        ImGui.SetNextItemWidth(w);
+        if (ImGui.SliderFloat(T("Rotation", "Rotación"), ref deg, -180f, 180f, "%.0f°"))
+            l.Rotation = deg * MathF.PI / 180f;
+        TrackEdit();
+        if (ImGui.SmallButton(T("Keep picture proportions", "Proporciones de la imagen")))
+            Edit(() => FitAspect(l, l.Size.X));
+        ImGui.SameLine();
+        if (ImGui.SmallButton(T("Straighten", "Enderezar")))
+            Edit(() => l.Rotation = 0);
+    }
+
+    /// <summary>A slider whose drag is one undo step, painted again when it is released.</summary>
+    private void SliderEdit(string label, float value, float min, float max, string format, Action<float> set)
+    {
+        ImGui.SetNextItemWidth(S(200));
+        if (ImGui.SliderFloat(label, ref value, min, max, format))
+            set(value);
+        TrackEdit();
+    }
+
+    /// <summary>For the item just drawn: remember the state when editing starts, repaint while it changes, save at the end.</summary>
+    private void TrackEdit()
+    {
+        if (ImGui.IsItemActivated())
+            Remember();
+        if (ImGui.IsItemEdited())
+            Ws.MarkDirty();
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            Ws.Save();
+    }
+
+    private void Edit(Action change)
+    {
+        Remember();
+        change();
+        Ws.Save();
+    }
+
+    private void DeleteLayer(Layer l)
+    {
+        Remember();
+        Cfg.Layers.Remove(l);
+        if (selectedLayer == l.Id)
+            selectedLayer = null;
+        Ws.Save();
+    }
+
+    private string PictureFilter(LayerKind kind) =>
+        (kind == LayerKind.Color ? T("Pictures", "Imágenes") : T("Normal maps", "Normal maps")) + "{" + string.Join(',', ImageLoader.Extensions) + "}";
+
+    private string StartFolder =>
+        Directory.Exists(Cfg.LastImageFolder) ? Cfg.LastImageFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+
+    private void AddLayer(LayerKind kind)
+    {
+        var group = CurrentGroup;
+        if (group == null)
+            return;
+        fileDialog.OpenFileDialog(kind == LayerKind.Color ? T("Add a picture", "Añadir una imagen") : T("Add a normal map", "Añadir un normal map"),
+                                  PictureFilter(kind), (ok, files) =>
+        {
+            if (!ok || files.Count == 0)
+                return;
+            Cfg.LastImageFolder = Path.GetDirectoryName(files[0]) ?? string.Empty;
+            Remember();
+            foreach (var file in files)
+            {
+                var layer = new Layer
+                {
+                    Name = Path.GetFileNameWithoutExtension(file),
+                    ImagePath = file,
+                    Kind = kind,
+                    Blend = BlendMode.Normal,
+                    GroupKey = group.Key,
+                    Center = ViewCenter(),
+                    Size = Vector2.Zero, // set from the picture's proportions once it is loaded
+                };
+                Cfg.Layers.Add(layer);
+                selectedLayer = layer.Id;
+                _ = Ws.LoadImage(layer);
+            }
+            Ws.Save();
+        }, 8, StartFolder, true);
+    }
+
+    private void ChangePicture(Layer l)
+    {
+        fileDialog.OpenFileDialog(T("Change the picture", "Cambiar la imagen"), PictureFilter(l.Kind), (ok, files) =>
+        {
+            if (!ok || files.Count == 0)
+                return;
+            Cfg.LastImageFolder = Path.GetDirectoryName(files[0]) ?? string.Empty;
+            Remember();
+            l.ImagePath = files[0];
+            l.Image = null;
+            _ = Ws.LoadImage(l);
+            Ws.Save();
+        }, 1, StartFolder, true);
+    }
+
+    /// <summary>New layers get their size once their picture is loaded: a quarter of the texture wide, its own proportions.</summary>
+    private void FitNewLayers()
+    {
+        foreach (var l in Cfg.Layers.Where(l => l.Size == Vector2.Zero && l.Image != null))
+        {
+            FitAspect(l, 0.25f);
+            plugin.SaveConfig();
+        }
+    }
+
+    private void FitAspect(Layer l, float width)
+    {
+        if (l.Image == null)
+            return;
+        var tex = Ws.Group(l.GroupKey)?.Diffuse?.Image ?? Ws.Group(l.GroupKey)?.Normal?.Image;
+        var texAspect = tex != null ? tex.Width / (float)tex.Height : 1f;
+        l.Size = new Vector2(width, width * l.Image.Height / l.Image.Width * texAspect);
+    }
+}

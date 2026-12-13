@@ -1,0 +1,90 @@
+using System;
+using Dalamud.Game.Command;
+using Dalamud.Interface.ImGuiNotification;
+using Dalamud.Interface.Windowing;
+using Dalamud.IoC;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
+using SkinStudio.Ipc;
+using SkinStudio.Services;
+using SkinStudio.Windows;
+
+namespace SkinStudio;
+
+public sealed class Plugin : IDalamudPlugin
+{
+    private const string Command = "/skinstudio";
+    private const string ShortCommand = "/skin";
+
+    [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
+    [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
+    [PluginService] internal static IFramework Framework { get; private set; } = null!;
+    [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
+    [PluginService] internal static IDataManager Data { get; private set; } = null!;
+    [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
+    [PluginService] internal static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
+    [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
+
+    public Configuration Configuration { get; }
+    public PenumbraIpc Penumbra { get; }
+    internal Workspace Workspace { get; }
+    internal ModExporter Exporter { get; }
+
+    private readonly WindowSystem windows = new("SkinStudio");
+    private readonly MainWindow mainWindow;
+
+    public Plugin()
+    {
+        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        ApplyLanguage();
+        Penumbra = new PenumbraIpc(PluginInterface);
+        Workspace = new Workspace(this);
+        Exporter = new ModExporter(this);
+        mainWindow = new MainWindow(this);
+        windows.AddWindow(mainWindow);
+
+        CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
+        {
+            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin.",
+        });
+        CommandManager.AddHandler(ShortCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
+        PluginInterface.UiBuilder.Draw += windows.Draw;
+        PluginInterface.UiBuilder.OpenMainUi += mainWindow.Toggle;
+        PluginInterface.UiBuilder.OpenConfigUi += mainWindow.Toggle;
+    }
+
+    public void Dispose()
+    {
+        PluginInterface.UiBuilder.Draw -= windows.Draw;
+        PluginInterface.UiBuilder.OpenMainUi -= mainWindow.Toggle;
+        PluginInterface.UiBuilder.OpenConfigUi -= mainWindow.Toggle;
+        CommandManager.RemoveHandler(Command);
+        CommandManager.RemoveHandler(ShortCommand);
+        Workspace.Dispose();
+        mainWindow.Dispose();
+        windows.RemoveAllWindows();
+    }
+
+    public void SaveConfig()
+    {
+        ApplyLanguage();
+        PluginInterface.SavePluginConfig(Configuration);
+    }
+
+    private void ApplyLanguage()
+    {
+        var code = Configuration.Language.Length > 0 ? Configuration.Language : PluginInterface.UiLanguage;
+        Text.Spanish = code.StartsWith("es", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static void Notify(string text, bool error) =>
+        Notifications.AddNotification(new Notification
+        {
+            Title = "Skin Studio",
+            Content = text,
+            Type = error ? NotificationType.Warning : NotificationType.Success,
+        });
+
+    private void OnCommand(string command, string args) => mainWindow.Toggle();
+}

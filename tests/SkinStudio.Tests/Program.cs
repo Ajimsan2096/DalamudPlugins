@@ -1,0 +1,25 @@
+using System;
+using SkinStudio.Tests;
+
+Run("File formats", FormatTests.Run);
+Run("Projection", ProjectionTests.Run);
+Run("Painting colour", BakeTests.RunColor);
+Run("Painting normal maps", BakeTests.RunNormal);
+Run("Reading the body", BodyTests.Run);
+
+Console.WriteLine();
+Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");
+return Assert.Failures == 0 ? 0 : 1;
+
+static void Run(string name, Action suite)
+{
+    Console.WriteLine($"== {name}");
+    try
+    {
+        suite();
+    }
+    catch (Exception e)
+    {
+        Assert.Check(false, $"{name} crashed: {e}");
+    }
+}

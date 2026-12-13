@@ -1,0 +1,16 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>0.1.0.0</Version>
+    <Description>Paint tattoos and normal-map details onto your character's skin and save them as a Penumbra mod.</Description>
+    <PackageProjectUrl>https://github.com/Ajimsan2096/DalamudPlugins</PackageProjectUrl>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Mod Curator's texture reader (BC1–BC5, BC7, uncompressed): one implementation for both plugins. -->
+    <Compile Include="../ModCurator/Fixes/Hair/TexReader.cs" Link="Formats/Shared/TexReader.cs" />
+    <Compile Include="../ModCurator/Fixes/Hair/RgbaImage.cs" Link="Formats/Shared/RgbaImage.cs" />
+  </ItemGroup>
+</Project>

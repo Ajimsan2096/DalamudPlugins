@@ -1,0 +1,35 @@
+using System;
+using System.Collections.Generic;
+using Dalamud.Configuration;
+using SkinStudio.Core;
+
+namespace SkinStudio;
+
+/// <summary>Saved settings and the current project (its layers).</summary>
+[Serializable]
+public sealed class Configuration : IPluginConfiguration
+{
+    public int Version { get; set; } = 1;
+
+    /// <summary>"en" or "es"; empty = follow Dalamud's language.</summary>
+    public string Language { get; set; } = string.Empty;
+
+    public List<Layer> Layers { get; set; } = new();
+
+    /// <summary>Show the result on your character while you edit (a temporary Penumbra mod).</summary>
+    public bool LivePreview { get; set; } = true;
+    /// <summary>1 = full size, 2 = half, 4 = quarter: smaller preview textures update faster.</summary>
+    public int PreviewDivisor { get; set; } = 2;
+
+    public bool ShowWireframe { get; set; } = true;
+
+    /// <summary>See <see cref="BakeOptions.GameNormalGreenDown"/>.</summary>
+    public bool GameNormalGreenDown { get; set; } = true;
+
+    public string ModName { get; set; } = "My skin";
+    public string ModAuthor { get; set; } = string.Empty;
+    public bool EnableAfterSave { get; set; } = true;
+    /// <summary>Also write a .pmp file (to share the mod) in this folder; empty = don't.</summary>
+    public string PmpFolder { get; set; } = string.Empty;
+    public string LastImageFolder { get; set; } = string.Empty;
+}
