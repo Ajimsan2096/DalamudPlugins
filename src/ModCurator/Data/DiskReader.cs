@@ -555,8 +555,8 @@ public sealed partial class DiskReader
         var sets = new List<AutomationSet>();
         foreach (var s in data.OfType<JObject>())
         {
-            // Only "disabled" when the file says so explicitly, never because a key is missing.
-            var set = new AutomationSet { Name = Str(s, "Name"), Enabled = Get(s, "Enabled") is not { Type: JTokenType.Boolean } e || e.Value<bool>() };
+            // Glamourer writes "Enabled" only when the set is enabled (and reads a missing key as disabled).
+            var set = new AutomationSet { Name = Str(s, "Name"), Enabled = Get(s, "Enabled") is { Type: JTokenType.Boolean } e && e.Value<bool>() };
             if (Get(s, "Designs") is JArray designs)
                 foreach (var d in designs.OfType<JObject>())
                     if (Guid.TryParse(Str(d, "Design"), out var id) && id != Guid.Empty)

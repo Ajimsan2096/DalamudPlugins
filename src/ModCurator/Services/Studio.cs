@@ -321,7 +321,7 @@ public sealed unsafe class Studio : IDisposable
                         Note(batch ? $"Saved “{Design?.Name}”." : "Picture saved as the card's picture.");
                         if (Design != null)
                         {
-                            plugin.PictureTakenWith(Design.Id, plugin.Overlay.Target);
+                            plugin.PictureTakenWith(Design.Id, plugin.Overlay.Linked);
                             plugin.Thumbnails.PictureSaved(Design.Id);
                         }
                     }
@@ -371,8 +371,8 @@ public sealed unsafe class Studio : IDisposable
     {
         var chara = StudioCharacter();
         var index = chara != null ? chara->GameObject.ObjectIndex : (ushort)0;
-        var link = plugin.LinkedCollection(design);
-        var note = plugin.Overlay.Show(link?.Id, link?.Name ?? string.Empty, index);
+        var link = plugin.PictureCollection(design);
+        var note = plugin.Overlay.Show(link?.Id, link?.Name ?? string.Empty, index, link?.Linked ?? false);
         if (note.Length > 0)
             Note(note);
         plugin.Overlay.Yield(design.Mods.Select(m => m.Directory).Where(d => d.Length > 0));

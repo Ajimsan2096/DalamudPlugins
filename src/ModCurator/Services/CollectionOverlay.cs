@@ -29,6 +29,9 @@ public sealed class CollectionOverlay
     /// <summary>The collection shown now (null: your own, nothing set).</summary>
     public Guid? Target { get; private set; }
     public string TargetName { get; private set; } = string.Empty;
+    /// <summary>The collection shown is the one linked to the design's folder (not your own put back): what a picture records.</summary>
+    public Guid? Linked => linkedTarget ? Target : null;
+    private bool linkedTarget;
     /// <summary>Settings Penumbra refused (another plugin holds that mod, or it is gone), and the first reason.</summary>
     public int Errors { get; private set; }
     public string? FirstError { get; private set; }
@@ -42,10 +45,14 @@ public sealed class CollectionOverlay
     /// Makes the collection that the object at <paramref name="objectIndex"/> uses show <paramref name="target"/> (null:
     /// back to your own). The work is queued: call <see cref="Step"/> until it is done. Returns a line for the log.
     /// </summary>
-    public string Show(Guid? target, string targetName, int objectIndex)
+    public string Show(Guid? target, string targetName, int objectIndex, bool linked = true)
     {
         if (target == Target)
+        {
+            linkedTarget = linked;
             return string.Empty;
+        }
+        linkedTarget = linked;
         foreach (var (dir, a) in applied)
             work.Enqueue((false, a.Collection, a.Item));
         applied.Clear();
@@ -144,6 +151,7 @@ public sealed class CollectionOverlay
         }
         Target = null;
         TargetName = string.Empty;
+        linkedTarget = false;
     }
 
     /// <summary>Starts a new run: forgets the errors of the last one.</summary>

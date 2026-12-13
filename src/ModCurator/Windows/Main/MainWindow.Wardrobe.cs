@@ -905,6 +905,7 @@ public sealed partial class MainWindow
                 Tooltip(T("Uses what your character wears now as this design's picture (nothing is applied).",
                           "Usa lo que lleva ahora tu personaje como foto de este diseño (no se aplica nada)."));
         }
+        DrawAutomationMenu(d);
         using (ImRaii.Disabled(PicturesBusy))
             if (ImGui.MenuItem(T("Open in the fitting room", "Abrir en el probador")))
                 plugin.OpenStudio(d, false);

@@ -1120,5 +1120,18 @@
  " Your character is back on its own collection.": " Votre personnage revient à sa propre collection.",
  " Your character now uses the collection “{0}”, linked to its folder.": " Votre personnage utilise maintenant la collection « {0} », liée à son dossier.",
  "Designs from a folder linked to a collection put my character on that collection": "Les designs d'un dossier lié à une collection mettent mon personnage sur cette collection",
- "“Wear this” and trying on change your character's collection in Penumbra, so the mods of that collection show (and sync plugins send them). A design from an unlinked folder, “Back to game gear” and “Back to my look” put back the one it had.": "« Porter » et l'essayage changent la collection de votre personnage dans Penumbra, pour que les mods de cette collection s'affichent (et que les plugins de synchronisation les envoient). Un design d'un dossier sans lien, « Revenir à l'équipement du jeu » et « Revenir à mon look » remettent celle d'avant."
+ "“Wear this” and trying on change your character's collection in Penumbra, so the mods of that collection show (and sync plugins send them). A design from an unlinked folder, “Back to game gear” and “Back to my look” put back the one it had.": "« Porter » et l'essayage changent la collection de votre personnage dans Penumbra, pour que les mods de cette collection s'affichent (et que les plugins de synchronisation les envoient). Un design d'un dossier sans lien, « Revenir à l'équipement du jeu » et « Revenir à mon look » remettent celle d'avant.",
+ "Wear it automatically": "Porter automatiquement",
+ "Your character has no Glamourer automation set with a design. Create one in Glamourer › Automation (choose any design), then use this.": "Votre personnage n'a pas de set d'automatisation Glamourer avec un design. Créez-en un dans Glamourer › Automatisation (choisissez n'importe quel design), puis utilisez ceci.",
+ "{0} (disabled)": "{0} (désactivé)",
+ "(unknown design)": "(design inconnu)",
+ "(revert)": "(rétablir)",
+ "Replaces “{0}” in the automation set “{1}” with this design, so it is put on when you log in. Its folder's collection stays as your character's. Glamourer closes for a moment; a copy of the automation is kept in glamourer-backups.": "Remplace « {0} » dans le set d'automatisation « {1} » par ce design, pour le porter en vous connectant. La collection de son dossier reste celle de votre personnage. Glamourer se ferme un instant ; une copie de l'automatisation est gardée dans glamourer-backups.",
+ " This set is disabled: enable it in Automation.": " Ce set est désactivé : activez-le dans Automatisation.",
+ "Glamourer is busy with another change: try again in a moment.": "Glamourer est occupé par une autre modification : réessayez dans un instant.",
+ " Setting “{0}” in your automation…": " Mise de « {0} » dans votre automatisation…",
+ "The automation did not change: {0}": "L'automatisation n'a pas changé : {0}",
+ "“{0}” is now your automation: you get it when you log in.": "« {0} » est maintenant votre automatisation : vous le portez en vous connectant.",
+ "Nothing changed.": "Rien n'a changé.",
+ "The automation set changed in Glamourer: try again.": "Le set d'automatisation a changé dans Glamourer : réessayez."
 }

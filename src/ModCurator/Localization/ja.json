@@ -1120,5 +1120,18 @@
  " Your character is back on its own collection.": " キャラクターは自分のコレクションに戻りました。",
  " Your character now uses the collection “{0}”, linked to its folder.": " キャラクターは今、フォルダーに関連付けられたコレクション「{0}」を使っています。",
  "Designs from a folder linked to a collection put my character on that collection": "コレクションに関連付けられたフォルダーのデザインで、キャラクターをそのコレクションに切り替える",
- "“Wear this” and trying on change your character's collection in Penumbra, so the mods of that collection show (and sync plugins send them). A design from an unlinked folder, “Back to game gear” and “Back to my look” put back the one it had.": "「着る」と試着でPenumbraのキャラクターのコレクションが変わり、そのコレクションのModが表示されます（同期プラグインも送信します）。関連付けのないフォルダーのデザイン、「ゲームの装備に戻す」、「自分の見た目に戻す」で元のコレクションに戻ります。"
+ "“Wear this” and trying on change your character's collection in Penumbra, so the mods of that collection show (and sync plugins send them). A design from an unlinked folder, “Back to game gear” and “Back to my look” put back the one it had.": "「着る」と試着でPenumbraのキャラクターのコレクションが変わり、そのコレクションのModが表示されます（同期プラグインも送信します）。関連付けのないフォルダーのデザイン、「ゲームの装備に戻す」、「自分の見た目に戻す」で元のコレクションに戻ります。",
+ "Wear it automatically": "自動で着る",
+ "Your character has no Glamourer automation set with a design. Create one in Glamourer › Automation (choose any design), then use this.": "キャラクターにデザイン付きの Glamourer オートメーションセットがありません。Glamourer › Automation で作成し（どのデザインでも可）、その後これを使ってください。",
+ "{0} (disabled)": "{0}（無効）",
+ "(unknown design)": "（不明なデザイン）",
+ "(revert)": "（元に戻す）",
+ "Replaces “{0}” in the automation set “{1}” with this design, so it is put on when you log in. Its folder's collection stays as your character's. Glamourer closes for a moment; a copy of the automation is kept in glamourer-backups.": "オートメーションセット「{1}」の「{0}」をこのデザインに置き換え、ログイン時に着るようにします。フォルダーのコレクションがキャラクターのコレクションとして残ります。Glamourer は一時的に閉じます。オートメーションのコピーは glamourer-backups に保存されます。",
+ " This set is disabled: enable it in Automation.": " このセットは無効です：Automation で有効にしてください。",
+ "Glamourer is busy with another change: try again in a moment.": "Glamourer は別の変更中です：少ししてからもう一度試してください。",
+ " Setting “{0}” in your automation…": " 「{0}」をオートメーションに設定中…",
+ "The automation did not change: {0}": "オートメーションは変更されませんでした：{0}",
+ "“{0}” is now your automation: you get it when you log in.": "「{0}」がオートメーションになりました：ログイン時に着用します。",
+ "Nothing changed.": "何も変わりませんでした。",
+ "The automation set changed in Glamourer: try again.": "Glamourer でオートメーションセットが変更されました：もう一度試してください。"
 }

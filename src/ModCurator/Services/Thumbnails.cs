@@ -386,8 +386,8 @@ public sealed class Thumbnails : IDisposable
                 // The collection of the design's folder (if linked) first; the design's own mods are left to Glamourer.
                 if (Design(currentId) is { } design)
                 {
-                    var link = plugin.LinkedCollection(design);
-                    plugin.Overlay.Show(link?.Id, link?.Name ?? string.Empty, 0);
+                    var link = plugin.PictureCollection(design);
+                    plugin.Overlay.Show(link?.Id, link?.Name ?? string.Empty, 0, link?.Linked ?? false);
                     plugin.Overlay.Yield(design.Mods.Select(m => m.Directory).Where(d => d.Length > 0));
                 }
                 else
@@ -442,7 +442,7 @@ public sealed class Thumbnails : IDisposable
                 {
                     taken++;
                     plugin.PictureTakenWith(currentId, applyEach
-                        ? plugin.Overlay.Target
+                        ? plugin.Overlay.Linked
                         : Design(currentId) is { } d ? plugin.LinkedCollection(d)?.Id : null);
                 }
                 Invalidate(currentId);

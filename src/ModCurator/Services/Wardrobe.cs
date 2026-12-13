@@ -187,6 +187,23 @@ public sealed class Wardrobe
         }
     }
 
+    /// <summary>
+    /// Keeps the collection your character is on now as its own: “Back to game gear” no longer changes it (when a
+    /// design becomes the one of your automation). Also forgets the look saved before trying designs on.
+    /// </summary>
+    public void KeepCollection()
+    {
+        savedState = null;
+        savedCollection = null;
+        Trying = null;
+        var cfg = plugin.Configuration;
+        if (!cfg.CollectionSwitched)
+            return;
+        cfg.CollectionSwitched = false;
+        cfg.CollectionBeforeWear = null;
+        plugin.SaveConfig();
+    }
+
     /// <summary>The collection linked to the folder of a design (null: none, or the link is broken or unknown yet).</summary>
     private (Guid Id, string Name)? LinkFor(Guid design)
     {

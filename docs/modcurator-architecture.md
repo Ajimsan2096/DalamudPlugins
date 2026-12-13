@@ -39,6 +39,8 @@ src/ModCurator/
 │                              Un diseño de carpeta vinculada pone a tu personaje en esa colección (SetCollectionForObject,
 │                              asignación individual guardada); la anterior queda en la configuración y se devuelve al
 │                              volver al equipo del juego, al acabar de probar o con un diseño de carpeta sin vínculo
+│                              Fotos: Plugin.PictureCollection (la vinculada, o tu colección de antes si el Vestidor
+│                              te cambió de colección y el diseño no tiene vínculo)
 │  ├─ Studio.cs                Fotos en el probador del juego (AgentTryon, CharaView): Glamourer.ApplyDesign sobre su
 │                              personaje (índice 442) lo viste como "Ponérmelo" sin tocarte; si falla, se viste aquí
 │                              (tu estado de Glamourer + diseño: DrawData, SetItemSlotData, mods temporales). Guarda
@@ -73,7 +75,8 @@ src/ModCurator/
 │                              carpetas por pieza/tipo/raza), Names (limpiar nombres), FolderStats (estadísticas
 │                              de la pestaña Carpetas), FolderMap, PlannedMove…,
 │                              DesignOrganizer (dónde va cada diseño de Glamourer, aprendiendo tus carpetas)
-├─ Fixes/Glamourer/            DesignFiles (editar los diseños con copia; formato nuevo y sort_order.json) y
+├─ Fixes/Glamourer/            AutomationFile (cambiar el diseño de una fila de automation.json; lo usa
+│                              GlamourerBridge.StartAutomation con Glamourer cerrado), DesignFiles (editar los diseños con copia; formato nuevo y sort_order.json) y
 │                              DesignHistory (qué se guarda para deshacer y cómo se deshace)
 ├─ Fixes/Hair/                 Pelo pre-Dawntrail: comprobar (HairChecks, HairPairs), convertir (HairMath),
 │                              leer .tex (TexReader) y aplicar con copia de seguridad (HairFixer)

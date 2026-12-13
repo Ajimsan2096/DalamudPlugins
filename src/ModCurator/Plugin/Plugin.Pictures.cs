@@ -22,6 +22,31 @@ public sealed partial class Plugin
 
     public (string Folder, Guid Id, string Name)? LinkedCollection(DesignEntry design) => LinkedCollection(design.Folder);
 
+    /// <summary>
+    /// The collection the pictures of a design are taken with: the one linked to its folder (Linked). With no link,
+    /// while the wardrobe has your character on a linked collection, the one it had before, so the picture shows your
+    /// own mods and not those of the last design worn. Null: the collection your character uses now.
+    /// </summary>
+    public (Guid Id, string Name, bool Linked)? PictureCollection(DesignEntry design)
+    {
+        if (LinkedCollection(design) is { } link)
+            return (link.Id, link.Name, true);
+        if (!Configuration.CollectionSwitched)
+            return null;
+        try
+        {
+            var home = Configuration.CollectionBeforeWear is { } before
+                ? ((Guid, string)?)(before, Penumbra.Collections().GetValueOrDefault(before) ?? string.Empty)
+                : Penumbra.Assigned(Ipc.PenumbraIpc.CollectionYourself) ?? Penumbra.Assigned(Ipc.PenumbraIpc.CollectionDefault);
+            return home is { } h ? (h.Item1, h.Item2, false) : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Penumbra did not say which collection is your own");
+            return null;
+        }
+    }
+
     /// <summary>The link of a folder points to a collection that no longer exists.</summary>
     public bool LinkBroken(string folder) =>
         CollectionLinks.For(folder, Configuration.FolderCollections) is { } link

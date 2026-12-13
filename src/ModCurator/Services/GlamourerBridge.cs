@@ -45,6 +45,12 @@ public sealed class GlamourerBridge : IDisposable
     /// <summary>A batch finished: designs changed and the first error, if any.</summary>
     public event Action<int, string?>? Finished;
 
+    /// <summary>An automation change finished: the design now in the set, and the error, if any.</summary>
+    public event Action<Guid, string?>? AutomationFinished;
+
+    /// <summary>The automation row being changed (instead of design files), or null.</summary>
+    private (int Set, string Name, int Row, Guid Design)? automation;
+
     public GlamourerBridge(Plugin plugin)
     {
         this.plugin = plugin;
@@ -101,6 +107,7 @@ public sealed class GlamourerBridge : IDisposable
     {
         if (Busy || edits.Count == 0)
             return false;
+        automation = null;
         pending = edits;
         pendingKind = kind;
         pendingUndo = isUndo;
@@ -110,6 +117,27 @@ public sealed class GlamourerBridge : IDisposable
             Finish(done, error);
             return true;
         }
+        Close();
+        return true;
+    }
+
+    /// <summary>
+    /// Makes a row of a Glamourer automation set apply a design. Glamourer has no IPC for automation, so it is closed
+    /// for a moment, automation.json is backed up and changed, and Glamourer is opened again. False when busy.
+    /// </summary>
+    public bool StartAutomation(int setIndex, string setName, int row, Guid design)
+    {
+        if (Busy)
+            return false;
+        pending = new();
+        pendingUndo = false;
+        automation = (setIndex, setName, row, design);
+        Close();
+        return true;
+    }
+
+    private void Close()
+    {
         if (IsLoaded() == true)
         {
             closedByUs = true;
@@ -123,7 +151,6 @@ public sealed class GlamourerBridge : IDisposable
             closedByUs = false;
             SetStage(Stage.Applying);
         }
-        return true;
     }
 
     /// <summary>The user can stop waiting: before anything changed (closing) or after (Glamourer not opening again).</summary>
@@ -145,6 +172,7 @@ public sealed class GlamourerBridge : IDisposable
         if (closedByUs && IsLoaded() == false)
             Run($"/xlenableplugintemp \"{InternalName}\"");
         pending = new();
+        automation = null;
         lastError = null;
         stage = Stage.Idle;
     }
@@ -203,6 +231,21 @@ public sealed class GlamourerBridge : IDisposable
 
     private (int Done, string? Error) ApplyFiles(string backup)
     {
+        if (automation is { } a)
+        {
+            try
+            {
+                var error = AutomationFile.SetDesign(glamourerDir, backup, a.Set, a.Name, a.Row, a.Design);
+                if (error == null)
+                    Plugin.Log.Information($"Mod Curator changed Glamourer's automation set {a.Name} (backup in {backup}).");
+                return (error == null ? 1 : 0, error);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Warning(ex, "Mod Curator could not change Glamourer's automation");
+                return (0, ex.Message);
+            }
+        }
         try
         {
             var (done, error) = DesignFiles.Apply(glamourerDir, backup, pending);
@@ -258,6 +301,15 @@ public sealed class GlamourerBridge : IDisposable
 
     private void Finish(int done, string? error)
     {
+        if (automation is { } a)
+        {
+            automation = null;
+            stage = Stage.Idle;
+            lastError = null;
+            plugin.Scanner.Request(800);
+            AutomationFinished?.Invoke(a.Design, done > 0 ? error : error ?? T("Nothing changed.", "No cambió nada."));
+            return;
+        }
         // Only what really changed is recorded; an undo keeps in the history the designs it could not change back.
         if (!pendingUndo)
             plugin.History.Push(pendingKind, DesignHistory.Items(pending.Where(e => e.Applied).ToList(), pendingKind));

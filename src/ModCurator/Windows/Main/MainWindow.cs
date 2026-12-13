@@ -66,6 +66,7 @@ public sealed partial class MainWindow : Window
         plugin.Thumbnails.Finished += (done, error) =>
             SetStatus(error != null ? TF("{0} pictures taken. {1}", "{0} fotos hechas. {1}", done, error)
                                     : TF("{0} pictures taken.", "{0} fotos hechas.", done), error != null);
+        plugin.Designs.AutomationFinished += OnAutomationFinished;
         plugin.Designs.Finished += (done, error) =>
             SetStatus(error != null ? TF("Glamourer: {0} designs changed. {1}", "Glamourer: {0} diseños cambiados. {1}", done, error)
                                     : TF("Glamourer: {0} designs changed.", "Glamourer: {0} diseños cambiados.", done), error != null);
