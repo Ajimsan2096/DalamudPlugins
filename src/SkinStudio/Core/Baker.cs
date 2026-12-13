@@ -62,7 +62,15 @@ public static class Baker
     /// picture or are of the other kind are skipped. At most 64 layers per texture.
     /// </summary>
     public static RgbaImage Bake(RgbaImage baseImage, LayerKind kind, IReadOnlyList<BakeSurface> surfaces, IReadOnlyList<Layer> layers,
-                                 BakeOptions? options = null, CancellationToken ct = default)
+                                 BakeOptions? options = null, CancellationToken ct = default) =>
+        Bake(baseImage, kind, surfaces, layers, null, options, ct);
+
+    /// <summary>
+    /// As <see cref="Bake(RgbaImage, LayerKind, IReadOnlyList{BakeSurface}, IReadOnlyList{Layer}, BakeOptions?, CancellationToken)"/>;
+    /// <paramref name="reached"/> receives the ids of the layers that landed on at least one texel of the surfaces.
+    /// </summary>
+    public static RgbaImage Bake(RgbaImage baseImage, LayerKind kind, IReadOnlyList<BakeSurface> surfaces, IReadOnlyList<Layer> layers,
+                                 ISet<Guid>? reached, BakeOptions? options = null, CancellationToken ct = default)
     {
         options ??= new BakeOptions();
         int w = baseImage.Width, h = baseImage.Height;
@@ -114,14 +122,20 @@ public static class Baker
         {
             int y0 = band * BandRows, y1 = Math.Min(h, y0 + BandRows);
             var done = new bool[(y1 - y0) * w];
+            var hits = new bool[prepared.Length];
             var tris = bands[band];
             // Pass 1: texels inside a triangle. Pass 2: the rim around the islands.
             for (var pass = 0; pass < 2; pass++)
                 foreach (var tri in tris)
                 {
                     ct.ThrowIfCancellationRequested();
-                    Raster(tri, pass == 0 ? 0f : rim, y0, y1, w, h, done, surfaces[tri.Surface], prepared, kind, options, src, dst);
+                    Raster(tri, pass == 0 ? 0f : rim, y0, y1, w, h, done, hits, surfaces[tri.Surface], prepared, kind, options, src, dst);
                 }
+            if (reached != null)
+                lock (reached)
+                    for (var i = 0; i < hits.Length; i++)
+                        if (hits[i])
+                            reached.Add(prepared[i].Layer.Id);
         });
         return output;
     }
@@ -187,7 +201,7 @@ public static class Baker
         return ((e1 * d2.Y - e2 * d1.Y) * r, (e2 * d1.X - e1 * d2.X) * r);
     }
 
-    private static void Raster(in Tri tri, float rim, int y0, int y1, int w, int h, bool[] done, BakeSurface s, Prepared[] layers,
+    private static void Raster(in Tri tri, float rim, int y0, int y1, int w, int h, bool[] done, bool[] hits, BakeSurface s, Prepared[] layers,
                                LayerKind kind, BakeOptions o, byte[] src, byte[] dst)
     {
         Vector2 a = tri.P0, b = tri.P1, c = tri.P2;
@@ -226,9 +240,9 @@ public static class Baker
                 var uv = new Vector2((wx + 0.5f) / w, (wy + 0.5f) / h);
                 var o4 = (wy * w + wx) * 4;
                 if (kind == LayerKind.Color)
-                    ShadeColor(uv, pos, nrm, tri.Layers, layers, src, dst, o4);
+                    ShadeColor(uv, pos, nrm, tri.Layers, layers, hits, src, dst, o4);
                 else
-                    ShadeNormal(uv, pos, nrm, tri, layers, o, src, dst, o4);
+                    ShadeNormal(uv, pos, nrm, tri, layers, hits, o, src, dst, o4);
             }
         }
     }
@@ -237,7 +251,7 @@ public static class Baker
 
     // ------------------------------------------------------------------ colour
 
-    private static void ShadeColor(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, byte[] src, byte[] dst, int o4)
+    private static void ShadeColor(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] src, byte[] dst, int o4)
     {
         var col = new Vector3(src[o4], src[o4 + 1], src[o4 + 2]) / 255f;
         var changed = false;
@@ -248,6 +262,7 @@ public static class Baker
             var l = layers[i];
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
+            hits[i] = true;
             var px = Sampler.Bilinear(l.Image, st) * l.Layer.Tint;
             var alpha = px.W * l.Layer.Opacity * weight;
             if (alpha <= 0)
@@ -276,7 +291,7 @@ public static class Baker
 
     // ------------------------------------------------------------------ normal maps
 
-    private static void ShadeNormal(Vector2 uv, Vector3 pos, Vector3 nrm, in Tri tri, Prepared[] layers, BakeOptions o, byte[] src, byte[] dst, int o4)
+    private static void ShadeNormal(Vector2 uv, Vector3 pos, Vector3 nrm, in Tri tri, Prepared[] layers, bool[] hits, BakeOptions o, byte[] src, byte[] dst, int o4)
     {
         var flipBase = !o.GameNormalGreenDown;
         var baseN = NormalMath.Decode(src[o4], src[o4 + 1], flipBase);
@@ -291,6 +306,7 @@ public static class Baker
             var l = layers[i];
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
+            hits[i] = true;
             var px = Sampler.Bilinear(l.Image, st);
             var amount = px.W * l.Layer.Opacity * weight;
             if (amount <= 0)

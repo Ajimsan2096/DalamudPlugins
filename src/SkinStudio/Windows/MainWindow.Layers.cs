@@ -51,13 +51,24 @@ internal sealed partial class MainWindow
         ImGui.TextColored(Accent, T("Skin", "Piel"));
         var current = CurrentGroup;
         if (Ws.Scan is { } scan)
+        {
             foreach (var g in scan.Groups)
             {
                 if (ImGui.Selectable(GroupLabel(g) + "##" + g.Key, g == current))
                     selectedGroup = g.Key;
                 Tooltip((g.Diffuse != null ? T("Colour: ", "Color: ") + g.Diffuse.GamePath + "\n" : string.Empty) +
-                        (g.Normal != null ? T("Normal map: ", "Normal map: ") + g.Normal.GamePath : string.Empty));
+                        (g.Normal != null ? T("Normal map: ", "Normal map: ") + g.Normal.GamePath + "\n" : string.Empty) +
+                        string.Join("\n", g.Parts.Select(p => SlotName(p.Slot) + ": " + p.ModelSource)));
             }
+            var fromGear = scan.Groups.SelectMany(g => g.Parts).Where(p => p.FromGear).Select(p => SlotName(p.Slot)).Distinct().ToList();
+            if (fromGear.Count > 0)
+            {
+                ImGui.PushTextWrapPos();
+                ImGui.TextColored(Orange, TF("{0}: only the skin your gear leaves visible (the base body could not be read).",
+                                             "{0}: solo la piel que deja ver tu equipo (no se pudo leer el cuerpo base).", string.Join(", ", fromGear)));
+                ImGui.PopTextWrapPos();
+            }
+        }
         else
             ImGui.TextColored(Muted, T("Not read yet.", "Aún no se ha leído."));
 
@@ -139,6 +150,8 @@ internal sealed partial class MainWindow
             }
         if (l.ImageError != null)
             Tooltip(l.ImagePath + "\n" + l.ImageError);
+        else if (Ws.OffSkin.Contains(l.Id))
+            Tooltip(T("Not on the body: nothing is painted.", "No está sobre el cuerpo: no se pinta nada."));
         else if (onOther && Ws.Group(l.GroupKey) is { } g)
             Tooltip(TF("On another skin: {0}", "En otra piel: {0}", GroupLabel(g)));
     }
@@ -187,6 +200,10 @@ internal sealed partial class MainWindow
         if (ImGuiComponents.IconButton(FontAwesomeIcon.Trash))
             DeleteLayer(l);
         Tooltip(T("Delete (Del)", "Borrar (Supr)"));
+
+        if (Ws.OffSkin.Contains(l.Id))
+            ImGui.TextColored(Orange, T("This layer is not on the body: move it over a tinted part of the texture.",
+                                        "Esta capa no está sobre el cuerpo: muévela encima de una zona coloreada de la textura."));
 
         var w = S(200);
         var name = l.Name;
@@ -361,7 +378,7 @@ internal sealed partial class MainWindow
         foreach (var l in Cfg.Layers.Where(l => l.Size == Vector2.Zero && l.Image != null))
         {
             FitAspect(l, 0.25f);
-            plugin.SaveConfig();
+            Ws.Save();
         }
     }
 

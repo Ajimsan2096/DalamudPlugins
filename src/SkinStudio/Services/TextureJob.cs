@@ -45,5 +45,6 @@ public sealed class TextureJob
         return jobs.Values.Where(j => j.Layers.Count > 0).ToList();
     }
 
-    public RgbaImage Bake(BakeOptions options, CancellationToken ct) => Baker.Bake(Texture.Image, Kind, Surfaces, Layers, options, ct);
+    public RgbaImage Bake(BakeOptions options, CancellationToken ct, ISet<Guid>? reached = null) =>
+        Baker.Bake(Texture.Image, Kind, Surfaces, Layers, reached, options, ct);
 }

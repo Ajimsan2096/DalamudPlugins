@@ -6,13 +6,16 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
 ## Cómo funciona
 
 1. **Leer el cuerpo** (`Body/BodyLoader.cs`). Penumbra dice qué archivos usa tu personaje ahora
-   (`GetGameObjectResourcePaths`). De ahí salen los modelos de torso, manos, piernas y pies (equipo, ropa interior de un
-   mod de cuerpo o el cuerpo base). En cada modelo se quedan las mallas cuyo material usa `skin.shpk`, y de cada material
-   las texturas de color (`g_SamplerDiffuse`) y normal (`g_SamplerNormal`). Si en una ranura no hay piel (te cubre el
-   equipo), se usa el cuerpo base de tu raza tal como lo resuelve tu colección. Las piezas que comparten texturas forman
+   (`GetGameObjectResourcePaths`). El cuerpo entero sale de los modelos base de torso, manos, piernas y pies (ropa
+   interior `e0000` o el cuerpo de `chara/human`), tal como los resuelve tu colección (un mod de cuerpo los reemplaza),
+   aunque lleves equipo: el equipo solo trae la piel que deja ver (unos pantalones: cintura y tobillos). La piel del
+   equipo solo se usa si no se puede leer ningún modelo base, y la ventana lo avisa. En cada modelo se quedan las mallas
+   cuyo material usa `skin.shpk`, y de cada material las texturas de color (`g_SamplerDiffuse`) y normal
+   (`g_SamplerNormal`). Las piezas que comparten texturas forman
    una **piel** (`SkinGroup`): una capa puesta en una piel se pinta en todas sus piezas.
 2. **Capas** (`Core/Layer.cs`). Cada capa es una imagen con su tipo (color o relieve), opacidad, modo de fusión, tinte,
-   intensidad, espejo y colocación. Dos colocaciones, con la misma matemática de fondo (`Core/Projection.cs`):
+   intensidad, espejo y colocación. El lienzo tiñe las zonas de la textura que están sobre el cuerpo, y una capa que no
+   cae sobre ninguna se marca en naranja con un aviso. Dos colocaciones, con la misma matemática de fondo (`Core/Projection.cs`):
    - **UV** (fase 1): plana sobre la textura (centro, tamaño y giro en espacio de textura).
    - **Proyectada** (fase 2): desde un punto de vista sobre el cuerpo en 3D, como una calcomanía (origen, dirección,
      arriba, tamaño en metros, profundidad y ángulo máximo con borde suave). Ya está hecha y probada en el núcleo;

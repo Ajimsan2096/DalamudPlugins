@@ -63,6 +63,11 @@ public static class BakeTests
         Check(Builders.Px(outImg, 10, 10)[0] == 255, "rim: inside the triangle");
         Check(Builders.Px(outImg, 32, 32)[0] == 255, "rim: texel just past the edge is painted");
         Check(Builders.Px(outImg, 40, 40)[0] == 100, "rim: far outside the triangle is not");
+        var reached = new HashSet<Guid>();
+        var onSkin = Uv(red, new Vector2(0.2f), new Vector2(0.1f));
+        var offSkin = Uv(red, new Vector2(0.85f), new Vector2(0.1f));
+        Baker.Bake(gray, LayerKind.Color, new[] { tri }, new[] { onSkin, offSkin }, reached);
+        Check(reached.Contains(onSkin.Id) && !reached.Contains(offSkin.Id), "reach: a layer where the mesh has no surface is reported");
 
         // Texture coordinates outside 0–1 wrap like the game's sampler.
         outImg = Baker.Bake(gray, LayerKind.Color, new List<BakeSurface> { Builders.Quad(0, -1) }, new[] { Uv(red, new Vector2(0.5f), new Vector2(0.5f)) });

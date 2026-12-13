@@ -25,6 +25,8 @@ public sealed class SkinPart
     public required string ModelGamePath { get; init; }
     public required string ModelSource { get; init; }
     public required List<BakeSurface> Surfaces { get; init; }
+    /// <summary>Taken from gear you wear: only the skin it leaves visible.</summary>
+    public bool FromGear { get; init; }
 }
 
 public enum BodySlot

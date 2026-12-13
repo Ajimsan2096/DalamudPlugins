@@ -76,11 +76,11 @@ internal sealed partial class MainWindow
         if (tex == null)
             return;
         UpdateDisplay(group, tex);
-        UpdateWire(group);
 
         var aspect = tex.Image.Width / (float)tex.Image.Height;
         var fit = MathF.Min(avail.X / aspect, avail.Y);
         texScreenSize = new Vector2(fit * aspect, fit) * zoom;
+        UpdateWire(group);
         canvasCenter = origin + avail / 2;
 
         ImGui.PushClipRect(origin, origin + avail, true);
@@ -107,7 +107,9 @@ internal sealed partial class MainWindow
                 else
                     dl.AddImageQuad(wrap.Handle, c[0], c[1], c[2], c[3], new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), col);
             }
-            dl.AddPolyline(ref c[0], 4, selected ? 0xFFFFD27F : 0x90FFFFFF, ImDrawFlags.Closed, selected ? S(2) : S(1));
+            var off = Ws.OffSkin.Contains(l.Id) && !Ws.Pending;
+            var outline = off ? 0xFF3FA0FFu : selected ? 0xFFFFD27Fu : 0x90FFFFFFu;
+            dl.AddPolyline(ref c[0], 4, outline, ImDrawFlags.Closed, selected ? S(2) : S(1));
             if (selected)
             {
                 foreach (var corner in c)
@@ -299,14 +301,17 @@ internal sealed partial class MainWindow
         displayKey = (group.Key, viewNormal, Ws.Revision, img);
     }
 
+    /// <summary>The UV layout at a size that keeps its lines visible: 1024 when the texture is small on screen, 2048 zoomed in.</summary>
     private void UpdateWire(SkinGroup group)
     {
-        if (wireKey == group.Key && wire != null)
+        var size = texScreenSize.X > 1300 ? Services.Workspace.DisplaySize : 1024;
+        var key = group.Key + "|" + size;
+        if (wireKey == key && wire != null)
             return;
         wire?.Dispose();
-        var img = Wireframe.Draw(Services.Workspace.DisplaySize, group.Parts.Select(p => ((IEnumerable<BakeSurface>)p.Surfaces, SlotColors[p.Slot])));
+        var img = Wireframe.Draw(size, group.Parts.Select(p => ((IEnumerable<BakeSurface>)p.Surfaces, SlotColors[p.Slot])));
         wire = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio UV");
-        wireKey = group.Key;
+        wireKey = key;
     }
 
     private IDalamudTextureWrap? Picture(Layer l)

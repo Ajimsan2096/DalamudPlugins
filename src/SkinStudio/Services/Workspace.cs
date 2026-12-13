@@ -41,6 +41,9 @@ internal sealed class Workspace : IDisposable
     private readonly Dictionary<string, RgbaImage> originalDisplay = new(StringComparer.OrdinalIgnoreCase);
     public const int DisplaySize = 2048;
     public string? BakeError { get; private set; }
+    /// <summary>Layers of the last painting that landed on no skin at all (placed where the body has no surface).</summary>
+    public IReadOnlySet<Guid> OffSkin => offSkin;
+    private HashSet<Guid> offSkin = new();
 
     private bool dirty;
     private DateTime dirtyAt;
@@ -199,9 +202,10 @@ internal sealed class Workspace : IDisposable
             var jobs = TextureJob.Plan(scan.Groups, layers);
             var result = new Dictionary<string, RgbaImage>(StringComparer.OrdinalIgnoreCase);
             var display = new Dictionary<string, RgbaImage>(StringComparer.OrdinalIgnoreCase);
+            var reached = new HashSet<Guid>();
             foreach (var job in jobs)
             {
-                result[job.Texture.GamePath] = job.Bake(options, ct);
+                result[job.Texture.GamePath] = job.Bake(options, ct, reached);
                 display[job.Texture.GamePath] = ForDisplay(result[job.Texture.GamePath]);
             }
             ct.ThrowIfCancellationRequested();
@@ -231,6 +235,7 @@ internal sealed class Workspace : IDisposable
             {
                 baked = result;
                 bakedDisplay = display;
+                offSkin = jobs.SelectMany(j => j.Layers).Select(l => l.Id).Where(id => !reached.Contains(id)).ToHashSet();
                 Revision++;
                 BakeError = null;
                 if (!plugin.Configuration.LivePreview)

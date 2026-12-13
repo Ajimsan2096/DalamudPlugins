@@ -67,6 +67,16 @@ public static class BodyTests
         Check(g?.Diffuse?.Source == @"C:\mods\body\base.tex" && g.Diffuse.Image.Width == 16, "body: colour texture read from the mod");
         Check(g?.Normal?.Image.Pixels[0] == 128, "body: normal texture read from the game");
         Check(notes.Count == 0, "body: nothing failed: " + string.Join("; ", notes));
+        Check(g!.Parts.Single(p => p.Slot == BodySlot.Body).FromGear && !g.Parts.Single(p => p.Slot == BodySlot.Legs).FromGear,
+              "body: gear skin only when no base body can be read");
+
+        // With the race's smallclothes available (a body mod puts its body there), the whole torso comes from it
+        // even though gear is worn.
+        f.Resolved["chara/equipment/e0000/model/c1801e0000_top.mdl"] = @"C:\mods\body\top.mdl";
+        f.Files[@"C:\mods\body\top.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
+        var withBase = BodyLoader.Load(f, new List<string>()).Single().Parts.Single(p => p.Slot == BodySlot.Body);
+        Check(!withBase.FromGear && withBase.ModelSource == @"C:\mods\body\top.mdl", "body: base body preferred over the gear you wear");
+        f.Resolved.Clear();
 
         // Planning: one job per texture, layers routed by kind and skin.
         var pic = Builders.Solid(2, 2, 0, 0, 0);
