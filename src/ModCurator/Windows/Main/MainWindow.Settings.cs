@@ -192,6 +192,21 @@ public sealed partial class MainWindow
         plugin.Tutorial.Anchor("settings.folders");
         ImGui.Spacing();
 
+        // ---------------------------------------------------------------- wardrobe
+        using (Card(full, GlamourerColor))
+        {
+            IconText(FontAwesomeIcon.Tshirt, GlamourerColor, T("Wardrobe", "Vestidor"));
+            var follow = cfg.WearLinkedCollection;
+            if (ImGui.Checkbox(T("Designs from a folder linked to a collection put my character on that collection", "Los diseños de una carpeta vinculada a una colección ponen a mi personaje en esa colección"), ref follow))
+            {
+                cfg.WearLinkedCollection = follow;
+                changed = true;
+            }
+            Tooltip(T("“Wear this” and trying on change your character's collection in Penumbra, so the mods of that collection show (and sync plugins send them). A design from an unlinked folder, “Back to game gear” and “Back to my look” put back the one it had.",
+                      "“Ponérmelo” y probar cambian la colección de tu personaje en Penumbra, para que se vean los mods de esa colección (y los plugins de sincronización los envíen). Un diseño de una carpeta sin vínculo, “Volver al equipo del juego” y “Volver a mi aspecto” devuelven la que tenía."));
+        }
+        ImGui.Spacing();
+
         // ---------------------------------------------------------------- races
         using (Card(full, Purple))
         {

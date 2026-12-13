@@ -68,12 +68,12 @@ public sealed partial class MainWindow
         if (!ImGui.IsItemHovered())
             return;
         if (plugin.LinkBroken(folder))
-            Tooltip(T("This folder is linked to a Penumbra collection that no longer exists: its pictures use your own collection. Right click to choose another.",
-                      "Esta carpeta está vinculada a una colección de Penumbra que ya no existe: sus fotos usan tu propia colección. Clic derecho para elegir otra."));
+            Tooltip(T("This folder is linked to a Penumbra collection that no longer exists: its pictures and its designs use your own collection. Right click to choose another.",
+                      "Esta carpeta está vinculada a una colección de Penumbra que ya no existe: sus fotos y sus diseños usan tu propia colección. Clic derecho para elegir otra."));
         else if (plugin.LinkedCollection(folder) is { } link)
             Tooltip(link.Folder.Equals(folder, StringComparison.OrdinalIgnoreCase)
-                ? TF("Pictures use the collection {0}. Right click to change it.", "Las fotos usan la colección {0}. Clic derecho para cambiarla.", link.Name)
-                : TF("Pictures use the collection {0} (from “{1}”). Right click to change it.", "Las fotos usan la colección {0} (de “{1}”). Clic derecho para cambiarla.", link.Name, link.Folder));
+                ? TF("Pictures and “Wear this” use the collection {0}. Right click to change it.", "Las fotos y “Ponérmelo” usan la colección {0}. Clic derecho para cambiarla.", link.Name)
+                : TF("Pictures and “Wear this” use the collection {0} (from “{1}”). Right click to change it.", "Las fotos y “Ponérmelo” usan la colección {0} (de “{1}”). Clic derecho para cambiarla.", link.Name, link.Folder));
     }
 
     /// <summary>Right-click menu of a folder of the wardrobe tree.</summary>
@@ -81,7 +81,7 @@ public sealed partial class MainWindow
     {
         ImGui.TextColored(Accent, folder);
         ImGui.Separator();
-        ImGui.TextColored(Muted, T("Collection for the pictures", "Colección para las fotos"));
+        ImGui.TextColored(Muted, T("Collection for its designs", "Colección para sus diseños"));
         var colls = PenumbraCollections();
         if (colls.Count == 0)
         {

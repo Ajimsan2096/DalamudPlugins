@@ -80,6 +80,17 @@ public sealed class Configuration : IPluginConfiguration
     /// </summary>
     public Dictionary<string, Guid> FolderCollections { get; set; } = new();
 
+    /// <summary>Wearing or trying on a design from a linked folder also puts your character on that collection.</summary>
+    public bool WearLinkedCollection { get; set; } = true;
+
+    /// <summary>
+    /// The wardrobe moved your character to a linked collection: <see cref="CollectionBeforeWear"/> is the individual
+    /// assignment it had before (null: none), put back by “Back to game gear” or a design from an unlinked folder.
+    /// Saved, so it can still be put back after a restart.
+    /// </summary>
+    public bool CollectionSwitched { get; set; }
+    public Guid? CollectionBeforeWear { get; set; }
+
     /// <summary>Collection each picture was taken with (design id → collection id; missing = your own collection).</summary>
     public Dictionary<Guid, Guid> PictureCollections { get; set; } = new();
 

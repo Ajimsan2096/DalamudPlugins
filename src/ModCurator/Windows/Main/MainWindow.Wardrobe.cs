@@ -447,13 +447,13 @@ public sealed partial class MainWindow
             {
                 using (ImRaii.PushColor(ImGuiCol.Button, WearColor).Push(ImGuiCol.ButtonHovered, WearHover))
                     if (IconTextButton(FontAwesomeIcon.UserCheck, T("Back to my look", "Volver a mi aspecto"), "backlook"))
-                        ShowResult(wardrobe.EndTry(), T("Your previous look is back.", "Vuelves a tener tu aspecto de antes."));
+                        ShowResult(wardrobe.EndTry(), T("Your previous look is back.", "Vuelves a tener tu aspecto de antes.") + wardrobe.CollectionNote);
                 Tooltip(T("Puts back what you wore before trying designs on.", "Devuelve lo que llevabas antes de probarte diseños."));
                 ImGui.SameLine();
             }
             var lookStart = ImGui.GetItemRectMin();
             if (IconTextButton(FontAwesomeIcon.Eraser, T("Back to game gear", "Volver al equipo del juego"), "revert"))
-                ShowResult(wardrobe.Revert(), T("Back to your game gear (and Glamourer automation).", "Vuelves a tu equipo del juego (y la automatización de Glamourer)."));
+                ShowResult(wardrobe.Revert(), T("Back to your game gear (and Glamourer automation).", "Vuelves a tu equipo del juego (y la automatización de Glamourer).") + wardrobe.CollectionNote);
             if (wardrobe.Trying == null && !wardrobe.HasSavedState)
                 lookStart = ImGui.GetItemRectMin();
             Tooltip(T("Glamourer's “revert to automation”: your real gear plus the automation set, if any.",
@@ -808,8 +808,9 @@ public sealed partial class MainWindow
         {
             using (ImRaii.PushColor(ImGuiCol.Button, WearColor).Push(ImGuiCol.ButtonHovered, WearHover))
                 if (ImGui.Button(Fit(T("Wear this", "Ponérmelo"), w - style.FramePadding.X * 2), new Vector2(w, 0)))
-                    ShowResult(wardrobe.Wear(d.Id), TF("You are wearing “{0}”.", "Llevas puesto “{0}”.", d.Name));
-            Tooltip(T("Applies the design and its mods to your character (Glamourer's apply).", "Aplica el diseño y sus mods a tu personaje (el aplicar de Glamourer)."));
+                    ShowResult(wardrobe.Wear(d.Id), TF("You are wearing “{0}”.", "Llevas puesto “{0}”.", d.Name) + wardrobe.CollectionNote);
+            Tooltip(T("Applies the design and its mods to your character (Glamourer's apply). In a folder linked to a collection, your character also moves to that collection.",
+                      "Aplica el diseño y sus mods a tu personaje (el aplicar de Glamourer). En una carpeta vinculada a una colección, tu personaje pasa también a esa colección."));
 
             using (ImRaii.PushColor(ImGuiCol.Button, style.Colors[(int)ImGuiCol.ButtonActive], trying))
                 if (IconButton(trying ? FontAwesomeIcon.Undo : FontAwesomeIcon.Bolt, "try", third))
@@ -847,9 +848,9 @@ public sealed partial class MainWindow
         if (PicturesBusy)
             return;
         if (plugin.Wardrobe.Trying == d.Id)
-            ShowResult(plugin.Wardrobe.EndTry(), T("Your previous look is back.", "Vuelves a tener tu aspecto de antes."));
+            ShowResult(plugin.Wardrobe.EndTry(), T("Your previous look is back.", "Vuelves a tener tu aspecto de antes.") + plugin.Wardrobe.CollectionNote);
         else
-            ShowResult(plugin.Wardrobe.Try(d.Id), TF("Trying on “{0}”. “Back to my look” puts back what you wore.", "Probándote “{0}”. “Volver a mi aspecto” devuelve lo que llevabas.", d.Name));
+            ShowResult(plugin.Wardrobe.Try(d.Id), TF("Trying on “{0}”. “Back to my look” puts back what you wore.", "Probándote “{0}”. “Volver a mi aspecto” devuelve lo que llevabas.", d.Name) + plugin.Wardrobe.CollectionNote);
     }
 
     private void ToggleFavorite(Guid id)

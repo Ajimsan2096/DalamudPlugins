@@ -36,6 +36,7 @@ public sealed class PenumbraIpc : IDisposable
     private readonly ICallGateSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)> allModSettings;
     private readonly ICallGateSubscriber<byte, (Guid, string)?> getCollection;
     private readonly ICallGateSubscriber<int, (bool, bool, (Guid, string))> collectionForObject;
+    private readonly ICallGateSubscriber<int, Guid?, bool, bool, (int, (Guid, string)?)> setCollectionForObject;
     private readonly ICallGateSubscriber<int, string, string, int> openMainWindow;
     private readonly ICallGateSubscriber<Guid, string, string, bool, int> trySetMod;
     private readonly ICallGateSubscriber<string, string, int> reloadMod;
@@ -74,6 +75,7 @@ public sealed class PenumbraIpc : IDisposable
         allModSettings = pi.GetIpcSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)>("Penumbra.GetAllModSettings");
         getCollection = pi.GetIpcSubscriber<byte, (Guid, string)?>("Penumbra.GetCollection");
         collectionForObject = pi.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5");
+        setCollectionForObject = pi.GetIpcSubscriber<int, Guid?, bool, bool, (int, (Guid, string)?)>("Penumbra.SetCollectionForObject.V5");
         openMainWindow = pi.GetIpcSubscriber<int, string, string, int>("Penumbra.OpenMainWindow.V5");
         trySetMod = pi.GetIpcSubscriber<Guid, string, string, bool, int>("Penumbra.TrySetMod.V5");
         reloadMod = pi.GetIpcSubscriber<string, string, int>("Penumbra.ReloadMod.V5");
@@ -196,6 +198,14 @@ public sealed class PenumbraIpc : IDisposable
         var (valid, _, coll) = collectionForObject.InvokeFunc(index);
         return valid ? coll : null;
     }
+
+    /// <summary>
+    /// Assigns a collection to the character at that index (its individual assignment in Penumbra, saved): null removes
+    /// the assignment. Returns Penumbra's error code (0 = success, 1 = nothing changed) and the assignment it had
+    /// before (null: none).
+    /// </summary>
+    public (int Ec, (Guid Id, string Name)? Old) SetCollectionForObject(int index, Guid? collection) =>
+        setCollectionForObject.InvokeFunc(index, collection, true, true);
 
     public void OpenMod(string dir, string name)
     {

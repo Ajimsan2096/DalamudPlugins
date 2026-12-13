@@ -322,7 +322,7 @@ public sealed partial class MainWindow
         var candidates = pool.Count > 1 ? pool.Where(d => d.Id != plugin.Wardrobe.Trying).ToList() : pool;
         var pick = candidates[Random.Shared.Next(candidates.Count)];
         ShowResult(plugin.Wardrobe.Try(pick.Id), TF("Random outfit: “{0}”. “Back to my look” puts back what you wore.",
-                                                     "Look al azar: “{0}”. “Volver a mi aspecto” devuelve lo que llevabas.", pick.Name));
+                                                     "Look al azar: “{0}”. “Volver a mi aspecto” devuelve lo que llevabas.", pick.Name) + plugin.Wardrobe.CollectionNote);
     }
 
     /// <summary>Saves the pictures of the designs shown as one image, in the Pictures folder.</summary>

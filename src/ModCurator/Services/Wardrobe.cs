@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ModCurator.Data;
 using ModCurator.Ipc;
 using Newtonsoft.Json;
@@ -11,7 +12,9 @@ namespace ModCurator;
 /// <summary>
 /// Puts Glamourer designs on your character: wear one, or try it on and go back to what you had (the state is saved
 /// with Glamourer's GetStateBase64 and applied again). Designs carry their mod associations, which Glamourer applies in
-/// Penumbra. Also deletes designs, keeping a copy so the delete can be undone.
+/// Penumbra. A design in a folder linked to a collection also puts your character on that collection (its individual
+/// assignment in Penumbra), so the mods of that collection show; a design from an unlinked folder, “Back to game gear”
+/// and the end of a try put back the assignment it had. Also deletes designs, keeping a copy so the delete can be undone.
 /// </summary>
 public sealed class Wardrobe
 {
@@ -23,6 +26,8 @@ public sealed class Wardrobe
     private readonly string deletedDir;
     private string? savedState;
     private int savedIndex;
+    /// <summary>The linked collection your character was on when the look was saved (null: its own).</summary>
+    private (Guid Id, string Name)? savedCollection;
 
     public Wardrobe(Plugin plugin)
     {
@@ -43,12 +48,19 @@ public sealed class Wardrobe
     /// <summary>The design last worn or tried from here, to mark its card.</summary>
     public Guid? Current { get; private set; }
 
+    /// <summary>
+    /// What happened to your character's collection in the last wear, try, “back to my look” or “back to game gear”:
+    /// a sentence that starts with a space, or empty.
+    /// </summary>
+    public string CollectionNote { get; private set; } = string.Empty;
+
     /// <summary>The design file in Glamourer's folder, used to tell when a thumbnail is older than its design.</summary>
     public string DesignFile(Guid id) => DiskReader.DesignFile(glamourerDir, id);
 
     /// <summary>Wears a design for good (your previous look is not kept). Returns an error, or null.</summary>
     public string? Wear(Guid id)
     {
+        UseCollection(LinkFor(id));
         var error = Apply(id);
         if (error == null)
         {
@@ -68,6 +80,7 @@ public sealed class Wardrobe
                 return T("Glamourer could not read your current look, so it could not be restored afterwards.",
                          "Glamourer no pudo leer tu aspecto actual, así que no se podría devolver después.");
         }
+        UseCollection(LinkFor(id));
         var error = Apply(id);
         if (error == null)
         {
@@ -84,6 +97,7 @@ public sealed class Wardrobe
         {
             savedIndex = TargetIndex;
             savedState = plugin.Glamourer.StateBase64(savedIndex);
+            savedCollection = plugin.Configuration.CollectionSwitched ? plugin.Penumbra.ForObject(0) : null;
             return savedState != null;
         }
         catch (Exception ex)
@@ -121,7 +135,9 @@ public sealed class Wardrobe
         try
         {
             var ec = plugin.Glamourer.ApplyState(state, savedIndex);
+            UseCollection(savedCollection);
             savedState = null;
+            savedCollection = null;
             Trying = null;
             Current = null;
             return ec is 0 or 1 ? null : GlamourerIpc.ErrorText(ec);
@@ -139,7 +155,9 @@ public sealed class Wardrobe
         try
         {
             var ec = plugin.Glamourer.RevertToAutomation(TargetIndex);
+            UseCollection(null);
             savedState = null;
+            savedCollection = null;
             Trying = null;
             Current = null;
             return ec is 0 or 1 ? null : GlamourerIpc.ErrorText(ec);
@@ -166,6 +184,69 @@ public sealed class Wardrobe
             Plugin.Log.Debug(ex, "Glamourer.ApplyDesign failed");
             return T("Glamourer is not available (or too old to apply designs from other plugins).",
                      "Glamourer no está disponible (o es demasiado antiguo para aplicar diseños desde otros plugins).");
+        }
+    }
+
+    /// <summary>The collection linked to the folder of a design (null: none, or the link is broken or unknown yet).</summary>
+    private (Guid Id, string Name)? LinkFor(Guid design)
+    {
+        if (plugin.Scanner.Latest?.Snapshot.Glamourer?.Designs.FirstOrDefault(d => d.Id == design) is not { } d)
+            return null;
+        return plugin.LinkedCollection(d) is { Name.Length: > 0 } link ? (link.Id, link.Name) : null;
+    }
+
+    /// <summary>
+    /// Puts your character on <paramref name="target"/> (its individual assignment in Penumbra), remembering the one it
+    /// had; null puts that one back. Switching needs the setting on; putting back always happens. Sets <see cref="CollectionNote"/>.
+    /// </summary>
+    private void UseCollection((Guid Id, string Name)? target)
+    {
+        CollectionNote = string.Empty;
+        var cfg = plugin.Configuration;
+        try
+        {
+            if (target is not { } t)
+            {
+                if (!cfg.CollectionSwitched)
+                    return;
+                var (back, _) = plugin.Penumbra.SetCollectionForObject(0, cfg.CollectionBeforeWear);
+                if (back is not (0 or 1))
+                {
+                    CollectionNote = TF(" Penumbra could not put your character's collection back (error {0}).",
+                                        " Penumbra no pudo devolver la colección de tu personaje (error {0}).", back);
+                    return;
+                }
+                cfg.CollectionSwitched = false;
+                cfg.CollectionBeforeWear = null;
+                plugin.SaveConfig();
+                plugin.Penumbra.RedrawObject(0);
+                CollectionNote = T(" Your character is back on its own collection.", " Tu personaje vuelve a su propia colección.");
+                return;
+            }
+            if (!cfg.WearLinkedCollection || plugin.Penumbra.ForObject(0)?.Id == t.Id)
+                return;
+            var (ec, old) = plugin.Penumbra.SetCollectionForObject(0, t.Id);
+            if (ec is not (0 or 1))
+            {
+                CollectionNote = TF(" Penumbra could not put your character on the collection “{0}” (error {1}), so its mods may not show.",
+                                    " Penumbra no pudo poner a tu personaje en la colección “{0}” (error {1}), así que sus mods pueden no verse.", t.Name, ec);
+                return;
+            }
+            if (!cfg.CollectionSwitched)
+            {
+                cfg.CollectionSwitched = true;
+                cfg.CollectionBeforeWear = old?.Id;
+            }
+            plugin.SaveConfig();
+            plugin.Penumbra.RedrawObject(0);
+            CollectionNote = TF(" Your character now uses the collection “{0}”, linked to its folder.",
+                                " Tu personaje usa ahora la colección “{0}”, vinculada a su carpeta.", t.Name);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Penumbra.SetCollectionForObject failed");
+            CollectionNote = T(" Penumbra is not available (or too old), so your character's collection did not change.",
+                               " Penumbra no está disponible (o es antiguo), así que la colección de tu personaje no cambió.");
         }
     }
 

@@ -36,6 +36,9 @@ src/ModCurator/
 │  ├─ Wardrobe.cs              Vestidor: ponerse un diseño (ApplyDesign, con sus mods), probarlo y volver (guarda el
 │                              estado con GetStateBase64 y lo devuelve con ApplyState), quitar glamour y borrar diseños
 │                              con copia en glamourer-backups/deleted (se deshace con AddDesign)
+│                              Un diseño de carpeta vinculada pone a tu personaje en esa colección (SetCollectionForObject,
+│                              asignación individual guardada); la anterior queda en la configuración y se devuelve al
+│                              volver al equipo del juego, al acabar de probar o con un diseño de carpeta sin vínculo
 │  ├─ Studio.cs                Fotos en el probador del juego (AgentTryon, CharaView): Glamourer.ApplyDesign sobre su
 │                              personaje (índice 442) lo viste como "Ponérmelo" sin tocarte; si falla, se viste aquí
 │                              (tu estado de Glamourer + diseño: DrawData, SetItemSlotData, mods temporales). Guarda
