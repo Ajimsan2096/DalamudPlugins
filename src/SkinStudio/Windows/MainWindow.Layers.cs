@@ -250,7 +250,57 @@ internal sealed partial class MainWindow
         if (ImGui.Checkbox(T("Mirror", "Espejo"), ref mirror))
             Edit(() => l.Mirror = mirror);
 
-        if (l.Mode == PlacementMode.Uv && Ws.Scan is { } scan && scan.Groups.Count > 1)
+        DrawPlacement(l, w);
+    }
+
+    private void DrawPlacement(Layer l, float w)
+    {
+        ImGui.Spacing();
+        var mode = (int)l.Mode;
+        var modes = new[] { T("On the texture (flat)", "Sobre la textura (plana)"), T("On the body (3D)", "Sobre el cuerpo (3D)") };
+        ImGui.SetNextItemWidth(w);
+        if (ImGui.Combo(T("Placement", "Colocación"), ref mode, modes, modes.Length) && mode != (int)l.Mode)
+            SwitchPlacement(l, (PlacementMode)mode);
+        Tooltip(T("Flat: placed on the texture, follows its UV layout. On the body: projected like a sticker from the 3D view, so it can cross from one part to another without cuts.",
+                  "Plana: se coloca sobre la textura y sigue su mapa UV. Sobre el cuerpo: se proyecta como una calcomanía desde la vista 3D, así puede pasar de una parte a otra sin cortes."));
+
+        if (l.Mode == PlacementMode.Projected)
+        {
+            ImGui.TextColored(Muted, T("Drag it over the body in the 3D view", "Arrástrala por el cuerpo en la vista 3D"));
+            var cm = l.WorldSize * 100f;
+            ImGui.SetNextItemWidth(w);
+            if (ImGui.DragFloat2(T("Size (cm)", "Tamaño (cm)"), ref cm, 0.1f, 0.5f, 200f, "%.1f"))
+                l.WorldSize = Vector2.Max(cm / 100f, new Vector2(0.005f));
+            TrackEdit();
+            RotationSlider(l, w);
+            var depth = l.Depth * 100f;
+            ImGui.SetNextItemWidth(w);
+            if (ImGui.SliderFloat(T("Depth (cm)", "Profundidad (cm)"), ref depth, 0.5f, 40f, "%.1f"))
+                l.Depth = depth / 100f;
+            TrackEdit();
+            Tooltip(T("How far in front of and behind its centre it reaches. Lower it if it also paints an arm or the other side.",
+                      "Hasta dónde llega por delante y por detrás de su centro. Bájala si también pinta un brazo o el otro lado."));
+            var angle = l.MaxAngle;
+            ImGui.SetNextItemWidth(w);
+            if (ImGui.SliderFloat(T("Wrap angle", "Ángulo de envoltura"), ref angle, 10f, 120f, "%.0f°"))
+                l.MaxAngle = angle;
+            TrackEdit();
+            Tooltip(T("How far around curves it wraps before fading out.", "Cuánto rodea las curvas antes de desvanecerse."));
+            if (ImGui.SmallButton(T("Keep picture proportions", "Proporciones de la imagen")) && l.Image != null)
+                Edit(() => l.WorldSize = new Vector2(l.WorldSize.X, l.WorldSize.X * l.Image.Height / l.Image.Width));
+            ImGui.SameLine();
+            if (ImGui.SmallButton(T("Straighten", "Enderezar")))
+                Edit(() =>
+                {
+                    l.Rotation = 0;
+                    l.Up = Vector3.UnitY;
+                });
+            if (view != View.Body && ImGui.SmallButton(T("Show in 3D", "Ver en 3D")))
+                view = View.Body;
+            return;
+        }
+
+        if (Ws.Scan is { } scan && scan.Groups.Count > 1)
         {
             var gi = Math.Max(0, scan.Groups.FindIndex(g => g.Key == l.GroupKey));
             var labels = scan.Groups.Select(GroupLabel).ToArray();
@@ -258,9 +308,7 @@ internal sealed partial class MainWindow
             if (ImGui.Combo(T("Skin", "Piel"), ref gi, labels, labels.Length))
                 Edit(() => l.GroupKey = scan.Groups[gi].Key);
         }
-
-        ImGui.Spacing();
-        ImGui.TextColored(Muted, T("Placement (drag on the canvas)", "Posición (arrastra en el lienzo)"));
+        ImGui.TextColored(Muted, T("Drag it on the texture", "Arrástrala sobre la textura"));
         var center = l.Center;
         ImGui.SetNextItemWidth(w);
         if (ImGui.DragFloat2(T("Position", "Posición"), ref center, 0.001f, -0.5f, 1.5f, "%.3f"))
@@ -271,16 +319,48 @@ internal sealed partial class MainWindow
         if (ImGui.DragFloat2(T("Size", "Tamaño"), ref size, 0.001f, 0.002f, 2f, "%.3f"))
             l.Size = Vector2.Max(size, new Vector2(0.002f));
         TrackEdit();
-        var deg = l.Rotation * 180f / MathF.PI;
-        ImGui.SetNextItemWidth(w);
-        if (ImGui.SliderFloat(T("Rotation", "Rotación"), ref deg, -180f, 180f, "%.0f°"))
-            l.Rotation = deg * MathF.PI / 180f;
-        TrackEdit();
+        RotationSlider(l, w);
         if (ImGui.SmallButton(T("Keep picture proportions", "Proporciones de la imagen")))
             Edit(() => FitAspect(l, l.Size.X));
         ImGui.SameLine();
         if (ImGui.SmallButton(T("Straighten", "Enderezar")))
             Edit(() => l.Rotation = 0);
+    }
+
+    private void RotationSlider(Layer l, float w)
+    {
+        var deg = l.Rotation * 180f / MathF.PI;
+        ImGui.SetNextItemWidth(w);
+        if (ImGui.SliderFloat(T("Rotation", "Rotación"), ref deg, -180f, 180f, "%.0f°"))
+            l.Rotation = deg * MathF.PI / 180f;
+        TrackEdit();
+    }
+
+    /// <summary>Flat ↔ on the body, keeping the layer where it is (its centre must be on the body).</summary>
+    private void SwitchPlacement(Layer l, PlacementMode mode)
+    {
+        if (Ws.Scan is not { } scan)
+            return;
+        Remember();
+        bool ok;
+        if (mode == PlacementMode.Projected)
+            ok = Ws.Group(l.GroupKey) is { } g && Placement.ToProjected(l, g.Surfaces, Vector3.UnitY);
+        else
+        {
+            // The skin with the vertex nearest to the layer's centre.
+            var best = scan.Groups.OrderBy(g => g.Surfaces.SelectMany(s => s.Positions).Select(p => Vector3.DistanceSquared(p, l.Origin)).DefaultIfEmpty(float.MaxValue).Min()).FirstOrDefault();
+            ok = best != null && Placement.ToUv(l, best.Surfaces, best.Key);
+            if (ok)
+                selectedGroup = best!.Key;
+        }
+        if (!ok)
+        {
+            Undo();
+            Plugin.Notify(T("Move the layer over the body first.", "Mueve antes la capa encima del cuerpo."), true);
+            return;
+        }
+        view = mode == PlacementMode.Projected ? View.Body : View.Texture;
+        Ws.Save();
     }
 
     /// <summary>A slider whose drag is one undo step, painted again when it is released.</summary>
@@ -349,6 +429,8 @@ internal sealed partial class MainWindow
                     Center = ViewCenter(),
                     Size = Vector2.Zero, // set from the picture's proportions once it is loaded
                 };
+                if (view == View.Body)
+                    PlaceOnBody(layer);
                 Cfg.Layers.Add(layer);
                 selectedLayer = layer.Id;
                 _ = Ws.LoadImage(layer);
@@ -375,10 +457,19 @@ internal sealed partial class MainWindow
     /// <summary>New layers get their size once their picture is loaded: a quarter of the texture wide, its own proportions.</summary>
     private void FitNewLayers()
     {
-        foreach (var l in Cfg.Layers.Where(l => l.Size == Vector2.Zero && l.Image != null))
+        foreach (var l in Cfg.Layers.Where(l => l.Image != null))
         {
-            FitAspect(l, 0.25f);
-            Ws.Save();
+            if (l.Mode == PlacementMode.Uv && l.Size == Vector2.Zero)
+            {
+                FitAspect(l, 0.25f);
+                Ws.Save();
+            }
+            else if (l.Mode == PlacementMode.Projected && l.WorldSize == Vector2.Zero)
+            {
+                l.WorldSize = new Vector2(0.12f, 0.12f * l.Image!.Height / l.Image.Width);
+                l.Depth = Placement.DefaultDepth(l.WorldSize);
+                Ws.Save();
+            }
         }
     }
 

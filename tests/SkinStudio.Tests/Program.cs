@@ -6,6 +6,7 @@ Run("Projection", ProjectionTests.Run);
 Run("Painting colour", BakeTests.RunColor);
 Run("Painting normal maps", BakeTests.RunNormal);
 Run("Reading the body", BodyTests.Run);
+Run("3D view and placement", ViewTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

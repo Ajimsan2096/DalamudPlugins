@@ -17,9 +17,10 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    intensidad, espejo y colocación. El lienzo tiñe las zonas de la textura que están sobre el cuerpo, y una capa que no
    cae sobre ninguna se marca en naranja con un aviso. Dos colocaciones, con la misma matemática de fondo (`Core/Projection.cs`):
    - **UV** (fase 1): plana sobre la textura (centro, tamaño y giro en espacio de textura).
-   - **Proyectada** (fase 2): desde un punto de vista sobre el cuerpo en 3D, como una calcomanía (origen, dirección,
-     arriba, tamaño en metros, profundidad y ángulo máximo con borde suave). Ya está hecha y probada en el núcleo;
-     falta el visor 3D para colocarla.
+   - **Sobre el cuerpo** (fase 2): proyectada en 3D como una calcomanía (origen, dirección, arriba, tamaño en metros,
+     profundidad y ángulo de envoltura con borde suave), así pasa de una pieza a otra sin cortes. Se coloca con un clic
+     en la vista 3D y se arrastra por la piel; `Core/Placement.cs` pasa una capa de plana a proyectada y al revés
+     manteniendo el sitio y el tamaño.
 3. **Horneado** (`Core/Baker.cs`). Cada triángulo se rasteriza en el espacio de la textura. Para cada texel cubierto
    (más un borde de 1,5 texels alrededor de las islas, para que no se vean costuras ni huecos con los mipmaps) se sabe su
    punto en el cuerpo (posición, normal, tangentes) y se mira en cada capa. Cada texel se pinta **una sola vez** (los
@@ -31,7 +32,12 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
 4. **Vista previa en vivo** (`Services/Workspace.cs`). Tras cada cambio (con 300 ms de espera) se vuelve a hornear en
    segundo plano, se escriben las texturas sin comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que
    el juego no use la vieja) y se ponen en tu colección como **mod temporal** de Penumbra, con un redibujado.
-5. **Guardar** (`Services/ModExporter.cs`). Hornea a tamaño completo, comprime a BC7 con Penumbra
+5. **Vista 3D** (`Core/SoftRenderer.cs`, `Core/OrbitCamera.cs`, `Windows/MainWindow.Body3D.cs`). El cuerpo se dibuja
+   en la CPU, en segundo plano (gana la última petición): perspectiva, búfer de profundidad, la textura de color pintada
+   y su normal map iluminados por una luz cerca de la cámara. Por cada píxel guarda el punto y la normal del cuerpo, así
+   un clic sabe dónde cae sin lanzar rayos. Mientras la cámara se mueve dibuja a media resolución. No toca el
+   renderizador del juego: el resultado se sube como una imagen.
+6. **Guardar** (`Services/ModExporter.cs`). Hornea a tamaño completo, comprime a BC7 con Penumbra
    (`ConvertTextureData`), escribe `meta.json` y `default_mod.json`, lo carga en Penumbra (`AddMod`, o `ReloadMod` si
    ya era un mod de Skin Studio con ese nombre), lo activa por encima de tus otros mods y, si quieres, crea un `.pmp`.
    Las capas y copias de sus imágenes se guardan dentro del mod (`skinstudio/project.json`) para poder reabrirlo.
@@ -59,10 +65,9 @@ tests/SkinStudio.Tests/       Pruebas de consola con archivos construidos a mano
 
 - **Fase 1 (hecha)**: lienzo 2D con la textura de la piel y su mapa UV (por pieza y con colores), capas de imagen y de
   normal map colocadas en UV con el ratón, vista previa en vivo en tu personaje, guardar como mod y `.pmp`, deshacer.
-- **Fase 2**: visor 3D del cuerpo en la ventana (renderizador por software al principio: un búfer de profundidad en C#
-  y la textura horneada, subido como imagen; sin tocar el dispositivo del juego). Clic sobre el cuerpo para poner una
-  capa proyectada (el núcleo ya lo soporta), arrastrarla por la superficie, girar la cámara. Selector de pose solo si
-  el modelo en reposo no basta (los modelos ya vienen en su pose base).
+- **Fase 2 (hecha)**: vista 3D del cuerpo (renderizador por software), capas sobre el cuerpo colocadas con un clic y
+  arrastradas por la piel, tamaño con Ctrl+rueda y giro con Alt+rueda, profundidad y ángulo de envoltura, vistas de
+  delante/detrás/lados, pasar capas entre plana y sobre el cuerpo.
 - **Fase 3**: abrir un proyecto guardado en un mod, relieve generado desde una imagen (altura → normal), capas de
   máscara (brillo/suavidad), pincel y borrador, simetría (pintar en los dos lados), más idiomas.
 
@@ -71,6 +76,8 @@ tests/SkinStudio.Tests/       Pruebas de consola con archivos construidos a mano
 Lo que las pruebas no pueden ver, porque depende de archivos reales:
 
 - Que los cuerpos modificados (Bibo+, Gen3, TBSE, YAB…) se detectan bien llevando su ropa interior o sin equipo.
+- Que el cuerpo en 3D no sale en espejo respecto al juego: un texto puesto en la vista 3D debe leerse bien en el
+  juego (el visor supone, como los modelos, y hacia arriba, y la cara hacia +z).
 - La convención del verde de los normal maps del juego (`GameNormalGreenDown`, ajustable en *Ajustes*): solo afecta a
   capas proyectadas en 3D; en UV la imagen y la textura se giran juntas.
 - Si el color de piel del personaje tiñe la tinta: eso depende de los canales de la textura de máscara de la piel, que

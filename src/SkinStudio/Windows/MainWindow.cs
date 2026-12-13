@@ -34,7 +34,11 @@ internal sealed partial class MainWindow : Window, IDisposable
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    public void Dispose() => DisposeCanvas();
+    public void Dispose()
+    {
+        DisposeCanvas();
+        DisposeBody3D();
+    }
 
     private Workspace Ws => plugin.Workspace;
     private Configuration Cfg => plugin.Configuration;
@@ -67,7 +71,19 @@ internal sealed partial class MainWindow : Window, IDisposable
         using (var right = Dalamud.Interface.Utility.Raii.ImRaii.Child("##canvas", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
         {
             if (right)
-                DrawCanvas();
+            {
+                DrawViewTabs();
+                using (var inner = Dalamud.Interface.Utility.Raii.ImRaii.Child("##view", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
+                {
+                    if (inner)
+                    {
+                        if (view == View.Body)
+                            DrawBody3D();
+                        else
+                            DrawCanvas();
+                    }
+                }
+            }
         }
     }
 

@@ -111,6 +111,16 @@ public readonly struct Projection
         return new[] { layer.Center - r - d, layer.Center + r - d, layer.Center + r + d, layer.Center - r + d };
     }
 
+    /// <summary>The picture's corners on the body (3D placement), clockwise from top-left, at its centre's depth.</summary>
+    public static Vector3[] WorldCorners(Layer layer)
+    {
+        var p = new Projection(layer);
+        var r = p.right * layer.WorldSize.X * 0.5f;
+        var d = p.down * layer.WorldSize.Y * 0.5f;
+        var o = layer.Origin;
+        return new[] { o - r - d, o + r - d, o + r + d, o - r + d };
+    }
+
     /// <summary>A radius around <see cref="Layer.Origin"/> that holds everything a 3D placement can reach.</summary>
     public static float WorldRadius(Layer layer) =>
         MathF.Sqrt(layer.WorldSize.X * layer.WorldSize.X / 4 + layer.WorldSize.Y * layer.WorldSize.Y / 4 + layer.Depth * layer.Depth);
