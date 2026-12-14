@@ -43,6 +43,26 @@ public static class Placement
 
     private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
 
+    /// <summary>The texture position of the body vertex nearest to <paramref name="uv"/> on the texture; null without vertices.</summary>
+    public static Vector2? NearestUv(IEnumerable<BakeSurface> surfaces, Vector2 uv)
+    {
+        uv -= new Vector2(MathF.Floor(uv.X), MathF.Floor(uv.Y));
+        Vector2? best = null;
+        var bestD = float.MaxValue;
+        foreach (var s in surfaces)
+            foreach (var raw in s.Uvs)
+            {
+                var v = raw - new Vector2(MathF.Floor(raw.X), MathF.Floor(raw.Y));
+                var d = Vector2.DistanceSquared(v, uv);
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = v;
+                }
+            }
+        return best;
+    }
+
     /// <summary>
     /// The texture position nearest to a body point (the closest vertex) and metres per texture unit there. False
     /// when there are no vertices.
@@ -98,13 +118,22 @@ public static class Placement
     /// <summary>Depth that reaches a curved surface under a picture of this size without going through the body.</summary>
     public static float DefaultDepth(Vector2 worldSize) => Math.Clamp(MathF.Max(worldSize.X, worldSize.Y) * 0.5f, 0.02f, 0.25f);
 
-    /// <summary>Turns a flat layer into a projected one at the same place (false: its centre is not on the body).</summary>
+    /// <summary>The largest side a layer gets when it is turned into a sticker (a whole-texture overlay would be metres wide).</summary>
+    public const float MaxStickerSize = 0.5f;
+
+    /// <summary>
+    /// Turns a flat layer into a projected one at the same place. When its centre is between the body's parts on the
+    /// texture, the nearest part is used. False only when the skin has no surface.
+    /// </summary>
     public static bool ToProjected(Layer layer, IEnumerable<BakeSurface> surfaces, Vector3 viewUp)
     {
-        if (!FromUv(surfaces, layer.Center, out var p, out var n, out var scale))
+        if (!FromUv(surfaces, layer.Center, out var p, out var n, out var scale)
+            && !(NearestUv(surfaces, layer.Center) is { } near && FromUv(surfaces, near, out p, out n, out scale)))
             return false;
         Aim(layer, p, n, viewUp);
-        layer.WorldSize = layer.Size * scale;
+        var size = layer.Size * scale;
+        var largest = MathF.Max(size.X, size.Y);
+        layer.WorldSize = largest > MaxStickerSize ? size * (MaxStickerSize / largest) : size;
         layer.Depth = DefaultDepth(layer.WorldSize);
         layer.Mode = PlacementMode.Projected;
         return true;

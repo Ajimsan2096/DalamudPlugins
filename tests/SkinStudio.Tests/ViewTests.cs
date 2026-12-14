@@ -66,6 +66,15 @@ public static class ViewTests
         var off = new Layer { Center = new Vector2(0.5f, 0.5f) };
         Check(!Placement.ToProjected(off, new[] { new BakeSurface { Positions = Array.Empty<Vector3>(), Normals = Array.Empty<Vector3>(), Uvs = Array.Empty<Vector2>(), Indices = Array.Empty<int>() } }, Vector3.UnitY),
               "placement: not on the body → refused");
+        // A whole-texture overlay: its centre falls between the body's parts; the nearest part is used and the sticker
+        // gets a usable size.
+        var q = Builders.Quad();
+        var corner = new[] { new BakeSurface { Positions = q.Positions, Normals = q.Normals, Uvs = Array.ConvertAll(q.Uvs, u => u * 0.4f), Indices = q.Indices } };
+        var overlay = new Layer { Center = new Vector2(0.5f, 0.5f), Size = Vector2.One };
+        Check(Placement.ToProjected(overlay, corner, Vector3.UnitY) && overlay.Mode == PlacementMode.Projected
+              && Near(overlay.Origin.X, 1f, 0.01f) && Near(overlay.Origin.Y, -1f, 0.01f),
+              $"placement: centre off the body → the nearest part ({overlay.Origin})");
+        Check(Near(MathF.Max(overlay.WorldSize.X, overlay.WorldSize.Y), Placement.MaxStickerSize), $"placement: an overlay becomes a usable sticker ({overlay.WorldSize})");
 
         // Painting through the projection, then seeing it in the render: same spot.
         var gray = Builders.Solid(64, 64, 120, 120, 120);
