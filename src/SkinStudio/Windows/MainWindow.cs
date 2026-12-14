@@ -9,6 +9,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using SkinStudio.Core;
 using SkinStudio.Services;
+using SkinStudio.Tutorial;
 using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
@@ -45,6 +46,27 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     private static float S(float px) => px * ImGuiHelpers.GlobalScale;
 
+    private TutorialService Tut => plugin.Tutorial;
+
+    /// <summary>For the guided tour: whether the 3D view is open.</summary>
+    internal bool BodyViewShown => view == View.Body;
+
+    /// <summary>For the guided tour: shows the view a step needs.</summary>
+    internal void ShowForTour(TourView v)
+    {
+        if (v == TourView.Texture)
+            view = View.Texture;
+        else if (v == TourView.Body)
+            view = View.Body;
+    }
+
+    /// <summary>Tells the tour where a part of the window is: from <paramref name="start"/> down to the last item, the full width.</summary>
+    private void Spot(string key, Vector2 start)
+    {
+        var end = new Vector2(ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X, ImGui.GetItemRectMax().Y);
+        Tut.AnchorRect(key, start, end);
+    }
+
     public override void OnOpen()
     {
         if (!scannedOnce)
@@ -56,6 +78,7 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     public override void Draw()
     {
+        Tut.AnchorWindow(TutorialService.WindowKey);
         fileDialog.Draw();
         Shortcuts();
         DrawHeader();
@@ -72,7 +95,9 @@ internal sealed partial class MainWindow : Window, IDisposable
         {
             if (right)
             {
+                var tabs = ImGui.GetCursorScreenPos();
                 DrawViewTabs();
+                Spot("view.tabs", tabs);
                 using (var inner = Dalamud.Interface.Utility.Raii.ImRaii.Child("##view", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
                 {
                     if (inner)
@@ -83,6 +108,8 @@ internal sealed partial class MainWindow : Window, IDisposable
                             DrawCanvas();
                     }
                 }
+                if (Ws.Scan != null)
+                    Tut.Anchor(view == View.Body ? "view.body" : "view.canvas");
             }
         }
     }
@@ -94,9 +121,11 @@ internal sealed partial class MainWindow : Window, IDisposable
         var penumbra = plugin.Penumbra.Available;
         if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Sync, T("Read my body", "Leer mi cuerpo")) && !Ws.Scanning)
             Ws.Rescan();
+        Tut.Anchor("header.read");
         Tooltip(T("Reads the body your character shows now: take off your gear (or wear your body mod's smallclothes) to get the whole body.",
                   "Lee el cuerpo que tu personaje muestra ahora: quítate el equipo (o ponte la ropa interior de tu mod de cuerpo) para tener el cuerpo entero."));
         ImGui.SameLine();
+        var liveStart = ImGui.GetCursorScreenPos();
         var live = Cfg.LivePreview;
         if (ImGui.Checkbox(T("Live preview on my character", "Vista previa en mi personaje"), ref live))
         {
@@ -119,6 +148,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             plugin.SaveConfig();
             Ws.MarkDirty();
         }
+        Tut.AnchorRect("header.live", liveStart, ImGui.GetItemRectMax());
         Tooltip(T("Size of the preview textures: smaller ones update faster. The saved mod is always full size.",
                   "Tamaño de las texturas de la vista previa: las pequeñas se actualizan antes. El mod guardado siempre va a tamaño completo."));
 
@@ -127,13 +157,20 @@ internal sealed partial class MainWindow : Window, IDisposable
         var saveText = T("Save as mod…", "Guardar como mod…");
         var settingsW = ImGui.GetFrameHeight();
         var saveW = ImGuiComponents.GetIconButtonWithTextWidth(FontAwesomeIcon.Save, saveText);
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + right - saveW - settingsW - ImGui.GetStyle().ItemSpacing.X);
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + right - saveW - settingsW * 2 - spacing * 2);
+        if (ImGuiComponents.IconButton(FontAwesomeIcon.GraduationCap))
+            Tut.Start();
+        Tooltip("Guided tour: every part of Skin Studio, step by step.");
+        ImGui.SameLine();
         using (Dalamud.Interface.Utility.Raii.ImRaii.Disabled(plugin.Exporter.Saving || Ws.Scan == null || !Cfg.Layers.Any()))
             if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Save, saveText))
                 ImGui.OpenPopup("##save");
+        Tut.Anchor("header.save");
         ImGui.SameLine();
         if (ImGuiComponents.IconButton(FontAwesomeIcon.Cog))
             ImGui.OpenPopup("##settings");
+        Tut.Anchor("header.settings");
         Tooltip(T("Settings", "Ajustes"));
         DrawSavePopup();
         DrawSettingsPopup();
@@ -148,6 +185,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             ImGui.TextColored(Red, Ws.ScanError);
         else if (Ws.Scan is { } scan)
         {
+            var statusStart = ImGui.GetCursorScreenPos();
             ImGui.TextColored(Muted, TF("Collection: {0} · {1} skin(s)", "Colección: {0} · {1} piel(es)", scan.CollectionName, scan.Groups.Count));
             if (scan.Notes.Count > 0)
             {
@@ -164,6 +202,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             }
             Tooltip(T("Copies what was read from each model and material and why each part was kept or left out.",
                       "Copia lo que se leyó de cada modelo y material y por qué se usó o se dejó fuera cada parte."));
+            Tut.AnchorRect("header.status", statusStart, ImGui.GetItemRectMax());
         }
         var extra = plugin.Exporter.Status ?? Ws.BakeError ?? Ws.PreviewError;
         if (Ws.Baking || extra != null)
@@ -233,6 +272,14 @@ internal sealed partial class MainWindow : Window, IDisposable
             Cfg.ShowWireframe = wire;
             plugin.SaveConfig();
         }
+        var snap = Cfg.Snap;
+        if (ImGui.Checkbox(T("Snap layers into place on the texture", "Ajustar las capas a su sitio en la textura"), ref snap))
+        {
+            Cfg.Snap = snap;
+            plugin.SaveConfig();
+        }
+        Tooltip(T("While dragging on the flat texture, layers snap to the texture's edges and centre and to other layers. Hold Alt to drag freely.",
+                  "Al arrastrar sobre la textura plana, las capas se ajustan a los bordes y al centro de la textura y a otras capas. Mantén Alt para moverlas libremente."));
         var down = Cfg.GameNormalGreenDown;
         if (ImGui.Checkbox(T("Game normal maps: green points down (DirectX)", "Normal maps del juego: el verde apunta abajo (DirectX)"), ref down))
         {
@@ -242,6 +289,12 @@ internal sealed partial class MainWindow : Window, IDisposable
         }
         Tooltip(T("Leave this on unless relief from projected normal maps looks upside down in game.",
                   "Déjalo activado salvo que el relieve de los normal maps proyectados se vea al revés en el juego."));
+        ImGui.Separator();
+        if (ImGui.Button("Start the guided tour"))
+        {
+            ImGui.CloseCurrentPopup();
+            Tut.Start();
+        }
         ImGui.EndPopup();
     }
 

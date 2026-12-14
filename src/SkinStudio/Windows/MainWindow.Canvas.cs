@@ -39,6 +39,11 @@ internal sealed partial class MainWindow
     private Vector2 dragStartUv, dragStartCenter, dragStartSize, dragStartMouse;
     private float dragStartRotation;
 
+    /// <summary>How close (screen pixels) a layer must come to a snap line to jump onto it.</summary>
+    private static float SnapPixels => S(8);
+    /// <summary>Lines (texture coordinates) the layer being dragged has snapped to: drawn while dragging.</summary>
+    private readonly List<(bool Vertical, float At)> snapGuides = new();
+
     // Canvas geometry of the current frame.
     private Vector2 canvasCenter, texScreenSize;
 
@@ -119,6 +124,13 @@ internal sealed partial class MainWindow
                 dl.AddCircle(handle, S(6), 0xFFFFD27F, 0, S(2));
             }
         }
+        if (drag is Drag.Move or Drag.Scale)
+            foreach (var (vertical, at) in snapGuides)
+            {
+                var a = ToScreen(vertical ? new Vector2(at, 0) : new Vector2(0, at));
+                var b = ToScreen(vertical ? new Vector2(at, 1) : new Vector2(1, at));
+                dl.AddLine(a, b, 0xFFFF7FE0, S(1.5f));
+            }
         ImGui.PopClipRect();
 
         // Input
@@ -137,8 +149,8 @@ internal sealed partial class MainWindow
             }
         ImGui.NewLine();
         ImGui.SetCursorScreenPos(origin + new Vector2(S(8), avail.Y - ImGui.GetTextLineHeightWithSpacing() - S(4)));
-        ImGui.TextColored(Muted, T("Wheel: zoom · Right or middle drag: move the view · Drag a layer: move · Corners: size · Circle: rotate · Double-click: fit",
-                                   "Rueda: zoom · Arrastrar con botón derecho o central: mover la vista · Arrastrar una capa: moverla · Esquinas: tamaño · Círculo: girar · Doble clic: encajar"));
+        ImGui.TextColored(Muted, T("Wheel: zoom · Right or middle drag: move the view · Drag a layer: move (it snaps; Alt: freely) · Corners: size · Circle: rotate · Double-click: fit",
+                                   "Rueda: zoom · Arrastrar con botón derecho o central: mover la vista · Arrastrar una capa: moverla (se ajusta; Alt: libre) · Esquinas: tamaño · Círculo: girar · Doble clic: encajar"));
     }
 
     private (Vector2 Handle, Vector2 Top) RotationHandle(Vector2[] c)
@@ -239,17 +251,26 @@ internal sealed partial class MainWindow
                 return;
             }
             var uv = ToUv(mouse);
+            var snap = Cfg.Snap && !io.KeyAlt;
+            snapGuides.Clear();
             switch (drag)
             {
                 case Drag.Move:
                     sel.Center = dragStartCenter + (uv - dragStartUv);
+                    if (snap)
+                        SnapMove(sel, group);
                     break;
                 case Drag.Scale:
                 {
                     var start = Vector2.Distance(ToScreen(dragStartCenter), dragStartMouse);
                     var now = Vector2.Distance(ToScreen(dragStartCenter), mouse);
                     if (start > 1)
-                        sel.Size = Vector2.Max(dragStartSize * (now / start), new Vector2(0.002f));
+                    {
+                        var k = now / start;
+                        if (snap)
+                            k = SnapScale(sel, group, k);
+                        sel.Size = Vector2.Max(dragStartSize * k, new Vector2(0.002f));
+                    }
                     break;
                 }
                 case Drag.Rotate:
@@ -260,6 +281,12 @@ internal sealed partial class MainWindow
                     var angle = dragStartRotation + (a1 - a0);
                     if (io.KeyShift) // steps of 15°
                         angle = MathF.Round(angle / (MathF.PI / 12)) * (MathF.PI / 12);
+                    else if (snap) // straight within 3°
+                    {
+                        var right = MathF.Round(angle / (MathF.PI / 2)) * (MathF.PI / 2);
+                        if (MathF.Abs(angle - right) < 3f * MathF.PI / 180f)
+                            angle = right;
+                    }
                     sel.Rotation = MathF.IEEERemainder(angle, MathF.PI * 2);
                     break;
                 }
@@ -278,6 +305,103 @@ internal sealed partial class MainWindow
             else if (Inside(sel, ToUv(mouse)))
                 ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
         }
+    }
+
+    // ------------------------------------------------------------------ snapping
+
+    /// <summary>Half the width and height of the box around a (turned) layer, in texture coordinates.</summary>
+    private static Vector2 HalfBox(Layer l, Vector2 size)
+    {
+        float c = MathF.Abs(MathF.Cos(l.Rotation)), s = MathF.Abs(MathF.Sin(l.Rotation));
+        return new Vector2(c * size.X + s * size.Y, s * size.X + c * size.Y) / 2;
+    }
+
+    /// <summary>Lines a layer snaps to along one axis: the texture's edges and centre, and the edges and centres of the other layers on the skin.</summary>
+    private List<float> SnapLines(Layer sel, SkinGroup group, bool x)
+    {
+        var lines = new List<float> { 0f, 0.5f, 1f };
+        foreach (var l in Cfg.Layers)
+        {
+            if (l.Id == sel.Id || !l.Visible || l.Mode != PlacementMode.Uv || l.GroupKey != group.Key || l.Size == Vector2.Zero)
+                continue;
+            var h = HalfBox(l, l.Size);
+            var c = x ? l.Center.X : l.Center.Y;
+            var e = x ? h.X : h.Y;
+            lines.Add(c - e);
+            lines.Add(c);
+            lines.Add(c + e);
+        }
+        return lines;
+    }
+
+    /// <summary>Moves the layer so its nearest edge or centre lies on a snap line, on each axis, when one is close.</summary>
+    private void SnapMove(Layer sel, SkinGroup group)
+    {
+        var h = HalfBox(sel, sel.Size);
+        for (var axis = 0; axis < 2; axis++)
+        {
+            var x = axis == 0;
+            var pixels = x ? texScreenSize.X : texScreenSize.Y;
+            var centre = x ? sel.Center.X : sel.Center.Y;
+            var half = x ? h.X : h.Y;
+            float best = SnapPixels / Math.Max(pixels, 1f), shift = 0, line = 0;
+            var found = false;
+            foreach (var t in SnapLines(sel, group, x))
+                foreach (var o in new[] { -half, 0f, half })
+                {
+                    var d = t - (centre + o);
+                    if (MathF.Abs(d) < best)
+                    {
+                        best = MathF.Abs(d);
+                        shift = d;
+                        line = t;
+                        found = true;
+                    }
+                }
+            if (!found)
+                continue;
+            sel.Center = x ? sel.Center with { X = centre + shift } : sel.Center with { Y = centre + shift };
+            snapGuides.Add((x, line));
+        }
+    }
+
+    /// <summary>The size factor (from the size at the start of the drag) that puts an edge on a snap line, when one is close.</summary>
+    private float SnapScale(Layer sel, SkinGroup group, float k)
+    {
+        var h0 = HalfBox(sel, dragStartSize);
+        float bestPixels = SnapPixels, result = k;
+        (bool, float)? guide = null;
+        for (var axis = 0; axis < 2; axis++)
+        {
+            var x = axis == 0;
+            var pixels = x ? texScreenSize.X : texScreenSize.Y;
+            var centre = x ? sel.Center.X : sel.Center.Y;
+            var half = x ? h0.X : h0.Y;
+            if (half <= 1e-6f)
+                continue;
+            foreach (var t in SnapLines(sel, group, x))
+            {
+                var dist = MathF.Abs(t - centre);
+                if (dist <= 1e-6f)
+                    continue;
+                var kk = dist / half;
+                var off = MathF.Abs(kk - k) * half * pixels;
+                if (off < bestPixels)
+                {
+                    bestPixels = off;
+                    result = kk;
+                    guide = (x, t);
+                }
+            }
+        }
+        if (guide is { } g)
+        {
+            snapGuides.Add(g);
+            // The opposite edge, the same distance from the centre.
+            var c = g.Item1 ? sel.Center.X : sel.Center.Y;
+            snapGuides.Add((g.Item1, 2 * c - g.Item2));
+        }
+        return result;
     }
 
     private static bool Inside(Layer l, Vector2 uv)

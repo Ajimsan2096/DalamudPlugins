@@ -22,6 +22,8 @@ public sealed class Configuration : IPluginConfiguration
     public int PreviewDivisor { get; set; } = 2;
 
     public bool ShowWireframe { get; set; } = true;
+    /// <summary>Layers snap to the texture's edges and centre, and to each other, on the flat texture view.</summary>
+    public bool Snap { get; set; } = true;
 
     /// <summary>See <see cref="BakeOptions.GameNormalGreenDown"/>.</summary>
     public bool GameNormalGreenDown { get; set; } = true;
@@ -32,4 +34,6 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Also write a .pmp file (to share the mod) in this folder; empty = don't.</summary>
     public string PmpFolder { get; set; } = string.Empty;
     public string LastImageFolder { get; set; } = string.Empty;
+    /// <summary>The guided tour was offered (taken, skipped or declined): it is not offered again by itself.</summary>
+    public bool TourOffered { get; set; }
 }

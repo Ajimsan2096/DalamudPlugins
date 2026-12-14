@@ -48,6 +48,7 @@ internal sealed partial class MainWindow
         FitNewLayers();
 
         // ---- skins
+        var skinsStart = ImGui.GetCursorScreenPos();
         ImGui.TextColored(Accent, T("Skin", "Piel"));
         var current = CurrentGroup;
         if (Ws.Scan is { } scan)
@@ -72,12 +73,17 @@ internal sealed partial class MainWindow
         else
             ImGui.TextColored(Muted, T("Not read yet.", "Aún no se ha leído."));
 
+        if (Ws.Scan != null)
+            Spot("left.skins", skinsStart);
         ImGui.Spacing();
+        var kindStart = ImGui.GetCursorScreenPos();
         if (ImGui.RadioButton(T("Colour", "Color"), !viewNormal))
             viewNormal = false;
         ImGui.SameLine();
         if (ImGui.RadioButton(T("Normal map", "Normal map"), viewNormal))
             viewNormal = true;
+        if (Ws.Scan != null)
+            Tut.AnchorRect("left.kind", kindStart, ImGui.GetItemRectMax());
         Tooltip(T("Which texture of the skin the canvas shows.", "Qué textura de la piel muestra el lienzo."));
 
         ImGui.Separator();
@@ -88,11 +94,15 @@ internal sealed partial class MainWindow
         {
             if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Image, T("Picture", "Imagen")))
                 AddLayer(LayerKind.Color);
+            if (current != null)
+                Tut.Anchor("left.addPicture");
             Tooltip(T("Add a picture (tattoo, freckles, make-up…). PNG with transparency works best.",
                       "Añade una imagen (tatuaje, pecas, maquillaje…). Mejor un PNG con transparencia."));
             ImGui.SameLine();
             if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Mountain, T("Normal map", "Normal map")))
                 AddLayer(LayerKind.Normal);
+            if (current != null)
+                Tut.Anchor("left.addNormal");
             Tooltip(T("Add a normal map (scars, muscles, stitches…): it is blended with the skin's own relief.",
                       "Añade un normal map (cicatrices, músculos, costuras…): se mezcla con el relieve propio de la piel."));
         }
@@ -121,6 +131,7 @@ internal sealed partial class MainWindow
                 "Oculta todas las capas por ahora, para comparar con tu piel como estaba. No se borra nada.")
             : T("Show every layer again.", "Vuelve a mostrar todas las capas."));
 
+        var layersStart = ImGui.GetCursorScreenPos();
         var listHeight = Math.Min(Cfg.Layers.Count, 7) * ImGui.GetFrameHeightWithSpacing() + ImGui.GetStyle().WindowPadding.Y;
         using (var list = ImRaii.Child("##layers", new Vector2(0, Math.Max(listHeight, ImGui.GetFrameHeight() * 2)), true))
         {
@@ -133,6 +144,7 @@ internal sealed partial class MainWindow
                     DrawLayerRow(Cfg.Layers[i], i);
             }
         }
+        Spot("left.layers", layersStart with { Y = layersStart.Y - ImGui.GetFrameHeightWithSpacing() });
 
         if (SelectedLayer is { } sel)
             DrawProperties(sel);
@@ -174,6 +186,7 @@ internal sealed partial class MainWindow
     private void DrawProperties(Layer l)
     {
         ImGui.Separator();
+        var propsStart = ImGui.GetCursorScreenPos();
         using var id = ImRaii.PushId("props" + l.Id);
         ImGui.TextColored(Accent, T("Selected layer", "Capa seleccionada"));
 
@@ -264,8 +277,11 @@ internal sealed partial class MainWindow
         var mirror = l.Mirror;
         if (ImGui.Checkbox(T("Mirror", "Espejo"), ref mirror))
             Edit(() => l.Mirror = mirror);
+        Spot("left.properties", propsStart);
 
+        var placementStart = ImGui.GetCursorScreenPos();
         DrawPlacement(l, w);
+        Spot("left.placement", placementStart);
     }
 
     private void DrawPlacement(Layer l, float w)
@@ -340,6 +356,16 @@ internal sealed partial class MainWindow
         ImGui.SameLine();
         if (ImGui.SmallButton(T("Straighten", "Enderezar")))
             Edit(() => l.Rotation = 0);
+        ImGui.SameLine();
+        if (ImGui.SmallButton(T("Fill the texture", "Llenar la textura")))
+            Edit(() =>
+            {
+                l.Center = new Vector2(0.5f);
+                l.Size = Vector2.One;
+                l.Rotation = 0;
+            });
+        Tooltip(T("Covers the whole texture exactly: for overlays made for this body's texture layout.",
+                  "Cubre toda la textura exactamente: para overlays hechos para el mapa de textura de este cuerpo."));
     }
 
     private void RotationSlider(Layer l, float w)

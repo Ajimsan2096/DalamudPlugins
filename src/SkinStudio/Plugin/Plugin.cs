@@ -7,6 +7,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using SkinStudio.Ipc;
 using SkinStudio.Services;
+using SkinStudio.Tutorial;
 using SkinStudio.Windows;
 
 namespace SkinStudio;
@@ -30,6 +31,7 @@ public sealed class Plugin : IDalamudPlugin
     public PenumbraIpc Penumbra { get; }
     internal Workspace Workspace { get; }
     internal ModExporter Exporter { get; }
+    internal TutorialService Tutorial { get; }
 
     private readonly WindowSystem windows = new("SkinStudio");
     private readonly MainWindow mainWindow;
@@ -43,20 +45,21 @@ public sealed class Plugin : IDalamudPlugin
         Exporter = new ModExporter(this);
         mainWindow = new MainWindow(this);
         windows.AddWindow(mainWindow);
+        Tutorial = new TutorialService(this, mainWindow);
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin.",
+            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin. /skinstudio tour: the guided tour.",
         });
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
-        PluginInterface.UiBuilder.Draw += windows.Draw;
+        PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += mainWindow.Toggle;
         PluginInterface.UiBuilder.OpenConfigUi += mainWindow.Toggle;
     }
 
     public void Dispose()
     {
-        PluginInterface.UiBuilder.Draw -= windows.Draw;
+        PluginInterface.UiBuilder.Draw -= DrawUi;
         PluginInterface.UiBuilder.OpenMainUi -= mainWindow.Toggle;
         PluginInterface.UiBuilder.OpenConfigUi -= mainWindow.Toggle;
         CommandManager.RemoveHandler(Command);
@@ -86,5 +89,17 @@ public sealed class Plugin : IDalamudPlugin
             Type = error ? NotificationType.Warning : NotificationType.Success,
         });
 
-    private void OnCommand(string command, string args) => mainWindow.Toggle();
+    private void DrawUi()
+    {
+        windows.Draw();
+        Tutorial.Draw();
+    }
+
+    private void OnCommand(string command, string args)
+    {
+        if (args.Trim().Equals("tour", StringComparison.OrdinalIgnoreCase))
+            Tutorial.Start();
+        else
+            mainWindow.Toggle();
+    }
 }
