@@ -291,7 +291,31 @@ internal sealed partial class MainWindow
         var modes = new[] { T("On the texture (flat)", "Sobre la textura (plana)"), T("On the body (3D)", "Sobre el cuerpo (3D)") };
         ImGui.SetNextItemWidth(w);
         if (ImGui.Combo(T("Placement", "Colocación"), ref mode, modes, modes.Length) && mode != (int)l.Mode)
-            SwitchPlacement(l, (PlacementMode)mode);
+        {
+            // A layer covering much of the texture is an overlay made for its layout: as a sticker every part of it
+            // would land on one spot. Ask first.
+            if (mode == (int)PlacementMode.Projected && l.Size.X * l.Size.Y >= 0.25f)
+                ImGui.OpenPopup("##overlayToBody");
+            else
+                SwitchPlacement(l, (PlacementMode)mode);
+        }
+        if (ImGui.BeginPopup("##overlayToBody"))
+        {
+            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + S(360));
+            ImGui.TextColored(Orange, T("This layer covers a large part of the texture.", "Esta capa cubre gran parte de la textura."));
+            ImGui.TextWrapped(T("It looks like an overlay made for your body's texture layout: it belongs flat on the texture. As a sticker on the body, the whole picture is projected onto one spot, every tattoo in it at once.\n\nTo put one tattoo from it on the body, crop that tattoo into its own picture and add it as a new layer.",
+                                "Parece un overlay hecho para el mapa de textura de tu cuerpo: va plano sobre la textura. Como calcomanía sobre el cuerpo, la imagen entera se proyecta en un solo sitio, con todos sus tatuajes a la vez.\n\nPara poner en el cuerpo un solo tatuaje de ella, recórtalo en su propia imagen y añádelo como capa nueva."));
+            ImGui.PopTextWrapPos();
+            if (ImGui.Button(T("Keep it flat", "Dejarla plana")))
+                ImGui.CloseCurrentPopup();
+            ImGui.SameLine();
+            if (ImGui.Button(T("Put it on the body anyway", "Ponerla en el cuerpo igualmente")))
+            {
+                ImGui.CloseCurrentPopup();
+                SwitchPlacement(l, PlacementMode.Projected);
+            }
+            ImGui.EndPopup();
+        }
         Tooltip(T("Flat: placed on the texture, follows its UV layout. On the body: projected like a sticker from the 3D view, so it can cross from one part to another without cuts.",
                   "Plana: se coloca sobre la textura y sigue su mapa UV. Sobre el cuerpo: se proyecta como una calcomanía desde la vista 3D, así puede pasar de una parte a otra sin cortes."));
 
