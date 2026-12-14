@@ -75,6 +75,7 @@ public static class BodyLoader
         // collection resolves them, even when gear is worn: gear only has the skin it leaves visible (trousers: the
         // waist and ankles). The skin of the gear you wear is only used when neither can be read.
         var parts = new List<(SkinPart Part, string Material, MtrlData Mtrl)>();
+        var joins = new List<(SkinPart Part, string Material, MtrlData Mtrl)>();
         foreach (var slot in new[] { BodySlot.Body, BodySlot.Hands, BodySlot.Legs, BodySlot.Feet })
         {
             var clothes = new List<string>();
@@ -90,11 +91,13 @@ public static class BodyLoader
             }
             details?.Add($"[{slot}]");
             var found = FirstWithSkin(files, slot, clothes, notes, details);
-            found.AddRange(FirstWithSkin(files, slot, human, notes, details));
-            if (found.Count == 0 && gearModels.TryGetValue(slot, out var gear))
+            var joined = FirstWithSkin(files, slot, human, notes, details);
+            if (found.Count == 0 && joined.Count == 0 && gearModels.TryGetValue(slot, out var gear))
                 found = ReadPart(files, slot, gear, notes, true, details);
             parts.AddRange(found);
+            joins.AddRange(joined);
         }
+        parts.AddRange(DropCoveredJoins(joins, parts, details));
 
         // Group the parts by the textures they paint on.
         var groups = new Dictionary<string, (SkinTexture? D, SkinTexture? N, List<SkinPart> Parts)>();
@@ -141,6 +144,50 @@ public static class BodyLoader
     /// <summary>The file in use for a game path: what your character loaded, else what your collection resolves.</summary>
     private static string Source(IGameFiles files, string gamePath) =>
         files.Loaded.TryGetValue(gamePath.ToLowerInvariant(), out var actual) ? actual : files.Resolve(gamePath);
+
+    /// <summary>How close (metres) a join must lie to the body to be one the body already covers.</summary>
+    public const float JoinCover = 0.02f;
+
+    /// <summary>
+    /// The human body model's joins (neck, wrists, waist, ankles) the game hides when a body covers them: those lying
+    /// on the body read from smallclothes or gear are left out, so they neither show as bands in the 3D view nor paint
+    /// texels the body uses for something else (body mods lay their textures out differently from the joins).
+    /// </summary>
+    private static IEnumerable<(SkinPart, string, MtrlData)> DropCoveredJoins(List<(SkinPart Part, string Material, MtrlData Mtrl)> joins,
+        List<(SkinPart Part, string Material, MtrlData Mtrl)> body, List<string>? details)
+    {
+        var grid = new HashSet<(int, int, int)>();
+        foreach (var (part, _, _) in body)
+            foreach (var surface in part.Surfaces)
+                foreach (var p in surface.Positions)
+                    grid.Add(Cell(p));
+        foreach (var join in joins)
+        {
+            if (grid.Count > 0)
+            {
+                var before = join.Part.Surfaces.Count;
+                join.Part.Surfaces.RemoveAll(sf => sf.Positions.Length > 0 && sf.Positions.Count(p => Near(grid, p)) >= sf.Positions.Length * 0.9);
+                if (before != join.Part.Surfaces.Count)
+                    details?.Add($"  {join.Part.ModelGamePath}: {before - join.Part.Surfaces.Count} of {before} mesh(es) covered by the body, left out");
+            }
+            if (join.Part.Surfaces.Count > 0)
+                yield return join;
+        }
+    }
+
+    private static (int, int, int) Cell(System.Numerics.Vector3 p) =>
+        ((int)MathF.Floor(p.X / JoinCover), (int)MathF.Floor(p.Y / JoinCover), (int)MathF.Floor(p.Z / JoinCover));
+
+    private static bool Near(HashSet<(int, int, int)> grid, System.Numerics.Vector3 p)
+    {
+        var (x, y, z) = Cell(p);
+        for (var dx = -1; dx <= 1; dx++)
+            for (var dy = -1; dy <= 1; dy++)
+                for (var dz = -1; dz <= 1; dz++)
+                    if (grid.Contains((x + dx, y + dy, z + dz)))
+                        return true;
+        return false;
+    }
 
     /// <summary>The skin parts of the first of these models that has any.</summary>
     private static List<(SkinPart, string, MtrlData)> FirstWithSkin(IGameFiles files, BodySlot slot, IEnumerable<string> models, List<string> notes, List<string>? details)

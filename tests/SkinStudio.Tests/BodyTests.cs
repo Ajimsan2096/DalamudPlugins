@@ -22,8 +22,10 @@ public static class BodyTests
         public byte[]? Read(string source) => Files.TryGetValue(source, out var b) ? b : null;
     }
 
-    private static byte[] Tri(string material) => Builders.Mdl(
-        new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY }, new[] { Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ },
+    private static byte[] Tri(string material) => TriAt(material, Vector3.Zero);
+
+    private static byte[] TriAt(string material, Vector3 at) => Builders.Mdl(
+        new[] { at, at + Vector3.UnitX, at + Vector3.UnitY }, new[] { Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ },
         new[] { Vector2.Zero, Vector2.UnitX, Vector2.UnitY }, new ushort[] { 0, 1, 2 }, material);
 
     public static void Run()
@@ -47,7 +49,7 @@ public static class BodyTests
         f.LoadedMap["chara/equipment/e0100/model/c0201e0100_glv.mdl"] = "chara/equipment/e0100/model/c0201e0100_glv.mdl";
         f.Files["chara/equipment/e0100/model/c0201e0100_glv.mdl"] = Tri("/mt_c0201e0100_glv_a.mtrl");
         f.Files["chara/equipment/e0100/material/v0001/mt_c0201e0100_glv_a.mtrl"] = cloth;
-        f.Files["chara/human/c0201/obj/body/b0001/model/c0201b0001_glv.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
+        f.Files["chara/human/c0201/obj/body/b0001/model/c0201b0001_glv.mdl"] = TriAt("/mt_c0201b0001_a.mtrl", new Vector3(3, 0, 0));
         f.LoadedMap[$"{body}/texture/c1801b0001_base.tex"] = @"C:\mods\body\base.tex";
         f.Files[@"C:\mods\body\base.tex"] = tex;
         f.Files[$"{body}/texture/c1801b0001_norm.tex"] = nrm;
@@ -83,11 +85,15 @@ public static class BodyTests
         // The human body model (neck and waist joins only) is always loaded; with a top worn the smallclothes are not,
         // yet both make the naked torso, so both are used.
         f.LoadedMap["chara/human/c1801/obj/body/b0001/model/c1801b0001_top.mdl"] = @"C:\mods\body\joins.mdl";
-        f.Files[@"C:\mods\body\joins.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
+        f.Files[@"C:\mods\body\joins.mdl"] = TriAt("/mt_c0201b0001_a.mtrl", new Vector3(0, 5, 0));
         var torso = BodyLoader.Load(f, new List<string>()).Single().Parts.Where(p => p.Slot == BodySlot.Body).ToList();
         Check(torso.Count == 2 && torso.All(p => !p.FromGear)
               && torso.Any(p => p.ModelSource == @"C:\mods\body\top.mdl") && torso.Any(p => p.ModelSource == @"C:\mods\body\joins.mdl"),
               $"body: smallclothes and the human body model together ({torso.Count})");
+        // A join lying on the body (the game hides it) is left out: it would show as a band and paint the body's texels.
+        f.Files[@"C:\mods\body\joins.mdl"] = TriAt("/mt_c0201b0001_a.mtrl", new Vector3(0.005f, 0, 0.005f));
+        var covered = BodyLoader.Load(f, new List<string>()).Single().Parts.Where(p => p.Slot == BodySlot.Body).ToList();
+        Check(covered.Count == 1 && covered[0].ModelSource == @"C:\mods\body\top.mdl", $"body: a join the body covers is left out ({covered.Count})");
         f.Resolved.Clear();
         f.LoadedMap.Remove("chara/human/c1801/obj/body/b0001/model/c1801b0001_top.mdl");
 
