@@ -79,6 +79,8 @@ public sealed class Layer
     public float Depth { get; set; } = 0.12f;
     /// <summary>3D placement: surfaces turned further than this from the projection (degrees) get nothing.</summary>
     public float MaxAngle { get; set; } = 80f;
+    /// <summary>3D placement: rolled around the limb (or waist) under it like a band, instead of projected from one side.</summary>
+    public bool Wrap { get; set; }
 
     /// <summary>The decoded picture (RGBA), loaded from <see cref="ImagePath"/>.</summary>
     [JsonIgnore]

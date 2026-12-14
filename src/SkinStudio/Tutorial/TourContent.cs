@@ -128,6 +128,7 @@ internal static class TourContent
             new("Stickers on the body",
                 "Add a layer while the 3D view is open and it is placed on the body, where you are looking. A layer “On the body” is a sticker: drag it over the skin to move it; it follows the surface.\n\n" +
                 "• Ctrl+wheel: size. Alt+wheel: turn.\n" +
+                "• “Wrap around” rolls it round the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides.\n" +
                 "• Size (cm), Depth and Wrap angle in its settings: lower the depth if it also paints an arm or the other side; the wrap angle says how far around curves it goes before fading.",
                 "view.body", TourView.Body, TryIt: "put a layer on the body and drag it.",
                 Done: () => cfg.Layers.Any(l => l.Mode == PlacementMode.Projected), Missing: needsBody),

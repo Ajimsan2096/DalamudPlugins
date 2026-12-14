@@ -304,19 +304,27 @@ internal sealed partial class MainWindow
                 l.WorldSize = Vector2.Max(cm / 100f, new Vector2(0.005f));
             TrackEdit();
             RotationSlider(l, w);
-            var depth = l.Depth * 100f;
-            ImGui.SetNextItemWidth(w);
-            if (ImGui.SliderFloat(T("Depth (cm)", "Profundidad (cm)"), ref depth, 0.5f, 40f, "%.1f"))
-                l.Depth = depth / 100f;
-            TrackEdit();
-            Tooltip(T("How far in front of and behind its centre it reaches. Lower it if it also paints an arm or the other side.",
-                      "Hasta dónde llega por delante y por detrás de su centro. Bájala si también pinta un brazo o el otro lado."));
-            var angle = l.MaxAngle;
-            ImGui.SetNextItemWidth(w);
-            if (ImGui.SliderFloat(T("Wrap angle", "Ángulo de envoltura"), ref angle, 10f, 120f, "%.0f°"))
-                l.MaxAngle = angle;
-            TrackEdit();
-            Tooltip(T("How far around curves it wraps before fading out.", "Cuánto rodea las curvas antes de desvanecerse."));
+            var wrap = l.Wrap;
+            if (ImGui.Checkbox(T("Wrap around", "Envolver"), ref wrap))
+                Edit(() => l.Wrap = wrap);
+            Tooltip(T("Rolls the picture around the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides. A picture wider than the limb's girth is cut where its ends meet.",
+                      "Enrolla la imagen alrededor del brazo, la pierna o la cintura que tiene debajo, como una banda, para que siga por detrás en vez de desvanecerse por los lados. Si la imagen es más ancha que el contorno, se corta donde se juntan sus extremos."));
+            using (ImRaii.Disabled(l.Wrap))
+            {
+                var depth = l.Depth * 100f;
+                ImGui.SetNextItemWidth(w);
+                if (ImGui.SliderFloat(T("Depth (cm)", "Profundidad (cm)"), ref depth, 0.5f, 40f, "%.1f"))
+                    l.Depth = depth / 100f;
+                TrackEdit();
+                Tooltip(T("How far in front of and behind its centre it reaches. Lower it if it also paints an arm or the other side.",
+                          "Hasta dónde llega por delante y por detrás de su centro. Bájala si también pinta un brazo o el otro lado."));
+                var angle = l.MaxAngle;
+                ImGui.SetNextItemWidth(w);
+                if (ImGui.SliderFloat(T("Wrap angle", "Ángulo de envoltura"), ref angle, 10f, 120f, "%.0f°"))
+                    l.MaxAngle = angle;
+                TrackEdit();
+                Tooltip(T("How far around curves it wraps before fading out.", "Cuánto rodea las curvas antes de desvanecerse."));
+            }
             if (ImGui.SmallButton(T("Keep picture proportions", "Proporciones de la imagen")) && l.Image != null)
                 Edit(() => l.WorldSize = new Vector2(l.WorldSize.X, l.WorldSize.X * l.Image.Height / l.Image.Width));
             ImGui.SameLine();

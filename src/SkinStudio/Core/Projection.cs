@@ -16,8 +16,14 @@ public readonly struct Projection
     private readonly Vector3 origin, right, down, toward;
     private readonly float invW, invH, depth, minCos;
     private readonly bool mirror;
+    // Wrapped around a limb: its axis, the sticker's place on it, and the picture's axes on the unrolled skin.
+    private readonly bool wrapped;
+    private readonly Vector3 limbCenter, limbAxis, around0, out0;
+    private readonly float limbRadius, tolerance, h0;
+    private readonly Vector2 rightU, downU;
 
-    public Projection(Layer layer)
+    /// <param name="limb">For a wrapped layer, the limb under it (see <see cref="LimbFit.Fit"/>); without one it is projected flat.</param>
+    public Projection(Layer layer, LimbFit? limb = null)
     {
         mode = layer.Mode;
         mirror = layer.Mirror;
@@ -43,7 +49,28 @@ public readonly struct Projection
         invH = 1f / MathF.Max(1e-6f, layer.WorldSize.Y);
         depth = MathF.Max(1e-4f, layer.Depth);
         minCos = MathF.Cos(Math.Clamp(layer.MaxAngle, 1f, 179f) * MathF.PI / 180f);
+
+        if (mode == PlacementMode.Projected && layer.Wrap && limb is { } f)
+        {
+            wrapped = true;
+            limbCenter = f.Center;
+            limbAxis = f.Axis;
+            limbRadius = f.Radius;
+            tolerance = f.Radius * 0.6f + 0.01f;
+            var radial = origin - f.Center;
+            h0 = Vector3.Dot(radial, f.Axis);
+            radial -= f.Axis * h0;
+            out0 = SafeNormalize(radial, toward);
+            around0 = Vector3.Cross(f.Axis, out0);
+            rightU = SafeNormalize2(new Vector2(Vector3.Dot(right, around0), Vector3.Dot(right, f.Axis)), Vector2.UnitX);
+            downU = SafeNormalize2(new Vector2(Vector3.Dot(down, around0), Vector3.Dot(down, f.Axis)), Vector2.UnitY);
+        }
     }
+
+    private static Vector2 SafeNormalize2(Vector2 v, Vector2 fallback) => v.LengthSquared() > 1e-12f ? Vector2.Normalize(v) : fallback;
+
+    /// <summary>True when the layer is rolled around a limb.</summary>
+    public bool Wrapped => wrapped;
 
     public PlacementMode Mode => mode;
 
@@ -60,6 +87,28 @@ public readonly struct Projection
         {
             var d = uv - center;
             st = new Vector2(Vector2.Dot(d, uvRight) * invSize.X + 0.5f, Vector2.Dot(d, uvDown) * invSize.Y + 0.5f);
+        }
+        else if (wrapped)
+        {
+            var q = position - limbCenter;
+            var h = Vector3.Dot(q, limbAxis);
+            var radial = q - limbAxis * h;
+            var len = radial.Length();
+            if (len < 1e-5f || MathF.Abs(len - limbRadius) > tolerance)
+            {
+                st = default;
+                return false;
+            }
+            var outward = radial / len;
+            // Only the outside of the limb (not the other side of a nearby arm or the torso facing it).
+            if (normal.LengthSquared() > 1e-8f && Vector3.Dot(Vector3.Normalize(normal), outward) < 0.2f)
+            {
+                st = default;
+                return false;
+            }
+            var angle = MathF.Atan2(Vector3.Dot(outward, around0), Vector3.Dot(outward, out0));
+            var u = new Vector2(angle * limbRadius, h - h0);
+            st = new Vector2(Vector2.Dot(u, rightU) * invW + 0.5f, Vector2.Dot(u, downU) * invH + 0.5f);
         }
         else
         {
@@ -97,6 +146,12 @@ public readonly struct Projection
         {
             var xy = uvRight * pic.X + uvDown * pic.Y;
             return new Vector3(xy.X, xy.Y, pic.Z);
+        }
+        if (wrapped)
+        {
+            var around = SafeNormalize(Vector3.Cross(limbAxis, n), t);
+            var w = (around * rightU.X + limbAxis * rightU.Y) * pic.X + (around * downU.X + limbAxis * downU.Y) * pic.Y + n * pic.Z;
+            return new Vector3(Vector3.Dot(w, t), Vector3.Dot(w, b), Vector3.Dot(w, n));
         }
         var world = right * pic.X + down * pic.Y + toward * pic.Z;
         return new Vector3(Vector3.Dot(world, t), Vector3.Dot(world, b), Vector3.Dot(world, n));

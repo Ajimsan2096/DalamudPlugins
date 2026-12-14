@@ -76,7 +76,7 @@ public static class Baker
         int w = baseImage.Width, h = baseImage.Height;
         var output = new RgbaImage { Width = w, Height = h, Pixels = (byte[])baseImage.Pixels.Clone() };
         var prepared = layers.Where(l => l.Visible && l.Kind == kind && l.Image != null && l.Opacity > 0)
-                             .Take(64).Select(Prepare).ToArray();
+                             .Take(64).Select(l => Prepare(l, surfaces)).ToArray();
         if (prepared.Length == 0 || surfaces.Count == 0)
             return output;
 
@@ -142,14 +142,22 @@ public static class Baker
 
     private static int Mod(int a, int m) => (a % m + m) % m;
 
-    private static Prepared Prepare(Layer l)
+    private static Prepared Prepare(Layer l, IReadOnlyList<BakeSurface> surfaces)
     {
-        var p = new Prepared { Layer = l, Projection = new Projection(l), Image = l.Image! };
+        var limb = l.Mode == PlacementMode.Projected && l.Wrap ? LimbFit.Fit(l.Origin, l.Direction, surfaces) : null;
+        var p = new Prepared { Layer = l, Projection = new Projection(l, limb), Image = l.Image! };
         if (l.Mode == PlacementMode.Uv)
         {
             var c = Projection.UvCorners(l);
             p.UvMin = Vector2.Min(Vector2.Min(c[0], c[1]), Vector2.Min(c[2], c[3]));
             p.UvMax = Vector2.Max(Vector2.Max(c[0], c[1]), Vector2.Max(c[2], c[3]));
+        }
+        else if (limb is { } f)
+        {
+            // All the way around the limb, as far along it as the picture reaches.
+            var across = 2 * f.Radius + f.Radius * 0.6f + 0.01f;
+            var along = MathF.Max(l.WorldSize.X, l.WorldSize.Y) / 2;
+            p.Radius = MathF.Sqrt(across * across + along * along);
         }
         else
             p.Radius = Projection.WorldRadius(l);
