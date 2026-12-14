@@ -78,7 +78,7 @@
     "Author": "Ajimsan2096",
     "Name": "Skin Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "0.3.0.0",
+    "AssemblyVersion": "0.3.1.0",
     "Description": "Place a picture (tattoo, freckles, scars...) or a normal map (muscles, scars, stitches...) on your character's body and Skin Studio paints it into the right place of your body's skin textures: the top, hands, legs and feet are all shown together, so a design can cross from one to another.\n\n- Works with the body your character uses now (vanilla or a body mod from Penumbra).\n- A 3D view of your body: click on it to place a layer like a sticker, drag it over the skin, turn the view around.\n- Layers with position, size, rotation, opacity and colour; normal maps are blended properly, not pasted over.\n- Live preview on your character through Penumbra (temporary, nothing is installed).\n- Saves the result as a normal Penumbra mod (and a .pmp file to share).\n\nNeeds Penumbra. English and Spanish.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -105,7 +105,7 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1797248220,
+    "LastUpdate": 1797251141,
     "DownloadCount": 0
   }
 ]
