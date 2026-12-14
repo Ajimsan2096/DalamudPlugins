@@ -119,8 +119,10 @@ internal sealed class Workspace : IDisposable
             if (t.IsFaulted)
                 throw t.Exception!.InnerException!;
             var notes = new List<string>();
-            var groups = BodyLoader.Load(t.Result.Files, notes);
-            return new BodyScan { Groups = groups, Notes = notes, Collection = t.Result.Collection.Item1, CollectionName = t.Result.Collection.Item2 };
+            var details = new List<string>();
+            var groups = BodyLoader.Load(t.Result.Files, notes, details);
+            details.AddRange(groups.Select(g => $"Skin {g.Key}: {string.Join(", ", g.Parts.Select(p => $"{p.Slot} {p.ModelGamePath}"))}"));
+            return new BodyScan { Groups = groups, Notes = notes, Details = details, Collection = t.Result.Collection.Item1, CollectionName = t.Result.Collection.Item2 };
         }, TaskScheduler.Default).ContinueWith(t =>
         {
             Plugin.Framework.RunOnFrameworkThread(() =>

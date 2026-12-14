@@ -60,7 +60,10 @@ public static class BodyTests
               "material: gear path");
 
         var notes = new List<string>();
-        var groups = BodyLoader.Load(f, notes);
+        var details = new List<string>();
+        var groups = BodyLoader.Load(f, notes, details);
+        Check(details.Any(d => d.Contains("c1801e0000_dwn.mdl") && d.Contains("1 mesh")) && details.Any(d => d.Contains("skin.shpk, 1 triangles")),
+              "details: each model and material read is reported:\n" + string.Join("\n", details));
         Check(groups.Count == 1, $"body: one skin ({groups.Count})");
         var g = groups.FirstOrDefault();
         Check(g != null && g.Slots.SequenceEqual(new[] { BodySlot.Body, BodySlot.Hands, BodySlot.Legs }), "body: torso, hands (fallback) and legs share it");

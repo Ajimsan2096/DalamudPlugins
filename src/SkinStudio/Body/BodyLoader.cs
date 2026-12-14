@@ -42,8 +42,11 @@ public static class BodyLoader
     };
 
     /// <summary>Reads the body. <paramref name="notes"/> receives what could not be read, in plain words.</summary>
-    public static List<SkinGroup> Load(IGameFiles files, List<string> notes)
+    /// <param name="details">If given, a step by step account of what was read and why each part was kept or left out.</param>
+    public static List<SkinGroup> Load(IGameFiles files, List<string> notes, List<string>? details = null)
     {
+        details?.Add($"Loaded models: {string.Join(", ", files.Loaded.Keys.Where(k => k.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)).OrderBy(k => k, StringComparer.Ordinal))}");
+        details?.Add($"Loaded skin materials: {string.Join(", ", files.Loaded.Keys.Where(k => SkinMaterialFile.IsMatch(k)).OrderBy(k => k, StringComparer.Ordinal))}");
         // Models you wear now, per slot: smallclothes (e0000), the human body model and gear.
         var smallclothes = new Dictionary<BodySlot, string>();
         var humanBody = new Dictionary<BodySlot, string>();
@@ -85,10 +88,11 @@ public static class BodyLoader
                 clothes.Add($"chara/equipment/e0000/model/c{race}e0000_{Suffix(slot)}.mdl");
                 human.Add($"chara/human/c{race}/obj/body/b0001/model/c{race}b0001_{Suffix(slot)}.mdl");
             }
-            var found = FirstWithSkin(files, slot, clothes, notes);
-            found.AddRange(FirstWithSkin(files, slot, human, notes));
+            details?.Add($"[{slot}]");
+            var found = FirstWithSkin(files, slot, clothes, notes, details);
+            found.AddRange(FirstWithSkin(files, slot, human, notes, details));
             if (found.Count == 0 && gearModels.TryGetValue(slot, out var gear))
-                found = ReadPart(files, slot, gear, notes, true);
+                found = ReadPart(files, slot, gear, notes, true, details);
             parts.AddRange(found);
         }
 
@@ -139,18 +143,18 @@ public static class BodyLoader
         files.Loaded.TryGetValue(gamePath.ToLowerInvariant(), out var actual) ? actual : files.Resolve(gamePath);
 
     /// <summary>The skin parts of the first of these models that has any.</summary>
-    private static List<(SkinPart, string, MtrlData)> FirstWithSkin(IGameFiles files, BodySlot slot, IEnumerable<string> models, List<string> notes)
+    private static List<(SkinPart, string, MtrlData)> FirstWithSkin(IGameFiles files, BodySlot slot, IEnumerable<string> models, List<string> notes, List<string>? details)
     {
         foreach (var path in models.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var found = ReadPart(files, slot, path, notes, false);
+            var found = ReadPart(files, slot, path, notes, false, details);
             if (found.Count > 0)
                 return found;
         }
         return new();
     }
 
-    private static List<(SkinPart, string, MtrlData)> ReadPart(IGameFiles files, BodySlot slot, string modelGame, List<string>? notes, bool fromGear)
+    private static List<(SkinPart, string, MtrlData)> ReadPart(IGameFiles files, BodySlot slot, string modelGame, List<string>? notes, bool fromGear, List<string>? details = null)
     {
         var result = new List<(SkinPart, string, MtrlData)>();
         var source = Source(files, modelGame);
@@ -159,14 +163,19 @@ public static class BodyLoader
         {
             var bytes = files.Read(source);
             if (bytes == null)
+            {
+                details?.Add($"  {modelGame} -> {source}: no file");
                 return result;
+            }
             mdl = MdlReader.Read(bytes);
         }
         catch (Exception ex)
         {
             notes?.Add($"{Path.GetFileName(modelGame)}: {ex.Message}");
+            details?.Add($"  {modelGame} -> {source}: {ex.Message}");
             return result;
         }
+        details?.Add($"  {modelGame} -> {source}: {mdl.Meshes.Count} mesh(es), materials {string.Join(", ", mdl.MaterialNames)}");
 
         // Meshes by material, kept only for skin materials.
         foreach (var byMaterial in mdl.Meshes.GroupBy(m => m.MaterialIndex))
@@ -176,20 +185,30 @@ public static class BodyLoader
             var name = mdl.MaterialNames[byMaterial.Key];
             var materialGame = MaterialPath(files, name, modelGame);
             if (materialGame == null)
+            {
+                details?.Add($"    {name}: no path for this material");
                 continue;
+            }
+            var materialSource = Source(files, materialGame);
             MtrlData mtrl;
             try
             {
-                var bytes = files.Read(Source(files, materialGame));
+                var bytes = files.Read(materialSource);
                 if (bytes == null)
+                {
+                    details?.Add($"    {name} -> {materialGame} -> {materialSource}: no file");
                     continue;
+                }
                 mtrl = MtrlReader.Read(bytes);
             }
             catch (Exception ex)
             {
                 notes?.Add($"{Path.GetFileName(materialGame)}: {ex.Message}");
+                details?.Add($"    {name} -> {materialGame} -> {materialSource}: {ex.Message}");
                 continue;
             }
+            details?.Add($"    {name} -> {materialGame} -> {materialSource}: {mtrl.ShaderPackage}, {byMaterial.Sum(m => m.Indices.Length / 3)} triangles"
+                         + (mtrl.IsSkin ? $", textures {string.Join(", ", mtrl.Textures.Select(t => $"{t.Role}={t.GamePath}"))}" : " (not skin: left out)"));
             if (!mtrl.IsSkin)
                 continue;
             var surfaces = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Indices = m.Indices }).ToList();

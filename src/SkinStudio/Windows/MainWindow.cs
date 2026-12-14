@@ -155,6 +155,15 @@ internal sealed partial class MainWindow : Window, IDisposable
                 ImGui.TextColored(Orange, TF("· {0} file(s) could not be read", "· {0} archivo(s) no se pudieron leer", scan.Notes.Count));
                 Tooltip(string.Join("\n", scan.Notes.Take(15)));
             }
+            ImGui.SameLine();
+            if (ImGui.SmallButton(T("Copy details", "Copiar detalles")))
+            {
+                ImGui.SetClipboardText(string.Join("\n", scan.Details));
+                Plugin.Notify(T("Details of the reading copied: paste them where you report the problem.",
+                                "Detalles de la lectura copiados: pégalos donde informes del problema."), false);
+            }
+            Tooltip(T("Copies what was read from each model and material and why each part was kept or left out.",
+                      "Copia lo que se leyó de cada modelo y material y por qué se usó o se dejó fuera cada parte."));
         }
         var extra = plugin.Exporter.Status ?? Ws.BakeError ?? Ws.PreviewError;
         if (Ws.Baking || extra != null)

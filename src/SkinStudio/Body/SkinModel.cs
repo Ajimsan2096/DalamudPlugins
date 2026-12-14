@@ -61,6 +61,8 @@ public sealed class BodyScan
     public required List<SkinGroup> Groups { get; init; }
     /// <summary>Problems worth telling (a model or texture that could not be read, gear covering the body...).</summary>
     public required List<string> Notes { get; init; }
+    /// <summary>A step by step account of the reading, for reports.</summary>
+    public List<string> Details { get; init; } = new();
     public required System.Guid Collection { get; init; }
     public required string CollectionName { get; init; }
 }
