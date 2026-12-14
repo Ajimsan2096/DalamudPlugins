@@ -68,7 +68,7 @@ internal static class TourContent
 
             new("2. Add a picture",
                 "“Picture” adds a colour layer from an image file: a tattoo, freckles, make-up, a full skin overlay…\n\n" +
-                "PNG with transparency works best. A picture on a white background? Set its blend to “Multiply” and the white disappears.",
+                "PNG with transparency works best. A picture on a white background? Use “Remove a background colour” in its Adjust section, or set its blend to “Multiply”.",
                 "left.addPicture", TryIt: "add a picture.", Done: () => cfg.Layers.Any(l => l.Kind == LayerKind.Color),
                 Missing: needsBody),
 
@@ -92,6 +92,15 @@ internal static class TourContent
                 "• For normal maps, the strength of the relief.\n" +
                 "• Mirror flips the picture.",
                 "left.properties", Missing: needsLayer),
+
+            new("Adjust",
+                "Change a tattoo without another program; the picture file is never touched:\n" +
+                "• Hue, saturation, brightness and contrast (colour layers).\n" +
+                "• Soft edges, and a fade across the picture in any direction, for tattoos that dissolve into the skin.\n" +
+                "• Remove a background colour: the white or black around a tattoo goes transparent.\n" +
+                "• Aged ink: softer, greyer and a little blurred, like a tattoo of many years.\n\n" +
+                "A dot next to “Adjust” means something is changed; “Reset adjustments” undoes them all.",
+                "left.adjust", Missing: needsLayer),
 
             new("Eraser and brush",
                 "Hide part of a tattoo without touching the picture: pick the eraser (E) and paint over the layer, on the texture or on the body in 3D. The brush (B) brings back what you erased, and V goes back to moving.\n\n" +

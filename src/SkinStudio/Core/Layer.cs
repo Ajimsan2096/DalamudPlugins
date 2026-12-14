@@ -52,6 +52,29 @@ public sealed class Layer
     /// <summary>The picture is an OpenGL normal map (green up): its green is flipped to match the game.</summary>
     public bool OpenGlNormal { get; set; }
 
+    // ---- adjustments (applied while painting; the picture file is never changed)
+    /// <summary>Colour layers: hue turn in degrees (−180–180).</summary>
+    public float Hue { get; set; }
+    /// <summary>Colour layers: −1 grey … 0 as it is … 1 twice as vivid.</summary>
+    public float Saturation { get; set; }
+    /// <summary>Colour layers: −1 darker … 1 lighter.</summary>
+    public float Brightness { get; set; }
+    /// <summary>Colour layers: −1 flat … 1 strong.</summary>
+    public float Contrast { get; set; }
+    /// <summary>Soft edges: how far in from the picture's edges it fades (0–0.5 of its size).</summary>
+    public float EdgeFade { get; set; }
+    /// <summary>Gradient fade: 0 none … 1 gone at the far side.</summary>
+    public float FadeAmount { get; set; }
+    /// <summary>Gradient fade: the direction it fades towards, in degrees (0 = towards the bottom of the picture, clockwise).</summary>
+    public float FadeAngle { get; set; }
+    /// <summary>Make one colour of the picture transparent (a white or black background).</summary>
+    public bool RemoveColor { get; set; }
+    public Vector3 KeyColor { get; set; } = Vector3.One;
+    /// <summary>How close to <see cref="KeyColor"/> a colour must be to go (0–1).</summary>
+    public float KeyTolerance { get; set; } = 0.15f;
+    /// <summary>Aged ink: 0 fresh … 1 old (softer, greyer, a little blurred).</summary>
+    public float Age { get; set; }
+
     /// <summary>Mirror the picture left-right.</summary>
     public bool Mirror { get; set; }
 

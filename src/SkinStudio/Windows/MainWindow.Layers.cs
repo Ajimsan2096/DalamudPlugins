@@ -279,6 +279,7 @@ internal sealed partial class MainWindow
             Edit(() => l.Mirror = mirror);
         Spot("left.properties", propsStart);
 
+        DrawAdjust(l);
         DrawTools(l);
 
         var placementStart = ImGui.GetCursorScreenPos();

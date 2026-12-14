@@ -56,6 +56,7 @@ public static class Baker
         public Vector2 UvMin, UvMax;
         public float Radius;
         public LayerMask? Mask;
+        public Adjust Adjust;
     }
 
     /// <summary>
@@ -147,7 +148,7 @@ public static class Baker
     {
         var limb = l.Mode == PlacementMode.Projected && l.Wrap ? LimbFit.Fit(l.Origin, l.Direction, surfaces) : null;
         var mask = l.Mask is { } m && m.Alpha.Length == m.Width * m.Height ? m : null;
-        var p = new Prepared { Layer = l, Projection = new Projection(l, limb), Image = l.Image!, Mask = mask };
+        var p = new Prepared { Layer = l, Projection = new Projection(l, limb), Image = l.Image!, Mask = mask, Adjust = new Adjust(l) };
         if (l.Mode == PlacementMode.Uv)
         {
             var c = Projection.UvCorners(l);
@@ -273,11 +274,13 @@ public static class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
-            var px = Sampler.Bilinear(l.Image, st) * l.Layer.Tint;
-            var alpha = px.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
+            var raw = l.Adjust.Sample(l.Image, st);
+            var alpha = raw.W * l.Layer.Tint.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
+            if (alpha > 0 && !l.Adjust.None)
+                alpha *= l.Adjust.Alpha(st, raw);
             if (alpha <= 0)
                 continue;
-            var s = new Vector3(px.X, px.Y, px.Z);
+            var s = l.Adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z)) * new Vector3(l.Layer.Tint.X, l.Layer.Tint.Y, l.Layer.Tint.Z);
             var blended = l.Layer.Blend switch
             {
                 BlendMode.Multiply => col * s,
@@ -317,8 +320,10 @@ public static class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
-            var px = Sampler.Bilinear(l.Image, st);
+            var px = l.Adjust.Sample(l.Image, st);
             var amount = px.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
+            if (amount > 0 && !l.Adjust.None)
+                amount *= l.Adjust.Alpha(st, px);
             if (amount <= 0)
                 continue;
             var detail = NormalMath.FromPicture(px.X, px.Y, l.Layer.OpenGlNormal, l.Layer.Strength * Math.Min(1f, amount));
