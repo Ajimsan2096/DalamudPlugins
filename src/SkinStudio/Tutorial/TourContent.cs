@@ -93,6 +93,14 @@ internal static class TourContent
                 "• Mirror flips the picture.",
                 "left.properties", Missing: needsLayer),
 
+            new("Eraser and brush",
+                "Hide part of a tattoo without touching the picture: pick the eraser (E) and paint over the layer, on the texture or on the body in 3D. The brush (B) brings back what you erased, and V goes back to moving.\n\n" +
+                "• Brush size ([ and ]), softness (hard or soft edge) and strength (lower it to fade parts little by little).\n" +
+                "• Each stroke can be undone with Ctrl+Z; “Show all again” brings back the whole picture.\n" +
+                "• What you erase is kept with the layer and saved in the mod.",
+                "left.tools", TryIt: "erase part of a layer.", Done: () => cfg.Layers.Any(l => l.Mask is { IsFull: false }),
+                Missing: needsLayer),
+
             new("Placement: flat or on the body",
                 "A layer is placed in one of two ways:\n" +
                 "• On the texture (flat): it sits on the texture and follows its UV layout. Best for overlays made for your body's texture and for anything inside one part.\n" +

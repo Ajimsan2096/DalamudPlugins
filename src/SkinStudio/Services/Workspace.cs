@@ -60,6 +60,7 @@ internal sealed class Workspace : IDisposable
     {
         this.plugin = plugin;
         previewDir = Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "preview");
+        maskDir = Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "masks");
         try
         {
             if (Directory.Exists(previewDir))
@@ -70,6 +71,7 @@ internal sealed class Workspace : IDisposable
             // a file still in use from a crash: it is overwritten or cleaned next time
         }
         Plugin.Framework.Update += Tick;
+        RemoveOrphanMasks();
         foreach (var layer in Layers)
             _ = LoadImage(layer);
     }
@@ -90,11 +92,95 @@ internal sealed class Workspace : IDisposable
         dirtyAt = DateTime.UtcNow;
     }
 
+    /// <summary>
+    /// Something changes continuously (a brush stroke): painted again at most every moment, without waiting for it
+    /// to stop.
+    /// </summary>
+    public void MarkChanged()
+    {
+        if (dirty)
+            return;
+        dirty = true;
+        dirtyAt = DateTime.UtcNow;
+    }
+
     /// <summary>Layers changed and should be saved (cheap enough to do on every edit that ends).</summary>
     public void Save()
     {
         plugin.SaveConfig();
+        SaveMasks();
         MarkDirty();
+    }
+
+    // ------------------------------------------------------------------ masks (eraser and brush)
+
+    private readonly string maskDir;
+    /// <summary>The mask (and its revision) last written for each layer.</summary>
+    private readonly Dictionary<Guid, (LayerMask? Mask, int Revision)> writtenMasks = new();
+
+    private string MaskFile(Guid id) => Path.Combine(maskDir, $"{id:N}.mask");
+
+    /// <summary>Writes the masks that changed, and removes the file of a layer whose mask was cleared.</summary>
+    public void SaveMasks()
+    {
+        foreach (var l in Layers)
+        {
+            var m = l.Mask;
+            if (writtenMasks.TryGetValue(l.Id, out var w) && ReferenceEquals(w.Mask, m) && (m == null || w.Revision == m.Revision))
+                continue;
+            try
+            {
+                if (m == null || m.IsFull)
+                {
+                    if (File.Exists(MaskFile(l.Id)))
+                        File.Delete(MaskFile(l.Id));
+                }
+                else
+                {
+                    Directory.CreateDirectory(maskDir);
+                    File.WriteAllBytes(MaskFile(l.Id), m.ToBytes());
+                }
+                writtenMasks[l.Id] = (m, m?.Revision ?? 0);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Warning(ex, $"Skin Studio: could not save the mask of {l.Name}");
+            }
+        }
+    }
+
+    /// <summary>At start: the mask files of layers that no longer exist go away.</summary>
+    private void RemoveOrphanMasks()
+    {
+        try
+        {
+            if (!Directory.Exists(maskDir))
+                return;
+            var ids = Layers.Select(l => l.Id.ToString("N")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in Directory.GetFiles(maskDir, "*.mask"))
+                if (!ids.Contains(Path.GetFileNameWithoutExtension(file)))
+                    File.Delete(file);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Skin Studio: could not tidy the masks folder");
+        }
+    }
+
+    private void LoadMask(Layer layer)
+    {
+        try
+        {
+            var file = MaskFile(layer.Id);
+            if (layer.Mask != null || !File.Exists(file))
+                return;
+            layer.Mask = LayerMask.FromBytes(File.ReadAllBytes(file));
+            writtenMasks[layer.Id] = (layer.Mask, layer.Mask.Revision);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, $"Skin Studio: could not read the mask of {layer.Name}");
+        }
     }
 
     // ------------------------------------------------------------------ reading the body
@@ -166,6 +252,7 @@ internal sealed class Workspace : IDisposable
             {
                 layer.Image = img;
                 layer.ImageError = null;
+                LoadMask(layer);
                 MarkDirty();
             });
         }

@@ -55,6 +55,7 @@ public static class Baker
         public required RgbaImage Image;
         public Vector2 UvMin, UvMax;
         public float Radius;
+        public LayerMask? Mask;
     }
 
     /// <summary>
@@ -145,7 +146,8 @@ public static class Baker
     private static Prepared Prepare(Layer l, IReadOnlyList<BakeSurface> surfaces)
     {
         var limb = l.Mode == PlacementMode.Projected && l.Wrap ? LimbFit.Fit(l.Origin, l.Direction, surfaces) : null;
-        var p = new Prepared { Layer = l, Projection = new Projection(l, limb), Image = l.Image! };
+        var mask = l.Mask is { } m && m.Alpha.Length == m.Width * m.Height ? m : null;
+        var p = new Prepared { Layer = l, Projection = new Projection(l, limb), Image = l.Image!, Mask = mask };
         if (l.Mode == PlacementMode.Uv)
         {
             var c = Projection.UvCorners(l);
@@ -272,7 +274,7 @@ public static class Baker
                 continue;
             hits[i] = true;
             var px = Sampler.Bilinear(l.Image, st) * l.Layer.Tint;
-            var alpha = px.W * l.Layer.Opacity * weight;
+            var alpha = px.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
             if (alpha <= 0)
                 continue;
             var s = new Vector3(px.X, px.Y, px.Z);
@@ -316,7 +318,7 @@ public static class Baker
                 continue;
             hits[i] = true;
             var px = Sampler.Bilinear(l.Image, st);
-            var amount = px.W * l.Layer.Opacity * weight;
+            var amount = px.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
             if (amount <= 0)
                 continue;
             var detail = NormalMath.FromPicture(px.X, px.Y, l.Layer.OpenGlNormal, l.Layer.Strength * Math.Min(1f, amount));

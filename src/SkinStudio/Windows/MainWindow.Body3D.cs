@@ -36,7 +36,7 @@ internal sealed partial class MainWindow
     private IDalamudTextureWrap? frameWrap;
     private RenderFrame? wrapFrame;
 
-    private enum Drag3D { None, Orbit, Pan, MoveLayer }
+    private enum Drag3D { None, Orbit, Pan, MoveLayer, Paint }
     private Drag3D drag3D;
     private Vector2 lastMouse3D;
     private DateTime lastWheelEdit;
@@ -250,11 +250,45 @@ internal sealed partial class MainWindow
             drag3D = Drag3D.Pan;
             lastMouse3D = mouse;
         }
+        // The eraser or the brush: on the selected layer where the mouse is on it; elsewhere a drag turns the view.
+        var brush = Painting ? SelectedLayer : null;
+        if (brush != null && (hovered || drag3D == Drag3D.Paint))
+        {
+            var dl = ImGui.GetWindowDrawList();
+            if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            {
+                var projection = BodyProjection(brush);
+                if (BrushOnBody(brush, projection, mouse, origin, avail, out var st0, out var r0))
+                {
+                    BeginStroke(brush, projection);
+                    StrokeTo(st0, r0);
+                    lastMouse3D = mouse;
+                    drag3D = Drag3D.Paint;
+                }
+            }
+            if (drag3D == Drag3D.Paint)
+            {
+                if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || strokeLayer != brush)
+                {
+                    EndStroke();
+                    drag3D = Drag3D.None;
+                }
+                else if (mouse != lastMouse3D && BrushOnBody(brush, strokeProjection, mouse, origin, avail, out var st, out var r))
+                {
+                    StrokeTo(st, r);
+                    lastMouse3D = mouse;
+                }
+                DrawBrushCursor(dl, mouse);
+                return;
+            }
+            DrawBrushCursor(dl, mouse);
+        }
+
         if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
         {
             lastMouse3D = mouse;
             drag3D = Drag3D.Orbit;
-            if (PickAt(mouse, origin, avail, out var p, out var n))
+            if (brush == null && PickAt(mouse, origin, avail, out var p, out var n))
             {
                 // The selected layer first, then the topmost projected layer under the mouse.
                 var under = sel != null && Covers(sel, p, n) ? sel

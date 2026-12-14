@@ -63,6 +63,10 @@ public sealed class RenderFrame
     public required Vector3[] Position { get; init; }
     public required Vector3[] Normal { get; init; }
     public required bool[] Hit { get; init; }
+    /// <summary>Texture position (0–1) of the skin under each pixel.</summary>
+    public required Vector2[] Uv { get; init; }
+    /// <summary>The skin (index in the scene) under each pixel.</summary>
+    public required int[] Skin { get; init; }
     public required OrbitCamera Camera { get; init; }
 
     /// <summary>The body point under a pixel, if any.</summary>
@@ -107,7 +111,11 @@ public static class SoftRenderer
         var hit = new bool[width * height];
         var depth = new float[width * height];
         Array.Fill(depth, float.MaxValue);
-        var frame = new RenderFrame { Width = width, Height = height, Rgba = rgba, Position = pos, Normal = nrm, Hit = hit, Camera = cam };
+        var frame = new RenderFrame
+        {
+            Width = width, Height = height, Rgba = rgba, Position = pos, Normal = nrm, Hit = hit,
+            Uv = new Vector2[width * height], Skin = new int[width * height], Camera = cam,
+        };
 
         // Vertices to the screen once per mesh.
         var screens = new Vector3[scene.Meshes.Count][]; // x, y, 1/depth (0 = behind the camera)
@@ -213,6 +221,8 @@ public static class SoftRenderer
                 f.Position[o] = position;
                 f.Normal[o] = n;
                 f.Hit[o] = true;
+                f.Uv[o] = uv;
+                f.Skin[o] = mesh.Skin;
             }
     }
 

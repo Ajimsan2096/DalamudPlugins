@@ -34,7 +34,7 @@ internal sealed partial class MainWindow
     private float zoom = 1f;
     private Vector2 pan = new(0.5f, 0.5f);
 
-    private enum Drag { None, Move, Scale, Rotate, Pan }
+    private enum Drag { None, Move, Scale, Rotate, Pan, Paint }
     private Drag drag;
     private Vector2 dragStartUv, dragStartCenter, dragStartSize, dragStartMouse;
     private float dragStartRotation;
@@ -197,6 +197,18 @@ internal sealed partial class MainWindow
                 pan = dragStartUv - (mouse - dragStartMouse) / texScreenSize;
             else
                 drag = Drag.None;
+            return;
+        }
+
+        if (tool != Tool.Move && (sel is { Image: not null } || drag == Drag.Paint))
+        {
+            if (sel is { Image: not null } painted)
+                PaintOnCanvas(painted, hovered, mouse, ImGui.GetWindowDrawList());
+            else
+            {
+                EndStroke();
+                drag = Drag.None;
+            }
             return;
         }
 

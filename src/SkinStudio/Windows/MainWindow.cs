@@ -311,6 +311,8 @@ internal sealed partial class MainWindow : Window, IDisposable
             Redo();
         else if (ImGui.IsKeyPressed(ImGuiKey.Delete) && SelectedLayer is { } l)
             DeleteLayer(l);
+        else if (!ctrl && !ImGui.GetIO().KeyAlt)
+            BrushShortcuts();
     }
 
     private void Undo()

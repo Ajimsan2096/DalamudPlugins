@@ -4,6 +4,7 @@ using SkinStudio.Tests;
 Run("File formats", FormatTests.Run);
 Run("Projection", ProjectionTests.Run);
 Run("Wrapping round a limb", WrapTests.Run);
+Run("Eraser and brush", MaskTests.Run);
 Run("Painting colour", BakeTests.RunColor);
 Run("Painting normal maps", BakeTests.RunNormal);
 Run("Reading the body", BodyTests.Run);

@@ -86,6 +86,10 @@ public sealed class Layer
     [JsonIgnore]
     public RgbaImage? Image { get; set; }
 
+    /// <summary>What part of the picture shows (eraser and brush); null = all of it. Saved beside the settings.</summary>
+    [JsonIgnore]
+    public LayerMask? Mask { get; set; }
+
     /// <summary>Why the picture could not be opened (null while loading or once loaded).</summary>
     [JsonIgnore]
     public string? ImageError { get; set; }

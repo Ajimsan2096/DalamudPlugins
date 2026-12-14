@@ -179,6 +179,19 @@ internal sealed class ModExporter
         var layers = plugin.Configuration.Layers.Select(l => l.Snapshot()).ToList();
         foreach (var l in layers)
         {
+            // The eraser and brush: {id}.mask beside the picture.
+            var maskFile = Path.Combine(dir, $"{l.Id:N}.mask");
+            try
+            {
+                if (l.Mask is { } m && !m.IsFull)
+                    File.WriteAllBytes(maskFile, m.ToBytes());
+                else if (File.Exists(maskFile))
+                    File.Delete(maskFile);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Debug(ex, $"Skin Studio: could not write the mask of {l.Name}");
+            }
             if (!File.Exists(l.ImagePath))
                 continue;
             var copy = $"{l.Id:N}{Path.GetExtension(l.ImagePath)}";

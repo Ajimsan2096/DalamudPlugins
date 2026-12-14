@@ -22,6 +22,11 @@ public sealed class Configuration : IPluginConfiguration
     public int PreviewDivisor { get; set; } = 2;
 
     public bool ShowWireframe { get; set; } = true;
+
+    /// <summary>Eraser and brush: size in screen pixels, softness (0 hard – 1 soft) and strength of one stroke.</summary>
+    public float BrushSize { get; set; } = 24f;
+    public float BrushSoftness { get; set; } = 0.5f;
+    public float BrushStrength { get; set; } = 1f;
     /// <summary>Layers snap to the texture's edges and centre, and to each other, on the flat texture view.</summary>
     public bool Snap { get; set; } = true;
 
