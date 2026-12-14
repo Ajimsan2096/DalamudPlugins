@@ -12,7 +12,7 @@ namespace SkinStudio.Body;
 /// <summary>
 /// Finds the body your character shows: the top, hands, legs and feet models it uses now (gear or the body of a body
 /// mod), the meshes of those models drawn with the skin shader, and the colour and normal textures of those meshes.
-/// The whole body comes from the base models (smallclothes or the human body) as your collection resolves them;
+/// The whole body comes from the base models (smallclothes and the human body) as your collection resolves them;
 /// the skin of the gear you wear is only a last resort.
 /// </summary>
 public static class BodyLoader
@@ -44,8 +44,9 @@ public static class BodyLoader
     /// <summary>Reads the body. <paramref name="notes"/> receives what could not be read, in plain words.</summary>
     public static List<SkinGroup> Load(IGameFiles files, List<string> notes)
     {
-        // Models you wear now, per slot: the base body (smallclothes e0000 or the human body model) and gear.
-        var baseModels = new Dictionary<BodySlot, string>();
+        // Models you wear now, per slot: smallclothes (e0000), the human body model and gear.
+        var smallclothes = new Dictionary<BodySlot, string>();
+        var humanBody = new Dictionary<BodySlot, string>();
         var gearModels = new Dictionary<BodySlot, string>();
         // Race codes to look for base bodies in: your skin's race first, then those of the models you wear (gear of
         // some races borrows another race's models).
@@ -63,34 +64,32 @@ public static class BodyLoader
             var race = h.Groups[m.Success ? 2 : 1].Value;
             if (!races.Contains(race))
                 races.Add(race);
-            var isBase = !m.Success || m.Groups[1].Value == "0000";
-            (isBase ? baseModels : gearModels).TryAdd(slot, game);
+            (!m.Success ? humanBody : m.Groups[1].Value == "0000" ? smallclothes : gearModels).TryAdd(slot, game);
         }
 
-        // Gear only has the skin it leaves visible (a pair of trousers: the waist and ankles), so the whole body is
-        // taken from the base models, as your collection resolves them (a body mod replaces them). The skin of the
-        // gear you wear is only used when no base model can be read.
+        // The naked body is drawn by two models per slot, as the game does: smallclothes (e0000: most of the skin, what
+        // body mods replace) and the human body model (b0001: joins such as the neck and waist). Both are taken as your
+        // collection resolves them, even when gear is worn: gear only has the skin it leaves visible (trousers: the
+        // waist and ankles). The skin of the gear you wear is only used when neither can be read.
         var parts = new List<(SkinPart Part, string Material, MtrlData Mtrl)>();
         foreach (var slot in new[] { BodySlot.Body, BodySlot.Hands, BodySlot.Legs, BodySlot.Feet })
         {
-            var candidates = new List<(string Path, bool Gear)>();
-            if (baseModels.TryGetValue(slot, out var loadedBase))
-                candidates.Add((loadedBase, false));
+            var clothes = new List<string>();
+            var human = new List<string>();
+            if (smallclothes.TryGetValue(slot, out var sc))
+                clothes.Add(sc);
+            if (humanBody.TryGetValue(slot, out var hb))
+                human.Add(hb);
             foreach (var race in races)
             {
-                candidates.Add(($"chara/equipment/e0000/model/c{race}e0000_{Suffix(slot)}.mdl", false));
-                candidates.Add(($"chara/human/c{race}/obj/body/b0001/model/c{race}b0001_{Suffix(slot)}.mdl", false));
+                clothes.Add($"chara/equipment/e0000/model/c{race}e0000_{Suffix(slot)}.mdl");
+                human.Add($"chara/human/c{race}/obj/body/b0001/model/c{race}b0001_{Suffix(slot)}.mdl");
             }
-            if (gearModels.TryGetValue(slot, out var gear))
-                candidates.Add((gear, true));
-            foreach (var (path, isGear) in candidates.DistinctBy(c => c.Path.ToLowerInvariant()))
-            {
-                var found = ReadPart(files, slot, path, isGear ? notes : null, isGear);
-                if (found.Count == 0)
-                    continue;
-                parts.AddRange(found);
-                break;
-            }
+            var found = FirstWithSkin(files, slot, clothes, notes);
+            found.AddRange(FirstWithSkin(files, slot, human, notes));
+            if (found.Count == 0 && gearModels.TryGetValue(slot, out var gear))
+                found = ReadPart(files, slot, gear, notes, true);
+            parts.AddRange(found);
         }
 
         // Group the parts by the textures they paint on.
@@ -138,6 +137,18 @@ public static class BodyLoader
     /// <summary>The file in use for a game path: what your character loaded, else what your collection resolves.</summary>
     private static string Source(IGameFiles files, string gamePath) =>
         files.Loaded.TryGetValue(gamePath.ToLowerInvariant(), out var actual) ? actual : files.Resolve(gamePath);
+
+    /// <summary>The skin parts of the first of these models that has any.</summary>
+    private static List<(SkinPart, string, MtrlData)> FirstWithSkin(IGameFiles files, BodySlot slot, IEnumerable<string> models, List<string> notes)
+    {
+        foreach (var path in models.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var found = ReadPart(files, slot, path, notes, false);
+            if (found.Count > 0)
+                return found;
+        }
+        return new();
+    }
 
     private static List<(SkinPart, string, MtrlData)> ReadPart(IGameFiles files, BodySlot slot, string modelGame, List<string>? notes, bool fromGear)
     {

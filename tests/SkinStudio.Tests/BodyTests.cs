@@ -76,7 +76,17 @@ public static class BodyTests
         f.Files[@"C:\mods\body\top.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
         var withBase = BodyLoader.Load(f, new List<string>()).Single().Parts.Single(p => p.Slot == BodySlot.Body);
         Check(!withBase.FromGear && withBase.ModelSource == @"C:\mods\body\top.mdl", "body: base body preferred over the gear you wear");
+
+        // The human body model (neck and waist joins only) is always loaded; with a top worn the smallclothes are not,
+        // yet both make the naked torso, so both are used.
+        f.LoadedMap["chara/human/c1801/obj/body/b0001/model/c1801b0001_top.mdl"] = @"C:\mods\body\joins.mdl";
+        f.Files[@"C:\mods\body\joins.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
+        var torso = BodyLoader.Load(f, new List<string>()).Single().Parts.Where(p => p.Slot == BodySlot.Body).ToList();
+        Check(torso.Count == 2 && torso.All(p => !p.FromGear)
+              && torso.Any(p => p.ModelSource == @"C:\mods\body\top.mdl") && torso.Any(p => p.ModelSource == @"C:\mods\body\joins.mdl"),
+              $"body: smallclothes and the human body model together ({torso.Count})");
         f.Resolved.Clear();
+        f.LoadedMap.Remove("chara/human/c1801/obj/body/b0001/model/c1801b0001_top.mdl");
 
         // Planning: one job per texture, layers routed by kind and skin.
         var pic = Builders.Solid(2, 2, 0, 0, 0);
