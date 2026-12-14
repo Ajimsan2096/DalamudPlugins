@@ -106,6 +106,20 @@ internal sealed partial class MainWindow
             if (ImGuiComponents.IconButton(FontAwesomeIcon.Redo))
                 Redo();
         Tooltip(T("Redo (Ctrl+Y)", "Rehacer (Ctrl+Y)"));
+        ImGui.SameLine();
+        var anyShown = Cfg.Layers.Any(l => l.Visible);
+        using (ImRaii.Disabled(Cfg.Layers.Count == 0))
+            if (ImGuiComponents.IconButton(anyShown ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye))
+            {
+                Remember();
+                foreach (var l in Cfg.Layers)
+                    l.Visible = !anyShown;
+                Ws.Save();
+            }
+        Tooltip(anyShown
+            ? T("Hide every layer for now, to compare with your skin as it was. Nothing is deleted.",
+                "Oculta todas las capas por ahora, para comparar con tu piel como estaba. No se borra nada.")
+            : T("Show every layer again.", "Vuelve a mostrar todas las capas."));
 
         var listHeight = Math.Min(Cfg.Layers.Count, 7) * ImGui.GetFrameHeightWithSpacing() + ImGui.GetStyle().WindowPadding.Y;
         using (var list = ImRaii.Child("##layers", new Vector2(0, Math.Max(listHeight, ImGui.GetFrameHeight() * 2)), true))
@@ -134,7 +148,8 @@ internal sealed partial class MainWindow
             l.Visible = visible;
             Ws.Save();
         }
-        Tooltip(T("Show or hide", "Mostrar u ocultar"));
+        Tooltip(T("Show or hide this layer. A hidden layer is kept, but is neither painted nor saved in the mod.",
+                  "Muestra u oculta esta capa. Una capa oculta se conserva, pero no se pinta ni se guarda en el mod."));
         ImGui.SameLine();
         using (ImRaii.PushFont(UiBuilder.IconFont))
             ImGui.TextColored(Muted, (l.Kind == LayerKind.Color ? FontAwesomeIcon.Image : FontAwesomeIcon.Mountain).ToIconString());
