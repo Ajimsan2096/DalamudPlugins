@@ -110,4 +110,47 @@ public static class BodyTests
         Check(jobs.Single(j => j.Kind == LayerKind.Normal).Layers.Count == 1, "plan: a flat layer of another skin is left out, a projected one reaches it");
         Check(jobs.Single(j => j.Kind == LayerKind.Color).Surfaces.Count == 3, "plan: every part's surfaces");
     }
+
+    /// <summary>
+    /// A report from a player: Miqo'te on a Bibo-type body (hands modded, read from loaded smallclothes) with gear on
+    /// the torso, legs and feet. Those base models are not loaded and resolve to the game's own, with the game's skin
+    /// material: they are flagged, the modded hands are not.
+    /// </summary>
+    public static void RunGameBodyUnderGear()
+    {
+        const string human = "chara/human/c0201/obj/body/b0001";
+        var tex = TexWriter.ToBytes(Builders.Solid(16, 16, 200, 150, 120));
+        var game = Builders.Mtrl("skin.shpk", ($"{human}/texture/c0201b0001_base.tex", MtrlReader.SamplerDiffuse, false));
+        var bibo = Builders.Mtrl("skin.shpk", ("chara/bibo_mid_base.tex", MtrlReader.SamplerDiffuse, false));
+        var f = new FakeFiles();
+        f.LoadedMap[$"{human}/material/v0001/mt_c0201b0001_a.mtrl"] = @"C:\mods\rue\matte.mtrl";
+        f.Files[@"C:\mods\rue\matte.mtrl"] = game;
+        f.LoadedMap[$"{human}/material/v0001/mt_c0201b0001_bibo.mtrl"] = @"C:\mods\pores\bibo.mtrl";
+        f.Files[@"C:\mods\pores\bibo.mtrl"] = bibo;
+        f.Files[$"{human}/texture/c0201b0001_base.tex"] = tex;
+        f.Files["chara/bibo_mid_base.tex"] = tex;
+        f.LoadedMap["chara/equipment/e0000/model/c0201e0000_glv.mdl"] = @"C:\mods\rue\hands.mdl";
+        f.Files[@"C:\mods\rue\hands.mdl"] = TriAt("/mt_c0201b0001_bibo.mtrl", new Vector3(3, 0, 0));
+        var at = 0f;
+        foreach (var part in new[] { "top", "dwn", "sho" })
+        {
+            f.LoadedMap[$"chara/equipment/e6141/model/c0201e6141_{part}.mdl"] = $"chara/equipment/e6141/model/c0201e6141_{part}.mdl";
+            f.Files[$"chara/equipment/e6141/model/c0201e6141_{part}.mdl"] = Tri("/mt_c0201e6141_top_a.mtrl");
+            f.Files[$"chara/equipment/e0000/model/c0201e0000_{part}.mdl"] = TriAt("/mt_c0201b0001_a.mtrl", new Vector3(0, at += 3, 0));
+        }
+
+        var details = new List<string>();
+        var groups = BodyLoader.Load(f, new List<string>(), details);
+        var parts = groups.SelectMany(g => g.Parts).ToList();
+        Check(parts.Where(p => p.Slot != BodySlot.Hands).All(p => p.GameBodyUnderGear) && parts.Count(p => p.Slot != BodySlot.Hands) == 3,
+              "game body under gear: torso, legs and feet flagged");
+        Check(!parts.Single(p => p.Slot == BodySlot.Hands).GameBodyUnderGear, "game body under gear: modded hands not flagged");
+        Check(details.Any(d => d.Contains("its base model is the game's own")), "game body under gear: told in the details");
+
+        // Without any body mod (all from the game), nothing is flagged: that is simply the body.
+        f.LoadedMap["chara/equipment/e0000/model/c0201e0000_glv.mdl"] = "chara/equipment/e0000/model/c0201e0000_glv.mdl";
+        f.Files["chara/equipment/e0000/model/c0201e0000_glv.mdl"] = TriAt("/mt_c0201b0001_a.mtrl", new Vector3(3, 0, 0));
+        Check(BodyLoader.Load(f, new List<string>()).SelectMany(g => g.Parts).All(p => !p.GameBodyUnderGear),
+              "game body under gear: nothing flagged on an unmodded body");
+    }
 }

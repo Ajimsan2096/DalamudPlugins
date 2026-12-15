@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
+using Dalamud.Plugin.Ipc.Exceptions;
 
 namespace SkinStudio.Ipc;
 
@@ -22,6 +23,7 @@ public sealed class PenumbraIpc
     private readonly ICallGateSubscriber<int, (bool, bool, (Guid, string))> collectionForObject;
     private readonly ICallGateSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]> resourcePaths;
     private readonly ICallGateSubscriber<string, string> resolvePlayerPath;
+    private readonly ICallGateSubscriber<string, int, string> resolveObjectPath;
     private readonly ICallGateSubscriber<string, Guid, Dictionary<string, string>, string, int, int> addTempMod;
     private readonly ICallGateSubscriber<string, Guid, int, int> removeTempMod;
     private readonly ICallGateSubscriber<int, int, object> redrawObject;
@@ -39,6 +41,7 @@ public sealed class PenumbraIpc
         collectionForObject = pi.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5");
         resourcePaths = pi.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>("Penumbra.GetGameObjectResourcePaths.V5");
         resolvePlayerPath = pi.GetIpcSubscriber<string, string>("Penumbra.ResolvePlayerPath.V5");
+        resolveObjectPath = pi.GetIpcSubscriber<string, int, string>("Penumbra.ResolveGameObjectPath.V5");
         addTempMod = pi.GetIpcSubscriber<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5");
         removeTempMod = pi.GetIpcSubscriber<string, Guid, int, int>("Penumbra.RemoveTemporaryMod.V5");
         redrawObject = pi.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5");
@@ -80,8 +83,22 @@ public sealed class PenumbraIpc
     public Dictionary<string, HashSet<string>>? PlayerResources() =>
         resourcePaths.InvokeFunc(new ushort[] { 0 }) is { Length: > 0 } r ? r[0] : null;
 
-    /// <summary>The file your character's collection uses for a game path (a disk path when a mod replaces it).</summary>
-    public string ResolvePlayer(string gamePath) => resolvePlayerPath.InvokeFunc(gamePath);
+    /// <summary>
+    /// The file your character's collection uses for a game path (a disk path when a mod replaces it). Resolved for
+    /// your character itself (object 0), so it follows the collection it really uses (an individual assignment, for
+    /// instance), not only the one assigned to "Your Character".
+    /// </summary>
+    public string ResolvePlayer(string gamePath)
+    {
+        try
+        {
+            return resolveObjectPath.InvokeFunc(gamePath, 0);
+        }
+        catch (Exception ex) when (ex is IpcNotReadyError or IpcError)
+        {
+            return resolvePlayerPath.InvokeFunc(gamePath);
+        }
+    }
 
     public int AddTemporaryMod(Guid collection, Dictionary<string, string> files) =>
         addTempMod.InvokeFunc(Tag, collection, files, string.Empty, PreviewPriority);

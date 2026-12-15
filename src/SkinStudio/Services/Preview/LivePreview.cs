@@ -19,6 +19,8 @@ internal sealed class LivePreview
     private readonly string folder;
     private Guid? collection;
     private int counter;
+    /// <summary>Suspended without a redraw: your character may still show the old preview.</summary>
+    private bool stale;
 
     public LivePreview(PenumbraIpc penumbra, string folder)
     {
@@ -38,6 +40,22 @@ internal sealed class LivePreview
     public string? Error { get; private set; }
     public bool Active => collection != null;
     public Guid? Collection => collection;
+    /// <summary>Where the preview's textures are written: files there are never the skin's own.</summary>
+    public string Folder => folder;
+
+    /// <summary>True for a file this preview wrote.</summary>
+    public bool Owns(string path)
+    {
+        try
+        {
+            var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return Path.IsPathRooted(path) && Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// Writes the textures (shrunk by <paramref name="divisor"/>) to new files. Runs in the background; a new name each
@@ -90,6 +108,7 @@ internal sealed class LivePreview
                 return;
             }
             collection = target;
+            stale = false;
             Error = null;
             penumbra.RedrawPlayer();
         }
@@ -104,7 +123,16 @@ internal sealed class LivePreview
     public void Stop()
     {
         if (collection is not { } c)
+        {
+            if (stale)
+            {
+                stale = false;
+                try { penumbra.RedrawPlayer(); }
+                catch (Exception ex) { Plugin.Log.Debug(ex, "Skin Studio: could not redraw"); }
+            }
             return;
+        }
+        stale = false;
         collection = null;
         try
         {
@@ -114,6 +142,26 @@ internal sealed class LivePreview
         catch (Exception ex)
         {
             Plugin.Log.Debug(ex, "Skin Studio: could not remove the preview");
+        }
+    }
+
+    /// <summary>
+    /// Takes the preview's temporary mod out of the collection without redrawing (framework thread), so Penumbra
+    /// resolves the skin's own files while the body is read. The next painting puts it back.
+    /// </summary>
+    public void Suspend()
+    {
+        if (collection is not { } c)
+            return;
+        collection = null;
+        stale = true;
+        try
+        {
+            penumbra.RemoveTemporaryMod(c);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Skin Studio: could not suspend the preview");
         }
     }
 

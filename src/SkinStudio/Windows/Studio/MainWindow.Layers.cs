@@ -95,6 +95,11 @@ internal sealed partial class MainWindow
                 Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Gear in the way", "El equipo estorba"),
                            TF("{0}: only the skin your gear leaves visible (the base body could not be read). Take the gear off and read again.",
                               "{0}: solo la piel que deja ver tu equipo (no se pudo leer el cuerpo base). Quítate el equipo y vuelve a leer.", string.Join(", ", fromGear)));
+            var gameBody = scan.Groups.SelectMany(g => g.Parts).Where(p => p.GameBodyUnderGear).Select(p => SlotName(p.Slot)).Distinct().ToList();
+            if (gameBody.Count > 0)
+                Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Maybe not your body", "Quizá no es tu cuerpo"),
+                           TF("{0}: your gear covers it, so it was read as your collection resolves it, and that is the game's own body while the rest uses a body mod. If it looks wrong, take the gear off and read again.",
+                              "{0}: tu equipo lo tapa, así que se leyó como lo resuelve tu colección, y ese es el cuerpo del juego mientras el resto usa un mod de cuerpo. Si se ve mal, quítate el equipo y vuelve a leer.", string.Join(", ", gameBody)));
         }
         else if (Ws.Scanning)
             Ui.Status(T("Reading your body…", "Leyendo tu cuerpo…"), StatusKind.Busy);

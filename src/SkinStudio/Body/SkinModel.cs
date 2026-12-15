@@ -27,6 +27,11 @@ public sealed class SkinPart
     public required List<BakeSurface> Surfaces { get; init; }
     /// <summary>Taken from gear you wear: only the skin it leaves visible.</summary>
     public bool FromGear { get; init; }
+    /// <summary>
+    /// Gear covers this part and your collection resolved its base model to the game's own, while other parts use a
+    /// body mod: probably not the body you see, so it is better read with the gear taken off.
+    /// </summary>
+    public bool GameBodyUnderGear { get; set; }
 }
 
 public enum BodySlot

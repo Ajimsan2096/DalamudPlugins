@@ -76,6 +76,7 @@ public static class BodyLoader
         // waist and ankles). The skin of the gear you wear is only used when neither can be read.
         var parts = new List<(SkinPart Part, string Material, MtrlData Mtrl)>();
         var joins = new List<(SkinPart Part, string Material, MtrlData Mtrl)>();
+        var baseParts = new Dictionary<BodySlot, List<SkinPart>>();
         foreach (var slot in new[] { BodySlot.Body, BodySlot.Hands, BodySlot.Legs, BodySlot.Feet })
         {
             var clothes = new List<string>();
@@ -94,10 +95,13 @@ public static class BodyLoader
             var joined = FirstWithSkin(files, slot, human, notes, details);
             if (found.Count == 0 && joined.Count == 0 && gearModels.TryGetValue(slot, out var gear))
                 found = ReadPart(files, slot, gear, notes, true, details);
+            else if (found.Count > 0)
+                baseParts[slot] = found.Select(f => f.Item1).ToList();
             parts.AddRange(found);
             joins.AddRange(joined);
         }
         parts.AddRange(DropCoveredJoins(joins, parts, details));
+        MarkGameBodyUnderGear(baseParts, gearModels, details);
 
         // Group the parts by the textures they paint on.
         var groups = new Dictionary<string, (SkinTexture? D, SkinTexture? N, SkinTexture? M, List<SkinPart> Parts)>();
@@ -117,6 +121,26 @@ public static class BodyLoader
                      .Where(g => g.Diffuse != null || g.Normal != null)
                      .OrderBy(g => g.Parts.Min(p => p.Slot))
                      .ToList();
+    }
+
+    /// <summary>
+    /// With gear on, the base model of a covered part is not loaded and is taken as your collection resolves it. When
+    /// that is the game's own model while other parts come from a body mod, the collection may not say what you see
+    /// (a body mod enabled elsewhere, gear made for another body): those parts are flagged so the window can say so.
+    /// </summary>
+    private static void MarkGameBodyUnderGear(Dictionary<BodySlot, List<SkinPart>> baseParts, Dictionary<BodySlot, string> gearModels, List<string>? details)
+    {
+        static bool Modded(SkinPart p) => !string.Equals(p.ModelSource, p.ModelGamePath, StringComparison.OrdinalIgnoreCase);
+        if (!baseParts.Values.SelectMany(p => p).Any(Modded))
+            return;
+        foreach (var (slot, list) in baseParts)
+        {
+            if (!gearModels.ContainsKey(slot) || list.Any(Modded))
+                continue;
+            foreach (var p in list)
+                p.GameBodyUnderGear = true;
+            details?.Add($"[{slot}] covered by {gearModels[slot]}; its base model is the game's own while other parts use a body mod");
+        }
     }
 
     private static SkinTexture? Texture(IGameFiles files, MtrlTexture? tex, Dictionary<string, SkinTexture?> cache, List<string> notes)

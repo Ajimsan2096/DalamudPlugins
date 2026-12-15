@@ -13,15 +13,32 @@ internal sealed class GameFiles : IGameFiles
 {
     private readonly Dictionary<string, string> loaded = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<string, string> resolve;
+    private readonly Func<string, bool> ours;
+    private readonly IReadOnlyDictionary<string, string> before;
 
-    public GameFiles(Dictionary<string, HashSet<string>>? resources, Func<string, string> resolve)
+    /// <param name="resources">What your character uses now: actual file → the game paths it stands for.</param>
+    /// <param name="resolve">Penumbra's resolver for your character.</param>
+    /// <param name="ours">
+    /// True for files Skin Studio wrote itself (the live preview's painted textures): never read as the skin's own,
+    /// or every tattoo would be painted into the "original" texture and stay there even after its layer is removed.
+    /// </param>
+    /// <param name="before">Game path → the file the previous reading used, for when only our own file is known.</param>
+    public GameFiles(Dictionary<string, HashSet<string>>? resources, Func<string, string> resolve,
+                     Func<string, bool>? ours = null, IReadOnlyDictionary<string, string>? before = null)
     {
         this.resolve = resolve;
+        this.ours = ours ?? (_ => false);
+        this.before = before ?? new Dictionary<string, string>();
         if (resources == null)
             return;
         foreach (var (actual, games) in resources)
+        {
+            var file = StripPrefix(actual);
+            if (this.ours(file))
+                continue;
             foreach (var game in games)
-                loaded[game.ToLowerInvariant()] = StripPrefix(actual);
+                loaded[game.ToLowerInvariant()] = file;
+        }
     }
 
     public IReadOnlyDictionary<string, string> Loaded => loaded;
@@ -31,7 +48,10 @@ internal sealed class GameFiles : IGameFiles
         try
         {
             var r = resolve(gamePath);
-            return string.IsNullOrEmpty(r) ? gamePath : StripPrefix(r);
+            var file = string.IsNullOrEmpty(r) ? gamePath : StripPrefix(r);
+            if (!ours(file))
+                return file;
+            return before.TryGetValue(gamePath.ToLowerInvariant(), out var old) && !ours(old) ? old : gamePath;
         }
         catch
         {

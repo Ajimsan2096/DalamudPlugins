@@ -93,7 +93,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
             return;
         Scanning = true;
         ScanError = null;
-        BodyReader.Read(plugin.Penumbra).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
+        BodyReader.Read(plugin.Penumbra, Preview, Scan).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
         {
             Scanning = false;
             if (disposed)
@@ -102,6 +102,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
             {
                 ScanError = t.Exception?.InnerException?.Message ?? "?";
                 Plugin.Log.Warning(t.Exception!, "Skin Studio: could not read the body");
+                Painter.MarkDirty(); // puts the preview back
                 return;
             }
             var old = Scan;

@@ -9,6 +9,7 @@ Run("Adjustments", AdjustTests.Run);
 Run("Painting colour", BakeTests.RunColor);
 Run("Painting normal maps", BakeTests.RunNormal);
 Run("Reading the body", BodyTests.Run);
+Run("Game body under gear", BodyTests.RunGameBodyUnderGear);
 Run("3D view and placement", ViewTests.Run);
 Run("Undo and redo", UndoAndProjectTests.RunUndo);
 Run("Project editor", EditorTests.Run);
