@@ -8,6 +8,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Components;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
+using Dalamud.Interface.Utility.Raii;
 using ModCurator.Fixes;
 using SkinStudio.Body;
 using SkinStudio.Core;
@@ -50,31 +51,47 @@ internal sealed partial class MainWindow
 
     private void DrawViewTabs()
     {
-        if (ImGui.RadioButton(T("Texture", "Textura"), view == View.Texture))
-            view = View.Texture;
-        Tooltip(T("The skin texture with its UV layout: place layers flat on it.", "La textura de la piel con su mapa UV: coloca capas planas sobre ella."));
-        ImGui.SameLine();
-        if (ImGui.RadioButton(T("Body (3D)", "Cuerpo (3D)"), view == View.Body))
-            view = View.Body;
-        Tooltip(T("Your body in 3D: click on it to place layers like stickers, and see the result from every side.",
-                  "Tu cuerpo en 3D: haz clic en él para poner capas como calcomanías y ver el resultado desde todos los lados."));
-        if (view == View.Body)
-        {
-            ImGui.SameLine();
-            ImGui.TextColored(Muted, "|");
-            foreach (var (label, yaw) in new[] { (T("Front", "Delante"), 0f), (T("Back", "Detrás"), MathF.PI), (T("Left", "Izquierda"), -MathF.PI / 2), (T("Right", "Derecha"), MathF.PI / 2) })
+        var v = (int)view;
+        if (Ui.Segmented("view", new (FontAwesomeIcon?, string, string?)[]
             {
-                ImGui.SameLine();
-                if (ImGui.SmallButton(label))
+                (FontAwesomeIcon.Image, T("Texture", "Textura"), T("The skin texture with its UV layout: place layers flat on it (Tab switches).",
+                                                                   "La textura de la piel con su mapa UV: coloca capas planas sobre ella (Tab cambia).")),
+                (FontAwesomeIcon.Cube, T("Body (3D)", "Cuerpo (3D)"), T("Your body in 3D: click on it to place layers like stickers, and see the result from every side (Tab switches).",
+                                                                       "Tu cuerpo en 3D: haz clic en él para poner capas como calcomanías y ver el resultado desde todos los lados (Tab cambia).")),
+            }, ref v))
+            view = (View)v;
+        ImGui.SameLine();
+        ImGui.TextColored(Muted, "|");
+        ImGui.SameLine();
+        if (view == View.Texture)
+        {
+            var start = ImGui.GetCursorScreenPos();
+            var k = viewNormal ? 1 : 0;
+            if (Ui.Segmented("kind", new (FontAwesomeIcon?, string, string?)[]
                 {
-                    cam.Yaw = yaw;
-                    cam.Pitch = 0;
-                }
+                    (null, T("Colour", "Color"), T("Show the skin's colour texture (where pictures are painted).", "Muestra la textura de color de la piel (donde se pintan las imágenes).")),
+                    (null, T("Normal map", "Normal map"), T("Show the skin's normal map (where relief layers are painted).", "Muestra el normal map de la piel (donde se pintan las capas de relieve).")),
+                }, ref k, true))
+                viewNormal = k == 1;
+            if (Ws.Scan != null)
+                Tut.AnchorRect("view.kind", start, ImGui.GetItemRectMax());
+            return;
+        }
+        foreach (var (label, yaw, icon) in new[]
+                 {
+                     (T("Front", "Delante"), 0f, FontAwesomeIcon.User), (T("Back", "Detrás"), MathF.PI, FontAwesomeIcon.UserAlt),
+                     (T("Left", "Izquierda"), -MathF.PI / 2, FontAwesomeIcon.ArrowLeft), (T("Right", "Derecha"), MathF.PI / 2, FontAwesomeIcon.ArrowRight),
+                 })
+        {
+            if (Ui.GhostButton("cam" + label, icon, label))
+            {
+                cam.Yaw = yaw;
+                cam.Pitch = 0;
             }
             ImGui.SameLine();
-            if (ImGui.SmallButton(T("Reset view", "Restablecer vista")))
-                ResetCamera();
         }
+        if (Ui.GhostButton("camReset", FontAwesomeIcon.Expand, T("Reset view: the whole body (double-click does it too)", "Restablecer vista: el cuerpo entero (también con doble clic)")))
+            ResetCamera();
     }
 
     private void ResetCamera()
@@ -104,8 +121,7 @@ internal sealed partial class MainWindow
         dl.AddRectFilled(origin, origin + avail, 0xFF262420);
         if (scene == null || Ws.Scan == null || scene.Meshes.Count == 0)
         {
-            ImGui.SetCursorScreenPos(origin + new Vector2(S(16), S(16)));
-            ImGui.TextColored(Muted, T("Press “Read my body” to start.", "Pulsa “Leer mi cuerpo” para empezar."));
+            DrawEmptyView(origin, avail);
             return;
         }
 
@@ -144,7 +160,7 @@ internal sealed partial class MainWindow
                 continue;
             var selected = l.Id == selectedLayer;
             var off = Ws.OffSkin.Contains(l.Id) && !Ws.Pending;
-            var col = off ? 0xFF3FA0FFu : selected ? 0xFFFFD27Fu : 0x70FFFFFFu;
+            var col = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x70FFFFFFu;
             dl.AddPolyline(ref pts[0], 4, col, ImDrawFlags.Closed, selected ? S(2) : S(1));
             if (selected)
             {
@@ -160,15 +176,20 @@ internal sealed partial class MainWindow
 
         if (renderTask is { IsCompleted: false } || Ws.Pending)
         {
-            ImGui.SetCursorScreenPos(origin + new Vector2(avail.X - S(90), S(6)));
-            ImGui.TextColored(Muted, T("drawing…", "dibujando…"));
+            var text = T("drawing…", "dibujando…");
+            var tw = ImGui.CalcTextSize(text).X + ImGui.GetTextLineHeight() + S(8);
+            var pos = origin + new Vector2(avail.X - tw - S(10), S(8));
+            dl.AddRectFilled(pos - Ui.S(6, 3), pos + new Vector2(tw, ImGui.GetTextLineHeight()) + Ui.S(6, 3), 0xB0101010, S(4));
+            ImGui.SetCursorScreenPos(pos);
+            Ui.Status(text, StatusKind.Busy);
         }
-        ImGui.SetCursorScreenPos(origin + new Vector2(S(8), avail.Y - ImGui.GetTextLineHeightWithSpacing() * 2 - S(4)));
-        ImGui.TextColored(Muted, T("Drag: turn · Right or middle drag: move · Wheel: zoom · Double-click: reset",
-                                   "Arrastrar: girar · Arrastrar con botón derecho o central: mover · Rueda: zoom · Doble clic: restablecer"));
-        ImGui.SetCursorScreenPos(origin + new Vector2(S(8), avail.Y - ImGui.GetTextLineHeightWithSpacing() - S(4)));
-        ImGui.TextColored(Muted, T("Layers on the body: drag to move over the skin · Ctrl+wheel: size · Alt+wheel: rotate",
-                                   "Capas sobre el cuerpo: arrastrar para moverlas por la piel · Ctrl+rueda: tamaño · Alt+rueda: girar"));
+        var line = ImGui.GetTextLineHeight() + S(10);
+        Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line * 2), Fit(T("Drag: turn · Right/middle drag: move · Wheel: zoom · Double-click: reset",
+                                                                              "Arrastrar: girar · Arrastrar con derecho/central: mover · Rueda: zoom · Doble clic: restablecer"), avail.X - S(24)));
+        Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line), Fit(Painting
+            ? T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
+            : T("Layers on the body: drag over the skin · Ctrl+wheel: size · Alt+wheel: turn · adding a layer here puts it where you look",
+                "Capas sobre el cuerpo: arrastrar por la piel · Ctrl+rueda: tamaño · Alt+rueda: giro · una capa añadida aquí va donde miras"), avail.X - S(24)));
     }
 
     // ------------------------------------------------------------------ rendering in the background
@@ -226,12 +247,16 @@ internal sealed partial class MainWindow
                 lastWheelEdit = DateTime.UtcNow;
                 if (io.KeyCtrl)
                 {
-                    sel.WorldSize *= MathF.Pow(1.08f, io.MouseWheel);
-                    sel.Depth = Placement.DefaultDepth(sel.WorldSize);
+                    // The depth grows with the size, keeping any depth set by hand in proportion.
+                    var k = MathF.Pow(1.08f, io.MouseWheel);
+                    sel.WorldSize = Vector2.Max(sel.WorldSize * k, new Vector2(0.005f));
+                    sel.Depth = Math.Clamp(sel.Depth * k, 0.005f, 0.4f);
                 }
                 else
                     sel.Rotation = MathF.IEEERemainder(sel.Rotation + io.MouseWheel * 5f * MathF.PI / 180f, MathF.PI * 2);
-                Ws.Save();
+                // Painted at once, written to disk once the wheel stops.
+                Ws.MarkDirty();
+                pendingWheelSave = true;
             }
             else
             {

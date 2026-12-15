@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Textures;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Textures.TextureWraps;
 using ModCurator.Fixes;
 using SkinStudio.Body;
@@ -71,11 +73,10 @@ internal sealed partial class MainWindow
         dl.AddRectFilled(origin, origin + avail, 0xFF202020);
         if (group == null)
         {
-            ImGui.SetCursorScreenPos(origin + new Vector2(S(16), S(16)));
-            ImGui.TextColored(Muted, Ws.Scanning ? T("Reading your body…", "Leyendo tu cuerpo…")
-                                                  : T("Press “Read my body” to start.", "Pulsa “Leer mi cuerpo” para empezar."));
+            DrawEmptyView(origin, avail);
             return;
         }
+        PrunePictures();
 
         var tex = viewNormal ? group.Normal ?? group.Diffuse : group.Diffuse ?? group.Normal;
         if (tex == null)
@@ -113,15 +114,19 @@ internal sealed partial class MainWindow
                     dl.AddImageQuad(wrap.Handle, c[0], c[1], c[2], c[3], new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), col);
             }
             var off = Ws.OffSkin.Contains(l.Id) && !Ws.Pending;
-            var outline = off ? 0xFF3FA0FFu : selected ? 0xFFFFD27Fu : 0x90FFFFFFu;
+            var outline = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x90FFFFFFu;
             dl.AddPolyline(ref c[0], 4, outline, ImDrawFlags.Closed, selected ? S(2) : S(1));
             if (selected)
             {
                 foreach (var corner in c)
-                    dl.AddCircleFilled(corner, S(5), 0xFFFFD27F);
+                {
+                    dl.AddCircleFilled(corner, S(6), 0xC0000000);
+                    dl.AddCircleFilled(corner, S(4.5f), Ui.HandleColor);
+                }
                 var (handle, top) = RotationHandle(c);
-                dl.AddLine(top, handle, 0xFFFFD27F, S(1.5f));
-                dl.AddCircle(handle, S(6), 0xFFFFD27F, 0, S(2));
+                dl.AddLine(top, handle, Ui.HandleColor, S(1.5f));
+                dl.AddCircleFilled(handle, S(6), 0xC0000000);
+                dl.AddCircle(handle, S(6), Ui.HandleColor, 0, S(2));
             }
         }
         if (drag is Drag.Move or Drag.Scale)
@@ -133,24 +138,98 @@ internal sealed partial class MainWindow
             }
         ImGui.PopClipRect();
 
-        // Input
-        ImGui.SetCursorScreenPos(origin);
-        ImGui.InvisibleButton("##canvasInput", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
-        HandleInput(group);
-
-        // Legend and help
-        ImGui.SetCursorScreenPos(origin + new Vector2(S(8), S(6)));
+        // Legend, zoom and help, on translucent boxes so they read on any skin.
+        ImGui.SetCursorScreenPos(origin + new Vector2(S(8), S(8)));
         if (Cfg.ShowWireframe)
             foreach (var slot in group.Slots)
             {
-                var col = SlotColors[slot];
-                ImGui.TextColored(new Vector4((col & 0xFF) / 255f, (col >> 8 & 0xFF) / 255f, (col >> 16 & 0xFF) / 255f, 1f), SlotName(slot));
-                ImGui.SameLine();
+                Ui.Chip(SlotName(slot), SlotColor(slot), FontAwesomeIcon.Square);
+                ImGui.SameLine(0, S(4));
             }
         ImGui.NewLine();
-        ImGui.SetCursorScreenPos(origin + new Vector2(S(8), avail.Y - ImGui.GetTextLineHeightWithSpacing() - S(4)));
-        ImGui.TextColored(Muted, T("Wheel: zoom · Right or middle drag: move the view · Drag a layer: move (it snaps; Alt: freely) · Corners: size · Circle: rotate · Double-click: fit",
-                                   "Rueda: zoom · Arrastrar con botón derecho o central: mover la vista · Arrastrar una capa: moverla (se ajusta; Alt: libre) · Esquinas: tamaño · Círculo: girar · Doble clic: encajar"));
+        DrawZoomControls(origin, avail);
+
+        // Input: after the controls drawn over the canvas, so they (submitted first) keep the mouse over them.
+        ImGui.SetCursorScreenPos(origin);
+        ImGui.InvisibleButton("##canvasInput", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
+        HandleInput(group);
+        var help = tool != Tool.Move && SelectedLayer is { Image: not null }
+            ? T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
+            : T("Wheel: zoom · Right/middle drag: move the view · Drag a layer: move (Alt: no snapping) · Corners: size · Circle: turn · Double-click: fit",
+                "Rueda: zoom · Arrastrar con derecho/central: mover la vista · Arrastrar una capa: moverla (Alt: sin ajustar) · Esquinas: tamaño · Círculo: girar · Doble clic: encajar");
+        Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - ImGui.GetTextLineHeight() - S(8)), Fit(help, avail.X - S(24)));
+    }
+
+    /// <summary>Zoom out, the zoom in percent (click: fit) and zoom in, at the top right of the canvas.</summary>
+    private void DrawZoomControls(Vector2 origin, Vector2 avail)
+    {
+        var label = $"{zoom * 100:F0}%";
+        var bw = Ui.IconButtonWidth(FontAwesomeIcon.SearchMinus);
+        var lw = ImGui.CalcTextSize("2400%").X + ImGui.GetStyle().FramePadding.X * 2;
+        var spacing = S(2);
+        ImGui.SetCursorScreenPos(new Vector2(origin.X + avail.X - bw * 2 - lw - spacing * 2 - S(8), origin.Y + S(6)));
+        using var sp = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(spacing, 0));
+        using var bg = ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.06f, 0.06f, 0.06f, 0.75f));
+        if (Ui.IconButton("zoomOut", FontAwesomeIcon.SearchMinus, T("Zoom out", "Alejar")))
+            ZoomAround(canvasCenter, 1 / 1.25f);
+        ImGui.SameLine();
+        if (ImGui.Button(label + "##zoom", new Vector2(lw, 0)))
+        {
+            zoom = 1f;
+            pan = new Vector2(0.5f, 0.5f);
+        }
+        Tooltip(T("Fit the texture (double-click on an empty spot does it too)", "Encajar la textura (también con doble clic en un sitio vacío)"));
+        ImGui.SameLine();
+        if (Ui.IconButton("zoomIn", FontAwesomeIcon.SearchPlus, T("Zoom in", "Acercar")))
+            ZoomAround(canvasCenter, 1.25f);
+    }
+
+    private void ZoomAround(Vector2 screen, float factor)
+    {
+        var before = ToUv(screen);
+        var newZoom = Math.Clamp(zoom * factor, 0.5f, 24f);
+        texScreenSize *= newZoom / zoom;
+        zoom = newZoom;
+        pan = before - (screen - canvasCenter) / texScreenSize;
+    }
+
+    /// <summary>The canvas before a body is read: what to do, centred.</summary>
+    private void DrawEmptyView(Vector2 origin, Vector2 avail)
+    {
+        var lines = Ws.Scanning
+            ? new[] { T("Reading your body…", "Leyendo tu cuerpo…") }
+            : new[]
+            {
+                T("Start by reading your body", "Empieza leyendo tu cuerpo"),
+                T("Take off your gear (or wear your body mod's smallclothes),", "Quítate el equipo (o ponte la ropa interior de tu mod de cuerpo)"),
+                T("then press “Read my body” at the top.", "y pulsa “Leer mi cuerpo” arriba."),
+            };
+        var icon = Ws.Scanning ? FontAwesomeIcon.HourglassHalf : FontAwesomeIcon.Child;
+        var dl = ImGui.GetWindowDrawList();
+        var y = origin.Y + avail.Y / 2 - S(60);
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            var iconText = icon.ToIconString();
+            var size = ImGui.CalcTextSize(iconText);
+            dl.AddText(UiBuilder.IconFont, UiBuilder.IconFont.FontSize * 2.5f, new Vector2(origin.X + avail.X / 2 - size.X * 1.25f, y), ImGui.GetColorU32(Ui.Accent with { W = 0.8f }), iconText);
+        }
+        y += S(60);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var size = ImGui.CalcTextSize(lines[i]);
+            dl.AddText(new Vector2(origin.X + (avail.X - size.X) / 2, y), ImGui.GetColorU32(i == 0 ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Muted), lines[i]);
+            y += ImGui.GetTextLineHeightWithSpacing();
+        }
+    }
+
+    /// <summary>Picture textures of layers that are gone (deleted, undone) are released.</summary>
+    private void PrunePictures()
+    {
+        if (pictures.Count <= Cfg.Layers.Count)
+            return;
+        foreach (var id in pictures.Keys.Where(id => Cfg.Layers.All(l => l.Id != id)).ToList())
+            if (pictures.Remove(id, out var p))
+                p.Wrap.Dispose();
     }
 
     private (Vector2 Handle, Vector2 Top) RotationHandle(Vector2[] c)
@@ -171,15 +250,10 @@ internal sealed partial class MainWindow
             sel = null;
 
         if (hovered && io.MouseWheel != 0)
-        {
-            // Zoom around the mouse: the texture point under it stays under it.
-            var before = ToUv(mouse);
-            var newZoom = Math.Clamp(zoom * MathF.Pow(1.15f, io.MouseWheel), 0.5f, 24f);
-            texScreenSize *= newZoom / zoom;
-            zoom = newZoom;
-            pan = before - (mouse - canvasCenter) / texScreenSize;
-        }
-        if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && sel == null)
+            ZoomAround(mouse, MathF.Pow(1.15f, io.MouseWheel)); // the texture point under the mouse stays under it
+        // Double-click on an empty spot (not on a layer): fit the texture.
+        if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && tool == Tool.Move &&
+            !Cfg.Layers.Any(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && Inside(l, ToUv(mouse))))
         {
             zoom = 1f;
             pan = new Vector2(0.5f, 0.5f);

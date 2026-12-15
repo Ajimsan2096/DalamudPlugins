@@ -33,10 +33,9 @@ internal sealed partial class MainWindow
 
     private void DrawTools(Layer l)
     {
-        ImGui.Spacing();
         var toolsStart = ImGui.GetCursorScreenPos();
-        ImGui.TextColored(Muted, T("Tool", "Herramienta"));
-        ImGui.SameLine();
+        Ui.Section(T("Eraser and brush", "Borrador y pincel"), FontAwesomeIcon.PaintBrush,
+                   right: l.Mask is { IsFull: false } ? T("· part hidden", "· parte oculta") : null);
         ToolButton(Tool.Move, FontAwesomeIcon.ArrowsAlt, T("Move and place (V)", "Mover y colocar (V)"));
         ImGui.SameLine();
         ToolButton(Tool.Erase, FontAwesomeIcon.Eraser, T("Eraser (E): hides part of the picture. Nothing is lost: the brush brings it back.",
@@ -47,7 +46,7 @@ internal sealed partial class MainWindow
         if (l.Mask is { } m && !m.IsFull)
         {
             ImGui.SameLine();
-            if (ImGui.SmallButton(T("Show all again", "Mostrar todo otra vez")))
+            if (Ui.Button(FontAwesomeIcon.Undo, T("Show all again", "Mostrar todo")))
             {
                 Remember();
                 l.Mask = null;
@@ -81,7 +80,7 @@ internal sealed partial class MainWindow
                 plugin.SaveConfig();
             Tooltip(T("How much one stroke erases or brings back. Lower it to fade parts of the tattoo little by little.",
                       "Cuánto borra o recupera cada trazo. Bájala para ir desvaneciendo partes del tatuaje poco a poco."));
-            ImGui.TextColored(Muted, l.Mode == PlacementMode.Uv
+            Ui.Hint(l.Mode == PlacementMode.Uv
                 ? T("Paint over the layer on the texture or on the body.", "Pinta sobre la capa en la textura o en el cuerpo.")
                 : T("Paint over the layer on the body (3D view).", "Pinta sobre la capa en el cuerpo (vista 3D)."));
         }
@@ -90,10 +89,8 @@ internal sealed partial class MainWindow
 
     private void ToolButton(Tool t, FontAwesomeIcon icon, string tip)
     {
-        using (ImRaii.PushColor(ImGuiCol.Button, ImGui.GetStyle().Colors[(int)ImGuiCol.ButtonActive], tool == t))
-            if (ImGuiComponents.IconButton((int)t + 9000, icon))
-                tool = t;
-        Tooltip(tip);
+        if (Ui.IconButton("tool" + (int)t, icon, tip, tool == t))
+            tool = t;
     }
 
     private void BrushShortcuts()
@@ -105,9 +102,15 @@ internal sealed partial class MainWindow
         else if (ImGui.IsKeyPressed(ImGuiKey.B))
             tool = Tool.Restore;
         else if (ImGui.IsKeyPressed(ImGuiKey.LeftBracket))
+        {
             Cfg.BrushSize = MathF.Max(2f, Cfg.BrushSize / 1.2f);
+            plugin.SaveConfig();
+        }
         else if (ImGui.IsKeyPressed(ImGuiKey.RightBracket))
+        {
             Cfg.BrushSize = MathF.Min(300f, Cfg.BrushSize * 1.2f);
+            plugin.SaveConfig();
+        }
     }
 
     // ------------------------------------------------------------------ strokes

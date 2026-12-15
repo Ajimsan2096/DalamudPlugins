@@ -49,7 +49,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin. /skinstudio tour: the guided tour.",
+            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin. /skinstudio tour: the guided tour. /skinstudio save: save as mod.",
         });
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         PluginInterface.UiBuilder.Draw += DrawUi;
@@ -97,9 +97,30 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnCommand(string command, string args)
     {
-        if (args.Trim().Equals("tour", StringComparison.OrdinalIgnoreCase))
-            Tutorial.Start();
-        else
-            mainWindow.Toggle();
+        switch (args.Trim().ToLowerInvariant())
+        {
+            case "tour":
+                Tutorial.Start();
+                break;
+            case "save":
+                if (Workspace.Scan == null)
+                    Notify(Text.T("Read your body first: open /skinstudio.", "Primero lee tu cuerpo: abre /skinstudio."), true);
+                else
+                    _ = Exporter.Save();
+                break;
+            case "preview":
+            case "preview off":
+                Configuration.LivePreview = args.Trim().Length == "preview".Length ? !Configuration.LivePreview : false;
+                SaveConfig();
+                if (Configuration.LivePreview)
+                    Workspace.MarkDirty();
+                else
+                    Workspace.StopPreview();
+                Notify(Configuration.LivePreview ? Text.T("Live preview on.", "Vista previa activada.") : Text.T("Live preview off.", "Vista previa desactivada."), false);
+                break;
+            default:
+                mainWindow.Toggle();
+                break;
+        }
     }
 }

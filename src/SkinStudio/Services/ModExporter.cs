@@ -26,14 +26,33 @@ internal sealed class ModExporter
     public ModExporter(Plugin plugin) => this.plugin = plugin;
 
     public bool Saving { get; private set; }
-    public string? Status { get; private set; }
+
+    /// <summary>What saving is doing, or how the last save ended (shown for a while, longer for an error).</summary>
+    public string? Status =>
+        status != null && (Saving || DateTime.UtcNow - statusAt < (StatusIsError ? TimeSpan.FromMinutes(1) : TimeSpan.FromSeconds(12))) ? status : null;
+
+    public bool StatusIsError { get; private set; }
+    /// <summary>0–1 while saving (painting counts as the first step), for a progress bar.</summary>
+    public float Progress { get; private set; }
+
+    private string? status;
+    private DateTime statusAt;
+
+    private void SetStatus(string text, bool error = false, float progress = -1)
+    {
+        status = text;
+        StatusIsError = error;
+        statusAt = DateTime.UtcNow;
+        if (progress >= 0)
+            Progress = progress;
+    }
 
     public async Task Save()
     {
         if (Saving)
             return;
         Saving = true;
-        Status = Text.T("Painting at full size…", "Pintando a tamaño completo…");
+        SetStatus(Text.T("Painting at full size…", "Pintando a tamaño completo…"), progress: 0.05f);
         try
         {
             var cfg = plugin.Configuration;
@@ -50,6 +69,10 @@ internal sealed class ModExporter
             var folderName = FolderName(modRoot, name, out var existing);
             var dir = Path.Combine(modRoot, folderName);
             Directory.CreateDirectory(dir);
+            // Saving again over a Skin Studio mod: the textures of the last save go first, so a skin no layer reaches
+            // any more is not left behind (and not packed into the .pmp).
+            if (existing)
+                RemoveOldTextures(dir);
 
             // Textures: BC7 through Penumbra; an uncompressed texture if that fails.
             var files = new Dictionary<string, string>();
@@ -57,7 +80,8 @@ internal sealed class ModExporter
             foreach (var (job, image) in results)
             {
                 i++;
-                Status = Text.TF("Compressing texture {0} of {1}…", "Comprimiendo textura {0} de {1}…", i, results.Count);
+                SetStatus(Text.TF("Compressing texture {0} of {1}…", "Comprimiendo textura {0} de {1}…", i, results.Count),
+                          progress: 0.15f + 0.65f * (i - 1) / results.Count);
                 var relative = job.Texture.GamePath.Replace('/', Path.DirectorySeparatorChar);
                 var file = Path.Combine(dir, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -79,7 +103,7 @@ internal sealed class ModExporter
                 files[job.Texture.GamePath] = relative.Replace('/', '\\');
             }
 
-            Status = Text.T("Writing the mod…", "Escribiendo el mod…");
+            SetStatus(Text.T("Writing the mod…", "Escribiendo el mod…"), progress: 0.82f);
             WriteJson(Path.Combine(dir, "meta.json"), new JObject
             {
                 ["FileVersion"] = 3,
@@ -100,7 +124,7 @@ internal sealed class ModExporter
             });
             SaveProject(dir);
 
-            Status = Text.T("Loading it in Penumbra…", "Cargándolo en Penumbra…");
+            SetStatus(Text.T("Loading it in Penumbra…", "Cargándolo en Penumbra…"), progress: 0.88f);
             var message = await Plugin.Framework.RunOnFrameworkThread(() =>
             {
                 var ec = existing ? plugin.Penumbra.ReloadMod(folderName) : plugin.Penumbra.AddMod(folderName);
@@ -109,7 +133,8 @@ internal sealed class ModExporter
                                    "El mod se escribió, pero Penumbra respondió el error {0}: recarga los mods en Penumbra.", ec);
                 if (cfg.EnableAfterSave && collection != Guid.Empty)
                 {
-                    var top = plugin.Penumbra.HighestPriority(collection);
+                    // Above every other mod; its own priority doesn't count, so saving again doesn't keep raising it.
+                    var top = plugin.Penumbra.HighestPriority(collection, folderName);
                     plugin.Penumbra.SetEnabled(collection, folderName, true);
                     plugin.Penumbra.SetPriority(collection, folderName, top + 1);
                     plugin.Workspace.StopPreview();
@@ -120,7 +145,7 @@ internal sealed class ModExporter
 
             if (!string.IsNullOrWhiteSpace(cfg.PmpFolder))
             {
-                Status = Text.T("Packing the .pmp…", "Empaquetando el .pmp…");
+                SetStatus(Text.T("Packing the .pmp…", "Empaquetando el .pmp…"), progress: 0.94f);
                 Directory.CreateDirectory(cfg.PmpFolder);
                 var pmp = Path.Combine(cfg.PmpFolder, folderName + ".pmp");
                 if (File.Exists(pmp))
@@ -128,14 +153,16 @@ internal sealed class ModExporter
                 ZipFile.CreateFromDirectory(dir, pmp, CompressionLevel.Optimal, false);
             }
 
-            Status = message ?? Text.TF("Saved as “{0}”.", "Guardado como “{0}”.", folderName);
-            Plugin.Notify(Status, message != null);
+            cfg.LastSavedFolder = folderName;
+            plugin.SaveConfig();
+            SetStatus(message ?? Text.TF("Saved as “{0}”.", "Guardado como “{0}”.", folderName), message != null, 1f);
+            Plugin.Notify(status!, message != null);
         }
         catch (Exception ex)
         {
             Plugin.Log.Warning(ex, "Skin Studio: saving the mod failed");
-            Status = Text.TF("Could not save: {0}", "No se pudo guardar: {0}", ex.Message);
-            Plugin.Notify(Status, true);
+            SetStatus(Text.TF("Could not save: {0}", "No se pudo guardar: {0}", ex.Message), true);
+            Plugin.Notify(status!, true);
         }
         finally
         {
@@ -169,6 +196,21 @@ internal sealed class ModExporter
         }
     }
 
+    /// <summary>The game textures written by the last save of a Skin Studio mod (its "chara" folder).</summary>
+    private static void RemoveOldTextures(string dir)
+    {
+        try
+        {
+            var chara = Path.Combine(dir, "chara");
+            if (Directory.Exists(chara))
+                Directory.Delete(chara, true);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Skin Studio: could not remove the textures of the last save");
+        }
+    }
+
     private static void WriteJson(string file, JObject obj) => File.WriteAllText(file, obj.ToString(Formatting.Indented));
 
     /// <summary>The layers and copies of their pictures, inside the mod.</summary>
@@ -177,6 +219,18 @@ internal sealed class ModExporter
         var dir = Path.Combine(modDir, ProjectFolder);
         Directory.CreateDirectory(dir);
         var layers = plugin.Configuration.Layers.Select(l => l.Snapshot()).ToList();
+        // Pictures and masks of layers deleted since the last save go away.
+        try
+        {
+            var ids = layers.Select(l => l.Id.ToString("N")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in Directory.EnumerateFiles(dir))
+                if (!Path.GetFileName(f).Equals("project.json", StringComparison.OrdinalIgnoreCase) && !ids.Contains(Path.GetFileNameWithoutExtension(f)))
+                    File.Delete(f);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Skin Studio: could not tidy the project folder");
+        }
         foreach (var l in layers)
         {
             // The eraser and brush: {id}.mask beside the picture.

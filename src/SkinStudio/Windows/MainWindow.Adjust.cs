@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using SkinStudio.Core;
 using static SkinStudio.Text;
@@ -13,7 +14,8 @@ internal sealed partial class MainWindow
     {
         var start = ImGui.GetCursorScreenPos();
         var changed = l.Hue != 0 || l.Saturation != 0 || l.Brightness != 0 || l.Contrast != 0 || l.EdgeFade != 0 || l.FadeAmount != 0 || l.RemoveColor || l.Age != 0;
-        var open = ImGui.CollapsingHeader(T("Adjust", "Ajustes") + (changed ? " •" : string.Empty) + "###adjust");
+        ImGui.Dummy(Ui.S(0, 4));
+        var open = ImGui.CollapsingHeader(T("Adjust: colour, fades, background", "Ajustes: color, desvanecidos, fondo") + (changed ? " •" : string.Empty) + "###adjust");
         Tooltip(T("Colour, fades, a background colour made transparent and aged ink. The picture file is never changed.",
                   "Color, desvanecidos, un color de fondo hecho transparente y tinta envejecida. El archivo de la imagen nunca se cambia."));
         if (open)
@@ -74,7 +76,7 @@ internal sealed partial class MainWindow
             SliderEdit(T("Aged ink", "Tinta envejecida"), l.Age, 0f, 1f, "%.2f", v => l.Age = v);
             Tooltip(T("Softer, greyer and a little blurred, like a tattoo of many years.", "Más suave, gris y algo borrosa, como un tatuaje de muchos años."));
 
-            if (changed && ImGui.SmallButton(T("Reset adjustments", "Restablecer ajustes")))
+            if (changed && Ui.Button(FontAwesomeIcon.Undo, T("Reset adjustments", "Restablecer ajustes")))
                 Edit(() =>
                 {
                     l.Hue = l.Saturation = l.Brightness = l.Contrast = l.EdgeFade = l.FadeAmount = l.FadeAngle = l.Age = 0;

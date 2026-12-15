@@ -50,13 +50,20 @@ public sealed class PenumbraIpc
         allModSettings = pi.GetIpcSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)>("Penumbra.GetAllModSettings");
     }
 
-    /// <summary>True when Penumbra is loaded and speaks API 5.</summary>
+    private bool available;
+    private DateTime availableChecked;
+
+    /// <summary>True when Penumbra is loaded and speaks API 5. Asked at most once a second (the window asks every frame).</summary>
     public bool Available
     {
         get
         {
-            try { return apiVersion.InvokeFunc().Item1 == 5; }
-            catch { return false; }
+            if (DateTime.UtcNow - availableChecked < TimeSpan.FromSeconds(1))
+                return available;
+            availableChecked = DateTime.UtcNow;
+            try { available = apiVersion.InvokeFunc().Item1 == 5; }
+            catch { available = false; }
+            return available;
         }
     }
 
@@ -97,14 +104,14 @@ public sealed class PenumbraIpc
 
     public int SetPriority(Guid collection, string dir, int priority) => trySetModPriority.InvokeFunc(collection, dir, string.Empty, priority);
 
-    /// <summary>The highest priority of an enabled mod in a collection (0 when none).</summary>
-    public int HighestPriority(Guid collection)
+    /// <summary>The highest priority of an enabled mod in a collection (0 when none), leaving out <paramref name="except"/>.</summary>
+    public int HighestPriority(Guid collection, string? except = null)
     {
         var (ec, dict) = allModSettings.InvokeFunc(collection, false, true, 0);
         var max = 0;
         if (ec == 0 && dict != null)
-            foreach (var s in dict.Values)
-                if (s.Item1)
+            foreach (var (dir, s) in dict)
+                if (s.Item1 && !string.Equals(dir, except, StringComparison.OrdinalIgnoreCase))
                     max = Math.Max(max, s.Item2);
         return max;
     }

@@ -40,7 +40,11 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
 6. **Guardar** (`Services/ModExporter.cs`). Hornea a tamaño completo, comprime a BC7 con Penumbra
    (`ConvertTextureData`), escribe `meta.json` y `default_mod.json`, lo carga en Penumbra (`AddMod`, o `ReloadMod` si
    ya era un mod de Skin Studio con ese nombre), lo activa por encima de tus otros mods y, si quieres, crea un `.pmp`.
-   Las capas y copias de sus imágenes se guardan dentro del mod (`skinstudio/project.json`) para poder reabrirlo.
+   Las capas y copias de sus imágenes se guardan dentro del mod (`skinstudio/project.json`) para poder reabrirlo
+   (*Proyecto → Abrir un mod guardado*). Guardar otra vez sobre un mod de Skin Studio borra antes sus texturas y las
+   copias de capas que ya no existen, y no sube su prioridad.
+7. **Deshacer** (`Services/UndoStack.cs`). Antes de cada posible cambio se toma una copia de las capas; solo se
+   convierte en un paso si las capas cambiaron de verdad, así un clic no gasta pasos ni borra lo que se puede rehacer.
 
 ```
 src/SkinStudio/
@@ -57,7 +61,9 @@ src/SkinStudio/
 ├─ Services/                  GameFiles (Penumbra + datos del juego), ImageLoader (PNG/JPG/DDS… por Dalamud, .tex
 │                             directo), Workspace (estado, horneado, vista previa), TextureJob (qué capas van a qué
 │                             textura), ModExporter, UndoStack
-└─ Windows/                   MainWindow: cabecera, panel de pieles y capas, lienzo (zoom, mover, escalar, girar)
+├─ Services/ProjectFile.cs    Encuentra los mods de Skin Studio y abre su proyecto (capas, imágenes, máscaras)
+└─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge); MainWindow: cabecera y
+                              estado, proyecto, panel de pieles y capas, lienzo (zoom, mover, escalar, girar), 3D, pincel
 tests/SkinStudio.Tests/       Pruebas de consola con archivos construidos a mano (modelo, material, textura) y mallas
 ```
 
@@ -68,8 +74,9 @@ tests/SkinStudio.Tests/       Pruebas de consola con archivos construidos a mano
 - **Fase 2 (hecha)**: vista 3D del cuerpo (renderizador por software), capas sobre el cuerpo colocadas con un clic y
   arrastradas por la piel, tamaño con Ctrl+rueda y giro con Alt+rueda, profundidad y ángulo de envoltura, vistas de
   delante/detrás/lados, pasar capas entre plana y sobre el cuerpo.
-- **Fase 3**: abrir un proyecto guardado en un mod, relieve generado desde una imagen (altura → normal), capas de
-  máscara (brillo/suavidad), pincel y borrador, simetría (pintar en los dos lados), más idiomas.
+- **Fase 3 (en parte)**: hecho: pincel y borrador, ajustes de color, abrir un proyecto guardado en un mod
+  (`Services/ProjectFile.cs`, menú *Proyecto*), visita guiada en español. Pendiente: relieve generado desde una imagen
+  (altura → normal), capas de máscara (brillo/suavidad), simetría (pintar en los dos lados), más idiomas.
 
 ## A comprobar en el juego
 

@@ -72,15 +72,29 @@ internal sealed class Workspace : IDisposable
         }
         Plugin.Framework.Update += Tick;
         RemoveOrphanMasks();
-        foreach (var layer in Layers)
-            _ = LoadImage(layer);
+        _ = LoadAtStart();
     }
 
     public void Dispose()
     {
+        disposed = true;
         Plugin.Framework.Update -= Tick;
         bakeCts?.Cancel();
         StopPreview();
+    }
+
+    private volatile bool disposed;
+
+    /// <summary>The pictures of the saved project; one message for all those that could not be opened.</summary>
+    private async Task LoadAtStart()
+    {
+        var layers = Layers.ToList();
+        var results = await Task.WhenAll(layers.Select(l => LoadImage(l, false)));
+        var failed = layers.Where((_, i) => !results[i]).Select(l => System.IO.Path.GetFileName(l.ImagePath)).ToList();
+        if (failed.Count > 0 && !disposed)
+            Plugin.Notify(Text.TF("{0} picture(s) of your project could not be opened: {1}. Select the layer and choose its picture again.",
+                                  "No se pudieron abrir {0} imagen(es) de tu proyecto: {1}. Selecciona la capa y vuelve a elegir su imagen.",
+                                  failed.Count, string.Join(", ", failed.Take(5))), true);
     }
 
     public List<Layer> Layers => plugin.Configuration.Layers;
@@ -109,6 +123,7 @@ internal sealed class Workspace : IDisposable
     {
         plugin.SaveConfig();
         SaveMasks();
+        TrimPictureCache();
         MarkDirty();
     }
 
@@ -228,10 +243,21 @@ internal sealed class Workspace : IDisposable
                 Revision++;
                 if (Scan.Groups.Count == 0)
                     ScanError = Text.T("No skin was found on your character.", "No se encontró piel en tu personaje.");
-                // Layers placed on a skin that changed key (other textures) go to the first skin.
+                // Layers placed on a skin that changed key (other textures) go to the new skin with the same body
+                // parts (the hands layer stays on the hands), else to the first skin.
+                var moved = false;
                 foreach (var l in Layers.Where(l => l.Mode == PlacementMode.Uv && Scan.Groups.All(g => g.Key != l.GroupKey)))
-                    if (Scan.Groups.Count > 0 && (old == null || old.Groups.All(g => g.Key != l.GroupKey) || old.Groups.Count == 1))
-                        l.GroupKey = Scan.Groups[0].Key;
+                {
+                    if (Scan.Groups.Count == 0)
+                        break;
+                    var oldGroup = old?.Groups.FirstOrDefault(g => g.Key == l.GroupKey);
+                    var target = oldGroup == null ? null
+                        : Scan.Groups.OrderByDescending(g => g.Slots.Intersect(oldGroup.Slots).Count()).FirstOrDefault(g => g.Slots.Intersect(oldGroup.Slots).Any());
+                    l.GroupKey = (target ?? Scan.Groups[0]).Key;
+                    moved = true;
+                }
+                if (moved)
+                    plugin.SaveConfig();
                 if (old != null && previewCollection != null && previewCollection != Scan.Collection)
                     StopPreview();
                 MarkDirty();
@@ -243,25 +269,86 @@ internal sealed class Workspace : IDisposable
 
     // ------------------------------------------------------------------ pictures
 
-    public async Task LoadImage(Layer layer)
+    /// <summary>Largest side of a layer's picture: bigger ones are halved on load (a 8K picture is 256 MB in memory).</summary>
+    public const int MaxPictureSide = 4096;
+
+    /// <summary>Decoded pictures by file, shared by layers using the same file and by undo steps.</summary>
+    private readonly Dictionary<string, RgbaImage> pictureCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Opens a layer's picture. True when it was opened. A picture changed again while this one was loading is left to
+    /// its own load.
+    /// </summary>
+    public async Task<bool> LoadImage(Layer layer, bool notify = true)
     {
+        var path = layer.ImagePath;
         try
         {
-            var img = await ImageLoader.Load(layer.ImagePath);
+            RgbaImage? img;
+            lock (pictureCache)
+                pictureCache.TryGetValue(path, out img);
+            if (img == null)
+            {
+                img = await ImageLoader.Load(path);
+                while (img.Width > MaxPictureSide || img.Height > MaxPictureSide)
+                {
+                    var (px, w, h) = TexWriter.Downsample(img.Pixels, img.Width, img.Height);
+                    img = new RgbaImage { Width = w, Height = h, Pixels = px };
+                }
+                lock (pictureCache)
+                    pictureCache[path] = img;
+            }
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {
+                if (disposed || !string.Equals(layer.ImagePath, path, StringComparison.OrdinalIgnoreCase))
+                    return;
                 layer.Image = img;
                 layer.ImageError = null;
                 LoadMask(layer);
                 MarkDirty();
             });
+            return true;
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, $"Skin Studio: could not open {layer.ImagePath}");
-            layer.ImageError = ex.Message;
-            Plugin.Notify(Text.TF("Could not open {0}: {1}", "No se pudo abrir {0}: {1}", Path.GetFileName(layer.ImagePath), ex.Message), true);
+            Plugin.Log.Warning(ex, $"Skin Studio: could not open {path}");
+            var message = ex is FileNotFoundException or DirectoryNotFoundException
+                ? Text.T("The file is no longer there.", "El archivo ya no está ahí.")
+                : ex.Message;
+            await Plugin.Framework.RunOnFrameworkThread(() =>
+            {
+                if (string.Equals(layer.ImagePath, path, StringComparison.OrdinalIgnoreCase))
+                    layer.ImageError = message;
+            });
+            if (notify && !disposed)
+                Plugin.Notify(Text.TF("Could not open {0}: {1}", "No se pudo abrir {0}: {1}", Path.GetFileName(path), message), true);
+            return false;
         }
+    }
+
+    /// <summary>After undo or redo: layers whose picture is not there yet get it (from the cache, at once).</summary>
+    public void EnsureImages()
+    {
+        foreach (var l in Layers.Where(l => l.Image == null && l.ImageError == null && l.ImagePath.Length > 0))
+            _ = LoadImage(l, false);
+    }
+
+    /// <summary>Forgets cached pictures no layer uses (undo steps that need one read it again).</summary>
+    public void TrimPictureCache()
+    {
+        var used = Layers.Select(l => l.ImagePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        lock (pictureCache)
+            foreach (var key in pictureCache.Keys.Where(k => !used.Contains(k)).ToList())
+                pictureCache.Remove(key);
+    }
+
+    /// <summary>Opens a picture again from disk (after it was edited in another program, or found again).</summary>
+    public Task<bool> ReloadImage(Layer layer)
+    {
+        lock (pictureCache)
+            pictureCache.Remove(layer.ImagePath);
+        layer.ImageError = null;
+        return LoadImage(layer);
     }
 
     // ------------------------------------------------------------------ painting
@@ -322,6 +409,9 @@ internal sealed class Workspace : IDisposable
             ct.ThrowIfCancellationRequested();
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {
+                // Unloaded or superseded while writing the files: a preview put back now would stay behind.
+                if (disposed || ct.IsCancellationRequested)
+                    return;
                 baked = result;
                 bakedDisplay = display;
                 offSkin = jobs.SelectMany(j => j.Layers).Select(l => l.Id).Where(id => !reached.Contains(id)).ToHashSet();
@@ -342,7 +432,8 @@ internal sealed class Workspace : IDisposable
         catch (Exception ex)
         {
             Plugin.Log.Warning(ex, "Skin Studio: painting failed");
-            await Plugin.Framework.RunOnFrameworkThread(() => BakeError = ex.Message);
+            if (!disposed)
+                await Plugin.Framework.RunOnFrameworkThread(() => BakeError = ex.Message);
         }
     }
 
@@ -374,6 +465,12 @@ internal sealed class Workspace : IDisposable
 
     private void ApplyPreview(Guid collection, Dictionary<string, string> files)
     {
+        if (collection == Guid.Empty)
+        {
+            PreviewError = Text.T("No Penumbra collection for your character: read your body again.",
+                                  "Tu personaje no tiene colección de Penumbra: vuelve a leer tu cuerpo.");
+            return;
+        }
         try
         {
             if (previewCollection is { } old && old != collection)

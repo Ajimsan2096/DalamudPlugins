@@ -11,14 +11,14 @@ namespace SkinStudio.Tutorial;
 /// <summary>
 /// The guided tour: a bubble beside the highlighted part of the window, step by step, and the offer to take it the
 /// first time the window opens. The window says where its parts are with <see cref="Anchor"/> and
-/// <see cref="AnchorRect"/>; <see cref="Draw"/> runs after it. English only for now.
+/// <see cref="AnchorRect"/>; <see cref="Draw"/> runs after it. In English and Spanish.
 /// </summary>
 internal sealed class TutorialService
 {
     public const string WindowKey = "main.window";
 
-    private static readonly Vector4 Accent = new(0.55f, 0.78f, 1f, 1f);
-    private static readonly Vector4 Green = new(0.55f, 0.9f, 0.55f, 1f);
+    private static readonly Vector4 Accent = Windows.Ui.Accent;
+    private static readonly Vector4 Green = Windows.Ui.Success;
     private static readonly Vector4 Blue = new(0.6f, 0.75f, 1f, 1f);
 
     private readonly Plugin plugin;
@@ -144,7 +144,7 @@ internal sealed class TutorialService
         using (ImRaii.PushFont(UiBuilder.IconFont))
             ImGui.TextColored(Accent, FontAwesomeIcon.GraduationCap.ToIconString());
         ImGui.SameLine();
-        ImGui.TextDisabled($"Guided tour   {step + 1} / {all.Count}");
+        ImGui.TextDisabled(Text.TF("Guided tour   {0} / {1}", "Visita guiada   {0} / {1}", step + 1, all.Count));
         using (ImRaii.PushColor(ImGuiCol.PlotHistogram, Accent))
             ImGui.ProgressBar((step + 1f) / all.Count, new Vector2(-1, S(4)), string.Empty);
         ImGui.Spacing();
@@ -156,16 +156,16 @@ internal sealed class TutorialService
         {
             ImGui.Spacing();
             if (s.Done?.Invoke() == true)
-                ImGui.TextColored(Green, "Done! Press Next.");
+                ImGui.TextColored(Green, Text.T("Done! Press Next.", "¡Hecho! Pulsa Siguiente."));
             else
-                ImGui.TextColored(Blue, "Try it: " + s.TryIt);
+                ImGui.TextColored(Blue, Text.T("Try it: ", "Pruébalo: ") + s.TryIt);
         }
         if (!window.IsOpen)
         {
             ImGui.Spacing();
-            ImGui.TextDisabled("The Skin Studio window was closed.");
+            ImGui.TextDisabled(Text.T("The Skin Studio window was closed.", "Se cerró la ventana de Skin Studio."));
             ImGui.SameLine();
-            if (ImGui.SmallButton("Open it again"))
+            if (ImGui.SmallButton(Text.T("Open it again", "Abrirla otra vez")))
                 stepEntered = false;
         }
         else if (s.Anchor != null && exact == null && s.Missing != null)
@@ -178,7 +178,7 @@ internal sealed class TutorialService
         ImGui.Spacing();
         ImGui.Separator();
         using (ImRaii.Disabled(step == 0))
-            if (ImGui.Button("< Back"))
+            if (ImGui.Button(Text.T("< Back", "< Atrás")))
             {
                 step--;
                 stepEntered = false;
@@ -186,22 +186,22 @@ internal sealed class TutorialService
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.45f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.6f }))
         {
-            if (!last && ImGui.Button("Next >"))
+            if (!last && ImGui.Button(Text.T("Next >", "Siguiente >")))
             {
                 step++;
                 stepEntered = false;
             }
-            else if (last && ImGui.Button("Finish"))
+            else if (last && ImGui.Button(Text.T("Finish", "Terminar")))
                 End();
         }
         if (!last)
         {
-            const string skip = "Skip tour";
+            var skip = Text.T("Skip tour", "Saltar visita");
             ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - ImGui.CalcTextSize(skip).X - ImGui.GetStyle().FramePadding.X * 2);
             if (ImGui.Button(skip))
                 End();
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Close the tour. Start it again any time with the graduation cap at the top, the settings or /skinstudio tour.");
+                ImGui.SetTooltip(Text.T("Close the tour. Start it again any time with the graduation cap at the top, the settings or /skinstudio tour.", "Cierra la visita. Vuelve a empezarla cuando quieras con el birrete de arriba, los ajustes o /skinstudio tour."));
         }
         Finish();
     }
@@ -213,23 +213,23 @@ internal sealed class TutorialService
         using (ImRaii.PushFont(UiBuilder.IconFont))
             ImGui.TextColored(Accent, FontAwesomeIcon.GraduationCap.ToIconString());
         ImGui.SameLine();
-        ImGui.TextColored(Accent, "New to Skin Studio?");
+        ImGui.TextColored(Accent, Text.T("New to Skin Studio?", "¿Primera vez en Skin Studio?"));
         ImGui.Spacing();
-        ImGui.TextWrapped("Take the guided tour: it shows every part of the window, step by step, from reading your body to saving your first tattoo as a mod.");
+        ImGui.TextWrapped(Text.T("Take the guided tour: it shows every part of the window, step by step, from reading your body to saving your first tattoo as a mod.", "Haz la visita guiada: enseña cada parte de la ventana, paso a paso, desde leer tu cuerpo hasta guardar tu primer tatuaje como mod."));
         ImGui.Spacing();
         ImGui.Separator();
         using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.45f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.6f }))
-            if (ImGui.Button("Start the tour"))
+            if (ImGui.Button(Text.T("Start the tour", "Empezar la visita")))
                 Start();
         ImGui.SameLine();
-        if (ImGui.Button("Not now"))
+        if (ImGui.Button(Text.T("Not now", "Ahora no")))
         {
             offering = false;
             Config.TourOffered = true;
             plugin.SaveConfig();
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Start it later with the graduation cap at the top, the settings or /skinstudio tour.");
+            ImGui.SetTooltip(Text.T("Start it later with the graduation cap at the top, the settings or /skinstudio tour.", "Empiézala más tarde con el birrete de arriba, los ajustes o /skinstudio tour."));
         Finish();
     }
 

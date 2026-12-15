@@ -39,8 +39,23 @@ public sealed class LayerMask
 
     public LayerMask Clone() => new() { Width = Width, Height = Height, Alpha = (byte[])Alpha.Clone(), Revision = Revision };
 
-    /// <summary>True when nothing is erased.</summary>
-    public bool IsFull => Array.TrueForAll(Alpha, a => a == 255);
+    /// <summary>True when nothing is erased. Worked out once per revision: the panel asks every frame, and a 2048² mask
+    /// has four million values.</summary>
+    public bool IsFull
+    {
+        get
+        {
+            if (fullRevision != Revision || fullRevision == int.MinValue)
+            {
+                full = Array.TrueForAll(Alpha, a => a == 255);
+                fullRevision = Revision;
+            }
+            return full;
+        }
+    }
+
+    private int fullRevision = int.MinValue;
+    private bool full;
 
     /// <summary>How much shows at <paramref name="st"/> (0–1), bilinear, edges clamped.</summary>
     public float Sample(Vector2 st)

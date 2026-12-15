@@ -39,6 +39,8 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Also write a .pmp file (to share the mod) in this folder; empty = don't.</summary>
     public string PmpFolder { get; set; } = string.Empty;
     public string LastImageFolder { get; set; } = string.Empty;
+    /// <summary>The mod folder (in Penumbra's mod directory) the project was last saved to or opened from.</summary>
+    public string LastSavedFolder { get; set; } = string.Empty;
     /// <summary>The guided tour was offered (taken, skipped or declined): it is not offered again by itself.</summary>
     public bool TourOffered { get; set; }
 }

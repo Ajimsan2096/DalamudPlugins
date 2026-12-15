@@ -1,31 +1,70 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json;
 using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>Undo and redo for the layer list: whole copies of the layers before each change (pictures are shared).</summary>
+/// <summary>
+/// Undo and redo for the layer list: whole copies of the layers before each change (pictures are shared).
+/// <para>
+/// A step is only kept once something really changed: <see cref="Push"/> remembers the state before a possible change
+/// and the next push, undo or redo compares it with the layers as they are then. Clicking a layer (which calls Push in
+/// case a drag follows) or pressing a button that changes nothing never leaves an empty step, and never throws away
+/// what could be redone.
+/// </para>
+/// </summary>
 internal sealed class UndoStack
 {
     private const int Limit = 100;
     private readonly List<List<Layer>> undo = new();
     private readonly List<List<Layer>> redo = new();
+    /// <summary>The state before the change in progress, not yet known to be a change.</summary>
+    private List<Layer>? pending;
 
-    public bool CanUndo => undo.Count > 0;
+    public bool CanUndo => undo.Count > 0 || pending != null;
     public bool CanRedo => redo.Count > 0;
 
     /// <summary>Call before changing the layers.</summary>
     public void Push(List<Layer> current)
     {
-        undo.Add(Copy(current));
-        if (undo.Count > Limit)
-            undo.RemoveAt(0);
-        redo.Clear();
+        Settle(current);
+        pending = Copy(current);
     }
 
-    public List<Layer>? Undo(List<Layer> current) => Step(undo, redo, current);
+    /// <summary>Forgets the state remembered by the last <see cref="Push"/> (the change it was for was cancelled).</summary>
+    public void Discard() => pending = null;
 
-    public List<Layer>? Redo(List<Layer> current) => Step(redo, undo, current);
+    public List<Layer>? Undo(List<Layer> current)
+    {
+        Settle(current);
+        // Steps that look like the layers now (e.g. a change that was undone by hand) are skipped.
+        while (undo.Count > 0 && Same(undo[^1], current))
+            undo.RemoveAt(undo.Count - 1);
+        return Step(undo, redo, current);
+    }
+
+    public List<Layer>? Redo(List<Layer> current)
+    {
+        Settle(current);
+        return Step(redo, undo, current);
+    }
+
+    /// <summary>Keeps the pending state as a step if the layers changed since it was taken.</summary>
+    private void Settle(List<Layer> current)
+    {
+        if (pending == null)
+            return;
+        if (!Same(pending, current))
+        {
+            undo.Add(pending);
+            if (undo.Count > Limit)
+                undo.RemoveAt(0);
+            redo.Clear();
+        }
+        pending = null;
+    }
 
     private static List<Layer>? Step(List<List<Layer>> from, List<List<Layer>> to, List<Layer> current)
     {
@@ -38,4 +77,18 @@ internal sealed class UndoStack
     }
 
     private static List<Layer> Copy(List<Layer> layers) => layers.Select(l => l.Snapshot()).ToList();
+
+    /// <summary>
+    /// Two states are the same when every setting matches and the layers share their masks. Pictures are compared by
+    /// path: a picture that finished loading in between is not a change.
+    /// </summary>
+    public static bool Same(IReadOnlyList<Layer> a, IReadOnlyList<Layer> b)
+    {
+        if (a.Count != b.Count)
+            return false;
+        for (var i = 0; i < a.Count; i++)
+            if (!ReferenceEquals(a[i].Mask, b[i].Mask) || (a[i].Mask?.Revision ?? 0) != (b[i].Mask?.Revision ?? 0))
+                return false;
+        return string.Equals(JsonConvert.SerializeObject(a), JsonConvert.SerializeObject(b), StringComparison.Ordinal);
+    }
 }

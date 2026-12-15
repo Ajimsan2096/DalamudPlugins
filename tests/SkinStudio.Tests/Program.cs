@@ -10,6 +10,8 @@ Run("Painting colour", BakeTests.RunColor);
 Run("Painting normal maps", BakeTests.RunNormal);
 Run("Reading the body", BodyTests.Run);
 Run("3D view and placement", ViewTests.Run);
+Run("Undo and redo", UndoAndProjectTests.RunUndo);
+Run("Opening a saved project", UndoAndProjectTests.RunProject);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");
