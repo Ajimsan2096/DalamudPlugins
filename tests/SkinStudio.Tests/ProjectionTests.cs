@@ -42,5 +42,19 @@ public static class ProjectionTests
         d.Rotation = MathF.PI / 2;
         p = new Projection(d);
         Check(p.Map(default, new Vector3(0, -0.5f, 0), Vector3.UnitZ, out st, out _) && Near(st.X, 0.75f) && Near(st.Y, 0.5f), "3D: rotated 90° clockwise");
+
+        // Moving a sticker by a point off its centre (as the 3D view does when it is grabbed away from the middle):
+        // the grabbed point keeps its place in the picture.
+        var g = new Layer { Mode = PlacementMode.Projected, Origin = Vector3.Zero, Direction = -Vector3.UnitZ, Up = Vector3.UnitY, WorldSize = new Vector2(0.4f, 0.6f), Depth = 0.2f, MaxAngle = 80, Rotation = 0.4f };
+        var axes = Projection.Axes(g);
+        var grabbed = axes.Right * 0.15f + axes.Down * -0.2f;
+        var grab = new Vector2(Vector3.Dot(grabbed, axes.Right), Vector3.Dot(grabbed, axes.Down));
+        new Projection(g).Map(default, grabbed, Vector3.UnitZ, out var before, out _);
+        var target = new Vector3(0.3f, -0.1f, 0.05f);
+        Placement.Aim(g, target, Vector3.UnitZ, g.Up);
+        axes = Projection.Axes(g);
+        g.Origin = target - axes.Right * grab.X - axes.Down * grab.Y;
+        Check(new Projection(g).Map(default, target, Vector3.UnitZ, out var after, out _) && Near(after.X, before.X) && Near(after.Y, before.Y),
+              "3D: a sticker moved by an off-centre point keeps that point under the mouse");
     }
 }
