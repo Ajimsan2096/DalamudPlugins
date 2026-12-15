@@ -11,8 +11,11 @@ public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 1;
 
-    /// <summary>"en" or "es"; empty = follow Dalamud's language.</summary>
+    /// <summary>"en", "es", "de", "fr" or "ja"; empty = follow Dalamud's language.</summary>
     public string Language { get; set; } = string.Empty;
+
+    /// <summary>No spinning or pulsing: busy signs and the tour's highlight stay still.</summary>
+    public bool ReduceMotion { get; set; }
 
     public List<Layer> Layers { get; set; } = new();
 

@@ -20,15 +20,16 @@ public sealed class TextureJob
     /// <summary>
     /// The textures of a body with the layers that reach each (a layer placed flat on a skin reaches that skin's
     /// textures; a projected one reaches every texture of its kind). A texture shared by several skins is listed once,
-    /// with all their surfaces. Textures no layer reaches are left out.
+    /// with all their surfaces. Textures no layer reaches are left out. Symmetric layers come with their mirror image.
     /// </summary>
     public static List<TextureJob> Plan(IEnumerable<SkinGroup> groups, IReadOnlyList<Layer> layers)
     {
         var jobs = new Dictionary<string, TextureJob>(StringComparer.OrdinalIgnoreCase);
         var groupsOf = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var g in groups)
-            foreach (var (tex, kind) in new[] { (g.Diffuse, LayerKind.Color), (g.Normal, LayerKind.Normal) })
+            foreach (var kind in new[] { LayerKind.Color, LayerKind.Normal, LayerKind.Mask })
             {
+                var tex = g.TextureFor(kind);
                 if (tex == null)
                     continue;
                 if (!jobs.TryGetValue(tex.GamePath, out var job))
@@ -40,7 +41,7 @@ public sealed class TextureJob
                 groupsOf[tex.GamePath].Add(g.Key);
             }
         foreach (var (path, job) in jobs)
-            job.Layers.AddRange(layers.Where(l => l.Visible && l.Kind == job.Kind && l.Image != null &&
+            job.Layers.AddRange(Symmetry.Expand(layers).Where(l => l.Visible && l.Kind == job.Kind && l.Image != null &&
                                                   (l.Mode == PlacementMode.Projected || groupsOf[path].Contains(l.GroupKey))));
         return jobs.Values.Where(j => j.Layers.Count > 0).ToList();
     }

@@ -48,7 +48,17 @@ public sealed class SkinGroup
     public required string Key { get; init; }
     public SkinTexture? Diffuse { get; init; }
     public SkinTexture? Normal { get; init; }
+    /// <summary>The skin's mask texture (shine and other per-texel settings of the skin shader), when it has one.</summary>
+    public SkinTexture? Mask { get; init; }
     public required List<SkinPart> Parts { get; init; }
+
+    /// <summary>The texture a layer of <paramref name="kind"/> is painted on.</summary>
+    public SkinTexture? TextureFor(LayerKind kind) => kind switch
+    {
+        LayerKind.Color => Diffuse,
+        LayerKind.Normal => Normal,
+        _ => Mask,
+    };
 
     public IEnumerable<BakeSurface> Surfaces => Parts.SelectMany(p => p.Surfaces);
 

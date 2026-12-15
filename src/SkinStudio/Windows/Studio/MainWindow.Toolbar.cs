@@ -127,6 +127,15 @@ internal sealed partial class MainWindow
                 Ui.Chip(TF("{0} file(s) could not be read", "{0} archivo(s) no se pudieron leer", scan.Notes.Count), Ui.Warning, FontAwesomeIcon.ExclamationTriangle,
                         string.Join("\n", scan.Notes.Take(15)));
             }
+            if (Ws.Painter.Dropped.Count > 0)
+            {
+                ImGui.SameLine();
+                Ui.Chip(TF("{0} layer(s) left out", "{0} capa(s) sin pintar", Ws.Painter.Dropped.Values.Sum()), Ui.Warning, FontAwesomeIcon.ExclamationTriangle,
+                        TF("A texture takes at most {0} layers: the topmost ones past that are not painted. Merge some pictures into one, or hide the layers you don't need.",
+                           "Una textura admite como mucho {0} capas: las de más arriba a partir de ahí no se pintan. Une algunas imágenes en una u oculta las capas que no necesites.",
+                           Core.Baker.MaxLayers) + "\n\n" +
+                        string.Join("\n", Ws.Painter.Dropped.Select(d => $"{System.IO.Path.GetFileName(d.Key)}: {d.Value}")));
+            }
             ImGui.SameLine();
             if (Ui.GhostButton("copyDetails", FontAwesomeIcon.Clipboard,
                                T("Copy details of the reading: what was read from each model and material and why each part was kept or left out. Paste them when you report a problem.",

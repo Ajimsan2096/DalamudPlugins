@@ -1,5 +1,7 @@
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
@@ -70,5 +72,40 @@ public static class NormalMath
         var u = detail * new Vector3(-1, -1, 1);
         var r = t * Vector3.Dot(t, u) / t.Z - u;
         return r.LengthSquared() > 1e-12f ? Vector3.Normalize(r) : baseN;
+    }
+
+    private static readonly ConditionalWeakTable<RgbaImage, RgbaImage> heightCache = new();
+
+    /// <summary>
+    /// A normal map (green down, like the game's) from a height map: the picture's lightness is the height, white
+    /// raised. Slopes come from a Sobel filter; a rise from black to white over a 64th of the picture's width is 45°.
+    /// The alpha is kept. Made once per picture.
+    /// </summary>
+    public static RgbaImage FromHeight(RgbaImage height) => heightCache.GetValue(height, MakeFromHeight);
+
+    private static RgbaImage MakeFromHeight(RgbaImage img)
+    {
+        int w = img.Width, h = img.Height;
+        var src = img.Pixels;
+        var lum = new float[w * h];
+        for (var i = 0; i < lum.Length; i++)
+            lum[i] = (0.2126f * src[i * 4] + 0.7152f * src[i * 4 + 1] + 0.0722f * src[i * 4 + 2]) / 255f;
+        float H(int x, int y) => lum[Math.Clamp(y, 0, h - 1) * w + Math.Clamp(x, 0, w - 1)];
+        var k = MathF.Max(w, h) / 64f;
+        var px = new byte[w * h * 4];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var gx = (H(x + 1, y - 1) + 2 * H(x + 1, y) + H(x + 1, y + 1) - H(x - 1, y - 1) - 2 * H(x - 1, y) - H(x - 1, y + 1)) / 8f;
+                var gy = (H(x - 1, y + 1) + 2 * H(x, y + 1) + H(x + 1, y + 1) - H(x - 1, y - 1) - 2 * H(x, y - 1) - H(x + 1, y - 1)) / 8f;
+                // Downhill: x towards the picture's right, y towards its bottom (green down).
+                var n = Vector3.Normalize(new Vector3(-gx * k, -gy * k, 1f));
+                var o = (y * w + x) * 4;
+                px[o] = ToByte(n.X * 0.5f + 0.5f);
+                px[o + 1] = ToByte(n.Y * 0.5f + 0.5f);
+                px[o + 2] = ToByte(n.Z * 0.5f + 0.5f);
+                px[o + 3] = src[o + 3];
+            }
+        return new RgbaImage { Width = w, Height = h, Pixels = px };
     }
 }

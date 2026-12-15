@@ -86,14 +86,22 @@ internal sealed partial class MainWindow
         if (!ImGui.BeginPopup("##settings"))
             return;
         Ui.Section(T("Interface", "Interfaz"), FontAwesomeIcon.Language, true);
-        var langs = new[] { T("Same as Dalamud", "Igual que Dalamud"), "English", "Español" };
-        var li = Cfg.Language switch { "en" => 1, "es" => 2, _ => 0 };
+        var langs = new[] { T("Same as Dalamud", "Igual que Dalamud") }.Concat(Text.Languages.Select(l => l.Name)).ToArray();
+        var li = Cfg.Language.Length == 0 ? 0 : Array.FindIndex(Text.Languages, l => l.Code == Cfg.Language) + 1;
         ImGui.SetNextItemWidth(S(180));
         if (ImGui.Combo(T("Language", "Idioma"), ref li, langs, langs.Length))
         {
-            Cfg.Language = li switch { 1 => "en", 2 => "es", _ => string.Empty };
+            Cfg.Language = li <= 0 ? string.Empty : Text.Languages[li - 1].Code;
             plugin.SaveConfig();
         }
+        var still = Cfg.ReduceMotion;
+        if (ImGui.Checkbox(T("Reduce motion", "Reducir el movimiento"), ref still))
+        {
+            Cfg.ReduceMotion = still;
+            plugin.SaveConfig();
+        }
+        Ui.Tooltip(T("Busy signs stop spinning and the tour's highlight stops pulsing.",
+                     "Los indicadores de trabajo dejan de girar y el resaltado del tour deja de parpadear."));
 
         Ui.Section(T("Texture view", "Vista de textura"), FontAwesomeIcon.Image);
         var wire = Cfg.ShowWireframe;

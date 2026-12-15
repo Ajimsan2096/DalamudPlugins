@@ -19,9 +19,32 @@ namespace SkinStudio.Windows;
 /// </summary>
 internal sealed partial class MainWindow
 {
-    private bool viewNormal;
+    /// <summary>Which texture of the skin the canvas shows.</summary>
+    private LayerKind viewKind = LayerKind.Color;
     private const string LayerPayload = "SKINSTUDIO_LAYER";
     private Guid? draggedLayer;
+
+    private static FontAwesomeIcon KindIcon(LayerKind kind) => kind switch
+    {
+        LayerKind.Color => FontAwesomeIcon.Image,
+        LayerKind.Normal => FontAwesomeIcon.Mountain,
+        _ => FontAwesomeIcon.Sun,
+    };
+
+    private static Vector4 KindColor(LayerKind kind) => kind switch
+    {
+        LayerKind.Color => Ui.Ink,
+        LayerKind.Normal => Ui.Relief,
+        _ => Ui.Shine,
+    };
+
+    private static string ChannelName(MaskChannel c) => c switch
+    {
+        MaskChannel.Red => T("Red", "Rojo"),
+        MaskChannel.Green => T("Green", "Verde"),
+        MaskChannel.Blue => T("Blue", "Azul"),
+        _ => T("Alpha", "Alfa"),
+    };
 
     private static string SlotName(BodySlot slot) => slot switch
     {
@@ -100,8 +123,18 @@ internal sealed partial class MainWindow
                 Tut.Anchor("left.addNormal");
             Tooltip(current == null
                 ? T("Read your body first.", "Primero lee tu cuerpo.")
-                : T("Add a normal map (scars, muscles, stitches…): it is blended with the skin's own relief.",
-                    "Añade un normal map (cicatrices, músculos, costuras…): se mezcla con el relieve propio de la piel."));
+                : T("Add a normal map (scars, muscles, stitches…): it is blended with the skin's own relief. A black-and-white height map works too.",
+                    "Añade un normal map (cicatrices, músculos, costuras…): se mezcla con el relieve propio de la piel. También sirve un mapa de alturas en blanco y negro."));
+            ImGui.SameLine();
+            using (ImRaii.Disabled(current?.Mask == null))
+                if (Ui.Button(FontAwesomeIcon.Sun, T("Shine", "Brillo"), tint: Ui.Shine))
+                    AddLayer(LayerKind.Mask);
+            Tooltip(current == null
+                ? T("Read your body first.", "Primero lee tu cuerpo.")
+                : current.Mask == null
+                    ? T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.")
+                    : T("Paint the skin's mask texture with a black-and-white picture: usually how shiny or wet the skin looks there (oil, sweat, scars, lips).",
+                        "Pinta la textura de máscara de la piel con una imagen en blanco y negro: normalmente cuánto brilla o qué mojada se ve la piel ahí (aceite, sudor, cicatrices, labios)."));
         }
         var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
         Ui.AlignRight(w3);
@@ -191,7 +224,7 @@ internal sealed partial class MainWindow
         }
         ImGui.SameLine();
         var onOther = l.Mode == PlacementMode.Uv && l.GroupKey != selectedGroup;
-        var kindColor = l.Kind == LayerKind.Color ? Ui.Ink : Ui.Relief;
+        var kindColor = KindColor(l.Kind);
         var rowStart = ImGui.GetCursorScreenPos();
         var name = l.Name.Length > 0 ? l.Name : Path.GetFileName(l.ImagePath);
         var status = LayerStatus(l, onOther);
@@ -217,7 +250,7 @@ internal sealed partial class MainWindow
         var y = rowStart.Y + (ImGui.GetFrameHeight() - ImGui.GetTextLineHeight()) / 2;
         var x = rowStart.X + S(4);
         using (ImRaii.PushFont(UiBuilder.IconFont))
-            dl.AddText(new Vector2(x, y), ImGui.GetColorU32(l.Visible ? kindColor : kindColor with { W = 0.45f }), (l.Kind == LayerKind.Color ? FontAwesomeIcon.Image : FontAwesomeIcon.Mountain).ToIconString());
+            dl.AddText(new Vector2(x, y), ImGui.GetColorU32(l.Visible ? kindColor : kindColor with { W = 0.45f }), KindIcon(l.Kind).ToIconString());
         x += Ui.IconWidth(FontAwesomeIcon.Image) + S(6);
         var nameWidth = rowMax.X - x - iconsW;
         var text = Fit(name + (l.Image == null && l.ImageError == null ? "  " + T("(loading…)", "(cargando…)") : string.Empty), nameWidth);
@@ -242,6 +275,10 @@ internal sealed partial class MainWindow
             return (FontAwesomeIcon.TimesCircle, Ui.Danger, T("The picture can't be opened: ", "La imagen no se puede abrir: ") + l.ImageError + "\n" + l.ImagePath);
         if (Ws.Painter.OffSkin.Contains(l.Id))
             return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Not on the body: nothing is painted.", "No está sobre el cuerpo: no se pinta nada."));
+        if (l.Kind == LayerKind.Mask && Ws.Scan is { } scan &&
+            (l.Mode == PlacementMode.Uv ? Ws.Group(l.GroupKey)?.Mask == null : scan.Groups.All(x => x.Mask == null)))
+            return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("This skin has no mask texture: a shine layer paints nothing here.",
+                                                                       "Esta piel no tiene textura de máscara: una capa de brillo no pinta nada aquí."));
         if (onOther && Ws.Group(l.GroupKey) is { } g)
             return (FontAwesomeIcon.InfoCircle, Muted, TF("On another skin: {0}", "En otra piel: {0}", GroupLabel(g)));
         return null;
@@ -254,7 +291,7 @@ internal sealed partial class MainWindow
         {
             draggedLayer = l.Id;
             ImGui.SetDragDropPayload(LayerPayload, ReadOnlySpan<byte>.Empty, ImGuiCond.None);
-            Ui.Icon(l.Kind == LayerKind.Color ? FontAwesomeIcon.Image : FontAwesomeIcon.Mountain, l.Kind == LayerKind.Color ? Ui.Ink : Ui.Relief);
+            Ui.Icon(KindIcon(l.Kind), KindColor(l.Kind));
             ImGui.SameLine();
             ImGui.TextUnformatted(l.Name.Length > 0 ? l.Name : Path.GetFileName(l.ImagePath));
             ImGui.TextColored(Muted, T("Drop on another layer to put it there.", "Suéltala sobre otra capa para ponerla ahí."));
@@ -352,6 +389,7 @@ internal sealed partial class MainWindow
             {
                 (FontAwesomeIcon.Image, T("Colour", "Color"), T("Paints the skin's colour texture (a picture).", "Pinta la textura de color de la piel (una imagen).")),
                 (FontAwesomeIcon.Mountain, T("Relief", "Relieve"), T("Paints the skin's normal map (relief and shading).", "Pinta el normal map de la piel (relieve y sombreado).")),
+                (FontAwesomeIcon.Sun, T("Shine", "Brillo"), T("Paints one channel of the skin's mask texture (usually shine).", "Pinta un canal de la textura de máscara de la piel (normalmente el brillo).")),
             }, ref kind))
             Edit(() => l.Kind = (LayerKind)kind);
 
@@ -378,14 +416,36 @@ internal sealed partial class MainWindow
                     Edit(() => l.Tint = Vector4.One);
             }
         }
-        else
+        else if (l.Kind == LayerKind.Normal)
         {
             SliderEdit(T("Strength", "Intensidad"), l.Strength, 0f, 2f, "%.2f", v => l.Strength = v);
-            var gl = l.OpenGlNormal;
-            if (ImGui.Checkbox(T("OpenGL normal map (green up)", "Normal map OpenGL (verde arriba)"), ref gl))
-                Edit(() => l.OpenGlNormal = gl);
+            var height = l.FromHeight;
+            if (ImGui.Checkbox(T("It is a height map (black and white)", "Es un mapa de alturas (blanco y negro)"), ref height))
+                Edit(() => l.FromHeight = height);
+            Tooltip(T("For a black-and-white picture: white is raised, black sunken. Skin Studio works out the relief from it.",
+                      "Para una imagen en blanco y negro: el blanco sobresale y el negro se hunde. Skin Studio calcula el relieve a partir de ella."));
+            using (ImRaii.Disabled(l.FromHeight))
+            {
+                var gl = l.OpenGlNormal;
+                if (ImGui.Checkbox(T("OpenGL normal map (green up)", "Normal map OpenGL (verde arriba)"), ref gl))
+                    Edit(() => l.OpenGlNormal = gl);
+            }
             Tooltip(T("Turn this on if bumps look like dents (Blender and many sites make OpenGL normal maps).",
                       "Actívalo si los bultos parecen hundidos (Blender y muchas webs hacen normal maps OpenGL)."));
+        }
+        else
+        {
+            var channel = (int)l.Channel;
+            ImGui.TextUnformatted(T("Channel", "Canal"));
+            ImGui.SameLine();
+            if (Ui.Segmented("channel", Enum.GetValues<MaskChannel>().Select(c => ((FontAwesomeIcon?)null, ChannelName(c), (string?)null)).ToArray(), ref channel, true))
+                Edit(() => l.Channel = (MaskChannel)channel);
+            Ui.Hint(T("What each channel does depends on the skin shader. The red one is usually the shine: try it and watch your character.",
+                      "Lo que hace cada canal depende del shader de la piel. El rojo suele ser el brillo: pruébalo y mira a tu personaje."));
+            var invert = l.InvertMask;
+            if (ImGui.Checkbox(T("Invert", "Invertir"), ref invert))
+                Edit(() => l.InvertMask = invert);
+            Tooltip(T("The picture's white paints low values and its black high ones.", "El blanco de la imagen pinta valores bajos y el negro, altos."));
         }
 
         var mirror = l.Mirror;
@@ -443,8 +503,8 @@ internal sealed partial class MainWindow
 
         if (l.Mode == PlacementMode.Projected)
         {
-            Ui.Hint(T("Drag it over the body in the 3D view · Ctrl+wheel: size · Alt+wheel: turn",
-                      "Arrástrala por el cuerpo en la vista 3D · Ctrl+rueda: tamaño · Alt+rueda: giro"));
+            Ui.Hint(T("Drag it over the body in the 3D view · corners or Ctrl+wheel: size · circle or Alt+wheel: turn",
+                      "Arrástrala por el cuerpo en la vista 3D · esquinas o Ctrl+rueda: tamaño · círculo o Alt+rueda: giro"));
             var cm = l.WorldSize * 100f;
             ImGui.SetNextItemWidth(w);
             if (ImGui.DragFloat2(T("Size (cm)", "Tamaño (cm)"), ref cm, 0.1f, 0.5f, 200f, "%.1f"))
@@ -456,6 +516,11 @@ internal sealed partial class MainWindow
                 Edit(() => l.Wrap = wrap);
             Tooltip(T("Rolls the picture around the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides. A picture wider than the limb's girth is cut where its ends meet.",
                       "Enrolla la imagen alrededor del brazo, la pierna o la cintura que tiene debajo, como una banda, para que siga por detrás en vez de desvanecerse por los lados. Si la imagen es más ancha que el contorno, se corta donde se juntan sus extremos."));
+            var symmetric = l.Symmetric;
+            if (ImGui.Checkbox(T("Both sides (mirrored)", "Ambos lados (en espejo)"), ref symmetric))
+                Edit(() => l.Symmetric = symmetric);
+            Tooltip(T("Also paints its mirror image on the other side of the body (left ↔ right), with the same picture, settings and erased parts. Its outline shows faintly in the 3D view.",
+                      "Pinta también su imagen en espejo en el otro lado del cuerpo (izquierda ↔ derecha), con la misma imagen, ajustes y partes borradas. Su contorno se ve tenue en la vista 3D."));
             using (ImRaii.Disabled(l.Wrap))
             {
                 var depth = l.Depth * 100f;
@@ -512,6 +577,13 @@ internal sealed partial class MainWindow
             l.Size = Vector2.Max(size, new Vector2(0.002f));
         TrackEdit();
         RotationSlider(l, w);
+        using (ImRaii.Disabled(true))
+        {
+            var none = false;
+            ImGui.Checkbox(T("Both sides (mirrored)", "Ambos lados (en espejo)"), ref none);
+        }
+        Tooltip(T("Only for layers on the body: on the texture, the left and right of the body are not mirror images of each other. Choose “On the body (3D)” above to use it.",
+                  "Solo para capas en el cuerpo: en la textura, la izquierda y la derecha del cuerpo no son reflejo una de la otra. Elige “En el cuerpo (3D)” arriba para usarlo."));
         using (ImRaii.Disabled(l.Image == null))
             if (Ui.Button(FontAwesomeIcon.Expand, T("Proportions", "Proporciones"), tooltip: T("Back to the picture's own proportions.", "Vuelve a las proporciones de la imagen.")))
                 Edit(() => FitAspect(l, l.Size.X));
@@ -595,7 +667,7 @@ internal sealed partial class MainWindow
     private void DuplicateLayer(Layer l) => Ed.Duplicate(l, T(" copy", " copia"));
 
     private string PictureFilter(LayerKind kind) =>
-        (kind == LayerKind.Color ? T("Pictures", "Imágenes") : T("Normal maps", "Normal maps")) + "{" + string.Join(',', ImageLoader.Extensions) + "}";
+        (kind == LayerKind.Normal ? T("Normal maps", "Normal maps") : T("Pictures", "Imágenes")) + "{" + string.Join(',', ImageLoader.Extensions) + "}";
 
     private string StartFolder =>
         Directory.Exists(Cfg.LastImageFolder) ? Cfg.LastImageFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
@@ -605,7 +677,12 @@ internal sealed partial class MainWindow
         var group = CurrentGroup;
         if (group == null)
             return;
-        fileDialog.OpenFileDialog(kind == LayerKind.Color ? T("Add a picture", "Añadir una imagen") : T("Add a normal map", "Añadir un normal map"),
+        fileDialog.OpenFileDialog(kind switch
+        {
+            LayerKind.Color => T("Add a picture", "Añadir una imagen"),
+            LayerKind.Normal => T("Add a normal map", "Añadir un normal map"),
+            _ => T("Add a shine picture", "Añadir una imagen de brillo"),
+        },
                                   PictureFilter(kind), (ok, files) =>
         {
             if (!ok || files.Count == 0)

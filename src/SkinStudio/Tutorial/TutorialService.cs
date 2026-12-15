@@ -300,7 +300,7 @@ internal sealed class TutorialService
     private static void DrawHighlight(Spot t)
     {
         var dl = ImGui.GetForegroundDrawList();
-        var pulse = 0.55f + 0.45f * MathF.Sin((float)ImGui.GetTime() * 4f);
+        var pulse = Windows.Ui.ReduceMotion ? 0.9f : 0.55f + 0.45f * MathF.Sin((float)ImGui.GetTime() * 4f);
         var pad = new Vector2(S(4), S(4));
         dl.AddRectFilled(t.Min - pad, t.Max + pad, ImGui.GetColorU32(Accent with { W = 0.10f }), S(5));
         dl.AddRect(t.Min - pad, t.Max + pad, ImGui.GetColorU32(Accent with { W = pulse }), S(5), ImDrawFlags.None, S(3));

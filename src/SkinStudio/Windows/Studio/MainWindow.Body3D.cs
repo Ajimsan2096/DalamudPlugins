@@ -36,8 +36,15 @@ internal sealed partial class MainWindow
     private IDalamudTextureWrap? frameWrap;
     private RenderFrame? wrapFrame;
 
-    private enum Drag3D { None, Orbit, Pan, MoveLayer, Paint }
+    private enum Drag3D { None, Orbit, Pan, MoveLayer, Paint, ScaleLayer, TurnLayer }
     private Drag3D drag3D;
+
+    // The selected sticker's handles on screen this frame (corners, the turn handle and its centre); null when not shown.
+    private Vector2[]? gizmoCorners;
+    private Vector2 gizmoTurn, gizmoCenter;
+    // At the start of a handle drag.
+    private Vector2 gizmoStartMouse, gizmoStartSize;
+    private float gizmoStartDepth, gizmoStartRotation, gizmoTurnSign;
     private Vector2 lastMouse3D;
     private DateTime lastCameraWheel;
 
@@ -64,13 +71,15 @@ internal sealed partial class MainWindow
         if (view == View.Texture)
         {
             var start = ImGui.GetCursorScreenPos();
-            var k = viewNormal ? 1 : 0;
+            var k = (int)viewKind;
             if (Ui.Segmented("kind", new (FontAwesomeIcon?, string, string?)[]
                 {
                     (null, T("Colour", "Color"), T("Show the skin's colour texture (where pictures are painted).", "Muestra la textura de color de la piel (donde se pintan las imágenes).")),
                     (null, T("Normal map", "Normal map"), T("Show the skin's normal map (where relief layers are painted).", "Muestra el normal map de la piel (donde se pintan las capas de relieve).")),
+                    (null, T("Shine", "Brillo"), T("Show one channel of the skin's mask texture in grey (where shine layers are painted): the selected shine layer's channel, else red.",
+                                                   "Muestra en gris un canal de la textura de máscara de la piel (donde se pintan las capas de brillo): el de la capa de brillo seleccionada o, si no, el rojo.")),
                 }, ref k, true))
-                viewNormal = k == 1;
+                viewKind = (LayerKind)k;
             if (Ws.Scan != null)
                 Tut.AnchorRect("view.kind", start, ImGui.GetItemRectMax());
             return;
@@ -144,6 +153,7 @@ internal sealed partial class MainWindow
 
         // Outlines of the projected layers (the selected one highlighted), with the live camera.
         ImGui.PushClipRect(origin, origin + avail, true);
+        gizmoCorners = null;
         foreach (var l in Layers.Where(l => l.Visible && l.Mode == PlacementMode.Projected && l.WorldSize != Vector2.Zero))
         {
             var corners = Projection.WorldCorners(l);
@@ -160,11 +170,21 @@ internal sealed partial class MainWindow
             var off = Ws.Painter.OffSkin.Contains(l.Id) && !Ws.Painter.Pending;
             var col = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x70FFFFFFu;
             dl.AddPolyline(ref pts[0], 4, col, ImDrawFlags.Closed, selected ? S(2) : S(1));
-            if (selected)
+            if (l.Symmetric && Projection.WorldCorners(Symmetry.Mirrored(l)) is var mc)
             {
-                var top = (pts[0] + pts[1]) / 2;
-                dl.AddLine(top, top + Vector2.Normalize(pts[0] - pts[3] + new Vector2(1e-4f)) * S(14), col, S(2)); // "up" of the picture
+                // Its mirrored copy on the other side, dashed-looking (thin and faint).
+                var mp = new Vector2[4];
+                var mok = true;
+                for (var i = 0; i < 4; i++)
+                {
+                    mok &= cam.ToScreen(mc[i], w, h, out var sp, out _);
+                    mp[i] = origin + sp / scale;
+                }
+                if (mok)
+                    dl.AddPolyline(ref mp[0], 4, selected ? (Ui.HandleColor & 0x00FFFFFF) | 0x90000000 : 0x40FFFFFFu, ImDrawFlags.Closed, S(1));
             }
+            if (selected && !Painting)
+                DrawGizmo3D(dl, pts, col);
         }
         ImGui.PopClipRect();
 
@@ -186,8 +206,8 @@ internal sealed partial class MainWindow
                                                                               "Arrastrar: girar · Arrastrar con derecho/central: mover · Rueda: zoom · Doble clic: restablecer"), avail.X - S(24)));
         Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line), Fit(Painting
             ? T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
-            : T("Layers on the body: drag over the skin · Ctrl+wheel: size · Alt+wheel: turn · adding a layer here puts it where you look",
-                "Capas sobre el cuerpo: arrastrar por la piel · Ctrl+rueda: tamaño · Alt+rueda: giro · una capa añadida aquí va donde miras"), avail.X - S(24)));
+            : T("Layers on the body: drag over the skin · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · adding a layer here puts it where you look",
+                "Capas sobre el cuerpo: arrastrar por la piel · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · una capa añadida aquí va donde miras"), avail.X - S(24)));
     }
 
     // ------------------------------------------------------------------ rendering in the background
@@ -216,6 +236,56 @@ internal sealed partial class MainWindow
         var cts = renderCts = new CancellationTokenSource();
         requestedKey = key;
         renderTask = Task.Run(() => SoftRenderer.Render(s, colors, normals, green, c, w, h, cts.Token), cts.Token);
+    }
+
+    // ------------------------------------------------------------------ handles of the selected sticker
+
+    /// <summary>Corner handles (size) and a circle above the top edge (turn), like on the flat texture.</summary>
+    private void DrawGizmo3D(ImDrawListPtr dl, Vector2[] pts, uint col)
+    {
+        var center = (pts[0] + pts[1] + pts[2] + pts[3]) / 4;
+        var top = (pts[0] + pts[1]) / 2;
+        var up = top - (pts[2] + pts[3]) / 2;
+        up = up.LengthSquared() > 1e-6f ? Vector2.Normalize(up) : new Vector2(0, -1);
+        var turn = top + up * S(22);
+        dl.AddLine(top, turn, col, S(1.5f));
+        dl.AddCircleFilled(turn, S(6), 0xC0000000);
+        dl.AddCircle(turn, S(6), col, 0, S(2));
+        foreach (var p in pts)
+        {
+            dl.AddCircleFilled(p, S(6), 0xC0000000);
+            dl.AddCircleFilled(p, S(4.5f), col);
+        }
+        gizmoCorners = pts;
+        gizmoTurn = turn;
+        gizmoCenter = center;
+    }
+
+    private bool OnTurnHandle(Vector2 mouse) => gizmoCorners != null && Vector2.Distance(mouse, gizmoTurn) <= S(9);
+
+    private bool OnCornerHandle(Vector2 mouse) => gizmoCorners != null && gizmoCorners.Any(p => Vector2.Distance(mouse, p) <= S(8));
+
+    /// <summary>
+    /// Which way the sticker turns on screen when its rotation grows: +1 or −1, found by turning it a little and seeing
+    /// where its top goes (it depends on which side of the body it is seen from).
+    /// </summary>
+    private float TurnSign(Layer l, Vector2 origin, float scale, int w, int h)
+    {
+        Vector2? TopAt(float rotation)
+        {
+            var probe = l.Snapshot();
+            probe.Rotation = rotation;
+            var c = Projection.WorldCorners(probe);
+            if (!cam.ToScreen((c[0] + c[1]) / 2, w, h, out var a, out _) || !cam.ToScreen((c[0] + c[1] + c[2] + c[3]) / 4, w, h, out var m, out _))
+                return null;
+            return (a - m) / scale;
+        }
+        var t0 = TopAt(l.Rotation);
+        var t1 = TopAt(l.Rotation + 0.05f);
+        if (t0 is not { } a0 || t1 is not { } a1)
+            return 1f;
+        var cross = a0.X * a1.Y - a0.Y * a1.X; // > 0: clockwise on screen (y points down)
+        return cross >= 0 ? 1f : -1f;
     }
 
     // ------------------------------------------------------------------ input
@@ -307,7 +377,17 @@ internal sealed partial class MainWindow
             DrawBrushCursor(dl, mouse);
         }
 
-        if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+        if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left) && brush == null && sel != null && (OnTurnHandle(mouse) || OnCornerHandle(mouse)))
+        {
+            drag3D = OnTurnHandle(mouse) ? Drag3D.TurnLayer : Drag3D.ScaleLayer;
+            gizmoStartMouse = lastMouse3D = mouse;
+            gizmoStartSize = sel.WorldSize;
+            gizmoStartDepth = sel.Depth;
+            gizmoStartRotation = sel.Rotation;
+            gizmoTurnSign = TurnSign(sel, origin, scale, w, h);
+            Ed.Begin();
+        }
+        else if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
         {
             lastMouse3D = mouse;
             drag3D = Drag3D.Orbit;
@@ -343,7 +423,31 @@ internal sealed partial class MainWindow
                     lastMouse3D = mouse;
                 }
                 break;
-            case Drag3D.MoveLayer:
+            case Drag3D.ScaleLayer when ImGui.IsMouseDown(ImGuiMouseButton.Left) && sel != null:
+            {
+                var start = Vector2.Distance(gizmoCenter, gizmoStartMouse);
+                if (start > 1)
+                {
+                    // Bigger or smaller by how far the mouse is from the centre; the depth follows in proportion.
+                    var k = Vector2.Distance(gizmoCenter, mouse) / start;
+                    sel.WorldSize = Vector2.Max(gizmoStartSize * k, new Vector2(0.005f));
+                    sel.Depth = Math.Clamp(gizmoStartDepth * k, 0.005f, 0.4f);
+                    Ed.Live();
+                }
+                break;
+            }
+            case Drag3D.TurnLayer when ImGui.IsMouseDown(ImGuiMouseButton.Left) && sel != null:
+            {
+                var a0 = MathF.Atan2(gizmoStartMouse.Y - gizmoCenter.Y, gizmoStartMouse.X - gizmoCenter.X);
+                var a1 = MathF.Atan2(mouse.Y - gizmoCenter.Y, mouse.X - gizmoCenter.X);
+                var angle = gizmoStartRotation + gizmoTurnSign * MathF.IEEERemainder(a1 - a0, MathF.PI * 2);
+                if (io.KeyShift) // steps of 15°
+                    angle = MathF.Round(angle / (MathF.PI / 12)) * (MathF.PI / 12);
+                sel.Rotation = MathF.IEEERemainder(angle, MathF.PI * 2);
+                Ed.Live();
+                break;
+            }
+            case Drag3D.MoveLayer or Drag3D.ScaleLayer or Drag3D.TurnLayer:
                 Ed.End();
                 drag3D = Drag3D.None;
                 break;
@@ -356,8 +460,18 @@ internal sealed partial class MainWindow
                 break;
         }
 
-        if (hovered && drag3D == Drag3D.None && PickAt(mouse, origin, avail, out var hp, out var hn) && sel != null && Covers(sel, hp, hn))
-            ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+        if (hovered && drag3D == Drag3D.None && sel != null && brush == null)
+        {
+            if (OnTurnHandle(mouse))
+                ImGui.SetTooltip(T("Turn (Shift: steps of 15°)", "Girar (Mayús: pasos de 15°)"));
+            else if (OnCornerHandle(mouse))
+            {
+                ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNwse);
+                ImGui.SetTooltip(T("Size", "Tamaño"));
+            }
+            else if (PickAt(mouse, origin, avail, out var hp, out var hn) && Covers(sel, hp, hn))
+                ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+        }
     }
 
     private static bool Covers(Layer l, Vector3 p, Vector3 n) => new Projection(l).Map(default, p, n, out _, out _);

@@ -36,6 +36,8 @@ internal static class Ui
     public static readonly Vector4 Ink = new(1f, 0.58f, 0.78f, 1f);
     /// <summary>Relief (normal map) layers.</summary>
     public static readonly Vector4 Relief = new(0.40f, 0.85f, 0.85f, 1f);
+    /// <summary>Shine (mask texture) layers.</summary>
+    public static readonly Vector4 Shine = new(1f, 0.84f, 0.40f, 1f);
     /// <summary>The selected layer's outline and handles on the canvas.</summary>
     public const uint HandleColor = 0xFFFFD27F;
     /// <summary>A layer that is not on the body (orange, ABGR).</summary>
@@ -153,6 +155,9 @@ internal static class Ui
         }
     }
 
+    /// <summary>No animation (setting): spinners and pulses stay still.</summary>
+    public static bool ReduceMotion { get; set; }
+
     /// <summary>A small rotating arc the size of a text line.</summary>
     public static void Spinner(Vector4 color)
     {
@@ -160,10 +165,19 @@ internal static class Ui
         var pos = ImGui.GetCursorScreenPos();
         var r = h * 0.38f;
         var c = pos + new Vector2(h / 2, h / 2);
-        var t = (float)ImGui.GetTime() * 6f;
         var dl = ImGui.GetWindowDrawList();
-        dl.PathArcTo(c, r, t, t + MathF.PI * 1.4f, 16);
-        dl.PathStroke(ImGui.GetColorU32(color), ImDrawFlags.None, Math.Max(1.5f, S(2)));
+        if (ReduceMotion)
+        {
+            // Still: three dots instead of a turning arc.
+            for (var i = -1; i <= 1; i++)
+                dl.AddCircleFilled(c + new Vector2(i * r * 0.95f, 0), Math.Max(1.2f, r * 0.28f), ImGui.GetColorU32(color));
+        }
+        else
+        {
+            var t = (float)ImGui.GetTime() * 6f;
+            dl.PathArcTo(c, r, t, t + MathF.PI * 1.4f, 16);
+            dl.PathStroke(ImGui.GetColorU32(color), ImDrawFlags.None, Math.Max(1.5f, S(2)));
+        }
         ImGui.Dummy(new Vector2(h, h));
     }
 

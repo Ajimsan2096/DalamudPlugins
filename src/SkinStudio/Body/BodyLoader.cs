@@ -100,18 +100,20 @@ public static class BodyLoader
         parts.AddRange(DropCoveredJoins(joins, parts, details));
 
         // Group the parts by the textures they paint on.
-        var groups = new Dictionary<string, (SkinTexture? D, SkinTexture? N, List<SkinPart> Parts)>();
+        var groups = new Dictionary<string, (SkinTexture? D, SkinTexture? N, SkinTexture? M, List<SkinPart> Parts)>();
         var textures = new Dictionary<string, SkinTexture?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (part, material, mtrl) in parts)
         {
             var d = mtrl.Textures.FirstOrDefault(t => t.Role == TextureRole.Diffuse);
             var n = mtrl.Textures.FirstOrDefault(t => t.Role == TextureRole.Normal);
+            var mask = mtrl.Textures.FirstOrDefault(t => t.Role == TextureRole.Mask);
+            // The key stays colour|normal (saved projects refer to it); the mask comes with the first material.
             var key = $"{d?.GamePath}|{n?.GamePath}".ToLowerInvariant();
             if (!groups.TryGetValue(key, out var g))
-                groups[key] = g = (Texture(files, d, textures, notes), Texture(files, n, textures, notes), new List<SkinPart>());
+                groups[key] = g = (Texture(files, d, textures, notes), Texture(files, n, textures, notes), Texture(files, mask, textures, notes), new List<SkinPart>());
             g.Parts.Add(part);
         }
-        return groups.Select(kv => new SkinGroup { Key = kv.Key, Diffuse = kv.Value.D, Normal = kv.Value.N, Parts = kv.Value.Parts })
+        return groups.Select(kv => new SkinGroup { Key = kv.Key, Diffuse = kv.Value.D, Normal = kv.Value.N, Mask = kv.Value.M, Parts = kv.Value.Parts })
                      .Where(g => g.Diffuse != null || g.Normal != null)
                      .OrderBy(g => g.Parts.Min(p => p.Slot))
                      .ToList();

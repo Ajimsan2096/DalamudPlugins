@@ -5,11 +5,21 @@ using Newtonsoft.Json;
 
 namespace SkinStudio.Core;
 
-/// <summary>What a layer changes: the colour of the skin or its relief (normal map).</summary>
+/// <summary>What a layer changes: the colour of the skin, its relief (normal map) or one channel of its mask texture (shine).</summary>
 public enum LayerKind
 {
     Color,
     Normal,
+    Mask,
+}
+
+/// <summary>The channel of the skin's mask texture a mask layer paints.</summary>
+public enum MaskChannel
+{
+    Red,
+    Green,
+    Blue,
+    Alpha,
 }
 
 /// <summary>How a colour layer mixes with the skin under it.</summary>
@@ -51,6 +61,14 @@ public sealed class Layer
     public float Strength { get; set; } = 1f;
     /// <summary>The picture is an OpenGL normal map (green up): its green is flipped to match the game.</summary>
     public bool OpenGlNormal { get; set; }
+    /// <summary>The picture is a height map (white = raised, black = sunken), turned into relief while painting.</summary>
+    public bool FromHeight { get; set; }
+
+    // ---- mask layers
+    /// <summary>The channel of the skin's mask texture this layer paints.</summary>
+    public MaskChannel Channel { get; set; } = MaskChannel.Red;
+    /// <summary>Paints the picture's light parts low and its dark parts high.</summary>
+    public bool InvertMask { get; set; }
 
     // ---- adjustments (applied while painting; the picture file is never changed)
     /// <summary>Colour layers: hue turn in degrees (−180–180).</summary>
@@ -104,6 +122,12 @@ public sealed class Layer
     public float MaxAngle { get; set; } = 80f;
     /// <summary>3D placement: rolled around the limb (or waist) under it like a band, instead of projected from one side.</summary>
     public bool Wrap { get; set; }
+
+    /// <summary>
+    /// 3D placement: also painted mirrored on the other side of the body (left ↔ right), sharing its picture, settings
+    /// and mask. See <see cref="Symmetry"/>.
+    /// </summary>
+    public bool Symmetric { get; set; }
 
     /// <summary>The decoded picture (RGBA), loaded from <see cref="ImagePath"/>.</summary>
     [JsonIgnore]

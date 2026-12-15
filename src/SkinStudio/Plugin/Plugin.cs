@@ -78,7 +78,8 @@ public sealed class Plugin : IDalamudPlugin
     private void ApplyLanguage()
     {
         var code = Configuration.Language.Length > 0 ? Configuration.Language : PluginInterface.UiLanguage;
-        Text.Spanish = code.StartsWith("es", StringComparison.OrdinalIgnoreCase);
+        Text.Language = Text.FromCode(code);
+        Windows.Ui.ReduceMotion = Configuration.ReduceMotion;
     }
 
     internal static void Notify(string text, bool error) =>

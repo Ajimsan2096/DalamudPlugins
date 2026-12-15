@@ -57,6 +57,8 @@ public static class Baker
         public float Radius;
         public LayerMask? Mask;
         public Adjust Adjust;
+        /// <summary>Normal layers: read the picture's green as OpenGL (green up).</summary>
+        public bool OpenGl;
     }
 
     /// <summary>Most layers painted on one texture; the ones above are left out (see <see cref="Dropped"/>).</summary>
@@ -156,7 +158,14 @@ public static class Baker
     {
         var limb = l.Mode == PlacementMode.Projected && l.Wrap ? LimbFit.Fit(l.Origin, l.Direction, surfaces) : null;
         var mask = l.Mask is { } m && m.Alpha.Length == m.Width * m.Height ? m : null;
-        var p = new Prepared { Layer = l, Projection = new Projection(l, limb), Image = l.Image!, Mask = mask, Adjust = new Adjust(l) };
+        // A height map becomes a normal map once (cached per picture); it is made with green down, like the game's.
+        var height = l.Kind == LayerKind.Normal && l.FromHeight;
+        var image = height ? NormalMath.FromHeight(l.Image!) : l.Image!;
+        var p = new Prepared
+        {
+            Layer = l, Projection = new Projection(l, limb), Image = image, Mask = mask, Adjust = new Adjust(l),
+            OpenGl = l.OpenGlNormal && !height,
+        };
         if (l.Mode == PlacementMode.Uv)
         {
             var c = Projection.UvCorners(l);
@@ -260,8 +269,10 @@ public static class Baker
                 var o4 = (wy * w + wx) * 4;
                 if (kind == LayerKind.Color)
                     ShadeColor(uv, pos, nrm, tri.Layers, layers, hits, src, dst, o4);
-                else
+                else if (kind == LayerKind.Normal)
                     ShadeNormal(uv, pos, nrm, tri, layers, hits, o, src, dst, o4);
+                else
+                    ShadeMask(uv, pos, nrm, tri.Layers, layers, hits, dst, o4);
             }
         }
     }
@@ -334,7 +345,7 @@ public static class Baker
                 amount *= l.Adjust.Alpha(st, px);
             if (amount <= 0)
                 continue;
-            var detail = NormalMath.FromPicture(px.X, px.Y, l.Layer.OpenGlNormal, l.Layer.Strength * Math.Min(1f, amount));
+            var detail = NormalMath.FromPicture(px.X, px.Y, l.OpenGl, l.Layer.Strength * Math.Min(1f, amount));
             if (l.Layer.Mode == PlacementMode.Projected && !frame)
             {
                 (t, bt, n) = NormalMath.Orthonormal(tri.T, tri.B, nrm);
@@ -351,5 +362,36 @@ public static class Baker
         var (r, g) = NormalMath.Encode(result, flipBase);
         dst[o4] = r;
         dst[o4 + 1] = g;
+    }
+
+    // ------------------------------------------------------------------ mask texture (shine)
+
+    /// <summary>
+    /// One channel of the skin's mask texture, painted towards the picture's lightness (or its opposite), as much as
+    /// the picture covers. The other channels are kept.
+    /// </summary>
+    private static void ShadeMask(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] dst, int o4)
+    {
+        for (var i = 0; i < layers.Length; i++)
+        {
+            if ((mask >> i & 1) == 0)
+                continue;
+            var l = layers[i];
+            if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
+                continue;
+            hits[i] = true;
+            var raw = l.Adjust.Sample(l.Image, st);
+            var cover = raw.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
+            if (cover > 0 && !l.Adjust.None)
+                cover *= l.Adjust.Alpha(st, raw);
+            if (cover <= 0)
+                continue;
+            var c = l.Adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z));
+            var target = Math.Clamp(0.2126f * c.X + 0.7152f * c.Y + 0.0722f * c.Z, 0f, 1f);
+            if (l.Layer.InvertMask)
+                target = 1 - target;
+            var o = o4 + (int)l.Layer.Channel;
+            dst[o] = ToByte(dst[o] / 255f + (target - dst[o] / 255f) * Math.Min(1f, cover));
+        }
     }
 }
