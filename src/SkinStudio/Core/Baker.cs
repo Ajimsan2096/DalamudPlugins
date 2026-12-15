@@ -59,9 +59,18 @@ public static class Baker
         public Adjust Adjust;
     }
 
+    /// <summary>Most layers painted on one texture; the ones above are left out (see <see cref="Dropped"/>).</summary>
+    public const int MaxLayers = 64;
+
+    private static IEnumerable<Layer> Painted(IEnumerable<Layer> layers, LayerKind kind) =>
+        layers.Where(l => l.Visible && l.Kind == kind && l.Image != null && l.Opacity > 0);
+
+    /// <summary>How many of <paramref name="layers"/> are left out of a texture for being past <see cref="MaxLayers"/>.</summary>
+    public static int Dropped(IEnumerable<Layer> layers, LayerKind kind) => Math.Max(0, Painted(layers, kind).Count() - MaxLayers);
+
     /// <summary>
     /// The base texture with the layers of <paramref name="kind"/> painted on. Layers that are hidden, have no
-    /// picture or are of the other kind are skipped. At most 64 layers per texture.
+    /// picture or are of the other kind are skipped. At most <see cref="MaxLayers"/> layers per texture.
     /// </summary>
     public static RgbaImage Bake(RgbaImage baseImage, LayerKind kind, IReadOnlyList<BakeSurface> surfaces, IReadOnlyList<Layer> layers,
                                  BakeOptions? options = null, CancellationToken ct = default) =>
@@ -77,8 +86,7 @@ public static class Baker
         options ??= new BakeOptions();
         int w = baseImage.Width, h = baseImage.Height;
         var output = new RgbaImage { Width = w, Height = h, Pixels = (byte[])baseImage.Pixels.Clone() };
-        var prepared = layers.Where(l => l.Visible && l.Kind == kind && l.Image != null && l.Opacity > 0)
-                             .Take(64).Select(l => Prepare(l, surfaces)).ToArray();
+        var prepared = Painted(layers, kind).Take(MaxLayers).Select(l => Prepare(l, surfaces)).ToArray();
         if (prepared.Length == 0 || surfaces.Count == 0)
             return output;
 

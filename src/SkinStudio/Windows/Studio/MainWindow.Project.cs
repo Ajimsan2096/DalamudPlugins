@@ -6,6 +6,8 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
+using SkinStudio.Body;
+using SkinStudio.Core;
 using SkinStudio.Services;
 using static SkinStudio.Text;
 
@@ -26,7 +28,7 @@ internal sealed partial class MainWindow
     {
         if (ImGui.BeginPopup("##project"))
         {
-            using (ImRaii.Disabled(Cfg.Layers.Count == 0))
+            using (ImRaii.Disabled(Layers.Count == 0))
                 if (ImGui.Selectable(T("New project (no layers)", "Proyecto nuevo (sin capas)")))
                     openNewConfirm = true;
             Tooltip(T("Removes every layer, to start again. It can be undone.", "Quita todas las capas, para empezar de nuevo. Se puede deshacer."));
@@ -53,15 +55,12 @@ internal sealed partial class MainWindow
 
         if (ImGui.BeginPopup("##newProject"))
         {
-            Ui.Status(TF("Remove all {0} layer(s)?", "¿Quitar las {0} capa(s)?", Cfg.Layers.Count), StatusKind.Warning);
+            Ui.Status(TF("Remove all {0} layer(s)?", "¿Quitar las {0} capa(s)?", Layers.Count), StatusKind.Warning);
             Ui.Hint(T("Ctrl+Z brings them back. Mods you saved are not touched.", "Ctrl+Z las recupera. Los mods que guardaste no se tocan."));
             if (Ui.Button(FontAwesomeIcon.Trash, T("Remove them", "Quitarlas"), tint: Ui.Danger))
             {
-                Remember();
-                Cfg.Layers.Clear();
-                selectedLayer = null;
                 Cfg.LastSavedFolder = string.Empty;
-                Ws.Save();
+                Ed.ReplaceAll(Array.Empty<Layer>());
                 ImGui.CloseCurrentPopup();
             }
             ImGui.SameLine();
@@ -105,7 +104,7 @@ internal sealed partial class MainWindow
         }
         ImGui.SetNextItemWidth(-1);
         ImGui.InputTextWithHint("##filter", T("Search…", "Buscar…"), ref projectFilter, 100);
-        if (Cfg.Layers.Count > 0)
+        if (Layers.Count > 0)
             Ui.Hint(T("Your current layers are replaced (Ctrl+Z brings them back).", "Tus capas actuales se reemplazan (Ctrl+Z las recupera)."));
         using var child = ImRaii.Child("##projects", new Vector2(0, Math.Min(list.Count, 8) * ImGui.GetTextLineHeightWithSpacing() * 2 + S(8)), true);
         if (!child)
@@ -140,41 +139,21 @@ internal sealed partial class MainWindow
         try
         {
             var layers = ProjectFile.Load(Path.Combine(plugin.Penumbra.ModDirectory(), p.Folder));
-            Remember();
-            Cfg.Layers.Clear();
-            Cfg.Layers.AddRange(layers);
-            selectedLayer = layers.LastOrDefault()?.Id;
             Cfg.ModName = p.Name;
             if (p.Author.Length > 0)
                 Cfg.ModAuthor = p.Author;
             Cfg.LastSavedFolder = p.Folder;
             // Layers placed on a skin this body doesn't have go to the first skin.
-            if (Ws.Scan is { Groups.Count: > 0 } scan)
-                foreach (var l in layers.Where(l => scan.Groups.All(g => g.Key != l.GroupKey)))
-                    l.GroupKey = scan.Groups[0].Key;
-            Ws.Save();
-            foreach (var l in layers)
-                _ = Ws.LoadImage(l);
+            if (Ws.Scan is { } scan)
+                SkinRemap.Apply(null, scan.Groups, layers);
+            Ed.ReplaceAll(layers);
+            _ = Ws.Pictures.LoadAll(layers);
             Plugin.Notify(TF("Opened “{0}”: {1} layer(s).", "Abierto “{0}”: {1} capa(s).", p.Name, layers.Count), false);
         }
         catch (Exception ex)
         {
             Plugin.Log.Warning(ex, $"Skin Studio: could not open the project of {p.Folder}");
             Plugin.Notify(TF("Could not open “{0}”: {1}", "No se pudo abrir “{0}”: {1}", p.Name, ex.Message), true);
-        }
-    }
-
-    // ------------------------------------------------------------------ edits that arrive in bursts (wheel, arrows)
-
-    private bool pendingWheelSave;
-
-    /// <summary>Wheel and arrow edits repaint at once but are written to disk once they stop.</summary>
-    private void SaveWheelEdits()
-    {
-        if (pendingWheelSave && DateTime.UtcNow - lastWheelEdit > TimeSpan.FromSeconds(0.8) && DateTime.UtcNow - lastNudge > TimeSpan.FromSeconds(0.8))
-        {
-            pendingWheelSave = false;
-            Ws.Save();
         }
     }
 }

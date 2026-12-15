@@ -19,7 +19,7 @@ src/ModCurator/
 │  ├─ Text.cs                  T() / TF(): cada texto visible se escribe en inglés y en español en el código; alemán,
 │  │                           francés y japonés salen de tablas (Text.Language, UiLang)
 │  └─ de.json, fr.json, ja.json  Tablas incrustadas (EmbeddedResource), con el texto inglés como clave; lo que falte
-│                              sale en inglés. scripts/check_modcurator_text.py comprueba marcadores y cobertura
+│                              sale en inglés. scripts/check_plugin_text.py comprueba marcadores y cobertura
 ├─ Ipc/                        Hablar con Penumbra y Glamourer (solo IPC, sin lógica)
 ├─ Tutorial/                   Visitas guiadas y consejos (namespace ModCurator.Tutorial)
 │  ├─ TourContent.cs           Textos de cada visita (Tour → TourStep: sección, sub-pestaña y ancla) y consejos (Tip);
@@ -132,7 +132,7 @@ tests/ModCurator.Tests/        Pruebas sin el juego: análisis, organizador, pel
 
 ## Reglas
 
-- Todo texto visible pasa por `T()` / `TF()` con inglés y español. `scripts/check_modcurator_text.py` comprueba en CI
+- Todo texto visible pasa por `T()` / `TF()` con inglés y español. `scripts/check_plugin_text.py` comprueba en CI
   que los dos idiomas usan los mismos `{0}`, `{1}`…
 - `Data/` y `Analysis/` no usan ImGui ni servicios de Dalamud: `tests/ModCurator.Tests` los compila tal cual.
   Ejecutar con `dotnet run -c Release --project tests/ModCurator.Tests` (necesita `DALAMUD_HOME`).

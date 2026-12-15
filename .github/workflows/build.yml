@@ -35,7 +35,7 @@ jobs:
       - name: Check interface translations
         run: |
           python3 scripts/check_localization.py
-          python3 scripts/check_modcurator_text.py
+          python3 scripts/check_plugin_text.py
 
       - name: Build
         run: |

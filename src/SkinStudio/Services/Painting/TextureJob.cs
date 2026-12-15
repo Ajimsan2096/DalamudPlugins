@@ -45,6 +45,9 @@ public sealed class TextureJob
         return jobs.Values.Where(j => j.Layers.Count > 0).ToList();
     }
 
+    /// <summary>Layers past <see cref="Baker.MaxLayers"/> that are left out of this texture.</summary>
+    public int Dropped => Baker.Dropped(Layers, Kind);
+
     public RgbaImage Bake(BakeOptions options, CancellationToken ct, ISet<Guid>? reached = null) =>
         Baker.Bake(Texture.Image, Kind, Surfaces, Layers, reached, options, ct);
 }

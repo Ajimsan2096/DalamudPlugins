@@ -57,7 +57,7 @@ internal sealed class ModExporter
         {
             var cfg = plugin.Configuration;
             var name = string.IsNullOrWhiteSpace(cfg.ModName) ? "Skin Studio" : cfg.ModName.Trim();
-            var results = await plugin.Workspace.BakeForSave();
+            var results = await plugin.Workspace.PaintForSave();
             if (results.Count == 0)
                 throw new InvalidOperationException(Text.T("There is nothing to save: add a layer first.", "No hay nada que guardar: añade una capa primero."));
 
@@ -137,7 +137,7 @@ internal sealed class ModExporter
                     var top = plugin.Penumbra.HighestPriority(collection, folderName);
                     plugin.Penumbra.SetEnabled(collection, folderName, true);
                     plugin.Penumbra.SetPriority(collection, folderName, top + 1);
-                    plugin.Workspace.StopPreview();
+                    plugin.Workspace.Preview.Stop();
                     plugin.Penumbra.RedrawPlayer();
                 }
                 return null;

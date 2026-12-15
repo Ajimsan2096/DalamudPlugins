@@ -1,0 +1,30 @@
+using System.Collections.Generic;
+using System.Linq;
+using SkinStudio.Core;
+
+namespace SkinStudio.Body;
+
+/// <summary>Keeps flat layers on a skin the body has after the body was read again or a project was opened.</summary>
+public static class SkinRemap
+{
+    /// <summary>
+    /// Layers placed on a skin that is no longer there go to the new skin with the most of the same body parts (the
+    /// hands layer stays on the hands), else to the first skin. True when a layer moved.
+    /// </summary>
+    /// <param name="before">The skins the layers were placed on (null: unknown, they go to the first skin).</param>
+    public static bool Apply(IReadOnlyList<SkinGroup>? before, IReadOnlyList<SkinGroup> now, IEnumerable<Layer> layers)
+    {
+        if (now.Count == 0)
+            return false;
+        var moved = false;
+        foreach (var l in layers.Where(l => l.Mode == PlacementMode.Uv && now.All(g => g.Key != l.GroupKey)))
+        {
+            var old = before?.FirstOrDefault(g => g.Key == l.GroupKey);
+            var target = old == null ? null
+                : now.OrderByDescending(g => g.Slots.Intersect(old.Slots).Count()).FirstOrDefault(g => g.Slots.Intersect(old.Slots).Any());
+            l.GroupKey = (target ?? now[0]).Key;
+            moved = true;
+        }
+        return moved;
+    }
+}

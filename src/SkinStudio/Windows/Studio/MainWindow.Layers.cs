@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -81,10 +82,10 @@ internal sealed partial class MainWindow
 
         // ---- layers
         var layersStart = ImGui.GetCursorScreenPos();
-        Ui.Section(T("Layers", "Capas"), FontAwesomeIcon.LayerGroup, right: Cfg.Layers.Count > 0 ? Cfg.Layers.Count.ToString() : null);
+        Ui.Section(T("Layers", "Capas"), FontAwesomeIcon.LayerGroup, right: Layers.Count > 0 ? Layers.Count.ToString() : null);
         using (ImRaii.Disabled(current == null))
         {
-            if (Ui.Button(FontAwesomeIcon.Image, T("Picture", "Imagen"), current != null && Cfg.Layers.Count == 0, tint: Ui.Ink))
+            if (Ui.Button(FontAwesomeIcon.Image, T("Picture", "Imagen"), current != null && Layers.Count == 0, tint: Ui.Ink))
                 AddLayer(LayerKind.Color);
             if (current != null)
                 Tut.Anchor("left.addPicture");
@@ -104,52 +105,47 @@ internal sealed partial class MainWindow
         }
         var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
         Ui.AlignRight(w3);
-        using (ImRaii.Disabled(!history.CanUndo))
+        using (ImRaii.Disabled(!Ed.CanUndo))
             if (Ui.GhostButton("undo", FontAwesomeIcon.Undo, T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)")))
                 Undo();
         ImGui.SameLine();
-        using (ImRaii.Disabled(!history.CanRedo))
+        using (ImRaii.Disabled(!Ed.CanRedo))
             if (Ui.GhostButton("redo", FontAwesomeIcon.Redo, T("Redo (Ctrl+Y)", "Rehacer (Ctrl+Y)")))
                 Redo();
         ImGui.SameLine();
-        var anyShown = Cfg.Layers.Any(l => l.Visible);
-        using (ImRaii.Disabled(Cfg.Layers.Count == 0))
+        var anyShown = Layers.Any(l => l.Visible);
+        using (ImRaii.Disabled(Layers.Count == 0))
             if (Ui.GhostButton("allVisible", anyShown ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye,
                                anyShown ? T("Hide every layer for now, to compare with your skin as it was. Nothing is deleted.",
                                             "Oculta todas las capas por ahora, para comparar con tu piel como estaba. No se borra nada.")
                                         : T("Show every layer again.", "Vuelve a mostrar todas las capas.")))
-            {
-                Remember();
-                foreach (var l in Cfg.Layers)
-                    l.Visible = !anyShown;
-                Ws.Save();
-            }
+                Ed.SetAllVisible(!anyShown);
 
         var rowH = ImGui.GetFrameHeightWithSpacing();
-        var listHeight = Math.Clamp(Cfg.Layers.Count, 2, 8) * rowH + ImGui.GetStyle().WindowPadding.Y * 2;
+        var listHeight = Math.Clamp(Layers.Count, 2, 8) * rowH + ImGui.GetStyle().WindowPadding.Y * 2;
         using (ImRaii.PushColor(ImGuiCol.ChildBg, ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg] with { W = 0.55f }))
         using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(5)))
         using (var list = ImRaii.Child("##layers", new Vector2(0, listHeight), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
         {
             if (list)
             {
-                if (Cfg.Layers.Count == 0)
+                if (Layers.Count == 0)
                 {
                     Ui.Hint(current == null
                         ? T("Read your body, then add a picture or a normal map.", "Lee tu cuerpo y luego añade una imagen o un normal map.")
                         : T("No layers yet: add a picture or a normal map above.", "Todavía no hay capas: añade una imagen o un normal map arriba."));
                 }
                 // Top of the list = drawn last (on top), like in painting programs.
-                for (var i = Cfg.Layers.Count - 1; i >= 0; i--)
-                    DrawLayerRow(Cfg.Layers[i]);
+                for (var i = Layers.Count - 1; i >= 0; i--)
+                    DrawLayerRow(Layers[i]);
             }
         }
         Spot("left.layers", layersStart);
-        if (Cfg.Layers.Count > 1)
+        if (Layers.Count > 1)
             Ui.Hint(T("Drag a layer to change its order: the top one is painted over the others.",
                       "Arrastra una capa para cambiar su orden: la de arriba se pinta encima de las demás."));
 
-        if (SelectedLayer is { } sel)
+        if (Ed.Selected is { } sel)
             DrawProperties(sel);
     }
 
@@ -169,7 +165,7 @@ internal sealed partial class MainWindow
             Ui.Chip(SlotName(slot), SlotColor(slot));
             ImGui.SameLine(0, S(3));
         }
-        var count = Cfg.Layers.Count(l => l.Mode == PlacementMode.Uv && l.GroupKey == g.Key);
+        var count = Layers.Count(l => l.Mode == PlacementMode.Uv && l.GroupKey == g.Key);
         if (count > 0)
         {
             ImGui.SameLine();
@@ -183,15 +179,15 @@ internal sealed partial class MainWindow
     private void DrawLayerRow(Layer l)
     {
         using var id = ImRaii.PushId(l.Id.ToString());
-        var selected = selectedLayer == l.Id;
+        var selected = Ed.SelectedId == l.Id;
         if (Ui.GhostButton("vis", l.Visible ? FontAwesomeIcon.Eye : FontAwesomeIcon.EyeSlash,
                            T("Show or hide this layer. A hidden layer is kept, but is neither painted nor saved in the mod.",
                              "Muestra u oculta esta capa. Una capa oculta se conserva, pero no se pinta ni se guarda en el mod."),
                            l.Visible ? null : Muted))
         {
-            Remember();
+            Ed.Begin();
             l.Visible = !l.Visible;
-            Ws.Save();
+            Ed.End();
         }
         ImGui.SameLine();
         var onOther = l.Mode == PlacementMode.Uv && l.GroupKey != selectedGroup;
@@ -206,7 +202,7 @@ internal sealed partial class MainWindow
         {
             if (ImGui.Selectable("##row", selected, ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, ImGui.GetFrameHeight())))
             {
-                selectedLayer = l.Id;
+                Ed.SelectedId = l.Id;
                 if (onOther && Ws.Group(l.GroupKey) != null)
                     selectedGroup = l.GroupKey;
             }
@@ -244,7 +240,7 @@ internal sealed partial class MainWindow
     {
         if (l.ImageError != null)
             return (FontAwesomeIcon.TimesCircle, Ui.Danger, T("The picture can't be opened: ", "La imagen no se puede abrir: ") + l.ImageError + "\n" + l.ImagePath);
-        if (Ws.OffSkin.Contains(l.Id))
+        if (Ws.Painter.OffSkin.Contains(l.Id))
             return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Not on the body: nothing is painted.", "No está sobre el cuerpo: no se pinta nada."));
         if (onOther && Ws.Group(l.GroupKey) is { } g)
             return (FontAwesomeIcon.InfoCircle, Muted, TF("On another skin: {0}", "En otra piel: {0}", GroupLabel(g)));
@@ -269,16 +265,9 @@ internal sealed partial class MainWindow
             var payload = ImGui.AcceptDragDropPayload(LayerPayload, ImGuiDragDropFlags.None);
             if (!payload.IsNull && payload.IsDelivery() && draggedLayer is { } from && from != l.Id)
             {
-                var moving = Cfg.Layers.FirstOrDefault(x => x.Id == from);
+                var moving = Layers.FirstOrDefault(x => x.Id == from);
                 if (moving != null)
-                {
-                    Remember();
-                    var to = Cfg.Layers.IndexOf(l);
-                    Cfg.Layers.Remove(moving);
-                    Cfg.Layers.Insert(Math.Clamp(to, 0, Cfg.Layers.Count), moving);
-                    selectedLayer = moving.Id;
-                    Ws.Save();
-                }
+                    Ed.MoveOnto(moving, l);
                 draggedLayer = null;
             }
             ImGui.EndDragDropTarget();
@@ -309,22 +298,14 @@ internal sealed partial class MainWindow
         Ui.Section(T("Selected layer", "Capa seleccionada"), FontAwesomeIcon.SlidersH);
 
         // Order and actions
-        var index = Cfg.Layers.IndexOf(l);
-        using (ImRaii.Disabled(index >= Cfg.Layers.Count - 1))
+        var index = Ed.IndexOf(l);
+        using (ImRaii.Disabled(index >= Layers.Count - 1))
             if (Ui.GhostButton("up", FontAwesomeIcon.ArrowUp, T("Move up (drawn over the layers below)", "Subir (se pinta encima de las de abajo)")))
-            {
-                Remember();
-                (Cfg.Layers[index], Cfg.Layers[index + 1]) = (Cfg.Layers[index + 1], Cfg.Layers[index]);
-                Ws.Save();
-            }
+                Ed.Shift(l, +1);
         ImGui.SameLine();
         using (ImRaii.Disabled(index <= 0))
             if (Ui.GhostButton("down", FontAwesomeIcon.ArrowDown, T("Move down", "Bajar")))
-            {
-                Remember();
-                (Cfg.Layers[index], Cfg.Layers[index - 1]) = (Cfg.Layers[index - 1], Cfg.Layers[index]);
-                Ws.Save();
-            }
+                Ed.Shift(l, -1);
         ImGui.SameLine();
         if (Ui.GhostButton("dup", FontAwesomeIcon.Copy, T("Duplicate (Ctrl+D)", "Duplicar (Ctrl+D)")))
             DuplicateLayer(l);
@@ -333,7 +314,7 @@ internal sealed partial class MainWindow
             ChangePicture(l);
         ImGui.SameLine();
         if (Ui.GhostButton("reload", FontAwesomeIcon.Sync, T("Open the picture again (after editing it in another program)", "Volver a abrir la imagen (tras editarla en otro programa)")))
-            _ = Ws.ReloadImage(l);
+            _ = Ws.Pictures.Reload(l);
         ImGui.SameLine();
         if (Ui.GhostButton("del", FontAwesomeIcon.Trash, T("Delete (Del)", "Borrar (Supr)"), Ui.Danger))
             DeleteLayer(l);
@@ -347,10 +328,10 @@ internal sealed partial class MainWindow
                     ChangePicture(l);
                 ImGui.SameLine();
                 if (ImGui.SmallButton(T("Try again", "Reintentar")))
-                    _ = Ws.ReloadImage(l);
+                    _ = Ws.Pictures.Reload(l);
             });
         }
-        else if (Ws.OffSkin.Contains(l.Id))
+        else if (Ws.Painter.OffSkin.Contains(l.Id))
             Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, null,
                        l.Mode == PlacementMode.Uv
                            ? T("This layer is not on the body: move it over a tinted part of the texture.", "Esta capa no está sobre el cuerpo: muévela encima de una zona coloreada de la textura.")
@@ -362,9 +343,9 @@ internal sealed partial class MainWindow
         if (ImGui.InputText(T("Name", "Nombre"), ref name, 80))
             l.Name = name;
         if (ImGui.IsItemActivated())
-            Remember();
+            Ed.Begin();
         if (ImGui.IsItemDeactivatedAfterEdit())
-            Ws.Save();
+            Ed.End();
 
         var kind = (int)l.Kind;
         if (Ui.Segmented("kind", new (FontAwesomeIcon?, string, string?)[]
@@ -581,14 +562,10 @@ internal sealed partial class MainWindow
             Plugin.Notify(T("Move the layer over the body first.", "Mueve antes la capa encima del cuerpo."), true);
             return;
         }
-        Remember();
-        var index = Cfg.Layers.IndexOf(l);
-        if (index >= 0)
-            Cfg.Layers[index] = copy;
+        Ed.Replace(l, copy);
         if (group != null)
             selectedGroup = group;
         view = mode == PlacementMode.Projected ? View.Body : View.Texture;
-        Ws.Save();
     }
 
     /// <summary>A slider whose drag is one undo step, painted again when it is released.</summary>
@@ -604,46 +581,18 @@ internal sealed partial class MainWindow
     private void TrackEdit()
     {
         if (ImGui.IsItemActivated())
-            Remember();
+            Ed.Begin();
         if (ImGui.IsItemEdited())
-            Ws.MarkDirty();
+            Ed.Live();
         if (ImGui.IsItemDeactivatedAfterEdit())
-            Ws.Save();
+            Ed.End();
     }
 
-    private void Edit(Action change)
-    {
-        Remember();
-        change();
-        Ws.Save();
-    }
+    private void Edit(Action change) => Ed.Edit(change);
 
-    private void DeleteLayer(Layer l)
-    {
-        Remember();
-        Cfg.Layers.Remove(l);
-        if (selectedLayer == l.Id)
-            selectedLayer = null;
-        Ws.Save();
-    }
+    private void DeleteLayer(Layer l) => Ed.Delete(l);
 
-    /// <summary>A copy just above, a little to the side so both can be seen.</summary>
-    private void DuplicateLayer(Layer l)
-    {
-        Remember();
-        var copy = l.Clone();
-        copy.Name = l.Name.Length > 0 ? l.Name + T(" copy", " copia") : l.Name;
-        if (l.Mode == PlacementMode.Uv)
-            copy.Center += new Vector2(0.03f, 0.03f);
-        else
-        {
-            var c = Projection.WorldCorners(l);
-            copy.Origin += (c[1] - c[0]) * 0.25f;
-        }
-        Cfg.Layers.Insert(Cfg.Layers.IndexOf(l) + 1, copy);
-        selectedLayer = copy.Id;
-        Ws.Save();
-    }
+    private void DuplicateLayer(Layer l) => Ed.Duplicate(l, T(" copy", " copia"));
 
     private string PictureFilter(LayerKind kind) =>
         (kind == LayerKind.Color ? T("Pictures", "Imágenes") : T("Normal maps", "Normal maps")) + "{" + string.Join(',', ImageLoader.Extensions) + "}";
@@ -662,7 +611,7 @@ internal sealed partial class MainWindow
             if (!ok || files.Count == 0)
                 return;
             Cfg.LastImageFolder = Path.GetDirectoryName(files[0]) ?? string.Empty;
-            Remember();
+            var added = new List<Layer>();
             var offset = 0;
             foreach (var file in files)
             {
@@ -679,13 +628,13 @@ internal sealed partial class MainWindow
                 };
                 if (view == View.Body)
                     PlaceOnBody(layer);
-                Cfg.Layers.Add(layer);
-                selectedLayer = layer.Id;
-                _ = Ws.LoadImage(layer);
+                added.Add(layer);
                 offset++;
             }
+            Ed.Add(added);
+            foreach (var layer in added)
+                _ = Ws.Pictures.Load(layer);
             tool = Tool.Move;
-            Ws.Save();
         }, 8, StartFolder, true);
     }
 
@@ -696,14 +645,14 @@ internal sealed partial class MainWindow
             if (!ok || files.Count == 0)
                 return;
             Cfg.LastImageFolder = Path.GetDirectoryName(files[0]) ?? string.Empty;
-            Remember();
+            Ed.Begin();
             l.ImagePath = files[0];
             l.Image = null;
             l.ImageError = null;
             // What was erased belonged to the old picture.
             l.Mask = null;
-            _ = Ws.LoadImage(l);
-            Ws.Save();
+            _ = Ws.Pictures.Load(l);
+            Ed.End();
         }, 1, StartFolder, true);
     }
 
@@ -711,7 +660,7 @@ internal sealed partial class MainWindow
     private void FitNewLayers()
     {
         var changed = false;
-        foreach (var l in Cfg.Layers.Where(l => l.Image != null))
+        foreach (var l in Layers.Where(l => l.Image != null))
         {
             if (l.Mode == PlacementMode.Uv && l.Size == Vector2.Zero)
             {
@@ -726,7 +675,7 @@ internal sealed partial class MainWindow
             }
         }
         if (changed)
-            Ws.Save();
+            Ed.End();
     }
 
     private void FitAspect(Layer l, float width)

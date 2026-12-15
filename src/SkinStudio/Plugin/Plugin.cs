@@ -113,9 +113,9 @@ public sealed class Plugin : IDalamudPlugin
                 Configuration.LivePreview = args.Trim().Length == "preview".Length ? !Configuration.LivePreview : false;
                 SaveConfig();
                 if (Configuration.LivePreview)
-                    Workspace.MarkDirty();
+                    Workspace.Painter.MarkDirty();
                 else
-                    Workspace.StopPreview();
+                    Workspace.Preview.Stop();
                 Notify(Configuration.LivePreview ? Text.T("Live preview on.", "Vista previa activada.") : Text.T("Live preview off.", "Vista previa desactivada."), false);
                 break;
             default:

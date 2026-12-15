@@ -100,11 +100,11 @@ internal sealed partial class MainWindow
 
         // Layers on this skin: outlines; the selected one with handles. While the painted result is behind, the
         // selected picture is drawn on top so moving it feels immediate.
-        var behind = Ws.Pending;
-        foreach (var l in Cfg.Layers.Where(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero))
+        var behind = Ws.Painter.Pending;
+        foreach (var l in Layers.Where(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero))
         {
             var c = Projection.UvCorners(l).Select(ToScreen).ToArray();
-            var selected = l.Id == selectedLayer;
+            var selected = l.Id == Ed.SelectedId;
             if (selected && (behind || drag is Drag.Move or Drag.Scale or Drag.Rotate) && Picture(l) is { } wrap)
             {
                 var col = ImGui.GetColorU32(new Vector4(1, 1, 1, 0.55f));
@@ -113,7 +113,7 @@ internal sealed partial class MainWindow
                 else
                     dl.AddImageQuad(wrap.Handle, c[0], c[1], c[2], c[3], new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), col);
             }
-            var off = Ws.OffSkin.Contains(l.Id) && !Ws.Pending;
+            var off = Ws.Painter.OffSkin.Contains(l.Id) && !Ws.Painter.Pending;
             var outline = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x90FFFFFFu;
             dl.AddPolyline(ref c[0], 4, outline, ImDrawFlags.Closed, selected ? S(2) : S(1));
             if (selected)
@@ -153,7 +153,7 @@ internal sealed partial class MainWindow
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##canvasInput", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
         HandleInput(group);
-        var help = tool != Tool.Move && SelectedLayer is { Image: not null }
+        var help = tool != Tool.Move && Ed.Selected is { Image: not null }
             ? T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
             : T("Wheel: zoom · Right/middle drag: move the view · Drag a layer: move (Alt: no snapping) · Corners: size · Circle: turn · Double-click: fit",
                 "Rueda: zoom · Arrastrar con derecho/central: mover la vista · Arrastrar una capa: moverla (Alt: sin ajustar) · Esquinas: tamaño · Círculo: girar · Doble clic: encajar");
@@ -225,9 +225,9 @@ internal sealed partial class MainWindow
     /// <summary>Picture textures of layers that are gone (deleted, undone) are released.</summary>
     private void PrunePictures()
     {
-        if (pictures.Count <= Cfg.Layers.Count)
+        if (pictures.Count <= Layers.Count)
             return;
-        foreach (var id in pictures.Keys.Where(id => Cfg.Layers.All(l => l.Id != id)).ToList())
+        foreach (var id in pictures.Keys.Where(id => Layers.All(l => l.Id != id)).ToList())
             if (pictures.Remove(id, out var p))
                 p.Wrap.Dispose();
     }
@@ -245,7 +245,7 @@ internal sealed partial class MainWindow
         var io = ImGui.GetIO();
         var mouse = io.MousePos;
         var hovered = ImGui.IsItemHovered();
-        var sel = SelectedLayer;
+        var sel = Ed.Selected;
         if (sel != null && (sel.Mode != PlacementMode.Uv || sel.GroupKey != group.Key || sel.Size == Vector2.Zero))
             sel = null;
 
@@ -253,7 +253,7 @@ internal sealed partial class MainWindow
             ZoomAround(mouse, MathF.Pow(1.15f, io.MouseWheel)); // the texture point under the mouse stays under it
         // Double-click on an empty spot (not on a layer): fit the texture.
         if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && tool == Tool.Move &&
-            !Cfg.Layers.Any(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && Inside(l, ToUv(mouse))))
+            !Layers.Any(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && Inside(l, ToUv(mouse))))
         {
             zoom = 1f;
             pan = new Vector2(0.5f, 0.5f);
@@ -304,17 +304,17 @@ internal sealed partial class MainWindow
             if (drag == Drag.None)
             {
                 // Pick the topmost layer under the mouse.
-                var hit = Cfg.Layers.LastOrDefault(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && Inside(l, uv));
+                var hit = Layers.LastOrDefault(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && Inside(l, uv));
                 if (hit != null)
                 {
-                    selectedLayer = hit.Id;
+                    Ed.SelectedId = hit.Id;
                     sel = hit;
                     drag = Drag.Move;
                 }
             }
             if (drag != Drag.None && sel != null)
             {
-                Remember();
+                Ed.Begin();
                 dragStartUv = uv;
                 dragStartMouse = mouse;
                 dragStartCenter = sel.Center;
@@ -333,7 +333,7 @@ internal sealed partial class MainWindow
             if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
             {
                 drag = Drag.None;
-                Ws.Save();
+                Ed.End();
                 return;
             }
             var uv = ToUv(mouse);
@@ -377,7 +377,7 @@ internal sealed partial class MainWindow
                     break;
                 }
             }
-            Ws.MarkDirty();
+            Ed.Live();
         }
 
         if (hovered && drag == Drag.None && sel != null)
@@ -406,7 +406,7 @@ internal sealed partial class MainWindow
     private List<float> SnapLines(Layer sel, SkinGroup group, bool x)
     {
         var lines = new List<float> { 0f, 0.5f, 1f };
-        foreach (var l in Cfg.Layers)
+        foreach (var l in Layers)
         {
             if (l.Id == sel.Id || !l.Visible || l.Mode != PlacementMode.Uv || l.GroupKey != group.Key || l.Size == Vector2.Zero)
                 continue;
@@ -503,18 +503,18 @@ internal sealed partial class MainWindow
 
     private void UpdateDisplay(SkinGroup group, SkinTexture tex)
     {
-        var img = Ws.Display(tex);
+        var img = Ws.Painter.Display(tex);
         if (display != null && ReferenceEquals(displayKey.Source, img))
             return;
         display?.Dispose();
         display = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio canvas");
-        displayKey = (group.Key, viewNormal, Ws.Revision, img);
+        displayKey = (group.Key, viewNormal, Ws.Painter.Revision, img);
     }
 
     /// <summary>The UV layout at a size that keeps its lines visible: 1024 when the texture is small on screen, 2048 zoomed in.</summary>
     private void UpdateWire(SkinGroup group)
     {
-        var size = texScreenSize.X > 1300 ? Services.Workspace.DisplaySize : 1024;
+        var size = texScreenSize.X > 1300 ? Services.Painter.DisplaySize : 1024;
         var key = group.Key + "|" + size;
         if (wireKey == key && wire != null)
             return;

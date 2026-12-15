@@ -1,0 +1,171 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.ImGuiFileDialog;
+using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface.Windowing;
+using SkinStudio.Core;
+using SkinStudio.Services;
+using SkinStudio.Tutorial;
+using static SkinStudio.Text;
+namespace SkinStudio.Windows;
+
+internal sealed partial class MainWindow
+{
+    // ------------------------------------------------------------------ save and settings popups
+
+    private void DrawSavePopup()
+    {
+        ImGui.SetNextWindowSizeConstraints(new Vector2(S(380), 0), new Vector2(S(520), float.MaxValue));
+        if (!ImGui.BeginPopup("##save"))
+            return;
+        Ui.Section(T("Save as a Penumbra mod", "Guardar como mod de Penumbra"), FontAwesomeIcon.Save, true);
+        var w = S(260);
+        var name = Cfg.ModName;
+        ImGui.SetNextItemWidth(w);
+        if (ImGui.IsWindowAppearing())
+            ImGui.SetKeyboardFocusHere();
+        if (ImGui.InputTextWithHint(T("Name", "Nombre"), T("My skin", "Mi piel"), ref name, 100))
+            Cfg.ModName = name;
+        var author = Cfg.ModAuthor;
+        ImGui.SetNextItemWidth(w);
+        if (ImGui.InputTextWithHint(T("Author", "Autor"), T("optional", "opcional"), ref author, 100))
+            Cfg.ModAuthor = author;
+        var enable = Cfg.EnableAfterSave;
+        if (ImGui.Checkbox(T("Enable it in my collection, above my other mods", "Activarlo en mi colección, por encima de mis otros mods"), ref enable))
+            Cfg.EnableAfterSave = enable;
+        var pmp = Cfg.PmpFolder.Length > 0;
+        if (ImGui.Checkbox(T("Also make a .pmp file to share", "Crear también un archivo .pmp para compartir"), ref pmp))
+            Cfg.PmpFolder = pmp ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : string.Empty;
+        if (pmp)
+        {
+            using (ImRaii.PushIndent(S(24)))
+            {
+                ImGui.TextColored(Ui.Muted, Cfg.PmpFolder);
+                ImGui.SameLine();
+                if (ImGui.SmallButton(T("Change…", "Cambiar…")))
+                    fileDialog.OpenFolderDialog(T("Folder for the .pmp", "Carpeta para el .pmp"), (ok, folder) =>
+                    {
+                        if (ok)
+                        {
+                            Cfg.PmpFolder = folder;
+                            plugin.SaveConfig();
+                        }
+                    }, Cfg.PmpFolder, true);
+            }
+        }
+        var hidden = Layers.Count(l => !l.Visible);
+        if (hidden > 0)
+            Ui.Status(TF("{0} hidden layer(s) will not be painted.", "{0} capa(s) oculta(s) no se pintarán.", hidden), StatusKind.Warning);
+        var broken = Layers.Count(l => l.Visible && l.Image == null);
+        if (broken > 0)
+            Ui.Status(TF("{0} layer(s) without a picture will not be painted.", "{0} capa(s) sin imagen no se pintarán.", broken), StatusKind.Warning);
+        var same = Cfg.LastSavedFolder.Length > 0 && string.Equals(Cfg.LastSavedFolder, (Cfg.ModName.Trim().Length > 0 ? Cfg.ModName.Trim() : "Skin Studio"), StringComparison.OrdinalIgnoreCase);
+        Ui.Status(same ? T("This name updates the mod you saved before.", "Este nombre actualiza el mod que guardaste antes.")
+                       : T("Saving again with the same name updates that mod.", "Guardar otra vez con el mismo nombre actualiza ese mod."), StatusKind.Info);
+        ImGui.Spacing();
+        if (Ui.Button(FontAwesomeIcon.Save, T("Save", "Guardar"), true) || ImGui.IsKeyPressed(ImGuiKey.Enter) && !ImGui.GetIO().WantTextInput)
+        {
+            plugin.SaveConfig();
+            _ = plugin.Exporter.Save();
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button(T("Cancel", "Cancelar")))
+        {
+            plugin.SaveConfig();
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.EndPopup();
+    }
+
+    private void DrawSettingsPopup()
+    {
+        if (!ImGui.BeginPopup("##settings"))
+            return;
+        Ui.Section(T("Interface", "Interfaz"), FontAwesomeIcon.Language, true);
+        var langs = new[] { T("Same as Dalamud", "Igual que Dalamud"), "English", "Español" };
+        var li = Cfg.Language switch { "en" => 1, "es" => 2, _ => 0 };
+        ImGui.SetNextItemWidth(S(180));
+        if (ImGui.Combo(T("Language", "Idioma"), ref li, langs, langs.Length))
+        {
+            Cfg.Language = li switch { 1 => "en", 2 => "es", _ => string.Empty };
+            plugin.SaveConfig();
+        }
+
+        Ui.Section(T("Texture view", "Vista de textura"), FontAwesomeIcon.Image);
+        var wire = Cfg.ShowWireframe;
+        if (ImGui.Checkbox(T("Show the UV layout on the texture", "Mostrar el mapa UV sobre la textura"), ref wire))
+        {
+            Cfg.ShowWireframe = wire;
+            plugin.SaveConfig();
+        }
+        var snap = Cfg.Snap;
+        if (ImGui.Checkbox(T("Snap layers into place on the texture", "Ajustar las capas a su sitio en la textura"), ref snap))
+        {
+            Cfg.Snap = snap;
+            plugin.SaveConfig();
+        }
+        Ui.Tooltip(T("While dragging on the flat texture, layers snap to the texture's edges and centre and to other layers. Hold Alt to drag freely.",
+                     "Al arrastrar sobre la textura plana, las capas se ajustan a los bordes y al centro de la textura y a otras capas. Mantén Alt para moverlas libremente."));
+
+        Ui.Section(T("Normal maps", "Normal maps"), FontAwesomeIcon.Mountain);
+        var down = Cfg.GameNormalGreenDown;
+        if (ImGui.Checkbox(T("Game normal maps: green points down (DirectX)", "Normal maps del juego: el verde apunta abajo (DirectX)"), ref down))
+        {
+            Cfg.GameNormalGreenDown = down;
+            plugin.SaveConfig();
+            Ws.Painter.MarkDirty();
+        }
+        Ui.Tooltip(T("Leave this on unless relief from projected normal maps looks upside down in game.",
+                     "Déjalo activado salvo que el relieve de los normal maps proyectados se vea al revés en el juego."));
+
+        Ui.Section(T("Help", "Ayuda"), FontAwesomeIcon.GraduationCap);
+        if (Ui.Button(FontAwesomeIcon.Play, T("Start the guided tour", "Empezar la visita guiada")))
+        {
+            ImGui.CloseCurrentPopup();
+            Tut.Start();
+        }
+        ImGui.SameLine();
+        if (Ui.Button(FontAwesomeIcon.Keyboard, T("Shortcuts", "Atajos")))
+            ImGui.OpenPopup("##keys");
+        if (ImGui.BeginPopup("##keys"))
+        {
+            DrawShortcutTable();
+            ImGui.EndPopup();
+        }
+        ImGui.EndPopup();
+    }
+
+    private static void DrawShortcutTable()
+    {
+        var rows = new (string Keys, string What)[]
+        {
+            ("Ctrl+Z", T("Undo", "Deshacer")),
+            ("Ctrl+Y / Ctrl+Shift+Z", T("Redo", "Rehacer")),
+            ("Ctrl+S", T("Save as mod", "Guardar como mod")),
+            ("Ctrl+D", T("Duplicate the selected layer", "Duplicar la capa seleccionada")),
+            (T("Del", "Supr"), T("Delete the selected layer", "Borrar la capa seleccionada")),
+            (T("Arrows (Shift: ×10)", "Flechas (Mayús: ×10)"), T("Nudge the selected flat layer", "Mover un poco la capa plana seleccionada")),
+            ("V / E / B", T("Move · Eraser · Brush", "Mover · Borrador · Pincel")),
+            ("[ / ]", T("Brush size", "Tamaño del pincel")),
+            ("Tab", T("Texture ↔ 3D view", "Textura ↔ vista 3D")),
+            (T("Alt (dragging)", "Alt (arrastrando)"), T("Move without snapping", "Mover sin ajustar")),
+            (T("Shift (turning)", "Mayús (girando)"), T("Steps of 15°", "Pasos de 15°")),
+            (T("Ctrl / Alt + wheel (3D)", "Ctrl / Alt + rueda (3D)"), T("Size / turn the layer", "Tamaño / giro de la capa")),
+        };
+        using var table = ImRaii.Table("##keys", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit);
+        if (!table)
+            return;
+        foreach (var (keys, what) in rows)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.TextColored(Ui.Accent, keys);
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(what);
+        }
+    }
+}

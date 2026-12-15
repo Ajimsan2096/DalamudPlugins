@@ -39,7 +39,6 @@ internal sealed partial class MainWindow
     private enum Drag3D { None, Orbit, Pan, MoveLayer, Paint }
     private Drag3D drag3D;
     private Vector2 lastMouse3D;
-    private DateTime lastWheelEdit;
     private DateTime lastCameraWheel;
 
     private void DisposeBody3D()
@@ -145,7 +144,7 @@ internal sealed partial class MainWindow
 
         // Outlines of the projected layers (the selected one highlighted), with the live camera.
         ImGui.PushClipRect(origin, origin + avail, true);
-        foreach (var l in Cfg.Layers.Where(l => l.Visible && l.Mode == PlacementMode.Projected && l.WorldSize != Vector2.Zero))
+        foreach (var l in Layers.Where(l => l.Visible && l.Mode == PlacementMode.Projected && l.WorldSize != Vector2.Zero))
         {
             var corners = Projection.WorldCorners(l);
             var pts = new Vector2[4];
@@ -157,8 +156,8 @@ internal sealed partial class MainWindow
             }
             if (!ok)
                 continue;
-            var selected = l.Id == selectedLayer;
-            var off = Ws.OffSkin.Contains(l.Id) && !Ws.Pending;
+            var selected = l.Id == Ed.SelectedId;
+            var off = Ws.Painter.OffSkin.Contains(l.Id) && !Ws.Painter.Pending;
             var col = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x70FFFFFFu;
             dl.AddPolyline(ref pts[0], 4, col, ImDrawFlags.Closed, selected ? S(2) : S(1));
             if (selected)
@@ -173,7 +172,7 @@ internal sealed partial class MainWindow
         ImGui.InvisibleButton("##body3d", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
         HandleInput3D(origin, avail, scale, w, h);
 
-        if (renderTask is { IsCompleted: false } || Ws.Pending)
+        if (renderTask is { IsCompleted: false } || Ws.Painter.Pending)
         {
             var text = T("drawing…", "dibujando…");
             var tw = ImGui.CalcTextSize(text).X + ImGui.GetTextLineHeight() + S(8);
@@ -196,7 +195,7 @@ internal sealed partial class MainWindow
     private void RequestRender(int w, int h)
     {
         var scan = Ws.Scan!;
-        var key = $"{w}x{h}|{cam.Target}|{cam.Yaw:F4}|{cam.Pitch:F4}|{cam.Distance:F4}|{Ws.Revision}|{Cfg.GameNormalGreenDown}|{scan.GetHashCode()}";
+        var key = $"{w}x{h}|{cam.Target}|{cam.Yaw:F4}|{cam.Pitch:F4}|{cam.Distance:F4}|{Ws.Painter.Revision}|{Cfg.GameNormalGreenDown}|{scan.GetHashCode()}";
         if (renderTask is { IsCompleted: true } done)
         {
             if (done.IsCompletedSuccessfully)
@@ -208,8 +207,8 @@ internal sealed partial class MainWindow
         }
         if (renderTask != null || key == frameKey)
             return;
-        var colors = scan.Groups.Select(g => g.Diffuse != null ? Ws.Display(g.Diffuse) : null).ToArray();
-        var normals = scan.Groups.Select(g => g.Normal != null ? Ws.Display(g.Normal) : null).ToArray();
+        var colors = scan.Groups.Select(g => g.Diffuse != null ? Ws.Painter.Display(g.Diffuse) : null).ToArray();
+        var normals = scan.Groups.Select(g => g.Normal != null ? Ws.Painter.Display(g.Normal) : null).ToArray();
         var s = scene!;
         var c = cam;
         var green = Cfg.GameNormalGreenDown;
@@ -235,27 +234,27 @@ internal sealed partial class MainWindow
         var io = ImGui.GetIO();
         var mouse = io.MousePos;
         var hovered = ImGui.IsItemHovered();
-        var sel = SelectedLayer is { Mode: PlacementMode.Projected } l ? l : null;
+        var sel = Ed.Selected is { Mode: PlacementMode.Projected } l ? l : null;
 
         if (hovered && io.MouseWheel != 0)
         {
             if (sel != null && (io.KeyCtrl || io.KeyAlt))
             {
-                if (DateTime.UtcNow - lastWheelEdit > TimeSpan.FromSeconds(0.8))
-                    Remember();
-                lastWheelEdit = DateTime.UtcNow;
-                if (io.KeyCtrl)
+                // Painted at once, one undo step and one write once the wheel stops.
+                var wheel = io.MouseWheel;
+                var ctrl = io.KeyCtrl;
+                Ed.Burst(() =>
                 {
-                    // The depth grows with the size, keeping any depth set by hand in proportion.
-                    var k = MathF.Pow(1.08f, io.MouseWheel);
-                    sel.WorldSize = Vector2.Max(sel.WorldSize * k, new Vector2(0.005f));
-                    sel.Depth = Math.Clamp(sel.Depth * k, 0.005f, 0.4f);
-                }
-                else
-                    sel.Rotation = MathF.IEEERemainder(sel.Rotation + io.MouseWheel * 5f * MathF.PI / 180f, MathF.PI * 2);
-                // Painted at once, written to disk once the wheel stops.
-                Ws.MarkDirty();
-                pendingWheelSave = true;
+                    if (ctrl)
+                    {
+                        // The depth grows with the size, keeping any depth set by hand in proportion.
+                        var k = MathF.Pow(1.08f, wheel);
+                        sel.WorldSize = Vector2.Max(sel.WorldSize * k, new Vector2(0.005f));
+                        sel.Depth = Math.Clamp(sel.Depth * k, 0.005f, 0.4f);
+                    }
+                    else
+                        sel.Rotation = MathF.IEEERemainder(sel.Rotation + wheel * 5f * MathF.PI / 180f, MathF.PI * 2);
+                });
             }
             else
             {
@@ -275,7 +274,7 @@ internal sealed partial class MainWindow
             lastMouse3D = mouse;
         }
         // The eraser or the brush: on the selected layer where the mouse is on it; elsewhere a drag turns the view.
-        var brush = Painting ? SelectedLayer : null;
+        var brush = Painting ? Ed.Selected : null;
         if (brush != null && (hovered || drag3D == Drag3D.Paint))
         {
             var dl = ImGui.GetWindowDrawList();
@@ -316,11 +315,11 @@ internal sealed partial class MainWindow
             {
                 // The selected layer first, then the topmost projected layer under the mouse.
                 var under = sel != null && Covers(sel, p, n) ? sel
-                          : Cfg.Layers.LastOrDefault(x => x.Visible && x.Mode == PlacementMode.Projected && x.WorldSize != Vector2.Zero && Covers(x, p, n));
+                          : Layers.LastOrDefault(x => x.Visible && x.Mode == PlacementMode.Projected && x.WorldSize != Vector2.Zero && Covers(x, p, n));
                 if (under != null)
                 {
-                    selectedLayer = under.Id;
-                    Remember();
+                    Ed.SelectedId = under.Id;
+                    Ed.Begin();
                     drag3D = Drag3D.MoveLayer;
                 }
             }
@@ -337,15 +336,15 @@ internal sealed partial class MainWindow
                 lastMouse3D = mouse;
                 break;
             case Drag3D.MoveLayer when ImGui.IsMouseDown(ImGuiMouseButton.Left):
-                if (SelectedLayer is { Mode: PlacementMode.Projected } moving && mouse != lastMouse3D && PickAt(mouse, origin, avail, out var mp, out var mn))
+                if (Ed.Selected is { Mode: PlacementMode.Projected } moving && mouse != lastMouse3D && PickAt(mouse, origin, avail, out var mp, out var mn))
                 {
                     Placement.Aim(moving, mp, mn, moving.Up);
-                    Ws.MarkDirty();
+                    Ed.Live();
                     lastMouse3D = mouse;
                 }
                 break;
             case Drag3D.MoveLayer:
-                Ws.Save();
+                Ed.End();
                 drag3D = Drag3D.None;
                 break;
             case Drag3D.Orbit:

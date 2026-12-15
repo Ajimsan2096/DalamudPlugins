@@ -25,7 +25,7 @@ internal sealed partial class MainWindow
     private Vector2 lastBrushMouse = new(float.NaN);
 
     /// <summary>The eraser or the brush is in hand and the selected layer has a picture to paint on.</summary>
-    private bool Painting => tool != Tool.Move && SelectedLayer is { Image: not null };
+    private bool Painting => tool != Tool.Move && Ed.Selected is { Image: not null };
 
     private float BrushPixels => S(Cfg.BrushSize);
 
@@ -48,9 +48,9 @@ internal sealed partial class MainWindow
             ImGui.SameLine();
             if (Ui.Button(FontAwesomeIcon.Undo, T("Show all again", "Mostrar todo")))
             {
-                Remember();
+                Ed.Begin();
                 l.Mask = null;
-                Ws.Save();
+                Ed.End();
             }
             Tooltip(T("Brings back everything the eraser hid on this layer.", "Recupera todo lo que el borrador ocultó en esta capa."));
         }
@@ -117,7 +117,7 @@ internal sealed partial class MainWindow
 
     private void BeginStroke(Layer l, Projection projection)
     {
-        Remember();
+        Ed.Begin();
         // A new mask object for the stroke: the one before it stays with the undo step.
         var mask = l.Mask?.Clone() ?? LayerMask.For(l.Image!.Width, l.Image.Height);
         l.Mask = mask;
@@ -130,7 +130,7 @@ internal sealed partial class MainWindow
     private void StrokeTo(Vector2 st, Vector2 radius)
     {
         if (stroke != null && stroke.To(st, radius))
-            Ws.MarkChanged();
+            Ws.Painter.MarkChanged();
     }
 
     private void EndStroke()
@@ -139,7 +139,7 @@ internal sealed partial class MainWindow
             return;
         stroke = null;
         strokeLayer = null;
-        Ws.Save();
+        Ed.End();
     }
 
     /// <summary>The brush's outline under the mouse.</summary>

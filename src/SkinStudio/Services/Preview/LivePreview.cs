@@ -1,0 +1,137 @@
+using DalamudPlugins.Shared.Textures;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using SkinStudio.Formats;
+using SkinStudio.Ipc;
+
+namespace SkinStudio.Services;
+
+/// <summary>
+/// The painted textures shown on your character while you work: written as small game textures and handed to
+/// Penumbra as a temporary mod on your character's collection. Nothing is installed; it goes away when turned off.
+/// </summary>
+internal sealed class LivePreview
+{
+    private readonly PenumbraIpc penumbra;
+    private readonly string folder;
+    private Guid? collection;
+    private int counter;
+
+    public LivePreview(PenumbraIpc penumbra, string folder)
+    {
+        this.penumbra = penumbra;
+        this.folder = folder;
+        try
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+        }
+        catch
+        {
+            // a file still in use from a crash: it is overwritten or cleaned next time
+        }
+    }
+
+    public string? Error { get; private set; }
+    public bool Active => collection != null;
+    public Guid? Collection => collection;
+
+    /// <summary>
+    /// Writes the textures (shrunk by <paramref name="divisor"/>) to new files. Runs in the background; a new name each
+    /// time so the game loads them again instead of keeping the old ones.
+    /// </summary>
+    public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, int divisor)
+    {
+        Directory.CreateDirectory(folder);
+        var n = Interlocked.Increment(ref counter);
+        var files = new Dictionary<string, string>();
+        foreach (var (game, img) in textures)
+        {
+            var small = img;
+            for (var d = divisor; d > 1 && small.Width > 256; d /= 2)
+            {
+                var (px, w, h) = TexWriter.Downsample(small.Pixels, small.Width, small.Height);
+                small = new RgbaImage { Width = w, Height = h, Pixels = px };
+            }
+            var file = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.tex");
+            TexWriter.Write(file, small);
+            files[game] = file;
+        }
+        return files;
+    }
+
+    /// <summary>Puts the files on your character (framework thread).</summary>
+    public void Show(Guid target, Dictionary<string, string> files)
+    {
+        if (files.Count == 0)
+        {
+            Stop();
+            return;
+        }
+        if (target == Guid.Empty)
+        {
+            Error = Text.T("No Penumbra collection for your character: read your body again.",
+                           "Tu personaje no tiene colección de Penumbra: vuelve a leer tu cuerpo.");
+            return;
+        }
+        try
+        {
+            if (collection is { } old && old != target)
+                penumbra.RemoveTemporaryMod(old);
+            penumbra.RemoveTemporaryMod(target);
+            var ec = penumbra.AddTemporaryMod(target, files);
+            if (ec != 0)
+            {
+                Error = Text.TF("Penumbra refused the preview (error {0}).", "Penumbra rechazó la vista previa (error {0}).", ec);
+                collection = null;
+                return;
+            }
+            collection = target;
+            Error = null;
+            penumbra.RedrawPlayer();
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+            Plugin.Log.Warning(ex, "Skin Studio: preview failed");
+        }
+    }
+
+    /// <summary>Takes the preview off your character.</summary>
+    public void Stop()
+    {
+        if (collection is not { } c)
+            return;
+        collection = null;
+        try
+        {
+            penumbra.RemoveTemporaryMod(c);
+            penumbra.RedrawPlayer();
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Skin Studio: could not remove the preview");
+        }
+    }
+
+    /// <summary>Deletes preview files other than the ones in use.</summary>
+    public void Clean(Dictionary<string, string>? keep)
+    {
+        try
+        {
+            if (!Directory.Exists(folder))
+                return;
+            var inUse = new HashSet<string>(keep?.Values ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            foreach (var f in Directory.EnumerateFiles(folder))
+                if (!inUse.Contains(f))
+                    try { File.Delete(f); } catch { /* still open in the game: next time */ }
+        }
+        catch
+        {
+            // not important
+        }
+    }
+}
