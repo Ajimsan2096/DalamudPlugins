@@ -1,6 +1,6 @@
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.Numerics;
-using ModCurator.Fixes;
 
 namespace SkinStudio.Core;
 

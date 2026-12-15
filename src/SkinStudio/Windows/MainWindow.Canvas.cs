@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,7 +8,6 @@ using Dalamud.Interface;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Textures.TextureWraps;
-using ModCurator.Fixes;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using static SkinStudio.Text;

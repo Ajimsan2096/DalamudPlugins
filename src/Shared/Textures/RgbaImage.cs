@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace ModCurator.Fixes;
+namespace DalamudPlugins.Shared.Textures;
 
 /// <summary>An image as RGBA32 bytes (R, G, B, A per pixel).</summary>
 public sealed class RgbaImage

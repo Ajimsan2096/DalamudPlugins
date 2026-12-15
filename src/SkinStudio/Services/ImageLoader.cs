@@ -1,8 +1,8 @@
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.IO;
 using System.Threading.Tasks;
 using Dalamud.Interface.Textures;
-using ModCurator.Fixes;
 
 namespace SkinStudio.Services;
 

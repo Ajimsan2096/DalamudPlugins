@@ -1,8 +1,8 @@
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using ModCurator.Fixes;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using SkinStudio.Formats;

@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -72,7 +73,7 @@ public static class MaskTests
         Check(Math.Abs(nres.Pixels[(32 * 64 + 8) * 4] - 128) <= 1 && nres.Pixels[(32 * 64 + 56) * 4] > 160, "paint: normal maps follow the mask");
     }
 
-    private static (int, int, int) Px(ModCurator.Fixes.RgbaImage img, int x, int y)
+    private static (int, int, int) Px(RgbaImage img, int x, int y)
     {
         var o = (y * img.Width + x) * 4;
         return (img.Pixels[o], img.Pixels[o + 1], img.Pixels[o + 2]);

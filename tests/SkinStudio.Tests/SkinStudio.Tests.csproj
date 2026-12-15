@@ -17,8 +17,7 @@
     <Compile Include="../../src/SkinStudio/Services/TextureJob.cs" Link="Plugin/Services/TextureJob.cs" />
     <Compile Include="../../src/SkinStudio/Services/UndoStack.cs" Link="Plugin/Services/UndoStack.cs" />
     <Compile Include="../../src/SkinStudio/Services/ProjectFile.cs" Link="Plugin/Services/ProjectFile.cs" />
-    <Compile Include="../../src/ModCurator/Fixes/Hair/TexReader.cs" Link="Plugin/Shared/TexReader.cs" />
-    <Compile Include="../../src/ModCurator/Fixes/Hair/RgbaImage.cs" Link="Plugin/Shared/RgbaImage.cs" />
+    <Compile Include="../../src/Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
     <Reference Include="Newtonsoft.Json" HintPath="$(DalamudLibPath)Newtonsoft.Json.dll" Private="true" />
   </ItemGroup>
 </Project>

@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -5,7 +6,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using SkinStudio.Core;
 using SkinStudio.Formats;
-using ModCurator.Fixes;
 
 namespace SkinStudio.Body;
 

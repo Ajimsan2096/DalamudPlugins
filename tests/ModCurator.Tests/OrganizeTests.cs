@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,6 +1,6 @@
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.Numerics;
-using ModCurator.Fixes;
 using SkinStudio.Formats;
 using static SkinStudio.Tests.Assert;
 

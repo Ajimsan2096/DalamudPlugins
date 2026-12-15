@@ -10,7 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Mod Curator's texture reader (BC1–BC5, BC7, uncompressed): one implementation for both plugins. -->
-    <Compile Include="../ModCurator/Fixes/Hair/TexReader.cs" Link="Formats/Shared/TexReader.cs" />
-    <Compile Include="../ModCurator/Fixes/Hair/RgbaImage.cs" Link="Formats/Shared/RgbaImage.cs" />
+    <Compile Include="../Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

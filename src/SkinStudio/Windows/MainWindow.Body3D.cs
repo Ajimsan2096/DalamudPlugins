@@ -9,7 +9,6 @@ using Dalamud.Interface.Components;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
-using ModCurator.Fixes;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using static SkinStudio.Text;

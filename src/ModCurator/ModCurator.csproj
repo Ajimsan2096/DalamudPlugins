@@ -9,6 +9,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Code shared by the plugins of this repository (texture reader used by Mod Curator and Skin Studio). -->
+    <Compile Include="../Shared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Localization\*.json" LogicalName="ModCurator.Localization.%(Filename).json" />
   </ItemGroup>
 </Project>

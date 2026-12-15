@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace ModCurator.Fixes;
+namespace DalamudPlugins.Shared.Textures;
 
 /// <summary>
 /// Reads the first mip level of a game texture (.tex) into RGBA bytes, without any other plugin: uncompressed

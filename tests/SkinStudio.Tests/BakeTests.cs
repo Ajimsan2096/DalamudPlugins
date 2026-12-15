@@ -1,8 +1,8 @@
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using ModCurator.Fixes;
 using SkinStudio.Core;
 using static SkinStudio.Tests.Assert;
 
