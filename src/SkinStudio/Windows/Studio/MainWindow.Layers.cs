@@ -648,10 +648,10 @@ internal sealed partial class MainWindow
     }
 
     /// <summary>A slider whose drag is one undo step, painted again when it is released.</summary>
-    private void SliderEdit(string label, float value, float min, float max, string format, Action<float> set)
+    private void SliderEdit(string label, float value, float min, float max, string format, Action<float> set, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
     {
         ImGui.SetNextItemWidth(S(200));
-        if (ImGui.SliderFloat(label, ref value, min, max, format))
+        if (ImGui.SliderFloat(label, ref value, min, max, format, flags))
             set(value);
         TrackEdit();
     }
@@ -814,7 +814,9 @@ internal sealed partial class MainWindow
             : T("This skin has no normal map to paint the relief on.", "Esta piel no tiene normal map donde pintar el relieve."));
         if (raised)
         {
-            SliderEdit(T("Relief height", "Altura del relieve"), l.InkRelief, 0.05f, 2f, "%.2f", v => l.InkRelief = v);
+            // Logarithmic: fine steps for barely-there ink, and room up to a deep brand.
+            SliderEdit(T("Relief height", "Altura del relieve"), l.InkRelief, Layer.InkReliefMin, Layer.InkReliefMax, "%.2f", v => l.InkRelief = v,
+                       ImGuiSliderFlags.Logarithmic);
             Tooltip(T("Low: ink barely felt, like a healed tattoo. High: embossed, like a scar or a brand. See it in the Normal map view.",
                       "Bajo: la tinta apenas se nota, como un tatuaje curado. Alto: en relieve marcado, como una cicatriz o una marca. Míralo en la vista Normal map."));
         }

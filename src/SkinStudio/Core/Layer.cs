@@ -56,10 +56,12 @@ public sealed class Layer
     /// <summary>Multiplies the picture (white keeps its colours).</summary>
     public Vector4 Tint { get; set; } = Vector4.One;
     /// <summary>
-    /// Colour layers: the ink is also raised on the skin's relief (normal map), from the picture's ink (0 = off … 2).
+    /// Colour layers: the ink is also raised on the skin's relief (normal map), from the picture's ink (0 = off, then from barely there to a deep brand).
     /// It is painted as a relief layer of its own that follows this one everywhere. See <see cref="FromInk"/>.
     /// </summary>
     public float InkRelief { get; set; }
+    /// <summary>The range of <see cref="InkRelief"/> offered in the window.</summary>
+    public const float InkReliefMin = 0.01f, InkReliefMax = 6f;
 
     // ---- normal layers
     /// <summary>0 = flat, 1 = as in the picture, up to 2 = twice as deep.</summary>

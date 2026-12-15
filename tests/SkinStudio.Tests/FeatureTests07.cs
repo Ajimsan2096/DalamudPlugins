@@ -196,6 +196,17 @@ public static class FeatureTests07
         var inside = Builders.Px(baked, 32, 32);
         Check(edge[0] > 140 && Math.Abs(inside[0] - 128) <= 2 && Math.Abs(inside[1] - 128) <= 2,
               $"ink relief: painted at the edge ({edge[0]}), the inside stays flat ({inside[0]},{inside[1]})");
+
+        // The slider's range: its low end barely tilts the edge, its high end tilts it far more than 1.
+        byte EdgeAt(float height)
+        {
+            tattoo.InkRelief = height;
+            return Builders.Px(Baker.Bake(Builders.Solid(64, 64, 128, 128, 255), LayerKind.Normal, quad, TextureJob.WithInkRelief(new[] { tattoo }).ToList()), 48, 32)[0];
+        }
+        var low = EdgeAt(Layer.InkReliefMin);
+        var one = EdgeAt(1f);
+        var high = EdgeAt(Layer.InkReliefMax);
+        Check(low <= 131 && high > one + 30, $"ink relief: range from barely there ({low}) to deep ({one} at 1, {high} at the top)");
     }
 }
 
