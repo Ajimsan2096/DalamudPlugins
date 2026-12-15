@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.8.2.0</Version>
+    <Version>0.8.3.0</Version>
     <Description>Paint tattoos and normal-map details onto your character's skin and save them as a Penumbra mod.</Description>
     <PackageProjectUrl>https://github.com/Ajimsan2096/DalamudPlugins</PackageProjectUrl>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>

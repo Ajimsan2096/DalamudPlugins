@@ -359,13 +359,13 @@
   "This skin has no normal map to paint the relief on.": "Diese Haut hat keine Normal Map, auf die das Relief gemalt werden kann.",
   "Relief height": "Reliefhöhe",
   "Relief from this picture": "Relief aus diesem Bild",
-  "Also paints this picture on the skin's normal map, so it catches the light in 3D: raised ink, deep cuts, swollen scars. It follows the picture: moving, erasing, mirroring or hiding it does the same to the relief.": "Malt dieses Bild auch auf die Normal Map der Haut, damit es das Licht in 3D einfängt: erhabene Tinte, tiefe Schnitte, wulstige Narben. Es folgt dem Bild: Verschieben, Radieren, Spiegeln oder Ausblenden wirkt genauso auf das Relief.",
   "Edges": "Kanten",
   "The outline of the ink is raised; its flat inside keeps the skin's relief. For tattoos.": "Der Umriss der Tinte wird erhaben; ihr flaches Inneres behält das Relief der Haut. Für Tattoos.",
   "Whole picture": "Ganzes Bild",
-  "Every line and shade of the picture becomes relief by its darkness. For wounds, scars, stitches and other detailed pictures.": "Jede Linie und jeder Schatten des Bildes wird nach seiner Dunkelheit zu Relief. Für Wunden, Narben, Nähte und andere detailreiche Bilder.",
-  "Dark parts sink (cuts, wounds)": "Dunkles sinkt ein (Schnitte, Wunden)",
   "Sunk instead of raised": "Vertieft statt erhaben",
-  "On: the relief goes into the skin, like a cut or a carved mark. Off: it comes out of the skin.": "An: Das Relief geht in die Haut, wie ein Schnitt oder eine eingravierte Markierung. Aus: Es tritt aus der Haut hervor.",
-  "Low: barely felt, like a healed tattoo. High: deep, like a fresh wound or a brand. See it in the Normal map view.": "Niedrig: kaum spürbar, wie ein verheiltes Tattoo. Hoch: tief, wie eine frische Wunde oder ein Brandzeichen. In der Ansicht Normal Map zu sehen."
+  "Also paints this picture on the skin's normal map, so it catches the light in 3D: raised ink, engraved lines, embossed details. It follows the picture: moving, erasing, mirroring or hiding it does the same to the relief.": "Malt dieses Bild auch auf die Normal Map der Haut, damit es das Licht in 3D einfängt: erhabene Tinte, gravierte Linien, geprägte Details. Es folgt dem Bild: Verschieben, Radieren, Spiegeln oder Ausblenden wirkt genauso auf das Relief.",
+  "Every line and shade of the picture becomes relief by its darkness. For detailed pictures: linework, stitching, skin texture.": "Jede Linie und jeder Schatten des Bildes wird nach seiner Dunkelheit zu Relief. Für detailreiche Bilder: feine Linien, Nähte, Hautstruktur.",
+  "Shadow depth (dark parts sink)": "Schattentiefe (Dunkles sinkt ein)",
+  "On: the relief goes into the skin, like an engraved line. Off: it comes out of the skin.": "An: Das Relief geht in die Haut, wie eine gravierte Linie. Aus: Es tritt aus der Haut hervor.",
+  "Low: barely felt, like a healed tattoo. High: deep and sharply embossed. See it in the Normal map view.": "Niedrig: kaum spürbar, wie ein verheiltes Tattoo. Hoch: tief und deutlich geprägt. In der Ansicht Normal Map zu sehen."
 }

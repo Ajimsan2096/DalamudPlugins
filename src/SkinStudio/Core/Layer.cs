@@ -36,7 +36,7 @@ public enum ReliefSource
 {
     /// <summary>The outline of the ink: raised edges, the flat inside left alone (tattoos).</summary>
     Edges,
-    /// <summary>Every line and shade of the picture, by its lightness (wounds, scars, stitches).</summary>
+    /// <summary>Every line and shade of the picture, by its lightness (linework, stitching, skin texture).</summary>
     Detail,
 }
 
@@ -73,7 +73,7 @@ public sealed class Layer
     public const float InkReliefMin = 0.01f, InkReliefMax = 6f;
     /// <summary>Colour layers: what <see cref="InkRelief"/> is made from.</summary>
     public ReliefSource ReliefFrom { get; set; } = ReliefSource.Edges;
-    /// <summary>Colour layers: the relief goes in instead of out (cuts and wounds; for <see cref="ReliefSource.Detail"/>, the dark parts sink).</summary>
+    /// <summary>Colour layers: the relief goes in instead of out (engraved; "shadow depth" for <see cref="ReliefSource.Detail"/>, the dark parts sink).</summary>
     public bool ReliefSinks { get; set; }
 
     // ---- normal layers
