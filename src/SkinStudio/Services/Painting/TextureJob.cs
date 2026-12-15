@@ -41,9 +41,30 @@ public sealed class TextureJob
                 groupsOf[tex.GamePath].Add(g.Key);
             }
         foreach (var (path, job) in jobs)
-            job.Layers.AddRange(Symmetry.Expand(layers).Where(l => l.Visible && l.Kind == job.Kind && l.Image != null &&
+            job.Layers.AddRange(WithInkRelief(Symmetry.Expand(layers)).Where(l => l.Visible && l.Kind == job.Kind && l.Image != null &&
                                                   (l.Mode == PlacementMode.Projected || groupsOf[path].Contains(l.GroupKey))));
         return jobs.Values.Where(j => j.Layers.Count > 0).ToList();
+    }
+
+    /// <summary>
+    /// The layers, each colour layer with <see cref="Layer.InkRelief"/> followed by the relief of its ink: a copy (same
+    /// id, placement, mask and settings) painted on the normal map, made from the ink instead of read as a normal map.
+    /// </summary>
+    public static IEnumerable<Layer> WithInkRelief(IEnumerable<Layer> layers)
+    {
+        foreach (var l in layers)
+        {
+            yield return l;
+            if (l.Kind != LayerKind.Color || l.InkRelief <= 0)
+                continue;
+            var relief = l.Snapshot();
+            relief.Kind = LayerKind.Normal;
+            relief.FromInk = true;
+            relief.FromHeight = false;
+            relief.OpenGlNormal = false;
+            relief.Strength = l.InkRelief;
+            yield return relief;
+        }
     }
 
     /// <summary>Layers past <see cref="Baker.MaxLayers"/> that are left out of this texture.</summary>

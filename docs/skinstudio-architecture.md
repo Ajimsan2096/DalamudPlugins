@@ -33,6 +33,12 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      Mapping), así el relieve propio de la piel se conserva. Solo se tocan rojo y verde; azul y alfa (datos del juego) se
      quedan como estaban. Una imagen en blanco y negro marcada como mapa de alturas se convierte antes en normal map
      (Sobel, `NormalMath.FromHeight`, una vez por imagen).
+     Una capa de color con *Tinta en relieve* (`Layer.InkRelief`) se planifica además como capa de relieve virtual
+     (`TextureJob.WithInkRelief`: misma id, colocación, máscara y simetría; nunca se guarda): `NormalMath.FromInk`
+     hace la altura con la tinta (opacidad, algo más donde es oscura, sin el color de fondo quitado), la suaviza y deja
+     solo las pendientes (el alfa sigue la inclinación), porque una normal plana proyectada sobre un cuerpo curvo lo
+     inclinaría. Por lo mismo, una capa de relieve sobre el cuerpo con fondo azul plano opaco
+     (`NormalMath.HasFlatBackground`) muestra un aviso que quita ese fondo con un clic.
    - Brillo (máscara): un canal elegido (R, G, B o A) de la textura de máscara se lleva hacia la luminosidad de la
      imagen (o su inversa) según su cobertura; los demás canales no se tocan. Lo que hace cada canal depende del shader:
      la interfaz dice "normalmente" y no promete más.

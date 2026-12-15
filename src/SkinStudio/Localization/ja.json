@@ -355,5 +355,10 @@
   "Remove the background": "背景を消す",
   "The blue background shows": "青い背景が見えています",
   "This normal map has a flat blue background instead of transparency. On the body (3D) it is painted too, so its whole rectangle shows. Keep only the relief:": "このノーマルマップは透明ではなく平らな青い背景になっています。体（3D）に貼ると背景も描かれるため、四角形全体が見えてしまいます。凹凸だけを残す：",
-  "Turns on “Remove a background colour” (in Adjust) with the flat blue: the picture file is not changed.": "「背景色を除去」（調整内）を平らな青で有効にします。画像ファイルは変更されません。"
+  "Turns on “Remove a background colour” (in Adjust) with the flat blue: the picture file is not changed.": "「背景色を除去」（調整内）を平らな青で有効にします。画像ファイルは変更されません。",
+  "Raised ink (relief)": "インクの凹凸",
+  "Also paints the tattoo on the skin's normal map, so its ink catches the light like real, slightly raised ink. It follows the tattoo: moving, erasing, mirroring or hiding it does the same to the relief.": "タトゥーを肌のノーマルマップにも描き、本物の少し盛り上がったインクのように光を受けるようにします。タトゥーに連動し、移動・消去・反転・非表示が凹凸にも同じように反映されます。",
+  "This skin has no normal map to paint the relief on.": "この肌には凹凸を描くノーマルマップがありません。",
+  "Relief height": "凹凸の高さ",
+  "Low: ink barely felt, like a healed tattoo. High: embossed, like a scar or a brand. See it in the Normal map view.": "低い：治ったタトゥーのように、インクがほとんど感じられません。高い：傷跡や焼印のようにはっきり盛り上がります。ノーマルマップ表示で確認できます。"
 }

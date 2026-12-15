@@ -355,5 +355,10 @@
   "Remove the background": "Hintergrund entfernen",
   "The blue background shows": "Der blaue Hintergrund ist sichtbar",
   "This normal map has a flat blue background instead of transparency. On the body (3D) it is painted too, so its whole rectangle shows. Keep only the relief:": "Diese Normal Map hat statt Transparenz einen flachen blauen Hintergrund. Auf dem Körper (3D) wird er mitgemalt, sodass das ganze Rechteck sichtbar ist. Nur das Relief behalten:",
-  "Turns on “Remove a background colour” (in Adjust) with the flat blue: the picture file is not changed.": "Schaltet „Hintergrundfarbe entfernen“ (unter Anpassen) mit dem flachen Blau ein: Die Bilddatei wird nicht verändert."
+  "Turns on “Remove a background colour” (in Adjust) with the flat blue: the picture file is not changed.": "Schaltet „Hintergrundfarbe entfernen“ (unter Anpassen) mit dem flachen Blau ein: Die Bilddatei wird nicht verändert.",
+  "Raised ink (relief)": "Erhabene Tinte (Relief)",
+  "Also paints the tattoo on the skin's normal map, so its ink catches the light like real, slightly raised ink. It follows the tattoo: moving, erasing, mirroring or hiding it does the same to the relief.": "Malt das Tattoo auch auf die Normal Map der Haut, damit die Tinte das Licht wie echte, leicht erhabene Tinte einfängt. Es folgt dem Tattoo: Verschieben, Radieren, Spiegeln oder Ausblenden wirkt genauso auf das Relief.",
+  "This skin has no normal map to paint the relief on.": "Diese Haut hat keine Normal Map, auf die das Relief gemalt werden kann.",
+  "Relief height": "Reliefhöhe",
+  "Low: ink barely felt, like a healed tattoo. High: embossed, like a scar or a brand. See it in the Normal map view.": "Niedrig: Tinte kaum spürbar, wie ein verheiltes Tattoo. Hoch: deutlich erhaben, wie eine Narbe oder ein Brandzeichen. In der Ansicht Normal Map zu sehen."
 }

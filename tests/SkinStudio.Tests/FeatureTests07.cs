@@ -149,5 +149,53 @@ public static class FeatureTests07
         Check(bg < 0.01f, $"flat background: the flat blue goes ({bg:F3})");
         Check(slope > 0.9f, $"flat background: a gentle slope stays ({slope:F3})");
     }
+
+    /// <summary>"Raised ink": a tattoo's ink becomes relief at its edges only, follows the layer, and skips a removed background.</summary>
+    public static void RunInkRelief()
+    {
+        // A dark ink disc on transparency, and the same disc on a white background.
+        RgbaImage Disc(bool whiteBackground)
+        {
+            var img = Builders.Solid(64, 64, 255, 255, 255, whiteBackground ? (byte)255 : (byte)0);
+            for (var y = 0; y < 64; y++)
+                for (var x = 0; x < 64; x++)
+                    if ((x - 32) * (x - 32) + (y - 32) * (y - 32) <= 16 * 16)
+                    {
+                        var o = (y * 64 + x) * 4;
+                        img.Pixels[o] = img.Pixels[o + 1] = img.Pixels[o + 2] = 20;
+                        img.Pixels[o + 3] = 255;
+                    }
+            return img;
+        }
+        var disc = Disc(false);
+        var ink = NormalMath.FromInk(disc);
+        var centre = Builders.Px(ink, 32, 32);
+        var right = Builders.Px(ink, 48, 32);
+        var bottom = Builders.Px(ink, 32, 48);
+        var corner = Builders.Px(ink, 2, 2);
+        Check(centre[3] < 10 && corner[3] < 10, $"ink relief: the flat inside and the background are left alone ({centre[3]}, {corner[3]})");
+        Check(right[3] > 200 && right[0] > 150 && Math.Abs(right[1] - 128) < 8, $"ink relief: the right edge faces right ({string.Join(",", right)})");
+        Check(bottom[3] > 200 && bottom[1] > 150, $"ink relief: the bottom edge faces down, green down like the game ({string.Join(",", bottom)})");
+        Check(ReferenceEquals(ink, NormalMath.FromInk(disc)), "ink relief: made once per picture");
+
+        var keyed = NormalMath.FromInk(Disc(true), Vector3.One, 0.15f);
+        Check(Builders.Px(keyed, 2, 2)[3] < 10 && Builders.Px(keyed, 48, 32)[3] > 200, "ink relief: a removed white background is not raised");
+
+        // Planned with its tattoo: a relief copy (same id) on the normal map, only while InkRelief is on.
+        var tattoo = new Layer { Image = disc, Kind = LayerKind.Color, Center = new Vector2(0.5f), Size = Vector2.One };
+        Check(TextureJob.WithInkRelief(new[] { tattoo }).Count() == 1, "ink relief: off by default");
+        tattoo.InkRelief = 0.8f;
+        var planned = TextureJob.WithInkRelief(new[] { tattoo }).ToList();
+        Check(planned.Count == 2 && planned[1] is { Kind: LayerKind.Normal, FromInk: true, Strength: 0.8f } && planned[1].Id == tattoo.Id && tattoo.Kind == LayerKind.Color,
+              "ink relief: a relief copy follows the tattoo, the tattoo is unchanged");
+
+        // Baked: the normal map changes at the ink's edge, not inside it.
+        var quad = new List<BakeSurface> { Builders.Quad() };
+        var baked = Baker.Bake(Builders.Solid(64, 64, 128, 128, 255), LayerKind.Normal, quad, planned);
+        var edge = Builders.Px(baked, 48, 32);
+        var inside = Builders.Px(baked, 32, 32);
+        Check(edge[0] > 140 && Math.Abs(inside[0] - 128) <= 2 && Math.Abs(inside[1] - 128) <= 2,
+              $"ink relief: painted at the edge ({edge[0]}), the inside stays flat ({inside[0]},{inside[1]})");
+    }
 }
 

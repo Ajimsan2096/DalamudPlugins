@@ -17,6 +17,7 @@ Run("Resize handles", FeatureTests07.RunResize);
 Run("Symmetry", FeatureTests07.RunSymmetry);
 Run("Height maps, shine and the layer limit", FeatureTests07.RunHeightAndShine);
 Run("Normal maps with a flat background", FeatureTests07.RunFlatBackground);
+Run("Raised ink", FeatureTests07.RunInkRelief);
 Run("Opening a saved project", UndoAndProjectTests.RunProject);
 
 Console.WriteLine();

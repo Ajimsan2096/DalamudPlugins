@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using DalamudPlugins.Shared.Textures;
@@ -76,6 +77,95 @@ public static class NormalMath
 
     private static readonly ConditionalWeakTable<RgbaImage, RgbaImage> heightCache = new();
     private static readonly ConditionalWeakTable<RgbaImage, object> flatCache = new();
+    private static readonly ConditionalWeakTable<RgbaImage, Dictionary<(bool, Vector3, float), RgbaImage>> inkCache = new();
+
+    /// <summary>
+    /// A normal map (green down) of a tattoo's ink raised on the skin: the height is the ink (its opacity, a little
+    /// more where it is darker), softened, and only its slopes are kept: the alpha follows the steepness, so the flat
+    /// inside of the ink and the empty background leave the skin's own relief alone (a flat normal projected on a
+    /// curved body would tilt it). <paramref name="key"/>: a background colour made transparent first. Cached.
+    /// </summary>
+    public static RgbaImage FromInk(RgbaImage img, Vector3? key = null, float tolerance = 0.15f)
+    {
+        var byKey = inkCache.GetValue(img, _ => new Dictionary<(bool, Vector3, float), RgbaImage>());
+        var id = (key != null, key ?? Vector3.Zero, key != null ? tolerance : 0f);
+        lock (byKey)
+        {
+            if (!byKey.TryGetValue(id, out var made))
+                byKey[id] = made = MakeFromInk(img, key, tolerance);
+            return made;
+        }
+    }
+
+    private static RgbaImage MakeFromInk(RgbaImage img, Vector3? key, float tolerance)
+    {
+        int w = img.Width, h = img.Height;
+        var src = img.Pixels;
+        var height = new float[w * h];
+        for (var i = 0; i < height.Length; i++)
+        {
+            var o = i * 4;
+            var a = src[o + 3] / 255f;
+            var c = new Vector3(src[o], src[o + 1], src[o + 2]) / 255f;
+            if (key is { } k)
+            {
+                // The same removal as Adjust.Alpha: gone within the tolerance, back over a soft margin.
+                var d = Vector3.Distance(c, k) / MathF.Sqrt(3f);
+                var soft = MathF.Max(0.04f, tolerance * 0.5f);
+                a *= Smooth(Math.Clamp((d - tolerance) / soft, 0f, 1f));
+            }
+            var lum = 0.2126f * c.X + 0.7152f * c.Y + 0.0722f * c.Z;
+            height[i] = a * (0.8f + 0.2f * (1f - lum));
+        }
+        // Soften: two box blurs (close to a Gaussian), a little wider on big pictures.
+        var r = Math.Max(1, (int)MathF.Round(MathF.Max(w, h) / 256f));
+        for (var pass = 0; pass < 2; pass++)
+        {
+            height = BoxBlur(height, w, h, r, true);
+            height = BoxBlur(height, w, h, r, false);
+        }
+        float H(int x, int y) => height[Math.Clamp(y, 0, h - 1) * w + Math.Clamp(x, 0, w - 1)];
+        // The softened edge rises over about 4r pixels: k makes that about 35° at strength 1.
+        var steep = 2.8f * r;
+        var px = new byte[w * h * 4];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var gx = (H(x + 1, y) - H(x - 1, y)) * 0.5f * steep;
+                var gy = (H(x, y + 1) - H(x, y - 1)) * 0.5f * steep;
+                var n = Vector3.Normalize(new Vector3(-gx, -gy, 1f));
+                var o = (y * w + x) * 4;
+                px[o] = ToByte(n.X * 0.5f + 0.5f);
+                px[o + 1] = ToByte(n.Y * 0.5f + 0.5f);
+                px[o + 2] = ToByte(n.Z * 0.5f + 0.5f);
+                // Only the slopes: about 6° and steeper count fully.
+                px[o + 3] = ToByte(Smooth(Math.Clamp(MathF.Sqrt(gx * gx + gy * gy) / 0.1f, 0f, 1f)));
+            }
+        return new RgbaImage { Width = w, Height = h, Pixels = px };
+    }
+
+    private static float Smooth(float t) => t * t * (3 - 2 * t);
+
+    /// <summary>A running-sum box blur of radius <paramref name="r"/> along rows or columns (edges clamped).</summary>
+    private static float[] BoxBlur(float[] v, int w, int h, int r, bool rows)
+    {
+        var o = new float[v.Length];
+        int lines = rows ? h : w, len = rows ? w : h;
+        var inv = 1f / (2 * r + 1);
+        for (var line = 0; line < lines; line++)
+        {
+            int At(int i) => rows ? line * w + Math.Clamp(i, 0, len - 1) : Math.Clamp(i, 0, len - 1) * w + line;
+            var sum = 0f;
+            for (var i = -r; i <= r; i++)
+                sum += v[At(i)];
+            for (var i = 0; i < len; i++)
+            {
+                o[rows ? line * w + i : i * w + line] = sum * inv;
+                sum += v[At(i + r + 1)] - v[At(i - r)];
+            }
+        }
+        return o;
+    }
 
     /// <summary>The flat blue of a normal map (pointing straight out), as a colour 0–1.</summary>
     public static readonly Vector3 FlatColor = new(128 / 255f, 128 / 255f, 1f);

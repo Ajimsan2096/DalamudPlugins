@@ -159,12 +159,22 @@ public static class Baker
         var limb = l.Mode == PlacementMode.Projected && l.Wrap ? LimbFit.Fit(l.Origin, l.Direction, surfaces) : null;
         var mask = l.Mask is { } m && m.Alpha.Length == m.Width * m.Height ? m : null;
         // A height map becomes a normal map once (cached per picture); it is made with green down, like the game's.
-        var height = l.Kind == LayerKind.Normal && l.FromHeight;
-        var image = height ? NormalMath.FromHeight(l.Image!) : l.Image!;
+        // The relief of a tattoo's ink (InkRelief) is made from its picture; its removed background colour is taken
+        // out there, so the adjustments then only fade it.
+        var ink = l.Kind == LayerKind.Normal && l.FromInk;
+        var height = l.Kind == LayerKind.Normal && l.FromHeight && !ink;
+        var image = ink ? NormalMath.FromInk(l.Image!, l.RemoveColor ? l.KeyColor : null, l.KeyTolerance)
+                  : height ? NormalMath.FromHeight(l.Image!) : l.Image!;
+        var adjusted = l;
+        if (ink && l.RemoveColor)
+        {
+            adjusted = l.Snapshot();
+            adjusted.RemoveColor = false;
+        }
         var p = new Prepared
         {
-            Layer = l, Projection = new Projection(l, limb), Image = image, Mask = mask, Adjust = new Adjust(l),
-            OpenGl = l.OpenGlNormal && !height,
+            Layer = l, Projection = new Projection(l, limb), Image = image, Mask = mask, Adjust = new Adjust(adjusted),
+            OpenGl = l.OpenGlNormal && !height && !ink,
         };
         if (l.Mode == PlacementMode.Uv)
         {

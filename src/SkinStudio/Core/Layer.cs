@@ -55,6 +55,11 @@ public sealed class Layer
     public BlendMode Blend { get; set; } = BlendMode.Normal;
     /// <summary>Multiplies the picture (white keeps its colours).</summary>
     public Vector4 Tint { get; set; } = Vector4.One;
+    /// <summary>
+    /// Colour layers: the ink is also raised on the skin's relief (normal map), from the picture's ink (0 = off … 2).
+    /// It is painted as a relief layer of its own that follows this one everywhere. See <see cref="FromInk"/>.
+    /// </summary>
+    public float InkRelief { get; set; }
 
     // ---- normal layers
     /// <summary>0 = flat, 1 = as in the picture, up to 2 = twice as deep.</summary>
@@ -63,6 +68,12 @@ public sealed class Layer
     public bool OpenGlNormal { get; set; }
     /// <summary>The picture is a height map (white = raised, black = sunken), turned into relief while painting.</summary>
     public bool FromHeight { get; set; }
+    /// <summary>
+    /// The relief painted for a colour layer's <see cref="InkRelief"/>: made from the picture's ink (opacity, and
+    /// darkness a little) instead of reading it as a normal map. Only made while painting, never saved.
+    /// </summary>
+    [JsonIgnore]
+    public bool FromInk { get; set; }
 
     // ---- mask layers
     /// <summary>The channel of the skin's mask texture this layer paints.</summary>

@@ -420,6 +420,7 @@ internal sealed partial class MainWindow
                 if (Ui.GhostButton("tintReset", FontAwesomeIcon.Times, T("No tint", "Sin tinte")))
                     Edit(() => l.Tint = Vector4.One);
             }
+            DrawInkRelief(l);
         }
         else if (l.Kind == LayerKind.Normal)
         {
@@ -796,4 +797,27 @@ internal sealed partial class MainWindow
                       "Activa «Quitar un color de fondo» (en Ajustes) con el azul plano: el archivo de la imagen no se cambia."));
         });
     }
+
+    /// <summary>Colour layers: the ink also raised on the skin's relief, following the tattoo everywhere.</summary>
+    private void DrawInkRelief(Layer l)
+    {
+        var hasNormal = l.Mode == PlacementMode.Uv
+            ? Ws.Group(l.GroupKey)?.Normal != null
+            : Ws.Scan?.Groups.Any(g => g.Normal != null) ?? false;
+        var raised = l.InkRelief > 0;
+        using (ImRaii.Disabled(!hasNormal && !raised))
+            if (ImGui.Checkbox(T("Raised ink (relief)", "Tinta en relieve"), ref raised))
+                Edit(() => l.InkRelief = raised ? 0.6f : 0f);
+        Tooltip(hasNormal
+            ? T("Also paints the tattoo on the skin's normal map, so its ink catches the light like real, slightly raised ink. It follows the tattoo: moving, erasing, mirroring or hiding it does the same to the relief.",
+                "Pinta también el tatuaje en el normal map de la piel, para que la tinta reciba la luz como tinta real, un poco en relieve. Sigue al tatuaje: moverlo, borrarlo, reflejarlo u ocultarlo hace lo mismo con el relieve.")
+            : T("This skin has no normal map to paint the relief on.", "Esta piel no tiene normal map donde pintar el relieve."));
+        if (raised)
+        {
+            SliderEdit(T("Relief height", "Altura del relieve"), l.InkRelief, 0.05f, 2f, "%.2f", v => l.InkRelief = v);
+            Tooltip(T("Low: ink barely felt, like a healed tattoo. High: embossed, like a scar or a brand. See it in the Normal map view.",
+                      "Bajo: la tinta apenas se nota, como un tatuaje curado. Alto: en relieve marcado, como una cicatriz o una marca. Míralo en la vista Normal map."));
+        }
+    }
 }
+
