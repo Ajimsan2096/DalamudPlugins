@@ -46,6 +46,9 @@ internal sealed partial class MainWindow
     private Vector2 gizmoStartMouse, gizmoStartSize;
     private float gizmoStartDepth, gizmoStartRotation, gizmoTurnSign;
     private Vector2 lastMouse3D;
+    // Where the sticker was grabbed: the mouse's offset from its centre on screen, and the same point on the sticker
+    // (along its right and down sides, in metres), so it follows the mouse without jumping.
+    private Vector2 grabScreenOffset, grabLocal;
     private DateTime lastCameraWheel;
 
     private void DisposeBody3D()
@@ -206,8 +209,8 @@ internal sealed partial class MainWindow
                                                                               "Arrastrar: girar · Arrastrar con derecho/central: mover · Rueda: zoom · Doble clic: restablecer"), avail.X - S(24)));
         Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line), Fit(Painting
             ? T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
-            : T("Layers on the body: drag over the skin · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · adding a layer here puts it where you look",
-                "Capas sobre el cuerpo: arrastrar por la piel · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · una capa añadida aquí va donde miras"), avail.X - S(24)));
+            : T("Layers on the body: drag inside the box to move · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · Shift+drag: turn the view",
+                "Capas sobre el cuerpo: arrastra dentro del recuadro para moverla · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · Mayús+arrastrar: girar la vista"), avail.X - S(24)));
     }
 
     // ------------------------------------------------------------------ rendering in the background
@@ -264,6 +267,78 @@ internal sealed partial class MainWindow
     private bool OnTurnHandle(Vector2 mouse) => gizmoCorners != null && Vector2.Distance(mouse, gizmoTurn) <= S(9);
 
     private bool OnCornerHandle(Vector2 mouse) => gizmoCorners != null && gizmoCorners.Any(p => Vector2.Distance(mouse, p) <= S(8));
+
+    /// <summary>
+    /// True when the mouse is inside the selected sticker's box on screen: anywhere in it grabs it, also over a gap
+    /// between the legs or a part of the skin the picture does not reach.
+    /// </summary>
+    private bool InGizmoBox(Vector2 mouse)
+    {
+        if (gizmoCorners is not { } q)
+            return false;
+        float? sign = null;
+        for (var i = 0; i < 4; i++)
+        {
+            var a = q[i];
+            var b = q[(i + 1) % 4];
+            var cross = (b.X - a.X) * (mouse.Y - a.Y) - (b.Y - a.Y) * (mouse.X - a.X);
+            if (MathF.Abs(cross) < 1e-3f)
+                continue;
+            var sg = MathF.Sign(cross);
+            if (sign is { } prev && prev != sg)
+                return false;
+            sign = sg;
+        }
+        return sign != null;
+    }
+
+    /// <summary>The mouse's place on the selected sticker's box, from its centre along its sides (−0.5 to 0.5 each).</summary>
+    private Vector2 BoxLocal(Vector2 mouse)
+    {
+        var q = gizmoCorners!;
+        var ex = (q[1] - q[0] + q[2] - q[3]) / 2;
+        var ey = (q[3] - q[0] + q[2] - q[1]) / 2;
+        var d = mouse - gizmoCenter;
+        var det = ex.X * ey.Y - ex.Y * ey.X;
+        if (MathF.Abs(det) < 1e-4f)
+            return Vector2.Zero;
+        return new Vector2((d.X * ey.Y - d.Y * ey.X) / det, (ex.X * d.Y - ex.Y * d.X) / det);
+    }
+
+    /// <param name="hit">The body point under the mouse, when there is one.</param>
+    private void BeginMoveLayer(Layer l, Vector2 mouse, Vector3? hit, Vector2 origin, float scale, int w, int h)
+    {
+        var inBox = Ed.SelectedId == l.Id && InGizmoBox(mouse);
+        Ed.SelectedId = l.Id;
+        grabScreenOffset = cam.ToScreen(l.Origin, w, h, out var c, out _) ? origin + c / scale - mouse : Vector2.Zero;
+        if (hit is { } p)
+        {
+            var axes = Projection.Axes(l);
+            grabLocal = new Vector2(Vector3.Dot(p - l.Origin, axes.Right), Vector3.Dot(p - l.Origin, axes.Down));
+        }
+        else
+            grabLocal = inBox ? BoxLocal(mouse) * l.WorldSize : Vector2.Zero;
+        Ed.Begin();
+        drag3D = Drag3D.MoveLayer;
+    }
+
+    /// <summary>
+    /// Moves the sticker with the mouse, keeping the point that was grabbed under it: its centre goes where it lands on
+    /// the skin; when the centre would be off the body, the grabbed point is put under the mouse instead.
+    /// </summary>
+    private void MoveLayerTo(Layer l, Vector2 mouse, Vector2 origin, Vector2 avail)
+    {
+        if (PickAt(mouse + grabScreenOffset, origin, avail, out var p, out var n))
+        {
+            Placement.Aim(l, p, n, l.Up);
+            return;
+        }
+        if (!PickAt(mouse, origin, avail, out p, out n))
+            return;
+        Placement.Aim(l, p, n, l.Up);
+        var pr = Projection.Axes(l);
+        l.Origin = p - pr.Right * grabLocal.X - pr.Down * grabLocal.Y;
+    }
 
     /// <summary>
     /// Which way the sticker turns on screen when its rotation grows: +1 or −1, found by turning it a little and seeing
@@ -391,16 +466,20 @@ internal sealed partial class MainWindow
         {
             lastMouse3D = mouse;
             drag3D = Drag3D.Orbit;
-            if (brush == null && PickAt(mouse, origin, avail, out var p, out var n))
+            // Shift+drag always turns the view, also over a sticker.
+            if (brush == null && !io.KeyShift)
             {
-                // The selected layer first, then the topmost projected layer under the mouse.
-                var under = sel != null && Covers(sel, p, n) ? sel
-                          : Layers.LastOrDefault(x => x.Visible && x.Mode == PlacementMode.Projected && x.WorldSize != Vector2.Zero && Covers(x, p, n));
-                if (under != null)
+                // The selected layer first (anywhere in its box), then the topmost projected layer under the mouse.
+                var picked = PickAt(mouse, origin, avail, out var p, out var n);
+                var hit = picked ? p : (Vector3?)null;
+                if (sel != null && InGizmoBox(mouse))
+                    BeginMoveLayer(sel, mouse, hit, origin, scale, w, h);
+                else if (picked)
                 {
-                    Ed.SelectedId = under.Id;
-                    Ed.Begin();
-                    drag3D = Drag3D.MoveLayer;
+                    var under = sel != null && Covers(sel, p, n) ? sel
+                              : Layers.LastOrDefault(x => x.Visible && x.Mode == PlacementMode.Projected && x.WorldSize != Vector2.Zero && Covers(x, p, n));
+                    if (under != null)
+                        BeginMoveLayer(under, mouse, hit, origin, scale, w, h);
                 }
             }
         }
@@ -416,9 +495,9 @@ internal sealed partial class MainWindow
                 lastMouse3D = mouse;
                 break;
             case Drag3D.MoveLayer when ImGui.IsMouseDown(ImGuiMouseButton.Left):
-                if (Ed.Selected is { Mode: PlacementMode.Projected } moving && mouse != lastMouse3D && PickAt(mouse, origin, avail, out var mp, out var mn))
+                if (Ed.Selected is { Mode: PlacementMode.Projected } moving && mouse != lastMouse3D)
                 {
-                    Placement.Aim(moving, mp, mn, moving.Up);
+                    MoveLayerTo(moving, mouse, origin, avail);
                     Ed.Live();
                     lastMouse3D = mouse;
                 }
@@ -469,7 +548,7 @@ internal sealed partial class MainWindow
                 ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNwse);
                 ImGui.SetTooltip(T("Size", "Tamaño"));
             }
-            else if (PickAt(mouse, origin, avail, out var hp, out var hn) && Covers(sel, hp, hn))
+            else if (!io.KeyShift && (InGizmoBox(mouse) || PickAt(mouse, origin, avail, out var hp, out var hn) && Covers(sel, hp, hn)))
                 ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
         }
     }

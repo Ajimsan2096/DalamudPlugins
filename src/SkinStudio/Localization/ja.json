@@ -121,7 +121,7 @@
   "Keep it flat": "平面のままにする",
   "Language": "言語",
   "Layers": "レイヤー",
-  "Layers on the body: drag over the skin · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · adding a layer here puts it where you look": "体の上のレイヤー：肌の上をドラッグ · 角またはCtrl+ホイール：サイズ · 円またはAlt+ホイール：回転 · ここで追加したレイヤーは見ている場所に置かれます",
+  "Layers on the body: drag inside the box to move · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · Shift+drag: turn the view": "体の上のレイヤー：枠の中をドラッグで移動 · 角またはCtrl+ホイール：サイズ · 円またはAlt+ホイール：回転 · Shift+ドラッグ：視点を回転",
   "Leave this on unless relief from projected normal maps looks upside down in game.": "投影したノーマルマップの凹凸がゲーム内で逆に見えない限り、オンのままにしてください。",
   "Left": "左",
   "Legs": "脚",

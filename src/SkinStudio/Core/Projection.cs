@@ -176,6 +176,13 @@ public readonly struct Projection
         return new[] { o - r - d, o + r - d, o + r + d, o - r + d };
     }
 
+    /// <summary>The picture's right and down directions on the body (3D placement).</summary>
+    public static (Vector3 Right, Vector3 Down) Axes(Layer layer)
+    {
+        var p = new Projection(layer);
+        return (p.right, p.down);
+    }
+
     /// <summary>A radius around <see cref="Layer.Origin"/> that holds everything a 3D placement can reach.</summary>
     public static float WorldRadius(Layer layer) =>
         MathF.Sqrt(layer.WorldSize.X * layer.WorldSize.X / 4 + layer.WorldSize.Y * layer.WorldSize.Y / 4 + layer.Depth * layer.Depth);
