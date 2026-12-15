@@ -351,5 +351,9 @@
   "“Project” starts again with no layers, or opens a mod you saved with Skin Studio: every saved mod keeps its layers, pictures and erased parts, so you can change it and save it again, even on another computer.\n\nBoth can be undone with Ctrl+Z.": "「プロジェクト」はレイヤーなしでやり直すか、Skin Studioで保存したModを開きます：保存したModはどれもレイヤー、画像、消した部分を保持しているので、別のPCでも変更して保存し直せます。\n\nどちらもCtrl+Zで元に戻せます。",
   "• Drag: turn around the body.\n• Right or middle drag: move the view.\n• Wheel: zoom.\n• Double-click: reset the view.": "• ドラッグ：体の周りを回る。\n• 右/中ドラッグ：視点の移動。\n• ホイール：ズーム。\n• ダブルクリック：視点をリセット。",
   "Maybe not your body": "あなたの体ではないかもしれません",
-  "{0}: your gear covers it, so it was read as your collection resolves it, and that is the game's own body while the rest uses a body mod. If it looks wrong, take the gear off and read again.": "{0}：装備で隠れているため、コレクションの解決結果で読み込みましたが、それはゲーム本来の体で、他の部分はボディMODを使っています。おかしく見える場合は、装備を外してもう一度読み込んでください。"
+  "{0}: your gear covers it, so it was read as your collection resolves it, and that is the game's own body while the rest uses a body mod. If it looks wrong, take the gear off and read again.": "{0}：装備で隠れているため、コレクションの解決結果で読み込みましたが、それはゲーム本来の体で、他の部分はボディMODを使っています。おかしく見える場合は、装備を外してもう一度読み込んでください。",
+  "Remove the background": "背景を消す",
+  "The blue background shows": "青い背景が見えています",
+  "This normal map has a flat blue background instead of transparency. On the body (3D) it is painted too, so its whole rectangle shows. Keep only the relief:": "このノーマルマップは透明ではなく平らな青い背景になっています。体（3D）に貼ると背景も描かれるため、四角形全体が見えてしまいます。凹凸だけを残す：",
+  "Turns on “Remove a background colour” (in Adjust) with the flat blue: the picture file is not changed.": "「背景色を除去」（調整内）を平らな青で有効にします。画像ファイルは変更されません。"
 }

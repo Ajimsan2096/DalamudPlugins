@@ -65,7 +65,11 @@ internal sealed partial class MainWindow
                 {
                     ImGui.SameLine();
                     if (ImGui.SmallButton(T("Flat", "Plano")))
-                        Edit(() => l.KeyColor = new Vector3(128 / 255f, 128 / 255f, 1f));
+                        Edit(() =>
+                        {
+                            l.KeyColor = NormalMath.FlatColor;
+                            l.KeyTolerance = NormalMath.FlatTolerance;
+                        });
                     Tooltip(T("The flat blue of a normal map: only the relief stays.", "El azul plano de un normal map: solo queda el relieve."));
                 }
                 SliderEdit(T("Tolerance", "Tolerancia"), l.KeyTolerance, 0f, 0.6f, "%.2f", v => l.KeyTolerance = v);

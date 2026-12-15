@@ -437,6 +437,7 @@ internal sealed partial class MainWindow
             }
             Tooltip(T("Turn this on if bumps look like dents (Blender and many sites make OpenGL normal maps).",
                       "Actívalo si los bultos parecen hundidos (Blender y muchas webs hacen normal maps OpenGL)."));
+            DrawFlatBackgroundNotice(l);
         }
         else
         {
@@ -767,5 +768,32 @@ internal sealed partial class MainWindow
         var tex = Ws.Group(l.GroupKey)?.Diffuse?.Image ?? Ws.Group(l.GroupKey)?.Normal?.Image;
         var texAspect = tex != null ? tex.Width / (float)tex.Height : 1f;
         l.Size = new Vector2(width, width * l.Image.Height / l.Image.Width * texAspect);
+    }
+
+    /// <summary>
+    /// A relief layer on the body whose picture has an opaque flat-blue background: offers to make it transparent
+    /// (the flat blue is projected too, so its whole rectangle shows where the body curves).
+    /// </summary>
+    private void DrawFlatBackgroundNotice(Layer l)
+    {
+        if (l.Mode != PlacementMode.Projected || l.Image == null)
+            return;
+        var flatRemoved = l.RemoveColor && Vector3.Distance(l.KeyColor, NormalMath.FlatColor) < 0.02f;
+        if (flatRemoved || !NormalMath.HasFlatBackground(l.FromHeight ? NormalMath.FromHeight(l.Image) : l.Image))
+            return;
+        Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("The blue background shows", "Se ve el fondo azul"), () =>
+        {
+            ImGui.TextWrapped(T("This normal map has a flat blue background instead of transparency. On the body (3D) it is painted too, so its whole rectangle shows. Keep only the relief:",
+                                "Este normal map tiene un fondo azul plano en vez de transparencia. Sobre el cuerpo (3D) también se pinta, así que se ve el rectángulo entero. Deja solo el relieve:"));
+            if (Ui.Button(FontAwesomeIcon.Magic, T("Remove the background", "Quitar el fondo"), true))
+                Ed.Edit(() =>
+                {
+                    l.RemoveColor = true;
+                    l.KeyColor = NormalMath.FlatColor;
+                    l.KeyTolerance = NormalMath.FlatTolerance;
+                });
+            Tooltip(T("Turns on “Remove a background colour” (in Adjust) with the flat blue: the picture file is not changed.",
+                      "Activa «Quitar un color de fondo» (en Ajustes) con el azul plano: el archivo de la imagen no se cambia."));
+        });
     }
 }

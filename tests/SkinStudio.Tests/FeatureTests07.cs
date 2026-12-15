@@ -125,4 +125,29 @@ public static class FeatureTests07
         var many = Enumerable.Range(0, Baker.MaxLayers + 3).Select(_ => new Layer { Image = white }).ToList();
         Check(Baker.Dropped(many, LayerKind.Color) == 3 && Baker.Dropped(many, LayerKind.Normal) == 0, "limit: layers past the maximum are reported");
     }
+
+    /// <summary>A normal map with a flat blue background is recognised, and removing it keeps the relief.</summary>
+    public static void RunFlatBackground()
+    {
+        var flat = Builders.Solid(64, 64, 128, 128, 255);
+        // A scratch in the middle: tilted normals.
+        for (var y = 20; y < 44; y++)
+            for (var x = 30; x < 34; x++)
+            {
+                var o = (y * 64 + x) * 4;
+                flat.Pixels[o] = 200;
+            }
+        Check(NormalMath.HasFlatBackground(flat), "flat background: opaque flat blue border found");
+        Check(!NormalMath.HasFlatBackground(Builders.Solid(64, 64, 128, 128, 255, 0)), "flat background: a transparent one is fine");
+        Check(!NormalMath.HasFlatBackground(Builders.Solid(64, 64, 255, 255, 255)), "flat background: not a white picture");
+
+        var l = new Layer { Kind = LayerKind.Normal, RemoveColor = true, KeyColor = NormalMath.FlatColor, KeyTolerance = NormalMath.FlatTolerance };
+        var adjust = new Adjust(l);
+        var bg = adjust.Alpha(new System.Numerics.Vector2(0.5f), new System.Numerics.Vector4(128 / 255f, 128 / 255f, 1f, 1f));
+        // A gentle slope (about 15°): red 128 + 33.
+        var slope = adjust.Alpha(new System.Numerics.Vector2(0.5f), new System.Numerics.Vector4(161 / 255f, 128 / 255f, 0.97f, 1f));
+        Check(bg < 0.01f, $"flat background: the flat blue goes ({bg:F3})");
+        Check(slope > 0.9f, $"flat background: a gentle slope stays ({slope:F3})");
+    }
 }
+

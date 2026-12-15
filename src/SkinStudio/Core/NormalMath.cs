@@ -75,6 +75,53 @@ public static class NormalMath
     }
 
     private static readonly ConditionalWeakTable<RgbaImage, RgbaImage> heightCache = new();
+    private static readonly ConditionalWeakTable<RgbaImage, object> flatCache = new();
+
+    /// <summary>The flat blue of a normal map (pointing straight out), as a colour 0–1.</summary>
+    public static readonly Vector3 FlatColor = new(128 / 255f, 128 / 255f, 1f);
+
+    /// <summary>
+    /// Tolerance for removing <see cref="FlatColor"/>: only near-flat pixels go, so gentle relief stays.
+    /// </summary>
+    public const float FlatTolerance = 0.03f;
+
+    /// <summary>
+    /// True when most of the picture's border is opaque flat blue: a normal map with a background instead of
+    /// transparency. Flat is harmless on the texture, but a sticker on the body points it along the projection, so
+    /// the whole rectangle would show where the body curves. Cached per picture.
+    /// </summary>
+    public static bool HasFlatBackground(RgbaImage img) => (bool)flatCache.GetValue(img, i => (object)MeasureFlatBackground(i));
+
+    private static bool MeasureFlatBackground(RgbaImage img)
+    {
+        int w = img.Width, h = img.Height;
+        if (w < 2 || h < 2 || img.Pixels.Length < w * h * 4)
+            return false;
+        int flat = 0, total = 0;
+        void Test(int x, int y)
+        {
+            var o = (y * w + x) * 4;
+            var p = img.Pixels;
+            total++;
+            if (p[o + 3] < 230)
+                return;
+            var d = new Vector3(p[o] / 255f, p[o + 1] / 255f, p[o + 2] / 255f) - FlatColor;
+            if (d.Length() < 0.08f)
+                flat++;
+        }
+        var step = Math.Max(1, Math.Max(w, h) / 256);
+        for (var x = 0; x < w; x += step)
+        {
+            Test(x, 0);
+            Test(x, h - 1);
+        }
+        for (var y = 0; y < h; y += step)
+        {
+            Test(0, y);
+            Test(w - 1, y);
+        }
+        return total > 0 && flat >= total * 0.6f;
+    }
 
     /// <summary>
     /// A normal map (green down, like the game's) from a height map: the picture's lightness is the height, white
