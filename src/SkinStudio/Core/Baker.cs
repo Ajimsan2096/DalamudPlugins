@@ -163,7 +163,7 @@ public static class Baker
         // out there, so the adjustments then only fade it.
         var ink = l.Kind == LayerKind.Normal && l.FromInk;
         var height = l.Kind == LayerKind.Normal && l.FromHeight && !ink;
-        var image = ink ? NormalMath.FromInk(l.Image!, l.RemoveColor ? l.KeyColor : null, l.KeyTolerance)
+        var image = ink ? NormalMath.FromInk(l.Image!, l.RemoveColor ? l.KeyColor : null, l.KeyTolerance, l.ReliefFrom, l.ReliefSinks)
                   : height ? NormalMath.FromHeight(l.Image!) : l.Image!;
         var adjusted = l;
         if (ink && l.RemoveColor)

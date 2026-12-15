@@ -77,7 +77,7 @@ public static class NormalMath
 
     private static readonly ConditionalWeakTable<RgbaImage, RgbaImage> heightCache = new();
     private static readonly ConditionalWeakTable<RgbaImage, object> flatCache = new();
-    private static readonly ConditionalWeakTable<RgbaImage, Dictionary<(bool, Vector3, float), RgbaImage>> inkCache = new();
+    private static readonly ConditionalWeakTable<RgbaImage, Dictionary<(bool, Vector3, float, ReliefSource, bool), RgbaImage>> inkCache = new();
 
     /// <summary>
     /// A normal map (green down) of a tattoo's ink raised on the skin: the height is the ink (its opacity, a little
@@ -85,20 +85,22 @@ public static class NormalMath
     /// inside of the ink and the empty background leave the skin's own relief alone (a flat normal projected on a
     /// curved body would tilt it). <paramref name="key"/>: a background colour made transparent first. Cached.
     /// </summary>
-    public static RgbaImage FromInk(RgbaImage img, Vector3? key = null, float tolerance = 0.15f)
+    public static RgbaImage FromInk(RgbaImage img, Vector3? key = null, float tolerance = 0.15f,
+                                    ReliefSource source = ReliefSource.Edges, bool sinks = false)
     {
-        var byKey = inkCache.GetValue(img, _ => new Dictionary<(bool, Vector3, float), RgbaImage>());
-        var id = (key != null, key ?? Vector3.Zero, key != null ? tolerance : 0f);
+        var byKey = inkCache.GetValue(img, _ => new Dictionary<(bool, Vector3, float, ReliefSource, bool), RgbaImage>());
+        var id = (key != null, key ?? Vector3.Zero, key != null ? tolerance : 0f, source, sinks);
         lock (byKey)
         {
             if (!byKey.TryGetValue(id, out var made))
-                byKey[id] = made = MakeFromInk(img, key, tolerance);
+                byKey[id] = made = MakeFromInk(img, key, tolerance, source, sinks);
             return made;
         }
     }
 
-    private static RgbaImage MakeFromInk(RgbaImage img, Vector3? key, float tolerance)
+    private static RgbaImage MakeFromInk(RgbaImage img, Vector3? key, float tolerance, ReliefSource source, bool sinks)
     {
+        var detail = source == ReliefSource.Detail;
         int w = img.Width, h = img.Height;
         var src = img.Pixels;
         var height = new float[w * h];
@@ -115,18 +117,22 @@ public static class NormalMath
                 a *= Smooth(Math.Clamp((d - tolerance) / soft, 0f, 1f));
             }
             var lum = 0.2126f * c.X + 0.7152f * c.Y + 0.0722f * c.Z;
-            height[i] = a * (0.8f + 0.2f * (1f - lum));
+            // Edges: the ink as a plateau (a little higher where darker). Detail: the darkness itself, every line and
+            // shade (fading out where the picture is transparent).
+            var raised = detail ? a * (1f - lum) : a * (0.8f + 0.2f * (1f - lum));
+            height[i] = sinks ? -raised : raised;
         }
-        // Soften: two box blurs (close to a Gaussian), a little wider on big pictures.
-        var r = Math.Max(1, (int)MathF.Round(MathF.Max(w, h) / 256f));
+        // Soften: two box blurs (close to a Gaussian), a little wider on big pictures; barely for detail, to keep it.
+        var r = Math.Max(1, (int)MathF.Round(MathF.Max(w, h) / (detail ? 1024f : 256f)));
         for (var pass = 0; pass < 2; pass++)
         {
             height = BoxBlur(height, w, h, r, true);
             height = BoxBlur(height, w, h, r, false);
         }
         float H(int x, int y) => height[Math.Clamp(y, 0, h - 1) * w + Math.Clamp(x, 0, w - 1)];
-        // The softened edge rises over about 4r pixels: k makes that about 35° at strength 1.
-        var steep = 2.8f * r;
+        // Edges: the softened edge rises over about 4r pixels, k makes that about 35° at strength 1. Detail: a full
+        // change from light to dark over a 128th of the picture is about 45° (like height maps, a little gentler).
+        var steep = detail ? MathF.Max(w, h) / 128f : 2.8f * r;
         var px = new byte[w * h * 4];
         for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)

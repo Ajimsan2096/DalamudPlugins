@@ -31,6 +31,15 @@ public enum BlendMode
     Overlay,
 }
 
+/// <summary>What a colour layer's own relief (<see cref="Layer.InkRelief"/>) is made from.</summary>
+public enum ReliefSource
+{
+    /// <summary>The outline of the ink: raised edges, the flat inside left alone (tattoos).</summary>
+    Edges,
+    /// <summary>Every line and shade of the picture, by its lightness (wounds, scars, stitches).</summary>
+    Detail,
+}
+
 /// <summary>How a layer is placed: flat on the texture (UV) or projected from a point of view onto the body (3D).</summary>
 public enum PlacementMode
 {
@@ -62,6 +71,10 @@ public sealed class Layer
     public float InkRelief { get; set; }
     /// <summary>The range of <see cref="InkRelief"/> offered in the window.</summary>
     public const float InkReliefMin = 0.01f, InkReliefMax = 6f;
+    /// <summary>Colour layers: what <see cref="InkRelief"/> is made from.</summary>
+    public ReliefSource ReliefFrom { get; set; } = ReliefSource.Edges;
+    /// <summary>Colour layers: the relief goes in instead of out (cuts and wounds; for <see cref="ReliefSource.Detail"/>, the dark parts sink).</summary>
+    public bool ReliefSinks { get; set; }
 
     // ---- normal layers
     /// <summary>0 = flat, 1 = as in the picture, up to 2 = twice as deep.</summary>

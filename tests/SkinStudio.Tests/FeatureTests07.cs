@@ -197,6 +197,29 @@ public static class FeatureTests07
         Check(edge[0] > 140 && Math.Abs(inside[0] - 128) <= 2 && Math.Abs(inside[1] - 128) <= 2,
               $"ink relief: painted at the edge ({edge[0]}), the inside stays flat ({inside[0]},{inside[1]})");
 
+        // Sunk: the same edge faces the other way.
+        var sunk = Builders.Px(NormalMath.FromInk(disc, sinks: true), 48, 32);
+        Check(sunk[3] > 200 && sunk[0] < 105, $"ink relief: sunk, the right edge faces left ({string.Join(",", sunk)})");
+
+        // Whole picture: a wound, a dark cut across an opaque skin-coloured picture. Edges would see one flat plateau;
+        // detail follows the cut, and with "dark parts sink" its sides face into it.
+        var wound = Builders.Solid(64, 64, 220, 170, 150);
+        for (var y = 10; y < 54; y++)
+            for (var x = 30; x < 34; x++)
+            {
+                var o = (y * 64 + x) * 4;
+                wound.Pixels[o] = 60;
+                wound.Pixels[o + 1] = wound.Pixels[o + 2] = 20;
+            }
+        var flatEdges = Builders.Px(NormalMath.FromInk(wound), 27, 32);
+        var cut = NormalMath.FromInk(wound, source: ReliefSource.Detail, sinks: true);
+        var leftSide = Builders.Px(cut, 29, 32);
+        var rightSide = Builders.Px(cut, 34, 32);
+        var away = Builders.Px(cut, 10, 32);
+        Check(flatEdges[3] < 40, $"whole picture: edges mode sees no cut inside an opaque picture ({flatEdges[3]})");
+        Check(leftSide[3] > 200 && leftSide[0] > 131 && rightSide[3] > 200 && rightSide[0] < 125 && away[3] < 10,
+              $"whole picture: the cut's sides face into it, the rest untouched ({leftSide[0]}/{leftSide[3]}, {rightSide[0]}/{rightSide[3]}, {away[3]})");
+
         // The slider's range: its low end barely tilts the edge, its high end tilts it far more than 1.
         byte EdgeAt(float height)
         {

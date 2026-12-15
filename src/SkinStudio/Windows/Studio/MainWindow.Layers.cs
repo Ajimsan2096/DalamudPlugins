@@ -798,28 +798,46 @@ internal sealed partial class MainWindow
         });
     }
 
-    /// <summary>Colour layers: the ink also raised on the skin's relief, following the tattoo everywhere.</summary>
+    /// <summary>
+    /// Colour layers: a relief made from the picture itself, following it everywhere: the ink's edges (tattoos) or
+    /// every line and shade (wounds, scars), raised or sunk.
+    /// </summary>
     private void DrawInkRelief(Layer l)
     {
         var hasNormal = l.Mode == PlacementMode.Uv
             ? Ws.Group(l.GroupKey)?.Normal != null
             : Ws.Scan?.Groups.Any(g => g.Normal != null) ?? false;
-        var raised = l.InkRelief > 0;
-        using (ImRaii.Disabled(!hasNormal && !raised))
-            if (ImGui.Checkbox(T("Raised ink (relief)", "Tinta en relieve"), ref raised))
-                Edit(() => l.InkRelief = raised ? 0.6f : 0f);
+        var on = l.InkRelief > 0;
+        using (ImRaii.Disabled(!hasNormal && !on))
+            if (ImGui.Checkbox(T("Relief from this picture", "Relieve a partir de esta imagen"), ref on))
+                Edit(() => l.InkRelief = on ? 0.6f : 0f);
         Tooltip(hasNormal
-            ? T("Also paints the tattoo on the skin's normal map, so its ink catches the light like real, slightly raised ink. It follows the tattoo: moving, erasing, mirroring or hiding it does the same to the relief.",
-                "Pinta también el tatuaje en el normal map de la piel, para que la tinta reciba la luz como tinta real, un poco en relieve. Sigue al tatuaje: moverlo, borrarlo, reflejarlo u ocultarlo hace lo mismo con el relieve.")
+            ? T("Also paints this picture on the skin's normal map, so it catches the light in 3D: raised ink, deep cuts, swollen scars. It follows the picture: moving, erasing, mirroring or hiding it does the same to the relief.",
+                "Pinta también esta imagen en el normal map de la piel, para que reciba la luz en 3D: tinta en relieve, cortes hundidos, cicatrices abultadas. Sigue a la imagen: moverla, borrarla, reflejarla u ocultarla hace lo mismo con el relieve.")
             : T("This skin has no normal map to paint the relief on.", "Esta piel no tiene normal map donde pintar el relieve."));
-        if (raised)
-        {
-            // Logarithmic: fine steps for barely-there ink, and room up to a deep brand.
-            SliderEdit(T("Relief height", "Altura del relieve"), l.InkRelief, Layer.InkReliefMin, Layer.InkReliefMax, "%.2f", v => l.InkRelief = v,
-                       ImGuiSliderFlags.Logarithmic);
-            Tooltip(T("Low: ink barely felt, like a healed tattoo. High: embossed, like a scar or a brand. See it in the Normal map view.",
-                      "Bajo: la tinta apenas se nota, como un tatuaje curado. Alto: en relieve marcado, como una cicatriz o una marca. Míralo en la vista Normal map."));
-        }
+        if (!on)
+            return;
+
+        using var indent = ImRaii.PushIndent(S(6));
+        var from = (int)l.ReliefFrom;
+        if (Ui.Segmented("reliefFrom", new (FontAwesomeIcon?, string, string?)[]
+            {
+                (null, T("Edges", "Bordes"), T("The outline of the ink is raised; its flat inside keeps the skin's relief. For tattoos.",
+                                               "Se levanta el contorno de la tinta; su interior plano conserva el relieve de la piel. Para tatuajes.")),
+                (null, T("Whole picture", "Toda la imagen"), T("Every line and shade of the picture becomes relief by its darkness. For wounds, scars, stitches and other detailed pictures.",
+                                                              "Cada línea y sombra de la imagen se vuelve relieve según lo oscura que es. Para heridas, cicatrices, puntos y otras imágenes con detalle.")),
+            }, ref from, true))
+            Edit(() => l.ReliefFrom = (ReliefSource)from);
+        var sinks = l.ReliefSinks;
+        if (ImGui.Checkbox(l.ReliefFrom == ReliefSource.Detail ? T("Dark parts sink (cuts, wounds)", "Lo oscuro se hunde (cortes, heridas)")
+                                                               : T("Sunk instead of raised", "Hundido en vez de en relieve"), ref sinks))
+            Edit(() => l.ReliefSinks = sinks);
+        Tooltip(T("On: the relief goes into the skin, like a cut or a carved mark. Off: it comes out of the skin.",
+                  "Activado: el relieve entra en la piel, como un corte o una marca grabada. Desactivado: sale de la piel."));
+        // Logarithmic: fine steps for barely-there relief, and room up to a deep one.
+        SliderEdit(T("Relief height", "Altura del relieve"), l.InkRelief, Layer.InkReliefMin, Layer.InkReliefMax, "%.2f", v => l.InkRelief = v,
+                   ImGuiSliderFlags.Logarithmic);
+        Tooltip(T("Low: barely felt, like a healed tattoo. High: deep, like a fresh wound or a brand. See it in the Normal map view.",
+                  "Bajo: apenas se nota, como un tatuaje curado. Alto: profundo, como una herida reciente o una marca. Míralo en la vista Normal map."));
     }
 }
-

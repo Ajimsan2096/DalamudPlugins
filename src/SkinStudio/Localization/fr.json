@@ -356,9 +356,16 @@
   "The blue background shows": "Le fond bleu est visible",
   "This normal map has a flat blue background instead of transparency. On the body (3D) it is painted too, so its whole rectangle shows. Keep only the relief:": "Cette normal map a un fond bleu plat au lieu de la transparence. Sur le corps (3D), il est peint aussi : tout le rectangle se voit. Ne garder que le relief :",
   "Turns on “Remove a background colour” (in Adjust) with the flat blue: the picture file is not changed.": "Active « Retirer une couleur de fond » (dans Ajuster) avec le bleu plat : le fichier de l'image n'est pas modifié.",
-  "Raised ink (relief)": "Encre en relief",
-  "Also paints the tattoo on the skin's normal map, so its ink catches the light like real, slightly raised ink. It follows the tattoo: moving, erasing, mirroring or hiding it does the same to the relief.": "Peint aussi le tatouage sur la normal map de la peau, pour que l'encre accroche la lumière comme une vraie encre légèrement en relief. Il suit le tatouage : le déplacer, l'effacer, le refléter ou le masquer fait de même pour le relief.",
   "This skin has no normal map to paint the relief on.": "Cette peau n'a pas de normal map où peindre le relief.",
   "Relief height": "Hauteur du relief",
-  "Low: ink barely felt, like a healed tattoo. High: embossed, like a scar or a brand. See it in the Normal map view.": "Faible : l'encre se sent à peine, comme un tatouage cicatrisé. Élevée : bien en relief, comme une cicatrice ou une marque au fer. Visible dans la vue Normal map."
+  "Relief from this picture": "Relief à partir de cette image",
+  "Also paints this picture on the skin's normal map, so it catches the light in 3D: raised ink, deep cuts, swollen scars. It follows the picture: moving, erasing, mirroring or hiding it does the same to the relief.": "Peint aussi cette image sur la normal map de la peau, pour qu'elle accroche la lumière en 3D : encre en relief, coupures profondes, cicatrices gonflées. Il suit l'image : la déplacer, l'effacer, la refléter ou la masquer fait de même pour le relief.",
+  "Edges": "Bords",
+  "The outline of the ink is raised; its flat inside keeps the skin's relief. For tattoos.": "Le contour de l'encre est en relief ; son intérieur plat garde le relief de la peau. Pour les tatouages.",
+  "Whole picture": "Toute l'image",
+  "Every line and shade of the picture becomes relief by its darkness. For wounds, scars, stitches and other detailed pictures.": "Chaque ligne et chaque ombre de l'image devient du relief selon sa noirceur. Pour les blessures, cicatrices, points de suture et autres images détaillées.",
+  "Dark parts sink (cuts, wounds)": "Le sombre s'enfonce (coupures, blessures)",
+  "Sunk instead of raised": "En creux plutôt qu'en relief",
+  "On: the relief goes into the skin, like a cut or a carved mark. Off: it comes out of the skin.": "Activé : le relief entre dans la peau, comme une coupure ou une marque gravée. Désactivé : il sort de la peau.",
+  "Low: barely felt, like a healed tattoo. High: deep, like a fresh wound or a brand. See it in the Normal map view.": "Faible : à peine perceptible, comme un tatouage cicatrisé. Élevé : profond, comme une blessure fraîche ou une marque au fer. Visible dans la vue Normal map."
 }

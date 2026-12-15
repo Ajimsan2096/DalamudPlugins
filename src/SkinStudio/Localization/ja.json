@@ -356,9 +356,16 @@
   "The blue background shows": "青い背景が見えています",
   "This normal map has a flat blue background instead of transparency. On the body (3D) it is painted too, so its whole rectangle shows. Keep only the relief:": "このノーマルマップは透明ではなく平らな青い背景になっています。体（3D）に貼ると背景も描かれるため、四角形全体が見えてしまいます。凹凸だけを残す：",
   "Turns on “Remove a background colour” (in Adjust) with the flat blue: the picture file is not changed.": "「背景色を除去」（調整内）を平らな青で有効にします。画像ファイルは変更されません。",
-  "Raised ink (relief)": "インクの凹凸",
-  "Also paints the tattoo on the skin's normal map, so its ink catches the light like real, slightly raised ink. It follows the tattoo: moving, erasing, mirroring or hiding it does the same to the relief.": "タトゥーを肌のノーマルマップにも描き、本物の少し盛り上がったインクのように光を受けるようにします。タトゥーに連動し、移動・消去・反転・非表示が凹凸にも同じように反映されます。",
   "This skin has no normal map to paint the relief on.": "この肌には凹凸を描くノーマルマップがありません。",
   "Relief height": "凹凸の高さ",
-  "Low: ink barely felt, like a healed tattoo. High: embossed, like a scar or a brand. See it in the Normal map view.": "低い：治ったタトゥーのように、インクがほとんど感じられません。高い：傷跡や焼印のようにはっきり盛り上がります。ノーマルマップ表示で確認できます。"
+  "Relief from this picture": "この画像から凹凸を作る",
+  "Also paints this picture on the skin's normal map, so it catches the light in 3D: raised ink, deep cuts, swollen scars. It follows the picture: moving, erasing, mirroring or hiding it does the same to the relief.": "この画像を肌のノーマルマップにも描き、3Dで光を受けるようにします：盛り上がったインク、深い切り傷、腫れた傷跡。画像に連動し、移動・消去・反転・非表示が凹凸にも同じように反映されます。",
+  "Edges": "縁",
+  "The outline of the ink is raised; its flat inside keeps the skin's relief. For tattoos.": "インクの輪郭が盛り上がり、平らな内側は肌の凹凸をそのまま残します。タトゥー向け。",
+  "Whole picture": "画像全体",
+  "Every line and shade of the picture becomes relief by its darkness. For wounds, scars, stitches and other detailed pictures.": "画像のすべての線と影が、暗さに応じて凹凸になります。傷、傷跡、縫い目など細かい画像向け。",
+  "Dark parts sink (cuts, wounds)": "暗い部分を凹ませる（切り傷、傷）",
+  "Sunk instead of raised": "盛り上げずに凹ませる",
+  "On: the relief goes into the skin, like a cut or a carved mark. Off: it comes out of the skin.": "オン：切り傷や彫った印のように、凹凸が肌に沈みます。オフ：肌から盛り上がります。",
+  "Low: barely felt, like a healed tattoo. High: deep, like a fresh wound or a brand. See it in the Normal map view.": "低い：治ったタトゥーのように、ほとんど感じられません。高い：新しい傷や焼印のように深くなります。ノーマルマップ表示で確認できます。"
 }
