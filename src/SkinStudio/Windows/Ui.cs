@@ -333,10 +333,18 @@ internal static class Ui
         dl.AddText(pos, ImGui.GetColorU32(color ?? Muted with { W = 1f }), text);
     }
 
-    /// <summary>Moves the cursor so that an item of <paramref name="width"/> ends at the right edge of the line.</summary>
+    /// <summary>
+    /// Moves the cursor so that an item of <paramref name="width"/> ends at the right edge of the line. When the line
+    /// has no room left after the last item (narrow window, long translations), it goes right-aligned on the next line
+    /// instead of drawing over that item.
+    /// </summary>
     public static void AlignRight(float width)
     {
         var x = ImGui.GetWindowContentRegionMax().X - width;
-        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), x));
+        var afterLast = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + ImGui.GetScrollX() + ImGui.GetStyle().ItemSpacing.X;
+        if (x >= afterLast)
+            ImGui.SameLine(x);
+        else
+            ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), x));
     }
 }
