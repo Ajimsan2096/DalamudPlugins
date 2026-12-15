@@ -510,14 +510,15 @@ internal sealed partial class MainWindow
 
         if (l.Mode == PlacementMode.Projected)
         {
-            Ui.Hint(T("Drag it over the body in the 3D view · corners or Ctrl+wheel: size · circle or Alt+wheel: turn",
-                      "Arrástrala por el cuerpo en la vista 3D · esquinas o Ctrl+rueda: tamaño · círculo o Alt+rueda: giro"));
+            Ui.Hint(T("Drag it over the body in the 3D view (Alt: without sticking to the skin) · corners or Ctrl+wheel: size · circle or Alt+wheel: turn · the buttons below move it in small steps",
+                      "Arrástrala por el cuerpo en la vista 3D (Alt: sin pegarla a la piel) · esquinas o Ctrl+rueda: tamaño · círculo o Alt+rueda: giro · los botones de abajo la mueven poco a poco"));
             var cm = l.WorldSize * 100f;
             ImGui.SetNextItemWidth(w);
             if (ImGui.DragFloat2(T("Size (cm)", "Tamaño (cm)"), ref cm, 0.1f, 0.5f, 200f, "%.1f"))
                 l.WorldSize = Vector2.Max(cm / 100f, new Vector2(0.005f));
             TrackEdit();
             RotationSlider(l, w);
+            FinePlacement(l);
             var wrap = l.Wrap;
             if (ImGui.Checkbox(T("Wrap around", "Envolver"), ref wrap))
                 Edit(() => l.Wrap = wrap);
@@ -607,6 +608,81 @@ internal sealed partial class MainWindow
                 l.Size = Vector2.One;
                 l.Rotation = 0;
             });
+    }
+
+    /// <summary>
+    /// Buttons that move a sticker on the body in small steps, without putting it back on the skin: slide, in/out, tilt
+    /// and turn (held: they repeat; Shift: bigger steps), and two that undo it (face the view, back onto the skin).
+    /// </summary>
+    private void FinePlacement(Layer l)
+    {
+        var big = ImGui.GetIO().KeyShift;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(Muted, T("Move", "Mover"));
+        ImGui.SameLine();
+        var tip = T(" (1 mm; Shift: 1 cm). Arrow keys in the 3D view too.", " (1 mm; Mayús: 1 cm). También con las flechas en la vista 3D.");
+        if (RepeatButton("slideL", FontAwesomeIcon.ArrowLeft, T("Left", "Izquierda") + tip)) Nudge3D(l, NudgeKind.Slide, new Vector2(-1, 0), big);
+        ImGui.SameLine();
+        if (RepeatButton("slideU", FontAwesomeIcon.ArrowUp, T("Up", "Arriba") + tip)) Nudge3D(l, NudgeKind.Slide, new Vector2(0, 1), big);
+        ImGui.SameLine();
+        if (RepeatButton("slideD", FontAwesomeIcon.ArrowDown, T("Down", "Abajo") + tip)) Nudge3D(l, NudgeKind.Slide, new Vector2(0, -1), big);
+        ImGui.SameLine();
+        if (RepeatButton("slideR", FontAwesomeIcon.ArrowRight, T("Right", "Derecha") + tip)) Nudge3D(l, NudgeKind.Slide, new Vector2(1, 0), big);
+        ImGui.SameLine();
+        var pushTip = T(" (1 mm; Shift: 1 cm). Page Up / Page Down in the 3D view.", " (1 mm; Mayús: 1 cm). Re Pág / Av Pág en la vista 3D.");
+        if (RepeatButton("pushOut", FontAwesomeIcon.SearchPlus, T("Out of the skin", "Fuera de la piel") + pushTip)) Nudge3D(l, NudgeKind.Push, new Vector2(1, 0), big);
+        ImGui.SameLine();
+        if (RepeatButton("pushIn", FontAwesomeIcon.SearchMinus, T("Into the skin", "Dentro de la piel") + pushTip)) Nudge3D(l, NudgeKind.Push, new Vector2(-1, 0), big);
+
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(Muted, T("Tilt", "Inclinar"));
+        ImGui.SameLine();
+        var tiltTip = T(" (1°; Shift: 5°). Ctrl+arrows in the 3D view.", " (1°; Mayús: 5°). Ctrl+flechas en la vista 3D.");
+        if (RepeatButton("tiltL", FontAwesomeIcon.ChevronLeft, T("Face turned left", "Cara hacia la izquierda") + tiltTip)) Nudge3D(l, NudgeKind.Tilt, new Vector2(-1, 0), big);
+        ImGui.SameLine();
+        if (RepeatButton("tiltU", FontAwesomeIcon.ChevronUp, T("Top towards you", "Parte de arriba hacia ti") + tiltTip)) Nudge3D(l, NudgeKind.Tilt, new Vector2(0, 1), big);
+        ImGui.SameLine();
+        if (RepeatButton("tiltD", FontAwesomeIcon.ChevronDown, T("Top away from you", "Parte de arriba lejos de ti") + tiltTip)) Nudge3D(l, NudgeKind.Tilt, new Vector2(0, -1), big);
+        ImGui.SameLine();
+        if (RepeatButton("tiltR", FontAwesomeIcon.ChevronRight, T("Face turned right", "Cara hacia la derecha") + tiltTip)) Nudge3D(l, NudgeKind.Tilt, new Vector2(1, 0), big);
+        ImGui.SameLine();
+        var turnTip = T(" (1°; Shift: 15°). Alt+left/right in the 3D view.", " (1°; Mayús: 15°). Alt+izquierda/derecha en la vista 3D.");
+        if (RepeatButton("turnL", FontAwesomeIcon.UndoAlt, T("Turn left", "Girar a la izquierda") + turnTip)) Nudge3D(l, NudgeKind.Turn, new Vector2(-1, 0), big);
+        ImGui.SameLine();
+        if (RepeatButton("turnR", FontAwesomeIcon.RedoAlt, T("Turn right", "Girar a la derecha") + turnTip)) Nudge3D(l, NudgeKind.Turn, new Vector2(1, 0), big);
+
+        if (Ui.Button(FontAwesomeIcon.Eye, T("Face the view", "Mirar a la vista"),
+                      tooltip: T("Undoes the tilt: it projects straight from where you look now, and stays where it is.",
+                                 "Deshace la inclinación: se proyecta de frente desde donde miras ahora y se queda donde está.")))
+            FaceView(l);
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!CanStickToSkin))
+            if (Ui.Button(FontAwesomeIcon.Magnet, T("Back onto the skin", "Volver a la piel"),
+                          tooltip: CanStickToSkin
+                              ? T("Puts it back on the skin under its centre, facing it straight (undoes sliding and tilting).",
+                                  "La vuelve a poner sobre la piel bajo su centro, de frente a ella (deshace el desplazamiento y la inclinación).")
+                              : T("Open the 3D view to use this.", "Abre la vista 3D para usarlo.")))
+                StickToSkin(l);
+    }
+
+    private DateTime repeatNext;
+
+    /// <summary>An icon button that fires once when pressed and keeps firing while held.</summary>
+    private bool RepeatButton(string id, FontAwesomeIcon icon, string tooltip)
+    {
+        Ui.IconButton(id, icon, tooltip);
+        var now = DateTime.UtcNow;
+        if (ImGui.IsItemActivated())
+        {
+            repeatNext = now + TimeSpan.FromMilliseconds(400);
+            return true;
+        }
+        if (ImGui.IsItemActive() && now >= repeatNext)
+        {
+            repeatNext = now + TimeSpan.FromMilliseconds(50);
+            return true;
+        }
+        return false;
     }
 
     private void RotationSlider(Layer l, float w)

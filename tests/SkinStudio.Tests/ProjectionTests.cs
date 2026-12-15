@@ -56,5 +56,24 @@ public static class ProjectionTests
         g.Origin = target - axes.Right * grab.X - axes.Down * grab.Y;
         Check(new Projection(g).Map(default, target, Vector3.UnitZ, out var after, out _) && Near(after.X, before.X) && Near(after.Y, before.Y),
               "3D: a sticker moved by an off-centre point keeps that point under the mouse");
+
+        // Fine placement: slide, in/out and tilt, from the front (toward = +z, up = +y, right = +x).
+        var f = new Layer { Mode = PlacementMode.Projected, Origin = new Vector3(0, 1, 0.1f), Direction = -Vector3.UnitZ, Up = Vector3.UnitY, WorldSize = new Vector2(0.1f, 0.1f), Depth = 0.05f, MaxAngle = 80, Rotation = 0.7f };
+        Placement.Slide(f, 0.01f, 0.002f);
+        Check(Near(f.Origin.X, 0.01f) && Near(f.Origin.Y, 1.002f) && Near(f.Origin.Z, 0.1f), "3D: slide moves across its plane (its rotation aside), not onto the skin");
+        Placement.Push(f, 0.003f);
+        Check(Near(f.Origin.Z, 0.103f) && Near(f.Origin.X, 0.01f), "3D: push moves it out of the skin");
+        var keep = f.Origin;
+        Placement.Tilt(f, 10f * MathF.PI / 180f, 0);
+        var fr = Projection.Frame(f);
+        Check(fr.Up.Z > 0.15f && Near(fr.Right.X, 1) && f.Origin == keep, "3D: tilt up brings its top towards the viewer, centre kept");
+        Placement.Tilt(f, -10f * MathF.PI / 180f, 0);
+        fr = Projection.Frame(f);
+        Check(Near(fr.Toward.Z, 1) && Near(fr.Up.Y, 1), "3D: tilting back undoes it");
+        Placement.Tilt(f, 0, 20f * MathF.PI / 180f);
+        fr = Projection.Frame(f);
+        Check(fr.Toward.X > 0.3f && Near(fr.Up.Y, 1), "3D: swing right turns its face to the right");
+        Check(Near(Vector3.Dot(fr.Right, fr.Up), 0) && Near(Vector3.Dot(fr.Right, fr.Toward), 0) && Near(Vector3.Dot(fr.Up, fr.Toward), 0),
+              "3D: the frame stays square after tilting");
     }
 }

@@ -36,7 +36,7 @@ internal sealed partial class MainWindow
     private IDalamudTextureWrap? frameWrap;
     private RenderFrame? wrapFrame;
 
-    private enum Drag3D { None, Orbit, Pan, MoveLayer, Paint, ScaleLayer, TurnLayer }
+    private enum Drag3D { None, Orbit, Pan, MoveLayer, SlideLayer, Paint, ScaleLayer, TurnLayer }
     private Drag3D drag3D;
 
     // The selected sticker's handles on screen this frame (corners, the turn handle and its centre); null when not shown.
@@ -50,6 +50,11 @@ internal sealed partial class MainWindow
     // (along its right and down sides, in metres), so it follows the mouse without jumping.
     private Vector2 grabScreenOffset, grabLocal;
     private DateTime lastCameraWheel;
+    // The 3D canvas as last drawn (for the buttons that put a sticker back on the skin).
+    private Vector2 canvasOrigin, canvasAvail;
+    private float canvasScale;
+    private int canvasW, canvasH;
+    private DateTime canvasShown;
 
     private void DisposeBody3D()
     {
@@ -142,6 +147,7 @@ internal sealed partial class MainWindow
             scale *= 0.5f;
         int w = Math.Max(16, (int)(avail.X * scale)), h = Math.Max(16, (int)(avail.Y * scale));
         RequestRender(w, h);
+        (canvasOrigin, canvasAvail, canvasScale, canvasW, canvasH, canvasShown) = (origin, avail, scale, w, h, DateTime.UtcNow);
 
         if (frame != null)
         {
@@ -209,8 +215,8 @@ internal sealed partial class MainWindow
                                                                               "Arrastrar: girar · Arrastrar con derecho/central: mover · Rueda: zoom · Doble clic: restablecer"), avail.X - S(24)));
         Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line), Fit(Painting
             ? T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
-            : T("Layers on the body: drag inside the box to move · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · Shift+drag: turn the view",
-                "Capas sobre el cuerpo: arrastra dentro del recuadro para moverla · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · Mayús+arrastrar: girar la vista"), avail.X - S(24)));
+            : T("Layers on the body: drag inside the box to move (Alt: without sticking to the skin) · Arrows: nudge (Ctrl: tilt) · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · Shift+drag: turn the view",
+                "Capas sobre el cuerpo: arrastra dentro del recuadro para moverla (Alt: sin pegarla a la piel) · Flechas: mover poco a poco (Ctrl: inclinar) · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · Mayús+arrastrar: girar la vista"), avail.X - S(24)));
     }
 
     // ------------------------------------------------------------------ rendering in the background
@@ -472,7 +478,13 @@ internal sealed partial class MainWindow
                 // The selected layer first (anywhere in its box), then the topmost projected layer under the mouse.
                 var picked = PickAt(mouse, origin, avail, out var p, out var n);
                 var hit = picked ? p : (Vector3?)null;
-                if (sel != null && InGizmoBox(mouse))
+                if (sel != null && io.KeyAlt && (InGizmoBox(mouse) || picked && Covers(sel, p, n)))
+                {
+                    // Alt: slide it with the mouse without putting it back on the skin.
+                    Ed.Begin();
+                    drag3D = Drag3D.SlideLayer;
+                }
+                else if (sel != null && InGizmoBox(mouse))
                     BeginMoveLayer(sel, mouse, hit, origin, scale, w, h);
                 else if (picked)
                 {
@@ -502,6 +514,17 @@ internal sealed partial class MainWindow
                     lastMouse3D = mouse;
                 }
                 break;
+            case Drag3D.SlideLayer when ImGui.IsMouseDown(ImGuiMouseButton.Left):
+                if (Ed.Selected is { Mode: PlacementMode.Projected } sliding && mouse != lastMouse3D
+                    && cam.ToScreen(sliding.Origin, w, h, out _, out var depth))
+                {
+                    // Follows the mouse exactly in the view plane, at the sticker's distance.
+                    var px = (mouse - lastMouse3D) * scale;
+                    sliding.Origin += (cam.Right * px.X - cam.Up * px.Y) * (depth / cam.Focal(h));
+                    Ed.Live();
+                    lastMouse3D = mouse;
+                }
+                break;
             case Drag3D.ScaleLayer when ImGui.IsMouseDown(ImGuiMouseButton.Left) && sel != null:
             {
                 var start = Vector2.Distance(gizmoCenter, gizmoStartMouse);
@@ -526,7 +549,7 @@ internal sealed partial class MainWindow
                 Ed.Live();
                 break;
             }
-            case Drag3D.MoveLayer or Drag3D.ScaleLayer or Drag3D.TurnLayer:
+            case Drag3D.MoveLayer or Drag3D.SlideLayer or Drag3D.ScaleLayer or Drag3D.TurnLayer:
                 Ed.End();
                 drag3D = Drag3D.None;
                 break;
@@ -551,6 +574,105 @@ internal sealed partial class MainWindow
             else if (!io.KeyShift && (InGizmoBox(mouse) || PickAt(mouse, origin, avail, out var hp, out var hn) && Covers(sel, hp, hn)))
                 ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
         }
+    }
+
+    // ------------------------------------------------------------------ fine placement (keys and buttons)
+
+    /// <summary>
+    /// The arrow keys in the 3D view, for the selected sticker, a small step each press (held: repeats; Shift: bigger).
+    /// Arrows: slide · Ctrl+arrows: tilt · Alt+left/right: turn · Alt+up/down: size · Page up/down: out of / into the skin.
+    /// None of them puts it back on the skin. One undo step per burst.
+    /// </summary>
+    private bool Nudge3DShortcuts()
+    {
+        if (view != View.Body || Painting || Ed.Selected is not { Mode: PlacementMode.Projected } l || l.WorldSize == Vector2.Zero)
+            return false;
+        var io = ImGui.GetIO();
+        var d = Vector2.Zero;
+        if (ImGui.IsKeyPressed(ImGuiKey.LeftArrow)) d.X -= 1;
+        if (ImGui.IsKeyPressed(ImGuiKey.RightArrow)) d.X += 1;
+        if (ImGui.IsKeyPressed(ImGuiKey.UpArrow)) d.Y += 1;
+        if (ImGui.IsKeyPressed(ImGuiKey.DownArrow)) d.Y -= 1;
+        var inOut = (ImGui.IsKeyPressed(ImGuiKey.PageUp) ? 1 : 0) - (ImGui.IsKeyPressed(ImGuiKey.PageDown) ? 1 : 0);
+        if (d == Vector2.Zero && inOut == 0)
+            return false;
+        var big = io.KeyShift;
+        if (inOut != 0)
+            Nudge3D(l, NudgeKind.Push, new Vector2(inOut, 0), big);
+        if (d == Vector2.Zero)
+            return true;
+        if (io.KeyCtrl)
+            Nudge3D(l, NudgeKind.Tilt, d, big);
+        else if (io.KeyAlt)
+        {
+            if (d.X != 0)
+                Nudge3D(l, NudgeKind.Turn, new Vector2(d.X, 0), big);
+            if (d.Y != 0)
+                Nudge3D(l, NudgeKind.Size, new Vector2(d.Y, 0), big);
+        }
+        else
+            Nudge3D(l, NudgeKind.Slide, d, big);
+        return true;
+    }
+
+    private enum NudgeKind { Slide, Push, Tilt, Turn, Size }
+
+    /// <summary>
+    /// One small step of a sticker: slide 1 mm (Shift: 1 cm), in/out 1 mm (Shift: 1 cm), tilt 1° (Shift: 5°), turn 1°
+    /// (Shift: 15°), size 1% (Shift: 10%). <paramref name="d"/>: x right/left, y up/down, each −1, 0 or 1.
+    /// </summary>
+    private void Nudge3D(Layer l, NudgeKind kind, Vector2 d, bool big)
+    {
+        const float Deg = MathF.PI / 180f;
+        Ed.Burst(() =>
+        {
+            switch (kind)
+            {
+                case NudgeKind.Slide:
+                    Placement.Slide(l, d.X * (big ? 0.01f : 0.001f), d.Y * (big ? 0.01f : 0.001f));
+                    break;
+                case NudgeKind.Push:
+                    Placement.Push(l, d.X * (big ? 0.01f : 0.001f));
+                    break;
+                case NudgeKind.Tilt:
+                    // Up: its top comes towards you; right: its face turns to the right.
+                    Placement.Tilt(l, d.Y * (big ? 5f : 1f) * Deg, d.X * (big ? 5f : 1f) * Deg);
+                    break;
+                case NudgeKind.Turn:
+                    l.Rotation = MathF.IEEERemainder(l.Rotation + d.X * (big ? 15f : 1f) * Deg, MathF.PI * 2);
+                    break;
+                case NudgeKind.Size:
+                    var k = MathF.Pow(big ? 1.1f : 1.01f, d.X);
+                    l.WorldSize = Vector2.Max(l.WorldSize * k, new Vector2(0.005f));
+                    l.Depth = Math.Clamp(l.Depth * k, 0.005f, 0.4f);
+                    break;
+            }
+        });
+    }
+
+    /// <summary>True while the 3D view is on screen, so a sticker can be put back on the skin under it.</summary>
+    private bool CanStickToSkin => view == View.Body && frame != null && DateTime.UtcNow - canvasShown < TimeSpan.FromSeconds(1);
+
+    /// <summary>Puts a sticker back on the skin seen under its centre, facing it straight (undoes sliding and tilting).</summary>
+    private bool StickToSkin(Layer l)
+    {
+        if (!CanStickToSkin || !cam.ToScreen(l.Origin, canvasW, canvasH, out var sp, out _))
+            return false;
+        if (!PickAt(canvasOrigin + sp / canvasScale, canvasOrigin, canvasAvail, out var p, out var n))
+            return false;
+        Ed.Edit(() => Placement.Aim(l, p, n, l.Up));
+        return true;
+    }
+
+    /// <summary>Turns a sticker to face the view as it is now (undoes a tilt; it stays where it is).</summary>
+    private void FaceView(Layer l)
+    {
+        var c = cam;
+        Ed.Edit(() =>
+        {
+            l.Direction = c.Forward;
+            l.Up = c.Up;
+        });
     }
 
     private static bool Covers(Layer l, Vector3 p, Vector3 n) => new Projection(l).Map(default, p, n, out _, out _);

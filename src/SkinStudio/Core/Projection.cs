@@ -35,13 +35,7 @@ public readonly struct Projection
         invSize = new Vector2(1f / MathF.Max(1e-6f, layer.Size.X), 1f / MathF.Max(1e-6f, layer.Size.Y));
 
         origin = layer.Origin;
-        toward = -SafeNormalize(layer.Direction, -Vector3.UnitZ); // from the body towards the viewer
-        var up = layer.Up - toward * Vector3.Dot(layer.Up, toward);
-        up = SafeNormalize(up, MathF.Abs(toward.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitZ);
-        if (up.LengthSquared() < 0.5f)
-            up = SafeNormalize(Vector3.UnitY - toward * toward.Y, Vector3.UnitZ);
-        // Right-handed view: right = up × toward (looking along -toward).
-        var r0 = Vector3.Normalize(Vector3.Cross(up, toward));
+        (var r0, var up, toward) = Frame(layer);
         var d0 = -up;
         right = r0 * c + d0 * s;
         down = -r0 * s + d0 * c;
@@ -174,6 +168,22 @@ public readonly struct Projection
         var d = p.down * layer.WorldSize.Y * 0.5f;
         var o = layer.Origin;
         return new[] { o - r - d, o + r - d, o + r + d, o - r + d };
+    }
+
+    /// <summary>
+    /// A 3D placement's own frame before its rotation: right and up across the picture, and toward = from the body
+    /// towards the viewer (against <see cref="Layer.Direction"/>).
+    /// </summary>
+    public static (Vector3 Right, Vector3 Up, Vector3 Toward) Frame(Layer layer)
+    {
+        var toward = -SafeNormalize(layer.Direction, -Vector3.UnitZ);
+        var up = layer.Up - toward * Vector3.Dot(layer.Up, toward);
+        up = SafeNormalize(up, MathF.Abs(toward.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitZ);
+        if (up.LengthSquared() < 0.5f)
+            up = SafeNormalize(Vector3.UnitY - toward * toward.Y, Vector3.UnitZ);
+        // Right-handed view: right = up × toward (looking along -toward).
+        var right = Vector3.Normalize(Vector3.Cross(up, toward));
+        return (right, up, toward);
     }
 
     /// <summary>The picture's right and down directions on the body (3D placement).</summary>

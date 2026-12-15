@@ -115,6 +115,31 @@ public static class Placement
         layer.Up = viewUp;
     }
 
+    /// <summary>
+    /// Slides a projected layer across its own plane (metres, along its up and right before its rotation) without
+    /// putting it back on the skin: the box floats where it is moved and keeps projecting in the same direction.
+    /// </summary>
+    public static void Slide(Layer layer, float right, float up)
+    {
+        var f = Projection.Frame(layer);
+        layer.Origin += f.Right * right + f.Up * up;
+    }
+
+    /// <summary>Moves a projected layer out of the skin (positive) or into it (negative), in metres.</summary>
+    public static void Push(Layer layer, float outward) => layer.Origin += Projection.Frame(layer).Toward * outward;
+
+    /// <summary>
+    /// Tilts a projected layer around its centre (radians): <paramref name="lean"/> brings its top towards the viewer
+    /// (positive) or away; <paramref name="swing"/> turns its face towards its right (positive) or left. The centre stays.
+    /// </summary>
+    public static void Tilt(Layer layer, float lean, float swing)
+    {
+        var f = Projection.Frame(layer);
+        var q = Quaternion.CreateFromAxisAngle(f.Up, swing) * Quaternion.CreateFromAxisAngle(f.Right, lean);
+        layer.Direction = Vector3.Normalize(Vector3.Transform(-f.Toward, q));
+        layer.Up = Vector3.Normalize(Vector3.Transform(f.Up, q));
+    }
+
     /// <summary>Depth that reaches a curved surface under a picture of this size without going through the body.</summary>
     public static float DefaultDepth(Vector2 worldSize) => Math.Clamp(MathF.Max(worldSize.X, worldSize.Y) * 0.5f, 0.02f, 0.25f);
 

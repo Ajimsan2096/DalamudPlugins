@@ -143,6 +143,9 @@ internal sealed partial class MainWindow : Window, IDisposable
             DeleteLayer(l);
         else if (!ctrl && ImGui.IsKeyPressed(ImGuiKey.Tab, false))
             view = view == View.Body ? View.Texture : View.Body;
+        else if (Nudge3DShortcuts())
+        {
+        }
         else if (!ctrl && !io.KeyAlt && !NudgeShortcuts())
             BrushShortcuts();
     }
