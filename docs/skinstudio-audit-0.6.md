@@ -85,6 +85,27 @@ No se pudo probar dentro del juego (este entorno no ejecuta FFXIV). Hay que comp
 - Que los botones de zoom sobre el lienzo reciben el ratón (se dibujan antes que la zona de arrastre a propósito).
 - Arrastrar capas en la lista para reordenarlas.
 
+### Hecho en 0.7.0
+
+Las siete ideas de esta lista se hicieron en 0.7.0, después de reorganizar la arquitectura (ver
+`docs/skinstudio-architecture.md`, secciones *Editar y deshacer* y *Servicios*):
+
+| # | Idea | Cómo quedó |
+|---|---|---|
+| 1 | Gizmo en 3D | Asas de tamaño en las esquinas y círculo de giro sobre la calcomanía; el sentido del giro se mide al empezar. |
+| 2 | Escala con el ratón en la textura | Esquina opuesta fija y proporciones; Mayús libre; Ctrl desde el centro; asas de borde; ajuste del borde que se mueve si la capa está recta (`Core/UvBox.cs`). |
+| 3 | Simetría | *Ambos lados (en espejo)* en capas sobre el cuerpo: reflejo exacto, misma imagen, ajustes y máscara; contorno tenue en 3D. Desactivado con explicación en capas planas. |
+| 4 | Relieve desde imagen y máscaras | *Es un mapa de alturas* en capas de relieve (Sobel, en caché por imagen); nuevo tipo **Brillo** que pinta un canal de la textura de máscara, con su vista en gris en el lienzo. |
+| 5 | Aviso de más de 64 capas | Chip naranja en la barra de estado con las capas que no se pintan por textura. |
+| 6 | Más idiomas | Alemán, francés y japonés (351 textos), con tablas JSON como Mod Curator; `scripts/check_plugin_text.py` los revisa en CI. |
+| 7 | Reducir movimiento | Ajuste en *Interfaz*: spinner quieto (tres puntos) y resaltado de la visita sin parpadeo. |
+
+Pruebas nuevas: `EditorTests` (editor, ráfagas, reasignar pieles) y `FeatureTests07` (asas, simetría, alturas, brillo,
+límite de capas). Siguen sin probarse en el juego; además de lo de arriba, comprobar: el sentido del giro en 3D desde
+detrás, qué canal de la máscara de la piel cambia el brillo con cada shader, y los textos largos en japonés.
+
+### Lista original (0.6.0)
+
 Ideas para siguientes versiones, por orden de valor:
 
 1. **Gizmo en 3D**: asas de tamaño y giro sobre la calcomanía (ahora solo con Ctrl/Alt+rueda o los deslizadores).

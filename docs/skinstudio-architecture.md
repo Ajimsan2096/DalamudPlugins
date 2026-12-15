@@ -10,17 +10,20 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    interior `e0000` o el cuerpo de `chara/human`), tal como los resuelve tu colección (un mod de cuerpo los reemplaza),
    aunque lleves equipo: el equipo solo trae la piel que deja ver (unos pantalones: cintura y tobillos). La piel del
    equipo solo se usa si no se puede leer ningún modelo base, y la ventana lo avisa. En cada modelo se quedan las mallas
-   cuyo material usa `skin.shpk`, y de cada material las texturas de color (`g_SamplerDiffuse`) y normal
-   (`g_SamplerNormal`). Las piezas que comparten texturas forman
+   cuyo material usa `skin.shpk`, y de cada material las texturas de color (`g_SamplerDiffuse`), normal
+   (`g_SamplerNormal`) y máscara (`g_SamplerMask`, para las capas de brillo). Las piezas que comparten texturas forman
    una **piel** (`SkinGroup`): una capa puesta en una piel se pinta en todas sus piezas.
-2. **Capas** (`Core/Layer.cs`). Cada capa es una imagen con su tipo (color o relieve), opacidad, modo de fusión, tinte,
+2. **Capas** (`Core/Layer.cs`). Cada capa es una imagen con su tipo (color, relieve o brillo), opacidad, modo de fusión, tinte,
    intensidad, espejo y colocación. El lienzo tiñe las zonas de la textura que están sobre el cuerpo, y una capa que no
    cae sobre ninguna se marca en naranja con un aviso. Dos colocaciones, con la misma matemática de fondo (`Core/Projection.cs`):
    - **UV** (fase 1): plana sobre la textura (centro, tamaño y giro en espacio de textura).
    - **Sobre el cuerpo** (fase 2): proyectada en 3D como una calcomanía (origen, dirección, arriba, tamaño en metros,
      profundidad y ángulo de envoltura con borde suave), así pasa de una pieza a otra sin cortes. Se coloca con un clic
      en la vista 3D y se arrastra por la piel; `Core/Placement.cs` pasa una capa de plana a proyectada y al revés
-     manteniendo el sitio y el tamaño.
+     manteniendo el sitio y el tamaño. Con *Ambos lados* (`Core/Symmetry.cs`) se pinta también su reflejo exacto
+     x → −x, con la misma imagen, ajustes y máscara.
+   - `Core/UvBox.cs` tiene la geometría de las asas planas (esquinas y bordes, escala anclada, libre o desde el
+     centro, y el ajuste del borde que se mueve), sin ImGui y con pruebas.
 3. **Horneado** (`Core/Baker.cs`). Cada triángulo se rasteriza en el espacio de la textura. Para cada texel cubierto
    (más un borde de 1,5 texels alrededor de las islas, para que no se vean costuras ni huecos con los mipmaps) se sabe su
    punto en el cuerpo (posición, normal, tangentes) y se mira en cada capa. Cada texel se pinta **una sola vez** (los
@@ -28,43 +31,80 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    - Color: normal, multiplicar, trama o superponer, con alfa premultiplicado (los bordes transparentes no dejan halo).
    - Normal maps: se convierten al espacio tangente de la piel en ese texel y se combinan con **RNM** (Reoriented Normal
      Mapping), así el relieve propio de la piel se conserva. Solo se tocan rojo y verde; azul y alfa (datos del juego) se
-     quedan como estaban.
-4. **Vista previa en vivo** (`Services/Workspace.cs`). Tras cada cambio (con 300 ms de espera) se vuelve a hornear en
-   segundo plano, se escriben las texturas sin comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que
+     quedan como estaban. Una imagen en blanco y negro marcada como mapa de alturas se convierte antes en normal map
+     (Sobel, `NormalMath.FromHeight`, una vez por imagen).
+   - Brillo (máscara): un canal elegido (R, G, B o A) de la textura de máscara se lleva hacia la luminosidad de la
+     imagen (o su inversa) según su cobertura; los demás canales no se tocan. Lo que hace cada canal depende del shader:
+     la interfaz dice "normalmente" y no promete más.
+   - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.
+4. **Vista previa en vivo** (`Services/Painting/Painter.cs`, `Services/Preview/LivePreview.cs`). Tras cada cambio
+   (con 300 ms de espera) se vuelve a hornear en segundo plano, se escriben las texturas sin comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que
    el juego no use la vieja) y se ponen en tu colección como **mod temporal** de Penumbra, con un redibujado.
-5. **Vista 3D** (`Core/SoftRenderer.cs`, `Core/OrbitCamera.cs`, `Windows/MainWindow.Body3D.cs`). El cuerpo se dibuja
+5. **Vista 3D** (`Core/SoftRenderer.cs`, `Core/OrbitCamera.cs`, `Windows/Studio/MainWindow.Body3D.cs`). El cuerpo se dibuja
    en la CPU, en segundo plano (gana la última petición): perspectiva, búfer de profundidad, la textura de color pintada
    y su normal map iluminados por una luz cerca de la cámara. Por cada píxel guarda el punto y la normal del cuerpo, así
    un clic sabe dónde cae sin lanzar rayos. Mientras la cámara se mueve dibuja a media resolución. No toca el
-   renderizador del juego: el resultado se sube como una imagen.
-6. **Guardar** (`Services/ModExporter.cs`). Hornea a tamaño completo, comprime a BC7 con Penumbra
+   renderizador del juego: el resultado se sube como una imagen. La calcomanía seleccionada tiene asas de tamaño en
+   las esquinas y un círculo para girarla; el sentido del giro se mide al empezar a arrastrar (girándola un poco y
+   viendo hacia dónde va su borde de arriba), así sigue al ratón se mire desde donde se mire.
+6. **Guardar** (`Services/Storage/ModExporter.cs`). Hornea a tamaño completo, comprime a BC7 con Penumbra
    (`ConvertTextureData`), escribe `meta.json` y `default_mod.json`, lo carga en Penumbra (`AddMod`, o `ReloadMod` si
    ya era un mod de Skin Studio con ese nombre), lo activa por encima de tus otros mods y, si quieres, crea un `.pmp`.
    Las capas y copias de sus imágenes se guardan dentro del mod (`skinstudio/project.json`) para poder reabrirlo
    (*Proyecto → Abrir un mod guardado*). Guardar otra vez sobre un mod de Skin Studio borra antes sus texturas y las
    copias de capas que ya no existen, y no sube su prioridad.
-7. **Deshacer** (`Services/UndoStack.cs`). Antes de cada posible cambio se toma una copia de las capas; solo se
-   convierte en un paso si las capas cambiaron de verdad, así un clic no gasta pasos ni borra lo que se puede rehacer.
+7. **Editar y deshacer** (`Services/Editing/ProjectEditor.cs`, `UndoStack.cs`). Toda modificación de la lista de
+   capas pasa por `ProjectEditor`, que tiene la lista, la selección y el historial. Tres formas de editar:
+   `Edit(acción)` para un cambio suelto (un botón); `Begin` → `Live` → `End` para un arrastre o un deslizador (un paso
+   de deshacer y se guarda al soltar); y `Burst(acción)` para toques rápidos (rueda, flechas), que se juntan en un
+   paso y se escriben cuando paran. El editor no conoce Dalamud: avisa a un `IProjectHost` (repintar, guardar, las
+   capas se cambiaron por otras) y por eso tiene pruebas. Antes de cada posible cambio se toma una copia de las capas;
+   solo se convierte en un paso si cambiaron de verdad, así un clic no gasta pasos ni borra lo que se puede rehacer.
+
+### Servicios
+
+`Services/Workspace.cs` es solo un coordinador: crea los servicios, los une y los expone. Cada trabajo vive en su
+clase, cada una con una sola responsabilidad:
+
+| Servicio | Qué hace |
+|---|---|
+| `Editing/ProjectEditor` | Capas, selección, ediciones y deshacer (ver arriba). |
+| `Storage/PictureStore` | Abre las imágenes de las capas; una sola carga por archivo aunque la pidan varias capas o pasos de deshacer; reduce las enormes. |
+| `Storage/MaskStore` | Un archivo `{id}.mask` por capa con borrador o pincel; solo reescribe las que cambiaron. |
+| `Storage/ModExporter`, `ProjectFile`, `ImageLoader` | Guardar como mod, reabrir proyectos, decodificar imágenes. |
+| `Painting/Painter`, `TextureJob` | Horneado en segundo plano (el más nuevo cancela al anterior), copias para el lienzo, capas fuera del cuerpo y capas que sobran. |
+| `Preview/LivePreview` | Escribe las texturas pequeñas y las pone en tu personaje como mod temporal. |
+| `Body/BodyReader`, `GameFiles` | Lee el cuerpo de tu personaje (lista en el hilo del juego, carga en segundo plano). `Body/SkinRemap` deja cada capa plana en la piel correcta tras releer o abrir un proyecto. |
+
+La ventana principal es una clase parcial repartida por responsabilidad en `Windows/Studio/` (`MainWindow.cs` estado
+y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Canvas`, `Body3D`). Las partes leen las
+capas de `Ed.Layers` y las cambian solo con `Ed.*`; la geometría que se puede probar vive en `Core/`.
 
 ```
 src/SkinStudio/
 ├─ Plugin/Plugin.cs           Servicios de Dalamud, comandos (/skinstudio, /skin), ventana
 ├─ Config/Configuration.cs    Ajustes y capas del proyecto actual
-├─ Localization/Text.cs       T(inglés, español)
+├─ Localization/              Text.cs: T(inglés, español); de/fr/ja.json: alemán, francés y japonés por texto inglés
 ├─ Ipc/PenumbraIpc.cs         Lo que se usa de Penumbra (recursos, resolver rutas, mod temporal, guardar)
-├─ Formats/                   Archivos del juego, sin Lumina: MdlReader (geometría LOD 0), MtrlReader (shader y
-│                             texturas con su función), TexWriter (.tex sin comprimir con mipmaps). El lector de .tex
-│                             (BC1–BC7) es el de Mod Curator, enlazado
+├─ Formats/                   Archivos del juego, sin Lumina: MdlReader, MtrlReader, TexWriter. El lector de .tex
+│                             (BC1–BC7) está en src/Shared/Textures, compartido con Mod Curator
 ├─ Core/                      Independiente del juego (con pruebas): Layer, Projection, Baker, NormalMath, Sampler,
-│                             Wireframe (mapa UV)
-├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader
-├─ Services/                  GameFiles (Penumbra + datos del juego), ImageLoader (PNG/JPG/DDS… por Dalamud, .tex
-│                             directo), Workspace (estado, horneado, vista previa), TextureJob (qué capas van a qué
-│                             textura), ModExporter, UndoStack
-├─ Services/ProjectFile.cs    Encuentra los mods de Skin Studio y abre su proyecto (capas, imágenes, máscaras)
-└─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge); MainWindow: cabecera y
-                              estado, proyecto, panel de pieles y capas, lienzo (zoom, mover, escalar, girar), 3D, pincel
+│                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe
+├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader, SkinRemap
+├─ Services/
+│  ├─ Workspace.cs            Coordinador: crea y une los servicios
+│  ├─ Editing/                ProjectEditor, UndoStack
+│  ├─ Painting/               Painter, TextureJob
+│  ├─ Preview/                LivePreview
+│  ├─ Storage/                PictureStore, MaskStore, ImageLoader, ModExporter, ProjectFile
+│  └─ Body/                   BodyReader, GameFiles
+├─ Tutorial/                  Visita guiada (pasos y burbuja)
+└─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge)
+   └─ Studio/                 MainWindow en partes: estado y atajos, barra, diálogos, proyecto, capas, ajustes,
+                              pincel, lienzo, 3D
+src/Shared/Textures/          TexReader y RgbaImage, enlazados por Mod Curator y Skin Studio
 tests/SkinStudio.Tests/       Pruebas de consola con archivos construidos a mano (modelo, material, textura) y mallas
+scripts/check_plugin_text.py  Revisa los textos de Mod Curator y Skin Studio (marcadores y tablas de/fr/ja); en CI
 ```
 
 ## Plan por fases
@@ -74,9 +114,10 @@ tests/SkinStudio.Tests/       Pruebas de consola con archivos construidos a mano
 - **Fase 2 (hecha)**: vista 3D del cuerpo (renderizador por software), capas sobre el cuerpo colocadas con un clic y
   arrastradas por la piel, tamaño con Ctrl+rueda y giro con Alt+rueda, profundidad y ángulo de envoltura, vistas de
   delante/detrás/lados, pasar capas entre plana y sobre el cuerpo.
-- **Fase 3 (en parte)**: hecho: pincel y borrador, ajustes de color, abrir un proyecto guardado en un mod
-  (`Services/ProjectFile.cs`, menú *Proyecto*), visita guiada en español. Pendiente: relieve generado desde una imagen
-  (altura → normal), capas de máscara (brillo/suavidad), simetría (pintar en los dos lados), más idiomas.
+- **Fase 3 (hecha)**: pincel y borrador, ajustes de color, abrir un proyecto guardado en un mod (menú *Proyecto*),
+  visita guiada en español, asas de tamaño y giro en 3D, escala desde una esquina fija (Mayús libre, Ctrl desde el
+  centro) y asas de borde, simetría, relieve desde un mapa de alturas, capas de brillo (máscara), aviso de capas que
+  sobran, alemán, francés y japonés, opción de reducir el movimiento.
 
 ## A comprobar en el juego
 

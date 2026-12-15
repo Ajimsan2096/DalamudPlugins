@@ -16,8 +16,15 @@ import sys
 
 SRC = os.path.join(os.path.dirname(__file__), '..', 'src')
 PLUGINS = sys.argv[1:] or ['ModCurator', 'SkinStudio']
-STRING = r'"((?:[^"\\]|\\.)*)"'
+LITERAL = r'"(?:[^"\\]|\\.)*"'
+# A text may be several literals joined with + (long tour texts): the key is the whole text.
+STRING = r'(' + LITERAL + r'(?:\s*\+\s*' + LITERAL + r')*)'
 PAIR = re.compile(r'\bTF?\(\s*' + STRING + r'\s*,\s*' + STRING, re.S)
+
+
+def joined(source):
+    """The text of literals joined with +, still escaped."""
+    return ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', source))
 HOLE = re.compile(r'\{(\d+)(?:[:,][^}]*)?\}')
 
 
@@ -50,7 +57,7 @@ def check(plugin):
             src = open(path, encoding='utf-8').read()
             for m in PAIR.finditer(src):
                 pairs += 1
-                en, es = m.group(1), m.group(2)
+                en, es = joined(m.group(1)), joined(m.group(2))
                 english.add(unescape(en))
                 line = src.count('\n', 0, m.start()) + 1
                 where = f'{os.path.relpath(path, ROOT)}:{line}'
