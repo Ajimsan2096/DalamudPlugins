@@ -149,7 +149,7 @@ public static class BodyLoader
         if (found.Count == 0 || pose == null)
             return found;
         var bones = found.SelectMany(f => f.Item1.Surfaces).Select(s => s.Skin).OfType<VertexSkin>().SelectMany(s => s.Bones).ToList();
-        var (skinning, shape) = FacePose.Solve(pose, bones);
+        var (skinning, shape) = FacePose.Solve(pose, bones, details);
         details?.Add($"  face shape: {shape} ({skinning.Count} bone(s) of {bones.Distinct().Count()} moved; skeletons {string.Join(", ", pose.Partials.Select(p => p.Name))})");
         if (bones.Count == 0)
             details?.Add("  the face model has no bone weights: shown as it is made");

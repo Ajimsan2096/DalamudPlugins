@@ -122,6 +122,11 @@ public sealed class Layer
     public bool InvertMask { get; set; }
     /// <summary>What this mask layer paints: one channel, or the look of wet skin.</summary>
     public MaskPaint Paint { get; set; } = MaskPaint.Channel;
+    /// <summary>
+    /// Wet layers: how glossy the wet parts get (1 = as Drenched paints them, no roughness at all: a mirror that can
+    /// show dark spots in dark places; lower keeps a little roughness).
+    /// </summary>
+    public float WetGloss { get; set; } = 1f;
 
     // ---- material layers (opacity is how strong the finish is)
     /// <summary>Material layers: wet or oily.</summary>

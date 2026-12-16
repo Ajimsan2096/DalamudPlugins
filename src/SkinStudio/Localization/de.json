@@ -483,5 +483,11 @@
   "Show the face up close in the 3D view": "Das Gesicht in der 3D-Ansicht aus der Nähe zeigen",
   "The face up close": "Das Gesicht aus der Nähe",
   "The face: use “Repeated in 3D” for the drips.": "Das Gesicht: nutze „In 3D wiederholt“ für die Tropfen.",
-  "This face model has no bone weights: shown as it is made.": "Dieses Gesichtsmodell hat keine Knochengewichte: so gezeigt, wie es gemacht ist."
+  "This face model has no bone weights: shown as it is made.": "Dieses Gesichtsmodell hat keine Knochengewichte: so gezeigt, wie es gemacht ist.",
+  "Click to show or hide this part's lines.": "Klicken, um die Linien dieses Teils zu zeigen oder auszublenden.",
+  "Gloss": "Glanz",
+  "Grid": "Gitter",
+  "Grid strength": "Gitterstärke",
+  "How glossy the wet parts are. 1 is exactly as the mod Drenched paints them, a perfect mirror that can show dark or black spots where it reflects a dark place; lower it if you see them.": "Wie stark die nassen Stellen glänzen. 1 ist genau wie der Mod Drenched sie malt, ein perfekter Spiegel, der dunkle oder schwarze Flecken zeigen kann, wo er einen dunklen Ort spiegelt; senke den Wert, wenn du sie siehst.",
+  "Show or hide the UV layout over the texture (G). Right-click: how strong it shows.": "Das UV-Layout über der Textur zeigen oder ausblenden (G). Rechtsklick: wie stark es erscheint."
 }

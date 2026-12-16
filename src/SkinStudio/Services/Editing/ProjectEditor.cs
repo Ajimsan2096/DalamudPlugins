@@ -120,6 +120,20 @@ internal sealed class ProjectEditor
 
     public void Add(Layer layer) => Add(new[] { layer });
 
+    /// <summary>Takes <paramref name="removed"/> out and adds <paramref name="added"/> on top, as one undo step.</summary>
+    public void Swap(IEnumerable<Layer> removed, IEnumerable<Layer> added)
+    {
+        Begin();
+        foreach (var l in removed.ToList())
+            layers.Remove(l);
+        foreach (var l in added)
+        {
+            layers.Add(l);
+            SelectedId = l.Id;
+        }
+        End();
+    }
+
     public void Delete(Layer layer)
     {
         Begin();

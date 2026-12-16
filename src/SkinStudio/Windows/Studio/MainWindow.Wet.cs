@@ -209,7 +209,9 @@ internal sealed partial class MainWindow
                     added.Add(WetLayer(group, sh.P, shinePath, sh.Repeat));
                 if (drops is { } dr && dropsPath != null)
                     added.Add(WetLayer(group, dr.P, dropsPath, dr.Repeat));
-                Ed.Add(added);
+                // Adding again replaces what wet skin added before on this skin: stacked, the shine piles up into
+                // mirror-like patches. Undo brings them back.
+                Ed.Swap(WetLayersOn(group, added), added);
                 foreach (var layer in added.Where(l => l.ImagePath.Length > 0))
                     _ = Ws.Pictures.Load(layer);
                 tool = Tool.Move;
@@ -226,6 +228,12 @@ internal sealed partial class MainWindow
         }
     }
 
+    /// <summary>The layers wet skin added before on this skin that <paramref name="added"/> replaces (same kind).</summary>
+    private List<Layer> WetLayersOn(SkinGroup group, IReadOnlyCollection<Layer> added) =>
+        Layers.Where(l => l.GroupKey == group.Key && added.Any(a => a.Kind == l.Kind) &&
+                          (l.Kind == LayerKind.Material || l.PatternId.Length > 0 && l.Paint == MaskPaint.Wet))
+              .ToList();
+
     /// <summary>A layer covering the whole skin with a ready-made pattern: wet shine on the mask, or drips on the relief.</summary>
     private static Layer WetLayer(SkinGroup group, WetSkin.Pattern p, string path, bool repeat) => new()
     {
@@ -233,6 +241,7 @@ internal sealed partial class MainWindow
         ImagePath = path,
         Kind = p.Kind == WetSkin.PatternKind.Shine ? LayerKind.Mask : LayerKind.Normal,
         Paint = MaskPaint.Wet,
+        WetGloss = WetSkin.DefaultGloss,
         Opacity = p.Opacity,
         GroupKey = group.Key,
         Mode = PlacementMode.Uv,

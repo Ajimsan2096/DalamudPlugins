@@ -198,6 +198,10 @@ public static class WetTests
 
     public static void Run()
     {
+        Check(WetSkin.TargetFor(1f) == WetSkin.Target && new Layer().WetGloss == 1f,
+              "wet gloss: 1 (and older layers) paint exactly Drenched's values");
+        Check(MathF.Abs(WetSkin.TargetFor(WetSkin.DefaultGloss).Y * 255 - 15.3f) < 0.5f && WetSkin.TargetFor(0f).Y == WetSkin.MaxRoughness,
+              "wet gloss: lower keeps some roughness (no black mirror spots)");
         var target = new[] { (byte)255, (byte)0, (byte)246 };
         var quad = new List<BakeSurface> { Builders.Quad() };
 

@@ -77,7 +77,8 @@ public static class FacePose
 
     /// <summary>Per bone name, how it moves vertices from the model's shape to your character's; empty when nothing changes.</summary>
     /// <param name="bones">The bones the face uses (others are left out of the decision).</param>
-    public static (Dictionary<string, Matrix4x4> Skinning, FaceShape Shape) Solve(CharacterPose? pose, IEnumerable<string> bones)
+    /// <param name="details">If given, what was found for each bone that was left out.</param>
+    public static (Dictionary<string, Matrix4x4> Skinning, FaceShape Shape) Solve(CharacterPose? pose, IEnumerable<string> bones, List<string>? details = null)
     {
         var result = new Dictionary<string, Matrix4x4>(StringComparer.OrdinalIgnoreCase);
         if (pose == null || pose.Partials.Count == 0)
@@ -115,20 +116,57 @@ public static class FacePose
                   : FaceShape.AsModelled;
         if (shape == FaceShape.AsModelled)
             return (result, shape);
+        // A bone that would move too far, grow or shrink too much or turn too much is left as it is made: a value
+        // read wrong (or a bone the game drives some other way) must not tear the face apart. Customize+'s change
+        // alone first, then the whole pose of that moment.
+        var rejected = new List<string>();
         foreach (var (name, rest, anim, live) in used)
         {
-            Matrix4x4 target;
-            if (shape == FaceShape.Live)
-                target = live;
+            Matrix4x4.Invert(rest, out var restInv);
+            var candidates = new List<Matrix4x4>();
+            if (shape == FaceShape.CustomizePlus && Matrix4x4.Invert(anim, out var animInv))
+                candidates.Add(live * animInv * rest); // the change in the bone's own frame, put on the rest pose
+            candidates.Add(live);
+            var chosen = candidates.Select(t => (Ok: Plausible(t * restInv, out var why), Why: why, T: t)).ToList();
+            if (chosen.FirstOrDefault(c => c.Ok) is { Ok: true } good)
+                result[name] = headInv * restInv * good.T * head;
             else
             {
-                Matrix4x4.Invert(anim, out var animInv);
-                target = live * animInv * rest; // the change in the bone's own frame, put on the rest pose
+                rejected.Add(name);
+                details?.Add($"  bone {name} left as modelled: {string.Join("; ", chosen.Select(c => c.Why))}");
             }
-            Matrix4x4.Invert(rest, out var restInv);
-            result[name] = headInv * restInv * target * head;
+        }
+        // Most bones wrong: the pose was not read right, so none of it is used.
+        if (rejected.Count * 2 > used.Count)
+        {
+            details?.Add($"  {rejected.Count} of {used.Count} bones could not be used: the face is shown as modelled");
+            return (new Dictionary<string, Matrix4x4>(StringComparer.OrdinalIgnoreCase), FaceShape.AsModelled);
         }
         return (result, shape);
+    }
+
+    /// <summary>The most a bone may move (metres), grow or shrink (times) and turn (radians) and still be used.</summary>
+    public const float MaxMove = 0.05f, MaxScale = 2f, MaxTurn = 1.05f;
+
+    /// <summary>Whether a bone's change (in its own frame) is one Customize+ or a face could make.</summary>
+    private static bool Plausible(Matrix4x4 change, out string why)
+    {
+        why = string.Empty;
+        if (!float.IsFinite(change.M11 + change.M12 + change.M13 + change.M21 + change.M22 + change.M23 + change.M31 + change.M32 + change.M33 + change.M41 + change.M42 + change.M43))
+        {
+            why = "not a number";
+            return false;
+        }
+        if (!Matrix4x4.Decompose(change, out var scale, out var rotation, out var translation))
+        {
+            why = "not a transform";
+            return false;
+        }
+        var turn = 2 * MathF.Acos(Math.Clamp(MathF.Abs(rotation.W), 0f, 1f));
+        var size = MathF.Max(MathF.Max(MathF.Abs(scale.X), MathF.Abs(scale.Y)), MathF.Abs(scale.Z));
+        var small = MathF.Min(MathF.Min(MathF.Abs(scale.X), MathF.Abs(scale.Y)), MathF.Abs(scale.Z));
+        why = $"move {translation.Length():0.###} m, scale {small:0.##}–{size:0.##}, turn {turn * 180 / MathF.PI:0}°";
+        return translation.Length() <= MaxMove && size <= MaxScale && small >= 1 / MaxScale && turn <= MaxTurn;
     }
 
     /// <summary>The surface moved by <paramref name="skinning"/> (see <see cref="Solve"/>); itself when nothing moves it.</summary>
@@ -193,13 +231,22 @@ public static class FacePose
         var rest = new Matrix4x4[n];
         var anim = new Matrix4x4[n];
         var live = new Matrix4x4[n];
-        for (var i = 0; i < n; i++)
+        // Parents first, in whatever order the skeleton lists its bones (a loop or a bad index makes a root).
+        var done = new bool[n];
+        void Compose(int i, int depth)
         {
+            if (done[i])
+                return;
             var b = p.Bones[i];
-            var parent = b.Parent >= 0 && b.Parent < i ? b.Parent : -1;
+            var parent = b.Parent >= 0 && b.Parent < n && b.Parent != i && depth < n ? b.Parent : -1;
+            if (parent >= 0)
+                Compose(parent, depth + 1);
             rest[i] = parent < 0 ? b.Reference.Matrix : b.Reference.Matrix * rest[parent];
             anim[i] = parent < 0 ? b.Local.Matrix : b.Local.Matrix * anim[parent];
+            done[i] = true;
         }
+        for (var i = 0; i < n; i++)
+            Compose(i, 0);
         // Customize+ writes the pose in the character's space; without it, that space is the animation's.
         for (var i = 0; i < n; i++)
             live[i] = p.Bones[i].Model?.Matrix ?? anim[i];

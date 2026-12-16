@@ -427,9 +427,10 @@ public static class Baker
                 var k = Math.Min(1f, cover * target);
                 if (k <= 0)
                     continue;
-                dst[o4] = ToByte(dst[o4] / 255f + (WetSkin.Target.X - dst[o4] / 255f) * k);
-                dst[o4 + 1] = ToByte(dst[o4 + 1] / 255f + (WetSkin.Target.Y - dst[o4 + 1] / 255f) * k);
-                dst[o4 + 2] = ToByte(dst[o4 + 2] / 255f + (WetSkin.Target.Z - dst[o4 + 2] / 255f) * k);
+                var wet = WetSkin.TargetFor(l.Layer.WetGloss);
+                dst[o4] = ToByte(dst[o4] / 255f + (wet.X - dst[o4] / 255f) * k);
+                dst[o4 + 1] = ToByte(dst[o4 + 1] / 255f + (wet.Y - dst[o4 + 1] / 255f) * k);
+                dst[o4 + 2] = ToByte(dst[o4 + 2] / 255f + (wet.Z - dst[o4 + 2] / 255f) * k);
                 continue;
             }
             var o = o4 + (int)l.Layer.Channel;

@@ -98,7 +98,7 @@ internal sealed partial class MainWindow
         if (display != null)
             dl.AddImage(display.Handle, p0, p1);
         if (Cfg.ShowWireframe && wire != null)
-            dl.AddImage(wire.Handle, p0, p1);
+            dl.AddImage(wire.Handle, p0, p1, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.WireOpacity, 0.1f, 1f))));
         dl.AddRect(p0, p1, 0x60FFFFFF);
 
         // Layers on this skin: outlines; the selected one with handles. While the painted result is behind, the
@@ -151,12 +151,7 @@ internal sealed partial class MainWindow
 
         // Legend, zoom and help, on translucent boxes so they read on any skin.
         ImGui.SetCursorScreenPos(origin + new Vector2(S(8), S(8)));
-        if (Cfg.ShowWireframe)
-            foreach (var slot in group.Slots)
-            {
-                Ui.Chip(SlotName(slot), SlotColor(slot), FontAwesomeIcon.Square);
-                ImGui.SameLine(0, S(4));
-            }
+        DrawWireControls(group);
         ImGui.NewLine();
         DrawZoomControls(origin, avail);
 
@@ -169,6 +164,53 @@ internal sealed partial class MainWindow
             : T("Wheel: zoom · Right/middle drag: move the view · Drag a layer: move (Alt: no snapping) · Corners: size (Shift: free, Ctrl: centre) · Circle: turn · Double-click: fit",
                 "Rueda: zoom · Arrastrar con derecho/central: mover la vista · Arrastrar una capa: moverla (Alt: sin ajustar) · Esquinas: tamaño (Mayús: libre, Ctrl: centro) · Círculo: girar · Doble clic: encajar");
         Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - ImGui.GetTextLineHeight() - S(8)), Fit(help, avail.X - S(24)));
+    }
+
+    /// <summary>
+    /// Over the texture: the UV layout on or off (G), its strength, and each part's layout ticked on or off in the
+    /// legend, so a tattoo can be seen without the lines over it.
+    /// </summary>
+    private void DrawWireControls(SkinGroup group)
+    {
+        var on = Cfg.ShowWireframe;
+        if (Ui.ChipToggle("wireAll", T("Grid", "Malla"), Ui.Ink, on,
+                          T("Show or hide the UV layout over the texture (G). Right-click: how strong it shows.",
+                            "Muestra u oculta el mapa UV sobre la textura (G). Clic derecho: con qué intensidad se ve.")))
+            ToggleWire();
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
+            ImGui.OpenPopup("wireOpacity");
+        using (var popup = ImRaii.Popup("wireOpacity"))
+            if (popup)
+            {
+                var opacity = Cfg.WireOpacity;
+                ImGui.SetNextItemWidth(S(160));
+                if (ImGui.SliderFloat(T("Grid strength", "Intensidad de la malla"), ref opacity, 0.1f, 1f, "%.2f"))
+                    Cfg.WireOpacity = opacity;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                    plugin.SaveConfig();
+            }
+        if (!on)
+            return;
+        foreach (var slot in group.Slots)
+        {
+            ImGui.SameLine(0, S(4));
+            var shown = !Cfg.HiddenWireSlots.Contains(slot);
+            if (Ui.ChipToggle("wire" + slot, SlotName(slot), SlotColor(slot), shown,
+                              T("Click to show or hide this part's lines.", "Haz clic para mostrar u ocultar las líneas de esta parte.")))
+            {
+                if (shown)
+                    Cfg.HiddenWireSlots.Add(slot);
+                else
+                    Cfg.HiddenWireSlots.Remove(slot);
+                plugin.SaveConfig();
+            }
+        }
+    }
+
+    private void ToggleWire()
+    {
+        Cfg.ShowWireframe = !Cfg.ShowWireframe;
+        plugin.SaveConfig();
     }
 
     /// <summary>Zoom out, the zoom in percent (click: fit) and zoom in, at the top right of the canvas.</summary>
@@ -585,11 +627,12 @@ internal sealed partial class MainWindow
     private void UpdateWire(SkinGroup group)
     {
         var size = texScreenSize.X > 1300 ? Services.Painter.DisplaySize : 1024;
-        var key = group.Key + "|" + size;
+        var hidden = Cfg.HiddenWireSlots;
+        var key = group.Key + "|" + size + "|" + string.Join(",", hidden.OrderBy(s => s));
         if (wireKey == key && wire != null)
             return;
         wire?.Dispose();
-        var img = Wireframe.Draw(size, group.Parts.Select(p => ((IEnumerable<BakeSurface>)p.Surfaces, SlotColors[p.Slot])));
+        var img = Wireframe.Draw(size, group.Parts.Where(p => !hidden.Contains(p.Slot)).Select(p => ((IEnumerable<BakeSurface>)p.Surfaces, SlotColors[p.Slot])));
         wire = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio UV");
         wireKey = key;
     }

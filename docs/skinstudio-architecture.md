@@ -25,7 +25,8 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      de todo el personaje (altura) se quita, la de la cabeza se queda. Primero intenta aislar los cambios hechos sobre
      la animación (pose del personaje frente a la pose local compuesta: lo que escribe Customize+, sin la expresión);
      si no se ven y Customize+ está cargado, usa la pose entera de ese momento (con la expresión); si no, la cara
-     tal cual está hecha. El ajuste *Cara con Customize+* (`FaceWithCustomizePlus`) y el botón de volver a leer
+     tal cual está hecha. Cada hueso se comprueba (`FacePose.Plausible`: como mucho 5 cm, ×2 de escala y 60° de giro): uno
+     que no lo cumple se deja como está hecho y el informe lo dice; si fallan la mayoría, no se usa la pose. El ajuste *Cara con Customize+* (`FaceWithCustomizePlus`) y el botón de volver a leer
      vuelven a leer el cuerpo. En la cara el canal azul de la máscara son los labios, así que la piel mojada solo
      ofrece el material (repetición 20, como el mod) y las gotas en relieve.
 2. **Capas** (`Core/Layer.cs`). Cada capa es una imagen con su tipo (color, relieve o brillo), opacidad, modo de fusión, tinte,
@@ -87,6 +88,10 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      materiales de cada piel (`SkinGroup.Materials`); `Services/Painting/MaterialJob.cs` aplica la capa de material
      visible más alta de cada piel, y la vista previa y el mod guardado escriben esos `.mtrl`. No se ve en las vistas
      de la ventana, solo en el personaje.
+   - Piel mojada: `Layer.WetGloss` (1 = exactamente Drenched, rugosidad 0) deja algo de rugosidad (hasta
+     `WetSkin.MaxRoughness`) para que las gotas no se vean como espejos negros en sitios oscuros; las nuevas usan 0,8.
+     Volver a añadir piel mojada a una piel sustituye lo que se añadió antes (apilado, el brillo se acumula).
+   - La malla UV de la vista de textura se oculta (G o «Malla»), se atenúa (clic derecho) o se oculta por partes.
    - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.
 4. **Vista previa en vivo** (`Services/Painting/Painter.cs`, `Services/Preview/LivePreview.cs`). Tras cada cambio
    (con 300 ms de espera) se vuelve a hornear en segundo plano, se escriben las texturas sin comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que

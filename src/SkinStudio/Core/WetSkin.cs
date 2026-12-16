@@ -19,6 +19,14 @@ public static class WetSkin
     /// </summary>
     public static readonly Vector3 Target = new(1f, 0f, 246f / 255f);
 
+    /// <summary>The roughness left at gloss 0 (<see cref="Layer.WetGloss"/>); at gloss 1 there is none, as in Drenched.</summary>
+    public const float MaxRoughness = 0.3f;
+    /// <summary>The gloss of new wet layers: a touch of roughness, so the drops shine without turning into black mirrors.</summary>
+    public const float DefaultGloss = 0.8f;
+
+    /// <summary>What a wet layer paints on the mask at <paramref name="gloss"/>: <see cref="Target"/> with some roughness.</summary>
+    public static Vector3 TargetFor(float gloss) => Target with { Y = (1 - Math.Clamp(gloss, 0f, 1f)) * MaxRoughness };
+
     /// <summary>Who made the patterns, for the window, the saved mod's description and the credits.</summary>
     public const string Credit = "Drenched (TBSE 7.0, Bibo+) by Silentbunny (ko-fi.com/silentbunny)";
 

@@ -287,6 +287,27 @@ internal static class Ui
             Tooltip(tooltip);
     }
 
+    /// <summary>A chip that can be clicked on and off: dimmed with an empty box when off.</summary>
+    public static bool ChipToggle(string id, string text, Vector4 color, bool on, string? tooltip = null)
+    {
+        var pad = S(6, 1);
+        var icon = on ? FontAwesomeIcon.CheckSquare : FontAwesomeIcon.Square;
+        var iconW = IconWidth(icon) + S(4);
+        var size = ImGui.CalcTextSize(text) + new Vector2(iconW, 0) + pad * 2;
+        var pos = ImGui.GetCursorScreenPos();
+        var clicked = ImGui.InvisibleButton(id, size);
+        var hovered = ImGui.IsItemHovered();
+        var c = on ? color : color with { W = 0.45f };
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(color with { W = hovered ? 0.30f : on ? 0.16f : 0.06f }), S(4));
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+            dl.AddText(pos + pad, ImGui.GetColorU32(c), icon.ToIconString());
+        dl.AddText(pos + pad + new Vector2(iconW, 0), ImGui.GetColorU32(c), text);
+        if (tooltip != null)
+            Tooltip(tooltip);
+        return clicked;
+    }
+
     /// <summary>Tinted box with a coloured left edge, for notes that matter. Not inside tables.</summary>
     public static void Callout(FontAwesomeIcon icon, Vector4 color, string? title, Action body)
     {

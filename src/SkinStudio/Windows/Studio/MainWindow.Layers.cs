@@ -217,6 +217,12 @@ internal sealed partial class MainWindow
             Ui.Chip(SlotName(slot), SlotColor(slot));
             ImGui.SameLine(0, S(3));
         }
+        // Two skins on the same parts (a face with two skin materials): told apart by their texture.
+        if (Ws.Scan is { } scan && scan.Groups.Count(x => x.Slots.SequenceEqual(g.Slots)) > 1)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(Muted, System.IO.Path.GetFileNameWithoutExtension(g.Diffuse?.FileName ?? g.Normal?.FileName ?? "?"));
+        }
         var count = Layers.Count(l => l.Mode == PlacementMode.Uv && l.GroupKey == g.Key);
         if (count > 0)
         {
@@ -475,8 +481,13 @@ internal sealed partial class MainWindow
                 }, ref paint, true))
                 Edit(() => l.Paint = (MaskPaint)paint);
             if (l.Paint == MaskPaint.Wet)
+            {
+                SliderEdit(T("Gloss", "Brillo de espejo"), l.WetGloss, 0f, 1f, "%.2f", v => l.WetGloss = Math.Clamp(v, 0f, 1f));
+                Tooltip(T("How glossy the wet parts are. 1 is exactly as the mod Drenched paints them, a perfect mirror that can show dark or black spots where it reflects a dark place; lower it if you see them.",
+                          "Cuánto brillan las partes mojadas. 1 es exactamente como las pinta el mod Drenched, un espejo perfecto que puede verse con manchas oscuras o negras donde refleja un sitio oscuro; bájalo si las ves."));
                 Ui.Hint(T("White in the picture is fully wet, black leaves the skin as it was. Opacity sets how wet.",
                           "El blanco de la imagen es totalmente mojado; el negro deja la piel como estaba. La opacidad decide cuánto."));
+            }
             else
             {
                 var channel = (int)l.Channel;

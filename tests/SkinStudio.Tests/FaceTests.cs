@@ -154,13 +154,23 @@ public static class FaceTests
         Check(FacePose.Solve(Pose(bigJaw, bigJaw, false, true), bones).Shape == FaceShape.AsModelled,
               "face pose: without Customize+, the animation's pose is not used");
 
+        // A bone read wrong (thrown far away) is left as it is made; the others still move.
+        var pose3 = Pose(jawRest, bigJaw);
+        pose3.Partials[1].Bones.Add(new PoseBone("j_f_hana", 0, T(new Vector3(0, 0, 0.1f)), T(new Vector3(0, 0, 0.1f)), T(new Vector3(5, 9, 3))));
+        var notes = new List<string>();
+        var (wild, wildShape) = FacePose.Solve(pose3, new[] { "j_kao", "j_f_ago", "j_f_hana" }, notes);
+        Check(wildShape == FaceShape.CustomizePlus && !wild.ContainsKey("j_f_hana") && wild.ContainsKey("j_f_ago") && notes.Any(n => n.Contains("j_f_hana")),
+              "face pose: a bone that would tear the face is left out and reported:\n" + string.Join("\n", notes));
+        var pose4 = Pose(jawRest, Matrix4x4.CreateTranslation(0, 3, 0) * jawRest);
+        Check(FacePose.Solve(pose4, new[] { "j_f_ago" }).Skinning.Count == 0, "face pose: when most bones are wrong, none is used");
+
         // Moved, non-uniform: normals follow the surface.
-        var flat = Matrix4x4.CreateScale(1, 1, 3) * jawRest;
+        var flat = Matrix4x4.CreateScale(1, 1, 1.8f) * jawRest;
         var (squash, _) = FacePose.Solve(Pose(jawRest, flat), bones);
         var tilted = new BakeSurface { Positions = surface.Positions, Normals = new[] { Vector3.Normalize(new Vector3(0, 1, 1)), Vector3.Normalize(new Vector3(0, 1, 1)), Vector3.UnitY },
                                        Uvs = surface.Uvs, Indices = surface.Indices };
         var n = FacePose.Apply(tilted, skin, squash).Normals[1];
-        Check(Close(n, Vector3.Normalize(new Vector3(0, 1, 1f / 3)), 1e-3f), $"face pose: normals of a stretched bone ({n})");
+        Check(Close(n, Vector3.Normalize(new Vector3(0, 1, 1f / 1.8f)), 1e-3f), $"face pose: normals of a stretched bone ({n})");
     }
 
     private static void RunLoad()
