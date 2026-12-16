@@ -140,6 +140,17 @@ internal sealed partial class MainWindow
                     ? T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.")
                     : T("Paint the skin's mask texture with a black-and-white picture: usually how shiny or wet the skin looks there (oil, sweat, scars, lips).",
                         "Pinta la textura de máscara de la piel con una imagen en blanco y negro: normalmente cuánto brilla o qué mojada se ve la piel ahí (aceite, sudor, cicatrices, labios)."));
+            ImGui.SameLine();
+            using (ImRaii.Disabled(current?.Mask == null))
+                if (Ui.Button(FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"), tint: Ui.Shine) && current != null)
+                    OpenWetSkin(current);
+            Tooltip(current == null
+                ? T("Read your body first.", "Primero lee tu cuerpo.")
+                : current.Mask == null
+                    ? T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.")
+                    : T("Ready-made wet skin: shine and drips of water all over, on any body (female bodies too).",
+                        "Piel mojada ya hecha: brillo y regueros de agua por todo el cuerpo, en cualquier cuerpo (también femeninos)."));
+            DrawWetSkinPopup(current);
         }
         var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
         Ui.AlignRight(w3);
@@ -390,7 +401,8 @@ internal sealed partial class MainWindow
             Ed.End();
 
         var kind = (int)l.Kind;
-        if (Ui.Segmented("kind", new (FontAwesomeIcon?, string, string?)[]
+        // A ready-made pattern is made for one texture: it keeps its kind.
+        if (l.PatternId.Length == 0 && Ui.Segmented("kind", new (FontAwesomeIcon?, string, string?)[]
             {
                 (FontAwesomeIcon.Image, T("Colour", "Color"), T("Paints the skin's colour texture (a picture).", "Pinta la textura de color de la piel (una imagen).")),
                 (FontAwesomeIcon.Mountain, T("Relief", "Relieve"), T("Paints the skin's normal map (relief and shading).", "Pinta el normal map de la piel (relieve y sombreado).")),
@@ -442,30 +454,61 @@ internal sealed partial class MainWindow
         }
         else
         {
-            var channel = (int)l.Channel;
-            ImGui.TextUnformatted(T("Channel", "Canal"));
-            ImGui.SameLine();
-            if (Ui.Segmented("channel", Enum.GetValues<MaskChannel>().Select(c => ((FontAwesomeIcon?)null, ChannelName(c), (string?)null)).ToArray(), ref channel, true))
-                Edit(() => l.Channel = (MaskChannel)channel);
-            Ui.Hint(T("What each channel does depends on the skin shader. The red one is usually the shine: try it and watch your character.",
-                      "Lo que hace cada canal depende del shader de la piel. El rojo suele ser el brillo: pruébalo y mira a tu personaje."));
+            var paint = (int)l.Paint;
+            if (Ui.Segmented("paint", new (FontAwesomeIcon?, string, string?)[]
+                {
+                    (FontAwesomeIcon.Sun, T("One channel", "Un canal"), T("Paints one channel of the mask towards the picture's lightness.", "Pinta un canal de la máscara según lo claro de la imagen.")),
+                    (FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"), T("Paints the look of wet skin (shine up, roughness down) where the picture is light.",
+                                                                          "Pinta el aspecto de piel mojada (más brillo, menos rugosidad) donde la imagen es clara.")),
+                }, ref paint, true))
+                Edit(() => l.Paint = (MaskPaint)paint);
+            if (l.Paint == MaskPaint.Wet)
+                Ui.Hint(T("White in the picture is fully wet, black leaves the skin as it was. Opacity sets how wet.",
+                          "El blanco de la imagen es totalmente mojado; el negro deja la piel como estaba. La opacidad decide cuánto."));
+            else
+            {
+                var channel = (int)l.Channel;
+                ImGui.TextUnformatted(T("Channel", "Canal"));
+                ImGui.SameLine();
+                if (Ui.Segmented("channel", Enum.GetValues<MaskChannel>().Select(c => ((FontAwesomeIcon?)null, ChannelName(c), (string?)null)).ToArray(), ref channel, true))
+                    Edit(() => l.Channel = (MaskChannel)channel);
+                Ui.Hint(T("What each channel does depends on the skin shader. The red one is usually the shine: try it and watch your character.",
+                          "Lo que hace cada canal depende del shader de la piel. El rojo suele ser el brillo: pruébalo y mira a tu personaje."));
+            }
             var invert = l.InvertMask;
             if (ImGui.Checkbox(T("Invert", "Invertir"), ref invert))
                 Edit(() => l.InvertMask = invert);
             Tooltip(T("The picture's white paints low values and its black high ones.", "El blanco de la imagen pinta valores bajos y el negro, altos."));
         }
 
-        var mirror = l.Mirror;
-        if (ImGui.Checkbox(T("Mirror", "Espejo"), ref mirror))
-            Edit(() => l.Mirror = mirror);
-        Tooltip(T("Flips the picture left to right.", "Voltea la imagen de izquierda a derecha."));
+        if (!l.Fixed)
+        {
+            var mirror = l.Mirror;
+            if (ImGui.Checkbox(T("Mirror", "Espejo"), ref mirror))
+                Edit(() => l.Mirror = mirror);
+            Tooltip(T("Flips the picture left to right.", "Voltea la imagen de izquierda a derecha."));
+        }
         Spot("left.properties", propsStart);
 
-        DrawAdjust(l);
+        if (!l.Fixed)
+            DrawAdjust(l);
         DrawTools(l);
 
         var placementStart = ImGui.GetCursorScreenPos();
-        DrawPlacement(l, w);
+        if (l.Fixed)
+            DrawFixedPlacement(l, w);
+        else
+        {
+            DrawPlacement(l, w);
+            if (l.Mode == PlacementMode.Uv)
+            {
+                var tiled = l.Tiled;
+                if (ImGui.Checkbox(T("Repeat over the body in 3D", "Repetir por el cuerpo en 3D"), ref tiled))
+                    Edit(() => SetTiled(l, tiled));
+                Tooltip(T("Repeats the picture over the whole skin in 3D (a pattern: freckles, scales, drops…), with no seams and on any body.",
+                          "Repite la imagen por toda la piel en 3D (un patrón: pecas, escamas, gotas…), sin costuras y en cualquier cuerpo."));
+            }
+        }
         Spot("left.placement", placementStart);
     }
 

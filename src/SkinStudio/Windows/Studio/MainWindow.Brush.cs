@@ -119,7 +119,9 @@ internal sealed partial class MainWindow
     {
         Ed.Begin();
         // A new mask object for the stroke: the one before it stays with the undo step.
-        var mask = l.Mask?.Clone() ?? LayerMask.For(l.Image!.Width, l.Image.Height);
+        // A layer repeated over the body is erased on its skin's texture, not on its (repeating) picture.
+        var size = l.Tiled && Ws.Group(l.GroupKey)?.TextureFor(l.Kind)?.Image is { } tex ? (tex.Width, tex.Height) : (l.Image!.Width, l.Image.Height);
+        var mask = l.Mask?.Clone() ?? LayerMask.For(size.Item1, size.Item2);
         l.Mask = mask;
         stroke = new MaskStroke(mask, tool == Tool.Erase, Cfg.BrushStrength, 1f - Cfg.BrushSoftness);
         strokeLayer = l;

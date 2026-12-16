@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using SkinStudio.Core;
 using SkinStudio.Formats;
 using SkinStudio.Ipc;
 
@@ -109,7 +110,10 @@ internal sealed class ModExporter
                 ["FileVersion"] = 3,
                 ["Name"] = name,
                 ["Author"] = cfg.ModAuthor,
-                ["Description"] = Text.T("Made with Skin Studio.", "Hecho con Skin Studio."),
+                ["Description"] = Text.T("Made with Skin Studio.", "Hecho con Skin Studio.") +
+                                  (plugin.Configuration.Layers.Any(l => l.Visible && WetSkin.Find(l.PatternId) != null)
+                                      ? "\n" + Text.TF("Wet skin patterns: {0}.", "Patrones de piel mojada: {0}.", WetSkin.Credit)
+                                      : string.Empty),
                 ["Version"] = DateTime.Now.ToString("yyyy.MM.dd.HHmm"),
                 ["Website"] = string.Empty,
                 ["ModTags"] = new JArray("Skin Studio"),

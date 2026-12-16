@@ -29,6 +29,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
     public MaskStore Masks { get; }
     public Painter Painter { get; }
     public LivePreview Preview { get; }
+    public WetLibrary Wet { get; }
 
     public BodyScan? Scan { get; private set; }
     public bool Scanning { get; private set; }
@@ -40,6 +41,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         var folder = Plugin.PluginInterface.ConfigDirectory.FullName;
         Preview = new LivePreview(plugin.Penumbra, Path.Combine(folder, "preview"));
         Masks = new MaskStore(Path.Combine(folder, "masks"));
+        Wet = new WetLibrary(Path.Combine(folder, "wet"));
         Painter = new Painter(plugin.Configuration, Preview, () => disposed);
         Pictures = new PictureStore(l =>
         {
@@ -58,6 +60,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         disposed = true;
         Plugin.Framework.Update -= Tick;
         Painter.Cancel();
+        Wet.Dispose();
         Preview.Stop();
     }
 

@@ -59,6 +59,8 @@ public static class Baker
         public Adjust Adjust;
         /// <summary>Normal layers: read the picture's green as OpenGL (green up).</summary>
         public bool OpenGl;
+        /// <summary>Repeated over the body in 3D (<see cref="Layer.Tiled"/>): how.</summary>
+        public Triplanar? Tiles;
     }
 
     /// <summary>Most layers painted on one texture; the ones above are left out (see <see cref="Dropped"/>).</summary>
@@ -175,6 +177,7 @@ public static class Baker
         {
             Layer = l, Projection = new Projection(l, limb), Image = image, Mask = mask, Adjust = new Adjust(adjusted),
             OpenGl = l.OpenGlNormal && !height && !ink,
+            Tiles = l.Tiled && l.Mode == PlacementMode.Uv ? new Triplanar(l, image) : null,
         };
         if (l.Mode == PlacementMode.Uv)
         {
@@ -303,9 +306,9 @@ public static class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
-            var raw = l.Adjust.Sample(l.Image, st);
+            var raw = l.Tiles is { } tiles ? tiles.Sample(l.Image, pos, nrm) : l.Adjust.Sample(l.Image, st);
             var alpha = raw.W * l.Layer.Tint.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
-            if (alpha > 0 && !l.Adjust.None)
+            if (alpha > 0 && !l.Adjust.None && l.Tiles == null)
                 alpha *= l.Adjust.Alpha(st, raw);
             if (alpha <= 0)
                 continue;
@@ -349,6 +352,23 @@ public static class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
+            if (l.Tiles is { } tiles)
+            {
+                if (!frame)
+                {
+                    (t, bt, n) = NormalMath.Orthonormal(tri.T, tri.B, nrm);
+                    frame = true;
+                }
+                var factor = l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
+                if (factor <= 0)
+                    continue;
+                var drops = tiles.SampleRelief(l.Image, pos, t, bt, n, l.OpenGl, l.Layer.Strength, factor, out var covered);
+                if (covered <= 0)
+                    continue;
+                result = NormalMath.Rnm(result, drops);
+                changed = true;
+                continue;
+            }
             var px = l.Adjust.Sample(l.Image, st);
             var amount = px.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
             if (amount > 0 && !l.Adjust.None)
@@ -378,7 +398,9 @@ public static class Baker
 
     /// <summary>
     /// One channel of the skin's mask texture, painted towards the picture's lightness (or its opposite), as much as
-    /// the picture covers. The other channels are kept.
+    /// the picture covers; the other channels are kept. A wet layer (<see cref="MaskPaint.Wet"/>) instead takes red,
+    /// green and blue towards <see cref="WetSkin.Target"/> by the picture's lightness times its coverage, which is how
+    /// Drenched paints its patterns (so they come out exactly as in that mod).
     /// </summary>
     private static void ShadeMask(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] dst, int o4)
     {
@@ -390,9 +412,9 @@ public static class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
-            var raw = l.Adjust.Sample(l.Image, st);
+            var raw = l.Tiles is { } tiles ? tiles.Sample(l.Image, pos, nrm) : l.Adjust.Sample(l.Image, st);
             var cover = raw.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
-            if (cover > 0 && !l.Adjust.None)
+            if (cover > 0 && !l.Adjust.None && l.Tiles == null)
                 cover *= l.Adjust.Alpha(st, raw);
             if (cover <= 0)
                 continue;
@@ -400,6 +422,16 @@ public static class Baker
             var target = Math.Clamp(0.2126f * c.X + 0.7152f * c.Y + 0.0722f * c.Z, 0f, 1f);
             if (l.Layer.InvertMask)
                 target = 1 - target;
+            if (l.Layer.Paint == MaskPaint.Wet)
+            {
+                var k = Math.Min(1f, cover * target);
+                if (k <= 0)
+                    continue;
+                dst[o4] = ToByte(dst[o4] / 255f + (WetSkin.Target.X - dst[o4] / 255f) * k);
+                dst[o4 + 1] = ToByte(dst[o4 + 1] / 255f + (WetSkin.Target.Y - dst[o4 + 1] / 255f) * k);
+                dst[o4 + 2] = ToByte(dst[o4 + 2] / 255f + (WetSkin.Target.Z - dst[o4 + 2] / 255f) * k);
+                continue;
+            }
             var o = o4 + (int)l.Layer.Channel;
             dst[o] = ToByte(dst[o] / 255f + (target - dst[o] / 255f) * Math.Min(1f, cover));
         }

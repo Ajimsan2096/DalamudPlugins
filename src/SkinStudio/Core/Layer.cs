@@ -22,6 +22,18 @@ public enum MaskChannel
     Alpha,
 }
 
+/// <summary>What a mask (shine) layer paints on the skin's mask texture.</summary>
+public enum MaskPaint
+{
+    /// <summary>One channel (<see cref="Layer.Channel"/>) towards the picture's lightness.</summary>
+    Channel,
+    /// <summary>
+    /// Wet skin: red (shine), green (roughness) and blue towards the values of wet skin (<see cref="WetSkin.Target"/>),
+    /// as much as the picture covers (its lightness and alpha). Alpha is kept.
+    /// </summary>
+    Wet,
+}
+
 /// <summary>How a colour layer mixes with the skin under it.</summary>
 public enum BlendMode
 {
@@ -95,6 +107,23 @@ public sealed class Layer
     public MaskChannel Channel { get; set; } = MaskChannel.Red;
     /// <summary>Paints the picture's light parts low and its dark parts high.</summary>
     public bool InvertMask { get; set; }
+    /// <summary>What this mask layer paints: one channel, or the look of wet skin.</summary>
+    public MaskPaint Paint { get; set; } = MaskPaint.Channel;
+
+    // ---- repeated over the body
+    /// <summary>
+    /// The picture is a pattern repeated over the whole skin in 3D (projected from the sides, the front and above and
+    /// blended, see <see cref="Triplanar"/>), so it fits any body and UV layout without seams, its "down" always down
+    /// the body. The layer stays flat on its skin (<see cref="PlacementMode.Uv"/>, covering the texture): its eraser and
+    /// brush work on the texture.
+    /// </summary>
+    public bool Tiled { get; set; }
+    /// <summary>Repeated layers: width of one repeat of the picture on the body, in metres (its height follows the picture).</summary>
+    public float TileSize { get; set; } = 0.33f;
+    /// <summary>The range of <see cref="TileSize"/> offered in the window.</summary>
+    public const float TileSizeMin = 0.05f, TileSizeMax = 1.5f;
+    /// <summary>The ready-made pattern this layer was made from (<see cref="WetSkin.Pattern.Id"/>), for its credit; empty for your own pictures.</summary>
+    public string PatternId { get; set; } = string.Empty;
 
     // ---- adjustments (applied while painting; the picture file is never changed)
     /// <summary>Colour layers: hue turn in degrees (−180–180).</summary>
@@ -154,6 +183,13 @@ public sealed class Layer
     /// and mask. See <see cref="Symmetry"/>.
     /// </summary>
     public bool Symmetric { get; set; }
+
+    /// <summary>
+    /// The layer covers its whole skin and is not moved by hand: a repeated pattern (<see cref="Tiled"/>) or a ready-made
+    /// pattern painted on the texture it was made for (<see cref="PatternId"/>). Its eraser and brush still work.
+    /// </summary>
+    [JsonIgnore]
+    public bool Fixed => Tiled || PatternId.Length > 0;
 
     /// <summary>The decoded picture (RGBA), loaded from <see cref="ImagePath"/>.</summary>
     [JsonIgnore]

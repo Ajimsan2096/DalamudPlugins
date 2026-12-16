@@ -19,6 +19,7 @@ Run("Height maps, shine and the layer limit", FeatureTests07.RunHeightAndShine);
 Run("Normal maps with a flat background", FeatureTests07.RunFlatBackground);
 Run("Raised ink", FeatureTests07.RunInkRelief);
 Run("Opening a saved project", UndoAndProjectTests.RunProject);
+Run("Wet skin and patterns repeated over the body", WetTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

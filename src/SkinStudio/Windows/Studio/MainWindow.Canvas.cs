@@ -103,7 +103,8 @@ internal sealed partial class MainWindow
         // Layers on this skin: outlines; the selected one with handles. While the painted result is behind, the
         // selected picture is drawn on top so moving it feels immediate.
         var behind = Ws.Painter.Pending;
-        foreach (var l in Layers.Where(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero))
+        // Layers covering the whole skin (wet skin, repeated patterns) have no outline: they are not moved by hand.
+        foreach (var l in Layers.Where(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && !l.Fixed))
         {
             var c = Projection.UvCorners(l).Select(ToScreen).ToArray();
             var selected = l.Id == Ed.SelectedId;
@@ -257,12 +258,14 @@ internal sealed partial class MainWindow
         var sel = Ed.Selected;
         if (sel != null && (sel.Mode != PlacementMode.Uv || sel.GroupKey != group.Key || sel.Size == Vector2.Zero))
             sel = null;
+        // A layer covering the whole skin can be painted with the eraser and brush, but not moved.
+        var movable = sel is { Fixed: false } ? sel : null;
 
         if (hovered && io.MouseWheel != 0)
             ZoomAround(mouse, MathF.Pow(1.15f, io.MouseWheel)); // the texture point under the mouse stays under it
         // Double-click on an empty spot (not on a layer): fit the texture.
         if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && tool == Tool.Move &&
-            !Layers.Any(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && UvBox.Inside(l, ToUv(mouse))))
+            !Layers.Any(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && !l.Fixed && UvBox.Inside(l, ToUv(mouse))))
         {
             zoom = 1f;
             pan = new Vector2(0.5f, 0.5f);
@@ -299,6 +302,7 @@ internal sealed partial class MainWindow
         {
             var uv = ToUv(mouse);
             drag = Drag.None;
+            sel = movable;
             if (sel != null)
             {
                 var c = Projection.UvCorners(sel).Select(ToScreen).ToArray();
@@ -317,7 +321,7 @@ internal sealed partial class MainWindow
             if (drag == Drag.None)
             {
                 // Pick the topmost layer under the mouse.
-                var hit = Layers.LastOrDefault(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && UvBox.Inside(l, uv));
+                var hit = Layers.LastOrDefault(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && !l.Fixed && UvBox.Inside(l, uv));
                 if (hit != null)
                 {
                     Ed.SelectedId = hit.Id;

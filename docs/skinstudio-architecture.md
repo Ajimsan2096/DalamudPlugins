@@ -44,6 +44,21 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    - Brillo (máscara): un canal elegido (R, G, B o A) de la textura de máscara se lleva hacia la luminosidad de la
      imagen (o su inversa) según su cobertura; los demás canales no se tocan. Lo que hace cada canal depende del shader:
      la interfaz dice "normalmente" y no promete más.
+   - Piel mojada (`Core/WetSkin.cs`, `Layer.Paint = MaskPaint.Wet`): una capa de brillo que lleva rojo (brillo), verde
+     (rugosidad) y azul hacia los valores de la piel mojada (255, 0, 246) según lo clara que es la imagen y su
+     cobertura; el alfa no se toca. Es la misma cuenta que hace el mod *Drenched - TBSE 7.0* de Silentbunny (usado con
+     permiso y crédito), así que sus patrones salen idénticos (comprobado contra las texturas del mod: diferencia media
+     de 1/255, la de la compresión BC7). Los patrones (V1–V6, chorretones, uniforme y dos normal maps de gotas) están
+     a tamaño completo en `assets/SkinStudio/wet`, hechos con `scripts/make_wet_assets.py` desde los kits del autor;
+     el plugin los descarga la primera vez (`Services/Storage/WetLibrary.cs`) y comprueba su SHA-256
+     (`WetSkin.Hashes`). Un mod guardado con ellos nombra al autor en su descripción.
+   - Repetidas en 3D (`Layer.Tiled`, `Core/WetSkin.cs: Triplanar`): la imagen se repite por el cuerpo proyectada desde
+     los lados, el frente y arriba, mezcladas según hacia dónde mira la piel (manteniendo el contraste donde se
+     juntan). Su "abajo" es siempre −Y, así las gotas caen hacia los pies en cualquier cuerpo y mapa UV, sin costuras.
+     En los normal maps la pendiente de cada lado se pone a lo largo de la piel, así una imagen plana no inclina el
+     cuerpo. La capa sigue plana sobre su piel cubriendo toda la textura (`Layer.Fixed`: no se mueve a mano), así el
+     borrador y el pincel trabajan sobre la textura. Los patrones se ofrecen "tal cual" para TBSE (masculino; se
+     reconoce por las rutas `_b_d/_b_n/_b_s`) y repetidos en 3D para cualquier otro cuerpo, como los femeninos.
    - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.
 4. **Vista previa en vivo** (`Services/Painting/Painter.cs`, `Services/Preview/LivePreview.cs`). Tras cada cambio
    (con 300 ms de espera) se vuelve a hornear en segundo plano, se escriben las texturas sin comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que
@@ -82,6 +97,7 @@ clase, cada una con una sola responsabilidad:
 | `Storage/ModExporter`, `ProjectFile`, `ImageLoader` | Guardar como mod, reabrir proyectos, decodificar imágenes. |
 | `Painting/Painter`, `TextureJob` | Horneado en segundo plano (el más nuevo cancela al anterior), copias para el lienzo, capas fuera del cuerpo y capas que sobran. |
 | `Preview/LivePreview` | Escribe las texturas pequeñas y las pone en tu personaje como mod temporal. |
+| `Storage/WetLibrary` | Descarga los patrones de piel mojada la primera vez, a tamaño completo, y comprueba su hash. |
 | `Body/BodyReader`, `GameFiles` | Lee el cuerpo de tu personaje (lista en el hilo del juego, carga en segundo plano). `Body/SkinRemap` deja cada capa plana en la piel correcta tras releer o abrir un proyecto. |
 
 La ventana principal es una clase parcial repartida por responsabilidad en `Windows/Studio/` (`MainWindow.cs` estado

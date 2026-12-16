@@ -153,7 +153,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     /// <summary>Arrow keys move the selected flat layer by a texel or two (Shift: ten times more). One undo step per burst.</summary>
     private bool NudgeShortcuts()
     {
-        if (Ed.Selected is not { Mode: PlacementMode.Uv } l || view != View.Texture)
+        if (Ed.Selected is not { Mode: PlacementMode.Uv, Fixed: false } l || view != View.Texture)
             return false;
         var d = Vector2.Zero;
         if (ImGui.IsKeyPressed(ImGuiKey.LeftArrow)) d.X -= 1;

@@ -30,6 +30,28 @@ public static class Sampler
         return new Vector4(acc.X / acc.W, acc.Y / acc.W, acc.Z / acc.W, acc.W);
     }
 
+    /// <summary>As <see cref="Bilinear"/>, but the picture repeats: <paramref name="st"/> outside 0–1 wraps around.</summary>
+    public static Vector4 BilinearWrap(RgbaImage img, Vector2 st)
+    {
+        int w = img.Width, h = img.Height;
+        float fx = st.X * w - 0.5f, fy = st.Y * h - 0.5f;
+        float x0f = MathF.Floor(fx), y0f = MathF.Floor(fy);
+        float tx = fx - x0f, ty = fy - y0f;
+        int xa = Wrap((long)x0f, w), xb = Wrap((long)x0f + 1, w);
+        int ya = Wrap((long)y0f, h), yb = Wrap((long)y0f + 1, h);
+        var p = img.Pixels;
+        var acc = Vector4.Zero;
+        Add(ref acc, p, (ya * w + xa) * 4, (1 - tx) * (1 - ty));
+        Add(ref acc, p, (ya * w + xb) * 4, tx * (1 - ty));
+        Add(ref acc, p, (yb * w + xa) * 4, (1 - tx) * ty);
+        Add(ref acc, p, (yb * w + xb) * 4, tx * ty);
+        if (acc.W <= 1e-6f)
+            return Vector4.Zero;
+        return new Vector4(acc.X / acc.W, acc.Y / acc.W, acc.Z / acc.W, acc.W);
+    }
+
+    private static int Wrap(long v, int n) => (int)((v % n + n) % n);
+
     private static void Add(ref Vector4 acc, byte[] p, int o, float k)
     {
         if (k <= 0)
