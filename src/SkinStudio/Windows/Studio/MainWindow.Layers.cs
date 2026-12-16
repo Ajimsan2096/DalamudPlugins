@@ -483,8 +483,8 @@ internal sealed partial class MainWindow
             if (l.Paint == MaskPaint.Wet)
             {
                 SliderEdit(T("Gloss", "Brillo de espejo"), l.WetGloss, 0f, 1f, "%.2f", v => l.WetGloss = Math.Clamp(v, 0f, 1f));
-                Tooltip(T("How glossy the wet parts are. 1 is exactly as the mod Drenched paints them, a perfect mirror that can show dark or black spots where it reflects a dark place; lower it if you see them.",
-                          "Cuánto brillan las partes mojadas. 1 es exactamente como las pinta el mod Drenched, un espejo perfecto que puede verse con manchas oscuras o negras donde refleja un sitio oscuro; bájalo si las ves."));
+                Tooltip(T("How glossy the wet parts are: 0.5 is the gloss of the mod [SB] Wet Skin, 1 a perfect mirror.",
+                          "Cuánto brillan las partes mojadas: 0,5 es el brillo del mod [SB] Wet Skin, 1 un espejo perfecto."));
                 Ui.Hint(T("White in the picture is fully wet, black leaves the skin as it was. Opacity sets how wet.",
                           "El blanco de la imagen es totalmente mojado; el negro deja la piel como estaba. La opacidad decide cuánto."));
             }

@@ -413,11 +413,11 @@
   "Drips in relief": "Gouttes en relief",
   "Also raises the drips on the skin's normal map, so they catch the light. Optional.": "Fait aussi ressortir les gouttes sur la normal map de la peau, pour qu'elles accrochent la lumière. Facultatif.",
   "As made (TBSE, Bibo+)": "Tel quel (TBSE, Bibo+)",
-  "Painted on the texture exactly as the mod Drenched does: only right on the bodies it was painted for, TBSE (male) and Bibo+ (female, also YAB), all races.": "Peint sur la texture exactement comme le mod Drenched : ne convient qu'aux corps pour lesquels il a été peint, TBSE (masculin) et Bibo+ (féminin, YAB aussi), toutes races.",
+  "Painted on the texture where the mod Drenched puts it: only right on the bodies it was painted for, TBSE (male) and Bibo+ (female, also YAB), all races.": "Peint sur la texture là où le mod Drenched le place : correct seulement sur les corps pour lesquels il a été peint, TBSE (masculin) et Bibo+ (féminin, aussi YAB), toutes les races.",
   "Repeated in 3D (any body)": "Répété en 3D (tout corps)",
   "A seamless piece of the pattern repeated over the body in 3D, the drips always running down: for female bodies, other body mods and any UV layout.": "Un morceau sans couture du motif répété sur le corps en 3D, les gouttes coulant toujours vers le bas : pour les corps féminins, d'autres mods de corps et toute disposition UV.",
-  "This skin is TBSE: “As made” gives exactly the mod's look.": "Cette peau est TBSE : « Tel quel » donne exactement l'aspect du mod.",
-  "This skin is Bibo+: “As made” gives exactly the mod's look.": "Cette peau est Bibo+ : « Tel quel » donne exactement l'aspect du mod.",
+  "This skin is TBSE: “As made” places the drops exactly as the mod does.": "Cette peau est TBSE : « Tel quel » place les gouttes exactement comme le mod.",
+  "This skin is Bibo+: “As made” places the drops exactly as the mod does.": "Cette peau est Bibo+ : « Tel quel » place les gouttes exactement comme le mod.",
   "This skin is neither TBSE nor Bibo+ (another body mod): use “Repeated in 3D”.": "Cette peau n'est ni TBSE ni Bibo+ (un autre mod de corps) : utilise « Répété en 3D ».",
   "This pattern follows the TBSE layout and cannot be repeated: choose another one, or “As made”.": "Ce motif suit la disposition TBSE et ne peut pas être répété : choisis-en un autre, ou « Tel quel ».",
   "This pattern was only painted for TBSE: choose another one for this body.": "Ce motif n'a été peint que pour TBSE : choisis-en un autre pour ce corps.",
@@ -488,6 +488,6 @@
   "Gloss": "Brillance",
   "Grid": "Grille",
   "Grid strength": "Intensité de la grille",
-  "How glossy the wet parts are. 1 is exactly as the mod Drenched paints them, a perfect mirror that can show dark or black spots where it reflects a dark place; lower it if you see them.": "La brillance des parties mouillées. 1 est exactement comme les peint le mod Drenched, un miroir parfait qui peut montrer des taches sombres ou noires là où il reflète un endroit sombre ; baisse-le si tu les vois.",
+  "How glossy the wet parts are: 0.5 is the gloss of the mod [SB] Wet Skin, 1 a perfect mirror.": "La brillance des parties mouillées : 0,5 est celle du mod [SB] Wet Skin, 1 un miroir parfait.",
   "Show or hide the UV layout over the texture (G). Right-click: how strong it shows.": "Afficher ou masquer le dépliage UV sur la texture (G). Clic droit : son intensité."
 }

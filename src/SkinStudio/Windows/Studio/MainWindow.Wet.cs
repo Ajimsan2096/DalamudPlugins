@@ -117,8 +117,8 @@ internal sealed partial class MainWindow
         if (Ui.Segmented("wetFit", new (FontAwesomeIcon?, string, string?)[]
             {
                 (FontAwesomeIcon.BorderAll, T("As made (TBSE, Bibo+)", "Tal cual (TBSE, Bibo+)"),
-                 T("Painted on the texture exactly as the mod Drenched does: only right on the bodies it was painted for, TBSE (male) and Bibo+ (female, also YAB), all races.",
-                   "Se pinta en la textura exactamente como el mod Drenched: solo queda bien en los cuerpos para los que se pintó, TBSE (masculino) y Bibo+ (femenino, también YAB), todas las razas.")),
+                 T("Painted on the texture where the mod Drenched puts it: only right on the bodies it was painted for, TBSE (male) and Bibo+ (female, also YAB), all races.",
+                   "Se pinta en la textura donde lo pone el mod Drenched: solo queda bien en los cuerpos para los que se pintó, TBSE (masculino) y Bibo+ (femenino, también YAB), todas las razas.")),
                 (FontAwesomeIcon.Cube, T("Repeated in 3D (any body)", "Repetido en 3D (cualquier cuerpo)"),
                  T("A seamless piece of the pattern repeated over the body in 3D, the drips always running down: for female bodies, other body mods and any UV layout.",
                    "Un trozo sin costuras del patrón repetido por el cuerpo en 3D, con las gotas siempre cayendo hacia abajo: para cuerpos femeninos, otros mods de cuerpo y cualquier mapa UV.")),
@@ -128,8 +128,8 @@ internal sealed partial class MainWindow
             ? T("The face: use “Repeated in 3D” for the drips.", "La cara: usa «Repetido en 3D» para las gotas.")
             : layout switch
         {
-            WetSkin.BodyLayout.Tbse => T("This skin is TBSE: “As made” gives exactly the mod's look.", "Esta piel es TBSE: «Tal cual» da exactamente el aspecto del mod."),
-            WetSkin.BodyLayout.Bibo => T("This skin is Bibo+: “As made” gives exactly the mod's look.", "Esta piel es Bibo+: «Tal cual» da exactamente el aspecto del mod."),
+            WetSkin.BodyLayout.Tbse => T("This skin is TBSE: “As made” places the drops exactly as the mod does.", "Esta piel es TBSE: «Tal cual» pone las gotas exactamente como el mod."),
+            WetSkin.BodyLayout.Bibo => T("This skin is Bibo+: “As made” places the drops exactly as the mod does.", "Esta piel es Bibo+: «Tal cual» pone las gotas exactamente como el mod."),
             _ => T("This skin is neither TBSE nor Bibo+ (another body mod): use “Repeated in 3D”.", "Esta piel no es TBSE ni Bibo+ (otro mod de cuerpo): usa «Repetido en 3D»."),
         });
         var shineFile = shine != null ? WetFile(shine, layout, wetRepeat) : null;
@@ -241,7 +241,6 @@ internal sealed partial class MainWindow
         ImagePath = path,
         Kind = p.Kind == WetSkin.PatternKind.Shine ? LayerKind.Mask : LayerKind.Normal,
         Paint = MaskPaint.Wet,
-        WetGloss = WetSkin.DefaultGloss,
         Opacity = p.Opacity,
         GroupKey = group.Key,
         Mode = PlacementMode.Uv,

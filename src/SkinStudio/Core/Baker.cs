@@ -399,8 +399,8 @@ public static class Baker
     /// <summary>
     /// One channel of the skin's mask texture, painted towards the picture's lightness (or its opposite), as much as
     /// the picture covers; the other channels are kept. A wet layer (<see cref="MaskPaint.Wet"/>) instead takes red,
-    /// green and blue towards <see cref="WetSkin.Target"/> by the picture's lightness times its coverage, which is how
-    /// Drenched paints its patterns (so they come out exactly as in that mod).
+    /// green towards wet skin (<see cref="WetSkin.TargetFor"/>) by the picture's lightness times its coverage, as
+    /// Drenched lays its patterns over the skin; blue is kept (raising it darkens the skin).
     /// </summary>
     private static void ShadeMask(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] dst, int o4)
     {
@@ -427,10 +427,9 @@ public static class Baker
                 var k = Math.Min(1f, cover * target);
                 if (k <= 0)
                     continue;
-                var wet = WetSkin.TargetFor(l.Layer.WetGloss);
-                dst[o4] = ToByte(dst[o4] / 255f + (wet.X - dst[o4] / 255f) * k);
-                dst[o4 + 1] = ToByte(dst[o4 + 1] / 255f + (wet.Y - dst[o4 + 1] / 255f) * k);
-                dst[o4 + 2] = ToByte(dst[o4 + 2] / 255f + (wet.Z - dst[o4 + 2] / 255f) * k);
+                var (shine, roughness) = WetSkin.TargetFor(l.Layer.WetGloss);
+                dst[o4] = ToByte(dst[o4] / 255f + (shine - dst[o4] / 255f) * k);
+                dst[o4 + 1] = ToByte(dst[o4 + 1] / 255f + (roughness - dst[o4 + 1] / 255f) * k);
                 continue;
             }
             var o = o4 + (int)l.Layer.Channel;

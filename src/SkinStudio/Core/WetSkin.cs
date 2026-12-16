@@ -13,19 +13,20 @@ namespace SkinStudio.Core;
 public static class WetSkin
 {
     /// <summary>
-    /// What wet skin looks like in the skin's mask texture (Dawntrail skin shader): red (shine) full, green
-    /// (roughness) none, blue 246. These are the colour Drenched paints its patterns with, so a pattern painted at full
-    /// coverage gives exactly that mod's textures.
+    /// What wet skin looks like in the skin's mask texture (Dawntrail skin shader): red (shine) full and green
+    /// (roughness) low, the patterns of Drenched saying where. Blue is left as the skin has it: Drenched also raises it
+    /// (to 246), and that is what darkens the skin, into black drops or, all over, a black body; "[SB] Wet Skin" wets
+    /// the whole body with red 254 and green 38 and leaves blue alone, and looks right.
     /// </summary>
-    public static readonly Vector3 Target = new(1f, 0f, 246f / 255f);
+    public const float Shine = 1f;
 
-    /// <summary>The roughness left at gloss 0 (<see cref="Layer.WetGloss"/>); at gloss 1 there is none, as in Drenched.</summary>
+    /// <summary>The roughness at gloss 0 (<see cref="Layer.WetGloss"/>); at gloss 1 there is none (Drenched's).</summary>
     public const float MaxRoughness = 0.3f;
-    /// <summary>The gloss of new wet layers: a touch of roughness, so the drops shine without turning into black mirrors.</summary>
-    public const float DefaultGloss = 0.8f;
+    /// <summary>The gloss of wet layers: roughness 38 of 255, the value of "[SB] Wet Skin".</summary>
+    public const float DefaultGloss = 0.5f;
 
-    /// <summary>What a wet layer paints on the mask at <paramref name="gloss"/>: <see cref="Target"/> with some roughness.</summary>
-    public static Vector3 TargetFor(float gloss) => Target with { Y = (1 - Math.Clamp(gloss, 0f, 1f)) * MaxRoughness };
+    /// <summary>What a wet layer paints on the mask's red and green at <paramref name="gloss"/>.</summary>
+    public static (float Shine, float Roughness) TargetFor(float gloss) => (Shine, (1 - Math.Clamp(gloss, 0f, 1f)) * MaxRoughness);
 
     /// <summary>Who made the patterns, for the window, the saved mod's description and the credits.</summary>
     public const string Credit = "Drenched (TBSE 7.0, Bibo+) by Silentbunny (ko-fi.com/silentbunny)";

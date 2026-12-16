@@ -413,11 +413,11 @@
   "Drips in relief": "立体的な水滴",
   "Also raises the drips on the skin's normal map, so they catch the light. Optional.": "肌のノーマルマップにも水滴を立体的に加え、光を受けるようにします。任意です。",
   "As made (TBSE, Bibo+)": "そのまま（TBSE・Bibo+）",
-  "Painted on the texture exactly as the mod Drenched does: only right on the bodies it was painted for, TBSE (male) and Bibo+ (female, also YAB), all races.": "MOD「Drenched」とまったく同じようにテクスチャに描きます。描かれた対象の体、TBSE（男性）とBibo+（女性、YABも）の全種族でのみ正しく合います。",
+  "Painted on the texture where the mod Drenched puts it: only right on the bodies it was painted for, TBSE (male) and Bibo+ (female, also YAB), all races.": "Drenched MODと同じ位置にテクスチャへ描きます：描かれた体（TBSE（男性）とBibo+（女性、YABも））でのみ正しく合います。全種族対応。",
   "Repeated in 3D (any body)": "3Dで繰り返し（どの体でも）",
   "A seamless piece of the pattern repeated over the body in 3D, the drips always running down: for female bodies, other body mods and any UV layout.": "継ぎ目のないパターンの一部を3Dで体に繰り返し、水滴は常に下へ流れます。女性の体、他のボディMOD、どのUV配置にも。",
-  "This skin is TBSE: “As made” gives exactly the mod's look.": "この肌はTBSEです：「そのまま」でMODと同じ見た目になります。",
-  "This skin is Bibo+: “As made” gives exactly the mod's look.": "この肌はBibo+です：「そのまま」でMODと同じ見た目になります。",
+  "This skin is TBSE: “As made” places the drops exactly as the mod does.": "この肌はTBSEです：「そのまま」でMODと同じ位置に水滴を置きます。",
+  "This skin is Bibo+: “As made” places the drops exactly as the mod does.": "この肌はBibo+です：「そのまま」でMODと同じ位置に水滴を置きます。",
   "This skin is neither TBSE nor Bibo+ (another body mod): use “Repeated in 3D”.": "この肌はTBSEでもBibo+でもありません（別の体MOD）：「3Dで繰り返し」を使ってください。",
   "This pattern follows the TBSE layout and cannot be repeated: choose another one, or “As made”.": "このパターンはTBSEの配置に沿っているため繰り返せません。別のものか「そのまま」を選んでください。",
   "This pattern was only painted for TBSE: choose another one for this body.": "このパターンはTBSE用にしか描かれていません。この体には別のものを選んでください。",
@@ -488,6 +488,6 @@
   "Gloss": "光沢",
   "Grid": "グリッド",
   "Grid strength": "グリッドの濃さ",
-  "How glossy the wet parts are. 1 is exactly as the mod Drenched paints them, a perfect mirror that can show dark or black spots where it reflects a dark place; lower it if you see them.": "濡れた部分の光沢の強さ。1 は Drenched MOD と同じで完全な鏡になり、暗い場所を映すと黒っぽい斑点が出ることがあります。見えたら下げてください。",
+  "How glossy the wet parts are: 0.5 is the gloss of the mod [SB] Wet Skin, 1 a perfect mirror.": "濡れた部分の光沢：0.5 は [SB] Wet Skin MODと同じ、1 は完全な鏡です。",
   "Show or hide the UV layout over the texture (G). Right-click: how strong it shows.": "テクスチャ上のUV展開を表示／非表示（G）。右クリック：表示の濃さ。"
 }

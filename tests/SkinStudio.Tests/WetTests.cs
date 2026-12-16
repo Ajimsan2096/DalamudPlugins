@@ -198,21 +198,20 @@ public static class WetTests
 
     public static void Run()
     {
-        Check(WetSkin.TargetFor(1f) == WetSkin.Target && new Layer().WetGloss == 1f,
-              "wet gloss: 1 (and older layers) paint exactly Drenched's values");
-        Check(MathF.Abs(WetSkin.TargetFor(WetSkin.DefaultGloss).Y * 255 - 15.3f) < 0.5f && WetSkin.TargetFor(0f).Y == WetSkin.MaxRoughness,
-              "wet gloss: lower keeps some roughness (no black mirror spots)");
-        var target = new[] { (byte)255, (byte)0, (byte)246 };
+        Check(new Layer().WetGloss == WetSkin.DefaultGloss && (int)MathF.Round(WetSkin.TargetFor(WetSkin.DefaultGloss).Roughness * 255) == 38,
+              "wet gloss: wet layers use [SB] Wet Skin's roughness (38)");
+        Check(WetSkin.TargetFor(1f).Roughness == 0 && WetSkin.TargetFor(0f).Roughness == WetSkin.MaxRoughness, "wet gloss: 1 is a mirror, 0 the roughest");
+        var target = new[] { (byte)255, (byte)38, (byte)153 };
         var quad = new List<BakeSurface> { Builders.Quad() };
 
         // ---- the values of wet skin
         var full = Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { Wet(Builders.Solid(4, 4, 255, 255, 255), false) });
         var px = Builders.Px(full, 30, 30);
-        Check(px.Take(3).SequenceEqual(target) && px[3] == 77, $"wet: fully wet is Drenched's colour, alpha kept ({string.Join(",", px)})");
+        Check(px.Take(3).SequenceEqual(target) && px[3] == 77, $"wet: fully wet is shine up, roughness down, blue and alpha kept (no black skin) ({string.Join(",", px)})");
         var half = Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { Wet(Builders.Solid(4, 4, 128, 128, 128), false) });
         px = Builders.Px(half, 30, 30);
         var k = 128 / 255f;
-        var want = new[] { 168 + (255 - 168) * k, 111 + (0 - 111) * k, 153 + (246 - 153) * k }.Select(v => (int)MathF.Round(v)).ToArray();
+        var want = new[] { 168 + (255 - 168) * k, 111 + (38 - 111) * k, 153 }.Select(v => (int)MathF.Round(v)).ToArray();
         Check(Math.Abs(px[0] - want[0]) <= 1 && Math.Abs(px[1] - want[1]) <= 1 && Math.Abs(px[2] - want[2]) <= 1,
               $"wet: half covered is half way, like Drenched's layer over the base ({px[0]},{px[1]},{px[2]} vs {string.Join(",", want)})");
         var dry = Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { Wet(Builders.Solid(4, 4, 0, 0, 0), false) });
@@ -220,9 +219,9 @@ public static class WetTests
         var weak = Wet(Builders.Solid(4, 4, 255, 255, 255), false);
         weak.Opacity = 0.5f;
         px = Builders.Px(Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { weak }), 30, 30);
-        Check(Math.Abs(px[0] - 212) <= 1 && Math.Abs(px[1] - 56) <= 1, $"wet: opacity sets how wet ({px[0]},{px[1]})");
+        Check(Math.Abs(px[0] - 212) <= 1 && Math.Abs(px[1] - 75) <= 1, $"wet: opacity sets how wet ({px[0]},{px[1]})");
 
-        // A pattern painted as made (flat, whole texture): each texel goes as far as its lightness, exactly the mod.
+        // A pattern painted as made (flat, whole texture): each texel goes as far as its lightness, as the mod lays it.
         var gradient = Picture(64, 64, (s, _) => s);
         var flat = Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { Wet(gradient, false) });
         var worst = 0;
@@ -230,7 +229,7 @@ public static class WetTests
         {
             var c = gradient.Pixels[(10 * 64 + x) * 4] / 255f;
             var p = Builders.Px(flat, x, 10);
-            worst = Math.Max(worst, Math.Abs(p[1] - (int)MathF.Round(111 * (1 - c))));
+            worst = Math.Max(worst, Math.Abs(p[1] - (int)MathF.Round(111 + (38 - 111) * c)));
         }
         Check(worst <= 1, $"wet: a flat pattern paints each texel by its own coverage (worst {worst})");
 
@@ -288,7 +287,7 @@ public static class WetTests
             for (var i = 0; i < Tex * Tex; i++)
             {
                 var onSkin = bodyTexels.Pixels[i * 4] == 255;
-                var isWet = wet.Pixels[i * 4] == 255 && wet.Pixels[i * 4 + 1] == 0 && wet.Pixels[i * 4 + 2] == 246;
+                var isWet = wet.Pixels[i * 4] == 255 && wet.Pixels[i * 4 + 1] == 38 && wet.Pixels[i * 4 + 2] == 153;
                 skin += onSkin ? 1 : 0;
                 wetTexels += isWet ? 1 : 0;
                 if (onSkin != isWet)

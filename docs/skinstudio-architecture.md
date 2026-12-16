@@ -61,7 +61,7 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      imagen (o su inversa) según su cobertura; los demás canales no se tocan. Lo que hace cada canal depende del shader:
      la interfaz dice "normalmente" y no promete más.
    - Piel mojada (`Core/WetSkin.cs`, `Layer.Paint = MaskPaint.Wet`): una capa de brillo que lleva rojo (brillo), verde
-     (rugosidad) y azul hacia los valores de la piel mojada (255, 0, 246) según lo clara que es la imagen y su
+     (rugosidad) hacia los valores de la piel mojada (rojo 255, verde 38 como *[SB] Wet Skin*; el azul se deja como está) según lo clara que es la imagen y su
      cobertura; el alfa no se toca. Es la misma cuenta que hace el mod *Drenched* de Silentbunny (TBSE 7.0 y Bibo+,
      usado con permiso y crédito), así que sus patrones salen idénticos (comprobado contra las texturas del mod:
      diferencia media de 1/255, la de la compresión BC7). Los patrones (V1–V6, chorretones, uniforme y dos normal maps
@@ -88,8 +88,10 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      materiales de cada piel (`SkinGroup.Materials`); `Services/Painting/MaterialJob.cs` aplica la capa de material
      visible más alta de cada piel, y la vista previa y el mod guardado escriben esos `.mtrl`. No se ve en las vistas
      de la ventana, solo en el personaje.
-   - Piel mojada: `Layer.WetGloss` (1 = exactamente Drenched, rugosidad 0) deja algo de rugosidad (hasta
-     `WetSkin.MaxRoughness`) para que las gotas no se vean como espejos negros en sitios oscuros; las nuevas usan 0,8.
+   - Piel mojada: Drenched también sube el azul de la máscara (a 246), y eso oscurece la piel: gotas negras o, por
+     todo el cuerpo, un cuerpo negro. *[SB] Wet Skin* moja todo el cuerpo con rojo 254 y verde 38 sin tocar el azul y
+     se ve bien, así que el azul se deja como está. `Layer.WetGloss` (0,5 = la rugosidad de SB, 38; 1 = ninguna)
+     regula el brillo.
      Volver a añadir piel mojada a una piel sustituye lo que se añadió antes (apilado, el brillo se acumula).
    - La malla UV de la vista de textura se oculta (G o «Malla»), se atenúa (clic derecho) o se oculta por partes.
    - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.

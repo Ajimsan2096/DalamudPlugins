@@ -41,8 +41,8 @@ public enum MaskPaint
     /// <summary>One channel (<see cref="Layer.Channel"/>) towards the picture's lightness.</summary>
     Channel,
     /// <summary>
-    /// Wet skin: red (shine), green (roughness) and blue towards the values of wet skin (<see cref="WetSkin.Target"/>),
-    /// as much as the picture covers (its lightness and alpha). Alpha is kept.
+    /// Wet skin: red (shine) up and green (roughness) down (<see cref="WetSkin.TargetFor"/>), as much as the picture
+    /// covers (its lightness and alpha). Blue and alpha are kept.
     /// </summary>
     Wet,
 }
@@ -123,10 +123,9 @@ public sealed class Layer
     /// <summary>What this mask layer paints: one channel, or the look of wet skin.</summary>
     public MaskPaint Paint { get; set; } = MaskPaint.Channel;
     /// <summary>
-    /// Wet layers: how glossy the wet parts get (1 = as Drenched paints them, no roughness at all: a mirror that can
-    /// show dark spots in dark places; lower keeps a little roughness).
+    /// Wet layers: how glossy the wet parts get (0.5 = "[SB] Wet Skin"'s roughness; 1 = none at all, a mirror).
     /// </summary>
-    public float WetGloss { get; set; } = 1f;
+    public float WetGloss { get; set; } = WetSkin.DefaultGloss;
 
     // ---- material layers (opacity is how strong the finish is)
     /// <summary>Material layers: wet or oily.</summary>
