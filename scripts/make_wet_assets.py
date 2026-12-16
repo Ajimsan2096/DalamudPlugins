@@ -4,8 +4,9 @@
 Drenched (wet skin for TBSE) is by Silentbunny (https://ko-fi.com/silentbunny), used with permission and credit.
 
     python3 scripts/make_wet_assets.py "Drenched TBSE Retexture Mask kit.psd" "Drenched TBSE Normal kit.psd" assets/SkinStudio/wet
+    python3 scripts/make_wet_assets.py --bibo "Drenched Bibo Normals.psd" "Drenched Wet Skin Bibo 7.0.pmp" assets/SkinStudio/wet
 
-Needs psd-tools, numpy and Pillow. What it writes, all at the kits' full size (4096) unless said:
+Needs psd-tools, numpy and Pillow (and texture2ddecoder for --bibo). What it writes, all at the kits' full size (4096) unless said:
 
 - mask_v1 … mask_v6.png: how wet each texel of the TBSE body texture is (white = fully wet), grey. In the kit every
   variant is one layer of a single colour (R 255, G 0, B 246) whose alpha is the pattern, painted over the base mask;
@@ -16,6 +17,16 @@ Needs psd-tools, numpy and Pillow. What it writes, all at the kits' full size (4
 - tile_mask_v1 … v6.png and tile_normal_v1, v2.png: a tall piece of each, cut from the middle of a leg where the
   pattern runs straight down, made seamless so it repeats over any body (female bodies, other UV layouts, the face).
 - uniform.png: a small white picture (wet all over, by the layer's opacity).
+
+With --bibo, from the Bibo+ normal kit and the published "Drenched Wet Skin Bibo 7.0" mod (the same work painted
+for the Bibo+ layout, which YAB shares):
+
+- normal_bibo_v1.png, normal_bibo_v2.png: the kit's layers "V1 - More" and "V2 - Less" (its "Beads" is V2 again, and
+  "Scales" only puts Au Ra scales back, which the skin's own normal map already has).
+- mask_bibo_v1 … v6.png: the coverage of each of the mod's six masks (the scaleless ones, mid/high/viera). The mod ships
+  them finished, base included: every texel is lerp(base, wet colour, coverage), so coverage is how far the texel went
+  from the base towards the wet colour. The base is (165, 119, 153) over the body; hands, feet and the groin have
+  another one, so there it is taken from the driest texel around (some always stay dry).
 """
 import sys
 from pathlib import Path
@@ -110,5 +121,67 @@ def main(mask_psd, normal_psd, out_dir):
     save_grey(out / "uniform.png", np.ones((16, 16)))
 
 
+WET = np.array([255.0, 0.0, 246.0])
+BIBO_BASE = np.array([165.0, 119.0, 153.0])
+
+
+def decode_tex(data):
+    """An uncompressed or BC7 .tex (the mod's masks) to RGBA uint8."""
+    import struct
+    import texture2ddecoder
+    fmt = struct.unpack_from("<I", data, 4)[0]
+    w, h = struct.unpack_from("<HH", data, 8)
+    if fmt == 0x6432:
+        px = np.frombuffer(texture2ddecoder.decode_bc7(data[80:80 + w * h], w, h), np.uint8).reshape(h, w, 4)
+    elif fmt == 0x1450:
+        px = np.frombuffer(data[80:80 + w * h * 4], np.uint8).reshape(h, w, 4)
+    else:
+        raise ValueError(f"texture format {fmt:#x}")
+    return px[..., [2, 1, 0, 3]]
+
+
+def wet_coverage(rgb, block=32):
+    """How wet each texel of a finished mask is (0–1): see the module's description."""
+    d = WET - BIBO_BASE
+    fixed = np.clip(((rgb - BIBO_BASE) @ d) / (d @ d), 0, 1)
+    resid = np.abs(rgb - (BIBO_BASE + fixed[..., None] * d)).max(-1)
+    # The driest texel within about three blocks: the local base's distance from the wet colour.
+    dist = np.sqrt(((rgb - WET) ** 2).sum(-1))
+    n = dist.shape[0]
+    k = n // block
+
+    def up(b):
+        return np.asarray(Image.fromarray(b.astype(np.float32), "F").resize((n, n), Image.BILINEAR))
+
+    bm = np.pad(dist.reshape(k, block, k, block).max(axis=(1, 3)), 1, mode="edge")
+    near = np.max([bm[i:i + k, j:j + k] for i in range(3) for j in range(3)], axis=0)
+    local = np.clip(1 - dist / np.maximum(np.maximum(up(near), dist), 1e-3), 0, 1)
+    # Where the body's base fits (small residual, block average), keep the exact value; elsewhere the local one.
+    r = up(resid.reshape(k, block, k, block).mean(axis=(1, 3)))
+    w = np.clip((r - 4) / 6, 0, 1)
+    return fixed * (1 - w) + local * w
+
+
+def bibo(normal_psd, mod_pmp, out_dir):
+    import zipfile
+    out = Path(out_dir)
+    n = layers(PSDImage.open(normal_psd))
+    for name, v in [("V1 - More", "v1"), ("V2  - Less", "v2")]:
+        save_rgba(out / f"normal_bibo_{v}.png", full(n[name.strip()]))
+    z = zipfile.ZipFile(mod_pmp)
+    import json
+    group = next(json.loads(z.read(f)) for f in z.namelist() if f.startswith("group_") and "mask" in f.lower())
+    for option in group["Options"]:
+        name = option["Name"].strip().lower()
+        if name == "off":
+            continue
+        src = option["Files"]["chara/bibo_mid_mask.tex"].replace("\\", "/")
+        rgb = decode_tex(z.read(src))[..., :3].astype(np.float64)
+        save_grey(out / f"mask_bibo_{name}.png", wet_coverage(rgb))
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    if sys.argv[1] == "--bibo":
+        bibo(*sys.argv[2:5])
+    else:
+        main(*sys.argv[1:4])

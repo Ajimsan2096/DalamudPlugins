@@ -8,7 +8,7 @@ namespace SkinStudio.Core;
 
 /// <summary>
 /// Wet skin: the mask values it paints and the ready-made patterns it offers. The patterns are those of
-/// "Drenched - TBSE 7.0" by Silentbunny (used with permission and credit), built by scripts/make_wet_assets.py.
+/// "Drenched" by Silentbunny for TBSE 7.0 and Bibo+ (used with permission and credit), built by scripts/make_wet_assets.py.
 /// </summary>
 public static class WetSkin
 {
@@ -20,7 +20,7 @@ public static class WetSkin
     public static readonly Vector3 Target = new(1f, 0f, 246f / 255f);
 
     /// <summary>Who made the patterns, for the window, the saved mod's description and the credits.</summary>
-    public const string Credit = "Drenched - TBSE 7.0 by Silentbunny (ko-fi.com/silentbunny)";
+    public const string Credit = "Drenched (TBSE 7.0, Bibo+) by Silentbunny (ko-fi.com/silentbunny)";
 
     /// <summary>Where the pattern files are downloaded from (they are too big to ship inside the plugin).</summary>
     public const string BaseUrl = "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/assets/SkinStudio/wet/";
@@ -34,25 +34,72 @@ public static class WetSkin
         Drops,
     }
 
-    /// <summary>
-    /// One ready-made pattern. <see cref="BodyFile"/> is painted flat on the texture of a TBSE body (exactly like the
-    /// mod); <see cref="TileFile"/> is a seamless piece of it repeated over any body in 3D. Either may be missing.
-    /// </summary>
-    public sealed record Pattern(string Id, PatternKind Kind, string BodyFile, string? TileFile, string En, string Es, float Opacity = 1f);
+    /// <summary>The UV layouts the patterns were painted for.</summary>
+    public enum BodyLayout
+    {
+        /// <summary>Any other body: the patterns are repeated over it in 3D.</summary>
+        Other,
+        /// <summary>TBSE (male bodies, all races).</summary>
+        Tbse,
+        /// <summary>Bibo+ (female bodies, all races; YAB shares its layout).</summary>
+        Bibo,
+    }
 
-    /// <summary>The patterns, in the order the window lists them. Names V1–V6 are those of the mod's options.</summary>
+    /// <summary>
+    /// One ready-made pattern. <see cref="TbseFile"/> and <see cref="BiboFile"/> are painted flat on the texture of that
+    /// body (exactly like the mod); <see cref="TileFile"/> is a seamless piece of it repeated over any body in 3D. Any may
+    /// be missing.
+    /// </summary>
+    public sealed record Pattern(string Id, PatternKind Kind, string? TbseFile, string? BiboFile, string? TileFile, string En, string Es, float Opacity = 1f)
+    {
+        /// <summary>The file painted as made on a body of this layout, or null when there is none for it.</summary>
+        public string? FileFor(BodyLayout layout) => layout switch
+        {
+            BodyLayout.Tbse => TbseFile,
+            BodyLayout.Bibo => BiboFile,
+            _ => null,
+        };
+
+        /// <summary>All the files of the pattern.</summary>
+        public IEnumerable<string> Files
+        {
+            get
+            {
+                if (TbseFile != null) yield return TbseFile;
+                if (BiboFile != null) yield return BiboFile;
+                if (TileFile != null) yield return TileFile;
+            }
+        }
+    }
+
+    /// <summary>
+    /// What a pattern is added as on a body of this layout: the file painted as made when there is one for it (unless
+    /// repeating is asked for), else the piece repeated in 3D. Null when it has neither (a pattern made for another
+    /// layout only).
+    /// </summary>
+    public static (string File, bool Repeat)? Choose(Pattern p, BodyLayout layout, bool repeat)
+    {
+        if (!repeat && p.FileFor(layout) is { } made)
+            return (made, false);
+        return p.TileFile != null ? (p.TileFile, true) : null;
+    }
+
+    /// <summary>
+    /// The patterns, in the order the window lists them. Names V1–V6 are those of the mod's options, painted for both
+    /// TBSE and Bibo+ (the separate drips layer only for TBSE).
+    /// </summary>
     public static readonly IReadOnlyList<Pattern> Patterns = new Pattern[]
     {
-        new("v1", PatternKind.Shine, "mask_v1.png", "tile_mask_v1.png", "V1 · streaks", "V1 · regueros"),
-        new("v2", PatternKind.Shine, "mask_v2.png", "tile_mask_v2.png", "V2 · streaks with dry patches", "V2 · regueros con zonas secas"),
-        new("v3", PatternKind.Shine, "mask_v3.png", "tile_mask_v3.png", "V3 · heavy streaks", "V3 · regueros intensos"),
-        new("v4", PatternKind.Shine, "mask_v4.png", "tile_mask_v4.png", "V4 · soaked", "V4 · empapado"),
-        new("v5", PatternKind.Shine, "mask_v5.png", "tile_mask_v5.png", "V5 · streaks and drops", "V5 · regueros y gotas"),
-        new("v6", PatternKind.Shine, "mask_v6.png", "tile_mask_v6.png", "V6 · dew drops", "V6 · gotas de rocío"),
-        new("drips", PatternKind.Shine, "mask_drips.png", null, "Drips only", "Solo chorretones"),
-        new("uniform", PatternKind.Shine, "uniform.png", "uniform.png", "Even all over", "Uniforme por todo", 0.4f),
-        new("drops1", PatternKind.Drops, "normal_v1.png", "tile_normal_v1.png", "More drips", "Más gotas"),
-        new("drops2", PatternKind.Drops, "normal_v2.png", "tile_normal_v2.png", "Fewer drips", "Menos gotas"),
+        new("v1", PatternKind.Shine, "mask_v1.png", "mask_bibo_v1.png", "tile_mask_v1.png", "V1 · streaks", "V1 · regueros"),
+        new("v2", PatternKind.Shine, "mask_v2.png", "mask_bibo_v2.png", "tile_mask_v2.png", "V2 · streaks with dry patches", "V2 · regueros con zonas secas"),
+        new("v3", PatternKind.Shine, "mask_v3.png", "mask_bibo_v3.png", "tile_mask_v3.png", "V3 · heavy streaks", "V3 · regueros intensos"),
+        new("v4", PatternKind.Shine, "mask_v4.png", "mask_bibo_v4.png", "tile_mask_v4.png", "V4 · soaked", "V4 · empapado"),
+        new("v5", PatternKind.Shine, "mask_v5.png", "mask_bibo_v5.png", "tile_mask_v5.png", "V5 · streaks and drops", "V5 · regueros y gotas"),
+        new("v6", PatternKind.Shine, "mask_v6.png", "mask_bibo_v6.png", "tile_mask_v6.png", "V6 · dew drops", "V6 · gotas de rocío"),
+        new("drips", PatternKind.Shine, "mask_drips.png", null, null, "Drips only", "Solo chorretones"),
+        new("uniform", PatternKind.Shine, "uniform.png", "uniform.png", "uniform.png", "Even all over", "Uniforme por todo", 0.4f),
+        new("drops1", PatternKind.Drops, "normal_v1.png", "normal_bibo_v1.png", "tile_normal_v1.png", "More drips", "Más gotas"),
+        new("drops2", PatternKind.Drops, "normal_v2.png", "normal_bibo_v2.png", "tile_normal_v2.png", "Fewer drips", "Menos gotas"),
     };
 
     /// <summary>
@@ -61,6 +108,12 @@ public static class WetSkin
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> Hashes = new Dictionary<string, string>
     {
+        ["mask_bibo_v1.png"] = "52e2753322b33f462e9e159780c4e533a538a3a91265e084800909100feb3151",
+        ["mask_bibo_v2.png"] = "d5b8d617ed7f7b51bacf590d6441fd251f354ca0aeec3a179ca78cb89b330076",
+        ["mask_bibo_v3.png"] = "1a6e6f8380b0ae5ddf09594258ff59a0118cac0d4f7ab27fd7457de9967857de",
+        ["mask_bibo_v4.png"] = "9f3c859504c3f341f1b59de9ce85cd7f8981efb32b11b7a928e4622c22f4f40a",
+        ["mask_bibo_v5.png"] = "2dfc477ceece941657c5668ce93d49072e5367c807349a68bec04ec81fbffae4",
+        ["mask_bibo_v6.png"] = "199e3f391d63b11f96da37a8ab57435846b892f826e1a64087a8a17618fb44a0",
         ["mask_drips.png"] = "d776468656e1af56d00119dcc3e8499f20774e76e8330b0fdd3f8c9bd48e4644",
         ["mask_v1.png"] = "a0fa629c65ebb0da8213058117afd3689a9d62fd252cc7c86b643b9e388a6256",
         ["mask_v2.png"] = "01fe4048fc8cccc187f407a484f0322fbeecf4eef92030bf6c7aeef0da5cc160",
@@ -68,6 +121,8 @@ public static class WetSkin
         ["mask_v4.png"] = "65ad67546b0d31ade8584c86d050b48977ff043f14310d73997e99a53fdbff7d",
         ["mask_v5.png"] = "882bd0eab3d04736418e3e2f89c526a179134ed4d7e552a5c39a18eb3562070f",
         ["mask_v6.png"] = "30ae310a95972a62a914fed7e1cdaba7f81a21165531756c1fb459d77221e55c",
+        ["normal_bibo_v1.png"] = "1787aa79b3102bd11586b470f1d1fdac2d8e9b74ca7a083ca849263c83af28b8",
+        ["normal_bibo_v2.png"] = "32ab58032092106169765a34ab1d664caf4c5fc6f7fece4331d85ba492210a2d",
         ["normal_v1.png"] = "49dd7a1b1a8e513d74b31869ea543eedd9af76527cbdce12a9c9406096be3c87",
         ["normal_v2.png"] = "3b4d42b8eb57332f6dbb17dafd5eca897333f585e6691d1aab7204f8dab6993f",
         ["tile_mask_v1.png"] = "89a99ee680d74d162c68bd027301122261368d462f9d8cf6f274361021aa34ba",
@@ -98,6 +153,17 @@ public static class WetSkin
     /// on it exactly. Any other body (female bodies, other UV layouts) gets them repeated in 3D.
     /// </summary>
     public static bool IsTbse(string? texturePath) => texturePath != null && TbseTexture.IsMatch(texturePath.Replace('\\', '/'));
+
+    // Bibo+ names its body textures chara/bibo_<race>_<base|norm|mask>.tex (mid, high, raen, xaela, viera…), whatever
+    // folder a mod puts them in.
+    private static readonly Regex BiboTexture = new(@"(^|/)bibo_[a-z0-9]+_(base|norm|mask|d|n|m|s)\.tex$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>True when a skin texture is Bibo+'s (the female body layout, also YAB's).</summary>
+    public static bool IsBibo(string? texturePath) => texturePath != null && BiboTexture.IsMatch(texturePath.Replace('\\', '/'));
+
+    /// <summary>Which layout a skin texture is painted for, from its game path.</summary>
+    public static BodyLayout LayoutOf(string? texturePath) =>
+        IsTbse(texturePath) ? BodyLayout.Tbse : IsBibo(texturePath) ? BodyLayout.Bibo : BodyLayout.Other;
 }
 
 /// <summary>

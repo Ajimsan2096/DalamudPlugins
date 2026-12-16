@@ -22,16 +22,26 @@ internal sealed partial class MainWindow
     private string wetShine = "v1";
     /// <summary>The drips' relief: empty for none, or a <see cref="WetSkin.PatternKind.Drops"/> pattern's id.</summary>
     private string wetDrops = string.Empty;
-    /// <summary>Repeat the patterns over the body in 3D (any body) instead of painting them as made for TBSE.</summary>
+    /// <summary>Repeat the patterns over the body in 3D (any body) instead of painting them as made for TBSE or Bibo+.</summary>
     private bool wetRepeat;
     private bool wetBusy;
     private string? wetError;
 
     private static string PatternName(WetSkin.Pattern p) => T(p.En, p.Es);
 
+    /// <summary>The UV layout of a skin, from the game path of its mask (or normal) texture.</summary>
+    private static WetSkin.BodyLayout LayoutOf(SkinGroup group) => WetSkin.LayoutOf(group.Mask?.GamePath ?? group.Normal?.GamePath);
+
+    /// <summary>
+    /// What a pattern is added as on this skin: as made for its layout (on a body of no known layout, as made for TBSE,
+    /// which the window warns does not line up), or repeated in 3D.
+    /// </summary>
+    private static (string File, bool Repeat)? WetFile(WetSkin.Pattern p, WetSkin.BodyLayout layout, bool repeat) =>
+        WetSkin.Choose(p, layout == WetSkin.BodyLayout.Other ? WetSkin.BodyLayout.Tbse : layout, repeat);
+
     private void OpenWetSkin(SkinGroup group)
     {
-        wetRepeat = !WetSkin.IsTbse(group.Mask?.GamePath ?? group.Normal?.GamePath);
+        wetRepeat = LayoutOf(group) == WetSkin.BodyLayout.Other;
         wetError = null;
         ImGui.OpenPopup(WetPopup);
     }
@@ -50,7 +60,7 @@ internal sealed partial class MainWindow
                                    "Brillo y regueros de agua sobre la piel, pintados en su textura de máscara (y en su relieve)."));
         ImGui.Dummy(Ui.S(0, 4));
 
-        var tbse = WetSkin.IsTbse(group.Mask?.GamePath ?? group.Normal?.GamePath);
+        var layout = LayoutOf(group);
         var shines = WetSkin.Patterns.Where(p => p.Kind == WetSkin.PatternKind.Shine).ToArray();
         var drops = WetSkin.Patterns.Where(p => p.Kind == WetSkin.PatternKind.Drops).ToArray();
 
@@ -73,26 +83,34 @@ internal sealed partial class MainWindow
         var fit = wetRepeat ? 1 : 0;
         if (Ui.Segmented("wetFit", new (FontAwesomeIcon?, string, string?)[]
             {
-                (FontAwesomeIcon.BorderAll, T("As made (TBSE)", "Tal cual (TBSE)"),
-                 T("Painted on the texture exactly as the mod Drenched does: only right on the TBSE body (male, all races), whose layout it was painted for.",
-                   "Se pinta en la textura exactamente como el mod Drenched: solo queda bien en el cuerpo TBSE (masculino, todas las razas), para cuyo mapa se pintó.")),
+                (FontAwesomeIcon.BorderAll, T("As made (TBSE, Bibo+)", "Tal cual (TBSE, Bibo+)"),
+                 T("Painted on the texture exactly as the mod Drenched does: only right on the bodies it was painted for, TBSE (male) and Bibo+ (female, also YAB), all races.",
+                   "Se pinta en la textura exactamente como el mod Drenched: solo queda bien en los cuerpos para los que se pintó, TBSE (masculino) y Bibo+ (femenino, también YAB), todas las razas.")),
                 (FontAwesomeIcon.Cube, T("Repeated in 3D (any body)", "Repetido en 3D (cualquier cuerpo)"),
                  T("A seamless piece of the pattern repeated over the body in 3D, the drips always running down: for female bodies, other body mods and any UV layout.",
                    "Un trozo sin costuras del patrón repetido por el cuerpo en 3D, con las gotas siempre cayendo hacia abajo: para cuerpos femeninos, otros mods de cuerpo y cualquier mapa UV.")),
             }, ref fit))
             wetRepeat = fit == 1;
-        Ui.Hint(tbse
-            ? T("This skin is TBSE: “As made” gives exactly the mod's look.", "Esta piel es TBSE: «Tal cual» da exactamente el aspecto del mod.")
-            : T("This skin is not TBSE (a female body or another body mod): use “Repeated in 3D”.", "Esta piel no es TBSE (un cuerpo femenino u otro mod de cuerpo): usa «Repetido en 3D»."));
+        Ui.Hint(layout switch
+        {
+            WetSkin.BodyLayout.Tbse => T("This skin is TBSE: “As made” gives exactly the mod's look.", "Esta piel es TBSE: «Tal cual» da exactamente el aspecto del mod."),
+            WetSkin.BodyLayout.Bibo => T("This skin is Bibo+: “As made” gives exactly the mod's look.", "Esta piel es Bibo+: «Tal cual» da exactamente el aspecto del mod."),
+            _ => T("This skin is neither TBSE nor Bibo+ (another body mod): use “Repeated in 3D”.", "Esta piel no es TBSE ni Bibo+ (otro mod de cuerpo): usa «Repetido en 3D»."),
+        });
         var shine = shines[shineIndex];
         var drop = dropIndex > 0 ? drops[dropIndex - 1] : null;
+        var shineFile = WetFile(shine, layout, wetRepeat);
+        var dropFile = drop != null && group.Normal != null ? WetFile(drop, layout, wetRepeat) : null;
         string? problem = null;
-        if (wetRepeat && shine.TileFile == null)
-            problem = T("This pattern follows the TBSE layout and cannot be repeated: choose another one, or “As made”.",
-                        "Este patrón sigue el mapa de TBSE y no se puede repetir: elige otro, o «Tal cual».");
+        if (shineFile == null)
+            problem = wetRepeat
+                ? T("This pattern follows the TBSE layout and cannot be repeated: choose another one, or “As made”.",
+                    "Este patrón sigue el mapa de TBSE y no se puede repetir: elige otro, o «Tal cual».")
+                : T("This pattern was only painted for TBSE: choose another one for this body.",
+                    "Este patrón solo se pintó para TBSE: elige otro para este cuerpo.");
         else if (group.Mask == null)
             problem = T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.");
-        if (!tbse && !wetRepeat && problem == null && shine.Id != "uniform")
+        if (layout == WetSkin.BodyLayout.Other && !wetRepeat && problem == null && shine.Id != "uniform")
             Ui.Status(T("Painted as made for TBSE on another body, the pattern will not line up with this skin.",
                         "Pintado como para TBSE en otro cuerpo, el patrón no encajará con esta piel."), StatusKind.Warning, true);
         if (drop != null && group.Normal == null)
@@ -102,13 +120,10 @@ internal sealed partial class MainWindow
 
         // ---- add
         ImGui.Dummy(Ui.S(0, 4));
-        var files = new List<string> { (wetRepeat ? shine.TileFile : shine.BodyFile) ?? shine.BodyFile };
-        if (drop != null && group.Normal != null)
-            files.Add((wetRepeat ? drop.TileFile : drop.BodyFile) ?? drop.BodyFile);
-        var download = files.Where(f => !Ws.Wet.Has(f)).ToList();
+        var download = new[] { shineFile, dropFile }.Where(f => f != null && !Ws.Wet.Has(f.Value.File)).ToList();
         using (ImRaii.Disabled(wetBusy || problem != null))
-            if (Ui.Button(FontAwesomeIcon.Plus, T("Add to this skin", "Añadir a esta piel"), true))
-                _ = AddWetSkin(group, shine, drop != null && group.Normal != null ? drop : null, wetRepeat);
+            if (Ui.Button(FontAwesomeIcon.Plus, T("Add to this skin", "Añadir a esta piel"), true) && shineFile is { } addShine)
+                _ = AddWetSkin(group, (shine, addShine.File, addShine.Repeat), drop != null && dropFile is { } addDrop ? (drop, addDrop.File, addDrop.Repeat) : null);
         if (download.Count > 0 && !wetBusy)
         {
             ImGui.SameLine();
@@ -132,19 +147,19 @@ internal sealed partial class MainWindow
     }
 
     /// <summary>Downloads the patterns if needed, then adds a wet shine layer (and a drips relief layer) to the skin.</summary>
-    private async Task AddWetSkin(SkinGroup group, WetSkin.Pattern shine, WetSkin.Pattern? drops, bool repeat)
+    private async Task AddWetSkin(SkinGroup group, (WetSkin.Pattern P, string File, bool Repeat) shine, (WetSkin.Pattern P, string File, bool Repeat)? drops)
     {
         wetBusy = true;
         wetError = null;
         try
         {
-            var shinePath = await Ws.Wet.Get((repeat ? shine.TileFile : shine.BodyFile) ?? shine.BodyFile);
-            var dropsPath = drops != null ? await Ws.Wet.Get((repeat ? drops.TileFile : drops.BodyFile) ?? drops.BodyFile) : null;
+            var shinePath = await Ws.Wet.Get(shine.File);
+            var dropsPath = drops is { } d ? await Ws.Wet.Get(d.File) : null;
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {
-                var added = new List<Layer> { WetLayer(group, shine, shinePath, repeat) };
-                if (drops != null && dropsPath != null)
-                    added.Add(WetLayer(group, drops, dropsPath, repeat));
+                var added = new List<Layer> { WetLayer(group, shine.P, shinePath, shine.Repeat) };
+                if (drops is { } dr && dropsPath != null)
+                    added.Add(WetLayer(group, dr.P, dropsPath, dr.Repeat));
                 Ed.Add(added);
                 foreach (var layer in added)
                     _ = Ws.Pictures.Load(layer);
@@ -195,8 +210,8 @@ internal sealed partial class MainWindow
                       "Ancho de una repetición de la imagen sobre el cuerpo. Más pequeño: gotas más finas y densas."));
         }
         else
-            Ui.Hint(T("Painted on the whole texture as it was made (for the TBSE body layout). Use the eraser and brush to choose where it shows.",
-                      "Se pinta sobre toda la textura tal como se hizo (para el mapa del cuerpo TBSE). Usa el borrador y el pincel para elegir dónde se ve."));
+            Ui.Hint(T("Painted on the whole texture as it was made (for the TBSE or Bibo+ body layout). Use the eraser and brush to choose where it shows.",
+                      "Se pinta sobre toda la textura tal como se hizo (para el mapa del cuerpo TBSE o Bibo+). Usa el borrador y el pincel para elegir dónde se ve."));
         if (WetSkin.Find(l.PatternId) != null)
             ImGui.TextColored(Muted, TF("Pattern: {0}", "Patrón: {0}", WetSkin.Credit));
         if (l.PatternId.Length == 0)

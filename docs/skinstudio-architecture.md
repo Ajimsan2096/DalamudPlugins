@@ -46,10 +46,12 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      la interfaz dice "normalmente" y no promete más.
    - Piel mojada (`Core/WetSkin.cs`, `Layer.Paint = MaskPaint.Wet`): una capa de brillo que lleva rojo (brillo), verde
      (rugosidad) y azul hacia los valores de la piel mojada (255, 0, 246) según lo clara que es la imagen y su
-     cobertura; el alfa no se toca. Es la misma cuenta que hace el mod *Drenched - TBSE 7.0* de Silentbunny (usado con
-     permiso y crédito), así que sus patrones salen idénticos (comprobado contra las texturas del mod: diferencia media
-     de 1/255, la de la compresión BC7). Los patrones (V1–V6, chorretones, uniforme y dos normal maps de gotas) están
-     a tamaño completo en `assets/SkinStudio/wet`, hechos con `scripts/make_wet_assets.py` desde los kits del autor;
+     cobertura; el alfa no se toca. Es la misma cuenta que hace el mod *Drenched* de Silentbunny (TBSE 7.0 y Bibo+,
+     usado con permiso y crédito), así que sus patrones salen idénticos (comprobado contra las texturas del mod:
+     diferencia media de 1/255, la de la compresión BC7). Los patrones (V1–V6, chorretones, uniforme y dos normal maps
+     de gotas) están a tamaño completo en `assets/SkinStudio/wet`, hechos con `scripts/make_wet_assets.py` desde los
+     kits del autor y, para Bibo+, desde su mod publicado (la cobertura de cada máscara: lo que se alejó cada texel de
+     la base, (165, 119, 153) en el cuerpo y la del texel más seco de alrededor en manos, pies e ingle);
      el plugin los descarga la primera vez (`Services/Storage/WetLibrary.cs`) y comprueba su SHA-256
      (`WetSkin.Hashes`). Un mod guardado con ellos nombra al autor en su descripción.
    - Repetidas en 3D (`Layer.Tiled`, `Core/WetSkin.cs: Triplanar`): la imagen se repite por el cuerpo proyectada desde
@@ -58,7 +60,8 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      En los normal maps la pendiente de cada lado se pone a lo largo de la piel, así una imagen plana no inclina el
      cuerpo. La capa sigue plana sobre su piel cubriendo toda la textura (`Layer.Fixed`: no se mueve a mano), así el
      borrador y el pincel trabajan sobre la textura. Los patrones se ofrecen "tal cual" para TBSE (masculino; se
-     reconoce por las rutas `_b_d/_b_n/_b_s`) y repetidos en 3D para cualquier otro cuerpo, como los femeninos.
+     reconoce por las rutas `_b_d/_b_n/_b_s`) y Bibo+ (femenino, también YAB; rutas `bibo_<raza>_base/norm/mask`), y
+     repetidos en 3D para cualquier otro cuerpo (`WetSkin.Choose` elige el archivo de cada capa).
    - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.
 4. **Vista previa en vivo** (`Services/Painting/Painter.cs`, `Services/Preview/LivePreview.cs`). Tras cada cambio
    (con 300 ms de espera) se vuelve a hornear en segundo plano, se escriben las texturas sin comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que

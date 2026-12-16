@@ -236,6 +236,28 @@ public static class WetTests
         Check(!WetSkin.IsTbse("chara/human/c0201/obj/body/b0001/texture/c0201b0001_base.tex") && !WetSkin.IsTbse("chara/human/c1801/obj/body/b0001/texture/c1801b0001_b_s.tex") &&
               !WetSkin.IsTbse(null), "wet: female and other bodies are not taken for TBSE");
 
+        // ---- Bibo+ too, whatever folder a mod puts its textures in
+        Check(WetSkin.LayoutOf("chara/bibo_mid_mask.tex") == WetSkin.BodyLayout.Bibo && WetSkin.LayoutOf("chara/bibo_xaela_norm.tex") == WetSkin.BodyLayout.Bibo &&
+              WetSkin.LayoutOf(@"chara\nyaughty\bibo_viera_base.tex") == WetSkin.BodyLayout.Bibo,
+              "wet: Bibo+ textures are recognised (Midlander, Au Ra Xaela, another folder)");
+        Check(WetSkin.LayoutOf("chara/human/c0101/obj/body/b0001/texture/c0101b0001_b_s.tex") == WetSkin.BodyLayout.Tbse &&
+              WetSkin.LayoutOf("chara/human/c0201/obj/body/b0001/texture/c0201b0001_base.tex") == WetSkin.BodyLayout.Other &&
+              WetSkin.LayoutOf("chara/tre_trans_mid_mask.tex") == WetSkin.BodyLayout.Other && WetSkin.LayoutOf(null) == WetSkin.BodyLayout.Other,
+              "wet: TBSE stays TBSE, and other bodies are neither");
+
+        // ---- which file each pattern is added as, for each body
+        var v1 = WetSkin.Find("v1")!;
+        var drips = WetSkin.Find("drips")!;
+        var drops1 = WetSkin.Find("drops1")!;
+        Check(WetSkin.Choose(v1, WetSkin.BodyLayout.Tbse, false) == ("mask_v1.png", false) && WetSkin.Choose(v1, WetSkin.BodyLayout.Bibo, false) == ("mask_bibo_v1.png", false) &&
+              WetSkin.Choose(drops1, WetSkin.BodyLayout.Bibo, false) == ("normal_bibo_v1.png", false),
+              "wet: as made, a TBSE body gets the TBSE texture and a Bibo+ body its own (shine and drops)");
+        Check(WetSkin.Choose(v1, WetSkin.BodyLayout.Bibo, true) == ("tile_mask_v1.png", true) && WetSkin.Choose(v1, WetSkin.BodyLayout.Other, false) == ("tile_mask_v1.png", true),
+              "wet: repeated (or on a body it was not painted for) a pattern is its piece in 3D");
+        Check(WetSkin.Choose(drips, WetSkin.BodyLayout.Bibo, false) == null && WetSkin.Choose(drips, WetSkin.BodyLayout.Tbse, true) == null &&
+              WetSkin.Choose(drips, WetSkin.BodyLayout.Tbse, false) == ("mask_drips.png", false),
+              "wet: the TBSE-only drips are offered on TBSE only");
+
         // ---- patterns repeated in 3D, on a male and a female body
         RunTiled(target);
         RunTiledRelief();
@@ -432,9 +454,20 @@ public static class WetTests
                                             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(dir, h.Key)))).ToLowerInvariant() != h.Value)
                          .Select(h => h.Key).ToList();
         Check(bad.Count == 0, $"wet: every pattern file matches its hash ({(bad.Count == 0 ? "all" : string.Join(", ", bad))})");
-        var listed = WetSkin.Patterns.SelectMany(p => new[] { p.BodyFile, p.TileFile }).Where(f => f != null).Distinct().ToList();
-        Check(listed.All(f => WetSkin.Hashes.ContainsKey(f!)) && Directory.GetFiles(dir, "*.png").All(f => WetSkin.Hashes.ContainsKey(Path.GetFileName(f))),
+        var listed = WetSkin.Patterns.SelectMany(p => p.Files).Distinct().ToList();
+        Check(listed.All(f => WetSkin.Hashes.ContainsKey(f)) && Directory.GetFiles(dir, "*.png").All(f => WetSkin.Hashes.ContainsKey(Path.GetFileName(f))),
               "wet: every pattern has its file and hash, and every file is a pattern");
         Check(WetSkin.Patterns.Where(p => p.Kind == WetSkin.PatternKind.Shine && p.Id.StartsWith('v')).Count() == 6, "wet: the six variants of the mod are offered");
+        // Painted as made, at the mod's full size (never shrunk), on both bodies.
+        static (int W, int H) PngSize(string path)
+        {
+            var b = File.ReadAllBytes(path);
+            return ((b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19], (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23]);
+        }
+        var made = WetSkin.Patterns.Where(p => p.Id != "uniform").SelectMany(p => new[] { p.TbseFile, p.BiboFile }).OfType<string>().Distinct().ToList();
+        var small = made.Where(f => PngSize(Path.Combine(dir, f)) != (4096, 4096)).ToList();
+        Check(small.Count == 0, $"wet: every pattern painted as made is full size, 4096 (not: {string.Join(", ", small)})");
+        Check(WetSkin.Patterns.Where(p => p.Id.StartsWith('v') || p.Kind == WetSkin.PatternKind.Drops).All(p => p.TbseFile != null && p.BiboFile != null && p.TileFile != null),
+              "wet: V1–V6 and both drops are offered as made for TBSE and Bibo+, and repeated in 3D");
     }
 }
