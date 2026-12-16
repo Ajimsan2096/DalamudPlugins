@@ -21,6 +21,7 @@ Run("Raised ink", FeatureTests07.RunInkRelief);
 Run("Opening a saved project", UndoAndProjectTests.RunProject);
 Run("Wet skin and patterns repeated over the body", WetTests.Run);
 Run("Wet or oily skin material", MaterialTests.Run);
+Run("The face, its sculpt and Customize+", FaceTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

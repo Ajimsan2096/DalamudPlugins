@@ -26,6 +26,9 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool ShowWireframe { get; set; } = true;
 
+    /// <summary>Shape the face like your character's with Customize+ (read from the skeleton when the body is read).</summary>
+    public bool FaceWithCustomizePlus { get; set; } = true;
+
     /// <summary>Eraser and brush: size in screen pixels, softness (0 hard – 1 soft) and strength of one stroke.</summary>
     public float BrushSize { get; set; } = 24f;
     public float BrushSoftness { get; set; } = 0.5f;

@@ -13,6 +13,21 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    cuyo material usa `skin.shpk`, y de cada material las texturas de color (`g_SamplerDiffuse`), normal
    (`g_SamplerNormal`) y máscara (`g_SamplerMask`, para las capas de brillo). Las piezas que comparten texturas forman
    una **piel** (`SkinGroup`): una capa puesta en una piel se pinta en todas sus piezas.
+   - **La cara** (`BodySlot.Face`, su propia piel): el modelo `chara/human/cXXXX/obj/face/fYYYY/model/..._fac.mdl` que
+     cargó tu personaje, tal como lo resuelve tu colección (un mod de sculpt lo reemplaza), con sus materiales de piel
+     (`fac_a`…; los de la cara no tienen carpeta `v0001`). Se ve en 3D y como textura plana igual que el cuerpo.
+   - **Customize+**: `Services/Body/PoseCapture.cs` lee en el hilo del juego el esqueleto de tu personaje
+     (`CharacterBase.Skeleton` → cada `PartialSkeleton` → `hkaPose`: huesos, padres, pose de reposo, pose local de la
+     animación y pose en el espacio del personaje, que es donde escribe Customize+). `MdlReader` lee los nombres de
+     huesos, las tablas de huesos (v5: 64 ranuras y un contador; v6: desplazamiento y tamaño) y los pesos de cada
+     vértice (4, o 8 en modelos de ocho pesos). `Core/FacePose.cs` deforma la cara por pesos (linear blend) con todo
+     relativo a la cabeza (`j_kao`), para que ni dónde está la cabeza ni la postura la separen del cuerpo; la escala
+     de todo el personaje (altura) se quita, la de la cabeza se queda. Primero intenta aislar los cambios hechos sobre
+     la animación (pose del personaje frente a la pose local compuesta: lo que escribe Customize+, sin la expresión);
+     si no se ven y Customize+ está cargado, usa la pose entera de ese momento (con la expresión); si no, la cara
+     tal cual está hecha. El ajuste *Cara con Customize+* (`FaceWithCustomizePlus`) y el botón de volver a leer
+     vuelven a leer el cuerpo. En la cara el canal azul de la máscara son los labios, así que la piel mojada solo
+     ofrece el material (repetición 20, como el mod) y las gotas en relieve.
 2. **Capas** (`Core/Layer.cs`). Cada capa es una imagen con su tipo (color, relieve o brillo), opacidad, modo de fusión, tinte,
    intensidad, espejo y colocación. El lienzo tiñe las zonas de la textura que están sobre el cuerpo, y una capa que no
    cae sobre ninguna se marca en naranja con un aviso. Dos colocaciones, con la misma matemática de fondo (`Core/Projection.cs`):
@@ -126,7 +141,7 @@ src/SkinStudio/
 ├─ Formats/                   Archivos del juego, sin Lumina: MdlReader, MtrlReader, TexWriter. El lector de .tex
 │                             (BC1–BC7) está en src/Shared/Textures, compartido con Mod Curator
 ├─ Core/                      Independiente del juego (con pruebas): Layer, Projection, Baker, NormalMath, Sampler,
-│                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe
+│                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe, FacePose
 ├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader, SkinRemap
 ├─ Services/
 │  ├─ Workspace.cs            Coordinador: crea y une los servicios
@@ -134,7 +149,7 @@ src/SkinStudio/
 │  ├─ Painting/               Painter, TextureJob
 │  ├─ Preview/                LivePreview
 │  ├─ Storage/                PictureStore, MaskStore, ImageLoader, ModExporter, ProjectFile
-│  └─ Body/                   BodyReader, GameFiles
+│  └─ Body/                   BodyReader, GameFiles, PoseCapture
 ├─ Tutorial/                  Visita guiada (pasos y burbuja)
 └─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge)
    └─ Studio/                 MainWindow en partes: estado y atajos, barra, diálogos, proyecto, capas, ajustes,
@@ -165,5 +180,7 @@ Lo que las pruebas no pueden ver, porque depende de archivos reales:
   juego (el visor supone, como los modelos, y hacia arriba, y la cara hacia +z).
 - La convención del verde de los normal maps del juego (`GameNormalGreenDown`, ajustable en *Ajustes*): solo afecta a
   capas proyectadas en 3D; en UV la imagen y la textura se giran juntas.
+- La cara con Customize+: que la pose del personaje (`ModelPose`) trae los cambios de Customize+ y la local
+  (`LocalPose`) no, para quitar la expresión; si no, se usa la pose entera y el estado lo dice.
 - Si el color de piel del personaje tiñe la tinta: eso depende de los canales de la textura de máscara de la piel, que
   esta fase no toca.

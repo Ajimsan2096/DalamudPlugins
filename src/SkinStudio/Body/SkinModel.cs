@@ -35,6 +35,8 @@ public sealed class SkinPart
     /// body mod: probably not the body you see, so it is better read with the gear taken off.
     /// </summary>
     public bool GameBodyUnderGear { get; set; }
+    /// <summary>The face: how it was shaped (as modelled, with Customize+…).</summary>
+    public FaceShape Shape { get; init; }
 }
 
 public enum BodySlot
@@ -44,6 +46,7 @@ public enum BodySlot
     Legs,
     Feet,
     Other,
+    Face,
 }
 
 /// <summary>
@@ -73,6 +76,9 @@ public sealed class SkinGroup
     public IEnumerable<BakeSurface> Surfaces => Parts.SelectMany(p => p.Surfaces);
 
     public IEnumerable<BodySlot> Slots => Parts.Select(p => p.Slot).Distinct().OrderBy(s => s);
+
+    /// <summary>The face's skin (its mask's blue channel is the lips there, not wetness).</summary>
+    public bool IsFace => Parts.Count > 0 && Parts.All(p => p.Slot == BodySlot.Face);
 }
 
 /// <summary>What was found on your character.</summary>
@@ -85,4 +91,13 @@ public sealed class BodyScan
     public List<string> Details { get; init; } = new();
     public required System.Guid Collection { get; init; }
     public required string CollectionName { get; init; }
+
+    /// <summary>The face's skin, when one was read.</summary>
+    public SkinGroup? Face => Groups.FirstOrDefault(g => g.IsFace);
+    /// <summary>How the face was shaped (as modelled when there is no face).</summary>
+    public FaceShape FaceShape => Face?.Parts.Select(p => p.Shape).DefaultIfEmpty().Max() ?? FaceShape.AsModelled;
+    /// <summary>Customize+ was loaded when the body was read.</summary>
+    public bool CustomizePlus { get; init; }
+    /// <summary>The face was read with Customize+ asked for (the setting at the time).</summary>
+    public bool FaceWithCustomizePlus { get; init; }
 }

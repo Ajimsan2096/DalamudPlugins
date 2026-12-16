@@ -23,6 +23,7 @@ internal sealed partial class MainWindow
         [BodySlot.Legs] = 0xC090FF90,  // green
         [BodySlot.Feet] = 0xC0FF90E0,  // pink
         [BodySlot.Other] = 0xC0C0C0C0,
+        [BodySlot.Face] = 0xC070F0F0,  // yellow
     };
 
     // Displayed texture and UV layout, rebuilt when the skin, the view or the painted result changes.

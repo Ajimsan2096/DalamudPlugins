@@ -96,7 +96,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
             return;
         Scanning = true;
         ScanError = null;
-        BodyReader.Read(plugin.Penumbra, Preview, Scan).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
+        BodyReader.Read(plugin.Penumbra, Preview, Scan, plugin.Configuration.FaceWithCustomizePlus).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
         {
             Scanning = false;
             if (disposed)

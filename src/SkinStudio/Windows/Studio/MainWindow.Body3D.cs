@@ -107,6 +107,12 @@ internal sealed partial class MainWindow
         }
         if (Ui.GhostButton("camReset", FontAwesomeIcon.Expand, T("Reset view: the whole body (double-click does it too)", "Restablecer vista: el cuerpo entero (también con doble clic)")))
             ResetCamera();
+        if (Ws.Scan?.Face != null)
+        {
+            ImGui.SameLine();
+            if (Ui.GhostButton("camFace", FontAwesomeIcon.SearchPlus, T("The face up close", "La cara de cerca")))
+                FocusFace();
+        }
     }
 
     private void ResetCamera()

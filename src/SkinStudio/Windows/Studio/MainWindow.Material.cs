@@ -29,7 +29,7 @@ internal sealed partial class MainWindow
         Kind = LayerKind.Material,
         Finish = finish,
         Opacity = SkinFinish.DefaultStrength(finish),
-        DetailRepeat = SkinFinish.DefaultRepeat,
+        DetailRepeat = SkinFinish.RepeatFor(group.IsFace),
         GroupKey = group.Key,
         Mode = PlacementMode.Uv,
         Center = new Vector2(0.5f, 0.5f),
@@ -76,19 +76,20 @@ internal sealed partial class MainWindow
                 l.Finish = (FinishKind)finish;
                 l.Opacity = SkinFinish.DefaultStrength(l.Finish);
             });
+        var modRepeat = SkinFinish.RepeatFor(Ws.Group(l.GroupKey)?.IsFace == true);
         SliderEdit(T("Strength", "Intensidad"), l.Opacity, 0f, 1f, "%.2f", v => l.Opacity = v);
         Tooltip(T("How strongly the fine detail shows on the skin (wet: the drops). The mod uses 0.5 for wet and 1 for oily.",
                   "Cuánto se nota el detalle fino en la piel (mojado: las gotas). El mod usa 0,5 para mojado y 1 para aceitoso."));
         SliderEdit(T("Detail repeat", "Repetición del detalle"), l.DetailRepeat, SkinFinish.RepeatMin, SkinFinish.RepeatMax, "%.0f",
                    v => l.DetailRepeat = Math.Clamp(v, SkinFinish.RepeatMin, SkinFinish.RepeatMax), ImGuiSliderFlags.Logarithmic);
-        Tooltip(T("How many times the detail repeats over the skin: higher gives smaller, denser drops. The mod uses 200.",
-                  "Cuántas veces se repite el detalle por la piel: más alto da gotas más pequeñas y densas. El mod usa 200."));
-        if (l.DetailRepeat != SkinFinish.DefaultRepeat || l.Opacity != SkinFinish.DefaultStrength(l.Finish))
+        Tooltip(T("How many times the detail repeats over the skin: higher gives smaller, denser drops. The mod uses 200 on the body and 20 on the face.",
+                  "Cuántas veces se repite el detalle por la piel: más alto da gotas más pequeñas y densas. El mod usa 200 en el cuerpo y 20 en la cara."));
+        if (l.DetailRepeat != modRepeat || l.Opacity != SkinFinish.DefaultStrength(l.Finish))
             if (ImGui.SmallButton(T("Back to the mod's values", "Volver a los valores del mod")))
                 Edit(() =>
                 {
                     l.Opacity = SkinFinish.DefaultStrength(l.Finish);
-                    l.DetailRepeat = SkinFinish.DefaultRepeat;
+                    l.DetailRepeat = modRepeat;
                 });
 
         Ui.Hint(T("Changes only these settings of the skin's own material (whatever body mod it comes from); its textures and everything else are kept. It shows on your character (live preview and the saved mod), not in the window's views.",

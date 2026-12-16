@@ -82,6 +82,92 @@ public static class Builders
         return bytes;
     }
 
+    /// <summary>
+    /// A skinned model (version 5 or 6) with one mesh: positions (Single3), blend weights and blend indices in stream 0
+    /// (UByte4N and UByte4, or with eight bones UShort4 read as eight bytes); normal (Half4) and UV (Half2) in stream
+    /// 1. Bone names and one bone table (the given bones, in order) follow the material name.
+    /// </summary>
+    public static byte[] SkinnedMdl(Vector3[] pos, Vector3[] nrm, Vector2[] uv, ushort[] idx, string material, string[] bones,
+                                    byte[] blendIndices, byte[] blendWeights, int version = 6, bool eight = false)
+    {
+        var inf = eight ? 8 : 4;
+        var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        w.Write((uint)(0x01000000 | version)); w.Write(0u); w.Write(0u);
+        w.Write((ushort)1); w.Write((ushort)1);
+        var offsetsAt = ms.Position;
+        for (var i = 0; i < 12; i++) w.Write(0u);
+        w.Write((byte)1); w.Write((byte)0); w.Write((byte)0); w.Write((byte)0);
+        void El(byte stream, byte off, byte type, byte usage, byte ui) { w.Write(stream); w.Write(off); w.Write(type); w.Write(usage); w.Write(ui); w.Write(new byte[3]); }
+        El(0, 0, 2, 0, 0);
+        El(0, 12, (byte)(eight ? 17 : 8), 1, 0);
+        El(0, (byte)(12 + inf), (byte)(eight ? 17 : 5), 2, 0);
+        El(1, 0, 14, 3, 0);
+        El(1, 8, 13, 4, 0);
+        El(0xFF, 0, 0, 0, 0);
+        for (var i = 6; i < 17; i++) El(0, 0, 0, 0, 0);
+        var names = "atr_dummy\0" + material + "\0";
+        var boneOffsets = new List<uint>();
+        foreach (var b in bones) { boneOffsets.Add((uint)Encoding.UTF8.GetByteCount(names)); names += b + "\0"; }
+        var str = Encoding.UTF8.GetBytes(names);
+        var padded = new byte[(str.Length + 3) / 4 * 4];
+        str.CopyTo(padded, 0);
+        w.Write((ushort)(2 + bones.Length)); w.Write((ushort)0); w.Write((uint)padded.Length); w.Write(padded);
+        w.Write(1f);
+        w.Write((ushort)1); w.Write((ushort)1); w.Write((ushort)1); w.Write((ushort)1);
+        w.Write((ushort)bones.Length); w.Write((ushort)1); w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)0);
+        w.Write((byte)1); w.Write((byte)0);
+        w.Write((ushort)1);
+        w.Write((byte)0);
+        w.Write((byte)0);
+        w.Write(0f); w.Write(0f);
+        w.Write((ushort)0); w.Write((ushort)0);
+        w.Write((byte)0); w.Write((byte)0); w.Write((byte)0); w.Write((byte)0);
+        w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)0);
+        w.Write(new byte[6]);
+        w.Write(new byte[32]);
+        for (var l = 0; l < 3; l++) { w.Write((ushort)0); w.Write((ushort)(l == 0 ? 1 : 0)); w.Write(new byte[56]); }
+        var stride0 = 12 + inf * 2;
+        w.Write((ushort)pos.Length); w.Write((ushort)0); w.Write((uint)idx.Length);
+        w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)1); w.Write((ushort)0); // material, submeshes, bone table 0
+        w.Write(0u);
+        w.Write(0u); w.Write((uint)(pos.Length * stride0)); w.Write(0u);
+        w.Write((byte)stride0); w.Write((byte)12); w.Write((byte)0); w.Write((byte)2);
+        w.Write(0u);
+        w.Write(0u); w.Write((uint)idx.Length); w.Write(1u); w.Write((ushort)0); w.Write((ushort)0);
+        w.Write((uint)"atr_dummy\0".Length);
+        foreach (var o in boneOffsets) w.Write(o);
+        if (version == 5)
+        {
+            for (var i = 0; i < 64; i++) w.Write((ushort)(i < bones.Length ? i : 0));
+            w.Write((byte)bones.Length); w.Write(new byte[3]);
+        }
+        else
+        {
+            w.Write((ushort)1); w.Write((ushort)bones.Length); // the indices right after this entry (offset in 4-byte units)
+            for (var i = 0; i < bones.Length; i++) w.Write((ushort)i);
+            if (bones.Length % 2 == 1) w.Write((ushort)0);
+        }
+        var vtx = ms.Position;
+        for (var v = 0; v < pos.Length; v++)
+        {
+            w.Write(pos[v].X); w.Write(pos[v].Y); w.Write(pos[v].Z);
+            w.Write(blendWeights, v * inf, inf);
+            w.Write(blendIndices, v * inf, inf);
+        }
+        for (var i = 0; i < pos.Length; i++)
+        {
+            w.Write((Half)nrm[i].X); w.Write((Half)nrm[i].Y); w.Write((Half)nrm[i].Z); w.Write((Half)0);
+            w.Write((Half)uv[i].X); w.Write((Half)uv[i].Y);
+        }
+        var ib = ms.Position;
+        foreach (var i in idx) w.Write(i);
+        var bytes = ms.ToArray();
+        BitConverter.GetBytes((uint)vtx).CopyTo(bytes, offsetsAt);
+        BitConverter.GetBytes((uint)ib).CopyTo(bytes, offsetsAt + 12);
+        return bytes;
+    }
+
     /// <summary>A material with a shader package and textures, each read by the given sampler (0 = none).</summary>
     public static byte[] Mtrl(string shader, params (string Path, uint Sampler, bool Dx11)[] textures)
     {

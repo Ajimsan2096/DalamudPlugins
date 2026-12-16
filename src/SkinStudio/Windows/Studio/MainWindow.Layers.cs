@@ -53,6 +53,7 @@ internal sealed partial class MainWindow
         BodySlot.Hands => T("Hands", "Manos"),
         BodySlot.Legs => T("Legs", "Piernas"),
         BodySlot.Feet => T("Feet", "Pies"),
+        BodySlot.Face => T("Face", "Cara"),
         _ => T("Other", "Otro"),
     };
 
@@ -91,6 +92,7 @@ internal sealed partial class MainWindow
         {
             foreach (var g in scan.Groups)
                 DrawSkinRow(g, g == current);
+            DrawFaceShape(scan);
             var fromGear = scan.Groups.SelectMany(g => g.Parts).Where(p => p.FromGear).Select(p => SlotName(p.Slot)).Distinct().ToList();
             if (fromGear.Count > 0)
                 Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Gear in the way", "El equipo estorba"),

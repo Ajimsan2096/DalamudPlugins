@@ -24,6 +24,11 @@ public static class SkinFinish
     public const float DropsTile = 63f;
     /// <summary>The body's repeat in the mod (the face's is 20: its texture covers a much smaller surface).</summary>
     public const float DefaultRepeat = 200f;
+    /// <summary>The face's repeat in the mod.</summary>
+    public const float FaceRepeat = 20f;
+
+    /// <summary>The mod's repeat for a skin: the face's texture covers a much smaller surface than the body's.</summary>
+    public static float RepeatFor(bool face) => face ? FaceRepeat : DefaultRepeat;
     /// <summary>The range of <see cref="Layer.DetailRepeat"/> offered in the window.</summary>
     public const float RepeatMin = 10f, RepeatMax = 800f;
     /// <summary>The strength (<see cref="Layer.Opacity"/>) a new layer of each finish starts with: the mod's.</summary>

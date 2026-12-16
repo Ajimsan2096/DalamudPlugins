@@ -1,0 +1,91 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+using SkinStudio.Body;
+using SkinStudio.Core;
+using static SkinStudio.Text;
+
+namespace SkinStudio.Windows;
+
+/// <summary>The face: your character's face model (sculpts included), shaped with Customize+ or as it is made.</summary>
+internal sealed partial class MainWindow
+{
+    /// <summary>Under the skins: how the face is shaped, with Customize+ or without, and reading it again.</summary>
+    private void DrawFaceShape(BodyScan scan)
+    {
+        if (scan.Face is not { } face)
+            return;
+        using var id = ImRaii.PushId("faceShape");
+        var withCPlus = Cfg.FaceWithCustomizePlus;
+        using (ImRaii.Disabled(Ws.Scanning))
+        {
+            if (ImGui.Checkbox(T("Face with Customize+", "Cara con Customize+"), ref withCPlus))
+            {
+                Cfg.FaceWithCustomizePlus = withCPlus;
+                plugin.SaveConfig();
+                Ws.Rescan();
+            }
+            Tooltip(T("On: the face is shaped like your character's, with the changes Customize+ makes to it (read from your character when the body is read).\nOff: the face as its model is made (your sculpt mod's, if you use one).\nLayers placed on the body in 3D follow the shape shown.",
+                      "Activado: la cara toma la forma de la de tu personaje, con los cambios que le hace Customize+ (se lee de tu personaje al leer el cuerpo).\nDesactivado: la cara tal como está hecho su modelo (el de tu mod de sculpt, si usas uno).\nLas capas puestas en 3D sobre el cuerpo siguen la forma que se muestra."));
+            ImGui.SameLine();
+            if (Ui.GhostButton("refresh", FontAwesomeIcon.SyncAlt,
+                               T("Read the face's shape again (after changing your Customize+ profile)", "Volver a leer la forma de la cara (tras cambiar tu perfil de Customize+)")))
+                Ws.Rescan();
+            ImGui.SameLine();
+            if (Ui.GhostButton("focus", FontAwesomeIcon.SearchPlus, T("Show the face up close in the 3D view", "Ver la cara de cerca en la vista 3D")))
+                FocusFace();
+        }
+
+        var model = face.Parts.FirstOrDefault()?.ModelSource ?? string.Empty;
+        var sculpt = face.Parts.Any(p => !string.Equals(p.ModelSource, p.ModelGamePath, StringComparison.OrdinalIgnoreCase));
+        ImGui.PushTextWrapPos(ImGui.GetContentRegionAvail().X + ImGui.GetCursorPosX());
+        ImGui.TextColored(Muted, sculpt
+            ? TF("Face model from a mod: {0}", "Modelo de cara de un mod: {0}", System.IO.Path.GetFileName(model))
+            : T("Face model: the game's own.", "Modelo de cara: el del juego."));
+        ImGui.PopTextWrapPos();
+        if (!scan.FaceWithCustomizePlus)
+            return;
+        switch (scan.FaceShape)
+        {
+            case FaceShape.CustomizePlus:
+                Ui.Status(T("Shaped with your Customize+ changes (your expression left out).", "Con la forma de tus cambios de Customize+ (sin tu expresión)."), StatusKind.Success, true);
+                break;
+            case FaceShape.Live:
+                Ui.Status(T("Shaped as your character looked when read (Customize+ and the expression of that moment). Read again with a calm face if it was mid-blink.",
+                            "Con la forma que tenía tu personaje al leerlo (Customize+ y la expresión de ese momento). Vuelve a leer con la cara tranquila si pilló un parpadeo."),
+                          StatusKind.Info, true);
+                break;
+            default:
+                Ui.Hint(!scan.CustomizePlus
+                    ? T("Customize+ is not loaded: the face as its model is made.", "Customize+ no está cargado: la cara tal como está hecho su modelo.")
+                    : face.Surfaces.All(s => s.Skin == null)
+                        ? T("This face model has no bone weights: shown as it is made.", "Este modelo de cara no tiene pesos de huesos: se muestra tal como está hecho.")
+                        : T("Customize+ does not change your face: shown as it is made.", "Customize+ no cambia tu cara: se muestra tal como está hecha."));
+                break;
+        }
+    }
+
+    /// <summary>The 3D view, close on the face.</summary>
+    private void FocusFace()
+    {
+        if (Ws.Scan?.Face is not { } face)
+            return;
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        foreach (var s in Ws.Scan.Groups.Where(g => g.IsFace).SelectMany(g => g.Surfaces))
+            foreach (var p in s.Positions)
+            {
+                min = Vector3.Min(min, p);
+                max = Vector3.Max(max, p);
+            }
+        if (min.X > max.X)
+            return;
+        view = View.Body;
+        EnsureScene();
+        cam = OrbitCamera.Fit(min, max);
+        selectedGroup = face.Key;
+    }
+}

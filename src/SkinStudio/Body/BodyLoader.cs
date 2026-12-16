@@ -13,7 +13,8 @@ namespace SkinStudio.Body;
 /// Finds the body your character shows: the top, hands, legs and feet models it uses now (gear or the body of a body
 /// mod), the meshes of those models drawn with the skin shader, and the colour and normal textures of those meshes.
 /// The whole body comes from the base models (smallclothes and the human body) as your collection resolves them;
-/// the skin of the gear you wear is only a last resort.
+/// the skin of the gear you wear is only a last resort. The face is the face model your character loaded (a sculpt
+/// mod's, when one replaces it), shaped like your character's when a pose is given (Customize+).
 /// </summary>
 public static class BodyLoader
 {
@@ -22,6 +23,8 @@ public static class BodyLoader
     private static readonly Regex BodyMaterialName = new(@"^/?mt_c(\d{4})b(\d{4})_.+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex SkinMaterialFile = new(@"/mt_c\d{4}b\d{4}_[^/]+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex SkinMaterialPath = new(@"^chara/human/c(\d{4})/obj/body/b\d{4}/material/", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FaceModel = new(@"^chara/human/c(\d{4})/obj/face/f(\d{4})/model/c\d{4}f\d{4}_fac\.mdl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FaceMaterialName = new(@"^/?mt_c(\d{4})f(\d{4})_.+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex GearMaterialName = new(@"^/?mt_c(\d{4})e(\d{4})_.+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static BodySlot SlotOf(string suffix) => suffix.ToLowerInvariant() switch
@@ -43,7 +46,8 @@ public static class BodyLoader
 
     /// <summary>Reads the body. <paramref name="notes"/> receives what could not be read, in plain words.</summary>
     /// <param name="details">If given, a step by step account of what was read and why each part was kept or left out.</param>
-    public static List<SkinGroup> Load(IGameFiles files, List<string> notes, List<string>? details = null)
+    /// <param name="pose">Your character's skeleton as it is now, to shape the face (null: the face as its model is made).</param>
+    public static List<SkinGroup> Load(IGameFiles files, List<string> notes, List<string>? details = null, CharacterPose? pose = null)
     {
         details?.Add($"Loaded models: {string.Join(", ", files.Loaded.Keys.Where(k => k.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)).OrderBy(k => k, StringComparer.Ordinal))}");
         details?.Add($"Loaded skin materials: {string.Join(", ", files.Loaded.Keys.Where(k => SkinMaterialFile.IsMatch(k)).OrderBy(k => k, StringComparer.Ordinal))}");
@@ -102,6 +106,7 @@ public static class BodyLoader
         }
         parts.AddRange(DropCoveredJoins(joins, parts, details));
         MarkGameBodyUnderGear(baseParts, gearModels, details);
+        parts.AddRange(ReadFace(files, races, pose, notes, details));
 
         // Group the parts by the textures they paint on.
         var groups = new Dictionary<string, (SkinTexture? D, SkinTexture? N, SkinTexture? M, List<SkinPart> Parts, List<SkinMaterial> Materials)>();
@@ -123,6 +128,38 @@ public static class BodyLoader
                      .Where(g => g.Diffuse != null || g.Normal != null)
                      .OrderBy(g => g.Parts.Min(p => p.Slot))
                      .ToList();
+    }
+
+    /// <summary>
+    /// The face your character loaded: the face model (as your collection resolves it, so a sculpt mod's) and its skin
+    /// materials. With a pose, its meshes are shaped like your character's face (see <see cref="FacePose"/>).
+    /// </summary>
+    private static List<(SkinPart, string, MtrlData)> ReadFace(IGameFiles files, List<string> races, CharacterPose? pose, List<string> notes, List<string>? details)
+    {
+        var faces = files.Loaded.Keys.Select(k => FaceModel.Match(k)).Where(m => m.Success)
+                         .OrderBy(m => races.IndexOf(m.Groups[1].Value) is var i && i >= 0 ? i : int.MaxValue)
+                         .ThenBy(m => m.Value, StringComparer.Ordinal).Select(m => m.Value).ToList();
+        details?.Add($"[{BodySlot.Face}]");
+        if (faces.Count == 0)
+        {
+            details?.Add("  no face model loaded");
+            return new();
+        }
+        var found = ReadPart(files, BodySlot.Face, faces[0], notes, false, details);
+        if (found.Count == 0 || pose == null)
+            return found;
+        var bones = found.SelectMany(f => f.Item1.Surfaces).Select(s => s.Skin).OfType<VertexSkin>().SelectMany(s => s.Bones).ToList();
+        var (skinning, shape) = FacePose.Solve(pose, bones);
+        details?.Add($"  face shape: {shape} ({skinning.Count} bone(s) of {bones.Distinct().Count()} moved; skeletons {string.Join(", ", pose.Partials.Select(p => p.Name))})");
+        if (bones.Count == 0)
+            details?.Add("  the face model has no bone weights: shown as it is made");
+        var result = new List<(SkinPart, string, MtrlData)>();
+        foreach (var (part, material, mtrl) in found)
+        {
+            var surfaces = part.Surfaces.Select(s => FacePose.Apply(s, s.Skin, skinning)).ToList();
+            result.Add((new SkinPart { Slot = part.Slot, ModelGamePath = part.ModelGamePath, ModelSource = part.ModelSource, Surfaces = surfaces, Shape = shape }, material, mtrl));
+        }
+        return result;
     }
 
     /// <summary>
@@ -286,7 +323,7 @@ public static class BodyLoader
                          + (mtrl.IsSkin ? $", textures {string.Join(", ", mtrl.Textures.Select(t => $"{t.Role}={t.GamePath}"))}" : " (not skin: left out)"));
             if (!mtrl.IsSkin)
                 continue;
-            var surfaces = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Indices = m.Indices }).ToList();
+            var surfaces = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Indices = m.Indices, Skin = m.Skin }).ToList();
             result.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, Surfaces = surfaces, FromGear = fromGear }, materialGame, mtrl));
         }
         return result;
@@ -314,6 +351,10 @@ public static class BodyLoader
                                   .OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
             return sameEnding ?? $"chara/human/c{b.Groups[1].Value}/obj/body/b{b.Groups[2].Value}/material/v0001/{file}";
         }
+        // Face materials have no variant folder: chara/human/c1801/obj/face/f0001/material/mt_c1801f0001_fac_a.mtrl.
+        var f = FaceMaterialName.Match(file);
+        if (f.Success)
+            return $"chara/human/c{f.Groups[1].Value}/obj/face/f{f.Groups[2].Value}/material/{file}";
         var e = GearMaterialName.Match(file);
         if (e.Success)
             return $"chara/equipment/e{e.Groups[2].Value}/material/v0001/{file}";
