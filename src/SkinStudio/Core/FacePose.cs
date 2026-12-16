@@ -222,7 +222,7 @@ public static class FacePose
             pos[v] = p / total;
             nrm[v] = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : surface.Normals[v];
         }
-        return new BakeSurface { Positions = pos, Normals = nrm, Uvs = surface.Uvs, Indices = surface.Indices, Skin = skin };
+        return new BakeSurface { Positions = pos, Normals = nrm, Uvs = surface.Uvs, Indices = surface.Indices, Skin = skin, Uvs2 = surface.Uvs2 };
     }
 
     private static Partial Build(PosePartial p)

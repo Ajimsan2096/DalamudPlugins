@@ -32,6 +32,10 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>Shape the face like your character's with Customize+ (read from the skeleton when the body is read).</summary>
     public bool FaceWithCustomizePlus { get; set; } = true;
+    /// <summary>The 3D view shows your character's hair, tail and ears.</summary>
+    public bool Show3DHair { get; set; } = true;
+    /// <summary>The 3D view colours the skin, eyes and hair with your character's colours (skin tone, lips, face paint…).</summary>
+    public bool Show3DColors { get; set; } = true;
 
     /// <summary>Eraser and brush: size in screen pixels, softness (0 hard – 1 soft) and strength of one stroke.</summary>
     public float BrushSize { get; set; } = 24f;

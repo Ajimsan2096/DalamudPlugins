@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using DalamudPlugins.Shared.Textures;
 using System;
 using System.Linq;
 using System.Numerics;
@@ -28,6 +30,12 @@ internal sealed partial class MainWindow
 
     private RenderScene? scene;
     private BodyScan? sceneScan;
+    private bool sceneHair;
+    /// <summary>What is drawn around the skin in the scene (after the skins, in this order).</summary>
+    private List<LookPart> sceneLook = new();
+    // Used by the render task only (one at a time).
+    private readonly Dictionary<(LookMaterial, EyeSide, bool), RgbaImage> lookCache = new();
+    private readonly Dictionary<int, (RgbaImage Color, RgbaImage? Normal, CharacterColors Tones, RgbaImage Result)> tintCache = new();
     private OrbitCamera cam;
     private RenderFrame? frame;
     private Task<RenderFrame>? renderTask;
@@ -113,6 +121,32 @@ internal sealed partial class MainWindow
             if (Ui.GhostButton("camFace", FontAwesomeIcon.SearchPlus, T("The face up close", "La cara de cerca")))
                 FocusFace();
         }
+        if (Ws.Scan == null)
+            return;
+        ImGui.SameLine();
+        ImGui.TextColored(Muted, "|");
+        if (Ws.Scan.Look.Any(l => l.Source != LookSource.Face))
+        {
+            ImGui.SameLine();
+            if (Ui.ChipToggle("look3dHair", T("Hair", "Pelo"), Ui.Ink, Cfg.Show3DHair,
+                              T("Show your hair, tail and ears (hide them to see and paint the skin under them).",
+                                "Muestra tu pelo, cola y orejas (ocúltalos para ver y pintar la piel que tapan).")))
+            {
+                Cfg.Show3DHair = !Cfg.Show3DHair;
+                plugin.SaveConfig();
+            }
+        }
+        ImGui.SameLine();
+        if (Ui.ChipToggle("look3dColors", T("Character colours", "Colores del personaje"), Ui.Ink, Cfg.Show3DColors,
+                          Ws.Scan.Colors == null
+                              ? T("Your character's colours could not be read: read the body again with your character drawn.",
+                                  "No se pudieron leer los colores de tu personaje: vuelve a leer el cuerpo con tu personaje visible.")
+                              : T("Colour the 3D view like the game: your skin tone, lips, face paint, eye and hair colours. Off: the textures as they are.",
+                                  "Colorea la vista 3D como el juego: tu tono de piel, labios, pintura facial y color de ojos y pelo. Desactivado: las texturas tal cual.")))
+        {
+            Cfg.Show3DColors = !Cfg.Show3DColors;
+            plugin.SaveConfig();
+        }
     }
 
     private void ResetCamera()
@@ -124,11 +158,21 @@ internal sealed partial class MainWindow
     private void EnsureScene()
     {
         var scan = Ws.Scan;
-        if (scan == null || ReferenceEquals(scan, sceneScan))
+        var hair = Cfg.Show3DHair;
+        if (scan == null || ReferenceEquals(scan, sceneScan) && hair == sceneHair)
             return;
+        var fresh = !ReferenceEquals(scan, sceneScan);
         sceneScan = scan;
-        scene = RenderScene.Of(scan.Groups.Select((g, i) => (g.Surfaces, i)));
-        ResetCamera();
+        sceneHair = hair;
+        sceneLook = scan.Look.Where(l => hair || l.Source == LookSource.Face).ToList();
+        scene = RenderScene.Of(scan.Groups.Select((g, i) => (g.Surfaces, i)),
+                               sceneLook.Select((l, i) => ((IEnumerable<BakeSurface>)l.Surfaces, scan.Groups.Count + i)));
+        if (fresh)
+        {
+            lookCache.Clear();
+            tintCache.Clear();
+            ResetCamera();
+        }
         frame = null;
         frameKey = requestedKey = null;
     }
@@ -230,7 +274,7 @@ internal sealed partial class MainWindow
     private void RequestRender(int w, int h)
     {
         var scan = Ws.Scan!;
-        var key = $"{w}x{h}|{cam.Target}|{cam.Yaw:F4}|{cam.Pitch:F4}|{cam.Distance:F4}|{Ws.Painter.Revision}|{Cfg.GameNormalGreenDown}|{scan.GetHashCode()}";
+        var key = $"{w}x{h}|{cam.Target}|{cam.Yaw:F4}|{cam.Pitch:F4}|{cam.Distance:F4}|{Ws.Painter.Revision}|{Cfg.GameNormalGreenDown}|{scan.GetHashCode()}|{Cfg.Show3DColors}|{sceneHair}";
         if (renderTask is { IsCompleted: true } done)
         {
             if (done.IsCompletedSuccessfully)
@@ -247,10 +291,46 @@ internal sealed partial class MainWindow
         var s = scene!;
         var c = cam;
         var green = Cfg.GameNormalGreenDown;
+        var tones = Cfg.Show3DColors ? scan.Colors : null;
+        var look = sceneLook;
         renderCts?.Cancel();
         var cts = renderCts = new CancellationTokenSource();
         requestedKey = key;
-        renderTask = Task.Run(() => SoftRenderer.Render(s, colors, normals, green, c, w, h, cts.Token), cts.Token);
+        renderTask = Task.Run(() =>
+        {
+            var allColors = new List<RgbaImage?>(colors.Length + look.Count);
+            var allNormals = new List<RgbaImage?>(normals);
+            for (var i = 0; i < colors.Length; i++)
+                allColors.Add(Tinted(scan, i, colors[i], normals[i], tones));
+            foreach (var l in look)
+            {
+                allColors.Add(LookColor(l, tones));
+                allNormals.Add(l.Material.Normal);
+            }
+            return SoftRenderer.Render(s, allColors, allNormals, green, c, w, h, cts.Token);
+        }, cts.Token);
+    }
+
+    /// <summary>A skin's colour as the game shows it (your skin tone, lips and face paint); kept while its texture stays the same.</summary>
+    private RgbaImage? Tinted(BodyScan scan, int index, RgbaImage? color, RgbaImage? normal, CharacterColors? tones)
+    {
+        if (color == null || tones == null)
+            return color;
+        if (tintCache.TryGetValue(index, out var known) && ReferenceEquals(known.Color, color) && ReferenceEquals(known.Normal, normal) && ReferenceEquals(known.Tones, tones))
+            return known.Result;
+        var group = scan.Groups[index];
+        var tinted = CharacterLook.Skin(color, normal, tones, group.IsFace, scan.FacePaint, group.Surfaces);
+        tintCache[index] = (color, normal, tones, tinted);
+        return tinted;
+    }
+
+    /// <summary>The colour of something drawn around the skin (eyes, hair…), worked out once per set of colours.</summary>
+    private RgbaImage LookColor(LookPart l, CharacterColors? tones)
+    {
+        var key = (l.Material, l.Side, tones != null);
+        if (lookCache.TryGetValue(key, out var known))
+            return known;
+        return lookCache[key] = CharacterLook.Albedo(l.Material, tones ?? CharacterColors.Neutral, l.Side);
     }
 
     // ------------------------------------------------------------------ handles of the selected sticker

@@ -77,8 +77,33 @@ public sealed class SkinGroup
 
     public IEnumerable<BodySlot> Slots => Parts.Select(p => p.Slot).Distinct().OrderBy(s => s);
 
-    /// <summary>The face's skin (its mask's blue channel is the lips there, not wetness).</summary>
+    /// <summary>The face's skin.</summary>
     public bool IsFace => Parts.Count > 0 && Parts.All(p => p.Slot == BodySlot.Face);
+}
+
+/// <summary>Where something drawn around the skin comes from.</summary>
+public enum LookSource
+{
+    /// <summary>The face model's other meshes: eyes, lashes, brows, teeth, piercings of a sculpt.</summary>
+    Face,
+    Hair,
+    Tail,
+    Ears,
+}
+
+/// <summary>
+/// Something drawn around the skin (eyes, lashes, piercings, hair) so the 3D view looks like your character: shown,
+/// in front of or behind the skin, but never painted on.
+/// </summary>
+public sealed class LookPart
+{
+    public required LookSource Source { get; init; }
+    public required string ModelGamePath { get; init; }
+    public required string MaterialGamePath { get; init; }
+    public required List<BakeSurface> Surfaces { get; init; }
+    public required LookMaterial Material { get; init; }
+    /// <summary>Which eye, for the eyes (their colours can differ).</summary>
+    public EyeSide Side { get; init; }
 }
 
 /// <summary>What was found on your character.</summary>
@@ -96,6 +121,12 @@ public sealed class BodyScan
     public SkinGroup? Face => Groups.FirstOrDefault(g => g.IsFace);
     /// <summary>How the face was shaped (as modelled when there is no face).</summary>
     public FaceShape FaceShape => Face?.Parts.Select(p => p.Shape).DefaultIfEmpty().Max() ?? FaceShape.AsModelled;
+    /// <summary>What is drawn around the skin: eyes, lashes, piercings, hair, tail, ears.</summary>
+    public List<LookPart> Look { get; init; } = new();
+    /// <summary>Your character's colours when the body was read (null: not read).</summary>
+    public CharacterColors? Colors { get; init; }
+    /// <summary>Your character's face paint, when it has one.</summary>
+    public RgbaImage? FacePaint { get; init; }
     /// <summary>Customize+ was loaded when the body was read.</summary>
     public bool CustomizePlus { get; init; }
     /// <summary>The face was read with Customize+ asked for (the setting at the time).</summary>

@@ -27,8 +27,23 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      si no se ven y Customize+ está cargado, usa la pose entera de ese momento (con la expresión); si no, la cara
      tal cual está hecha. Cada hueso se comprueba (`FacePose.Plausible`: como mucho 5 cm, ×2 de escala y 60° de giro): uno
      que no lo cumple se deja como está hecho y el informe lo dice; si fallan la mayoría, no se usa la pose. El ajuste *Cara con Customize+* (`FaceWithCustomizePlus`) y el botón de volver a leer
-     vuelven a leer el cuerpo. En la cara el canal azul de la máscara son los labios, así que la piel mojada solo
-     ofrece el material (repetición 20, como el mod) y las gotas en relieve.
+     vuelven a leer el cuerpo. La piel mojada en la cara usa el material con repetición 20 (como el mod); los patrones
+     y las gotas se repiten en 3D. Los labios están en el alfa del normal map de la cara (no en la máscara), así que
+     mojar la cara no los toca.
+   - **El aspecto del personaje en 3D** (`Core/CharacterLook.cs`, `Body.LookPart`): para trabajar sobre la cara como se
+     ve en el juego, la vista 3D dibuja también lo que no es piel. Del modelo de la cara, sus otras mallas (ojos `iris`,
+     pestañas y cejas `hair`, dientes, piercings de un sculpt; la sombra `characterocclusion` no) con la misma pose; y el
+     pelo, la cola y las orejas cargados (`obj/hair|tail|zear`), con su propia pose. Al leer el cuerpo
+     (`PoseCapture.CaptureLook`) se leen los colores que el juego pasa a sus shaders (`Human.CustomizeParameter`: piel,
+     labios con su opacidad si hay pintalabios, pelo y mechas, ojos, color de rasgo; `DecalColor` y `Human.Decal`, la
+     pintura facial). El color de cada material se calcula como su shader: iris = difusa × color de ojo según el azul de
+     la máscara; pelo = color de pelo, o mechas / color de rasgo (en la cara) según el azul del normal, alfa del normal
+     como recorte; ropa y piercings = fila de la tabla de colores (`MtrlReader.RowColors`: Dawntrail 32 filas con la
+     textura índice, legado 16 filas con el alfa del normal). La piel se tiñe al mostrarla: difusa × color de piel según
+     el azul del normal, labios según el alfa del normal en la cara, y la pintura facial sobre las segundas coordenadas
+     UV de la cara (`MdlReader` lee `Uvs2`, u × escala + desplazamiento para la pintura invertida). Esas mallas tapan pero
+     no se pueden elegir ni pintar (`RenderMesh.Pickable`); los chips *Pelo* y *Colores del personaje* las controlan.
+     Es una aproximación: sin la iluminación del juego (especular, SSS), y los tintes de la ropa no se aplican.
 2. **Capas** (`Core/Layer.cs`). Cada capa es una imagen con su tipo (color, relieve o brillo), opacidad, modo de fusión, tinte,
    intensidad, espejo y colocación. El lienzo tiñe las zonas de la textura que están sobre el cuerpo, y una capa que no
    cae sobre ninguna se marca en naranja con un aviso. Dos colocaciones, con la misma matemática de fondo (`Core/Projection.cs`):

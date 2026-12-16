@@ -11,4 +11,6 @@ public sealed class BakeSurface
     public required int[] Indices { get; init; }
     /// <summary>How the vertices follow the skeleton, when the model says (read for the face).</summary>
     public VertexSkin? Skin { get; init; }
+    /// <summary>Second texture coordinates (the face paint's), when the model has them.</summary>
+    public Vector2[]? Uvs2 { get; init; }
 }

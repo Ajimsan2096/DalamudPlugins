@@ -16,6 +16,8 @@ public sealed class MdlMesh
     public required Vector3[] Normals { get; init; }
     /// <summary>First texture coordinates, as the game samples them (top-left origin, may be outside 0–1).</summary>
     public required Vector2[] Uvs { get; init; }
+    /// <summary>Second texture coordinates (where the face paint goes on a face), when the model has them.</summary>
+    public Vector2[]? Uvs2 { get; init; }
     /// <summary>Triangle list, three vertex indices per triangle.</summary>
     public required int[] Indices { get; init; }
     /// <summary>The bones each vertex follows, when the model has them and they could be read.</summary>
@@ -143,6 +145,7 @@ public static class MdlReader
             var pos = new Vector3[mesh.VertexCount];
             var nrm = new Vector3[mesh.VertexCount];
             var uv = new Vector2[mesh.VertexCount];
+            Vector2[]? uv2 = null;
             bool hasPos = false, hasUv = false;
             var skin = ReadSkin(data, decls[m], vertexOffset[0], mesh.VbOffset, mesh.Stride, mesh.VertexCount,
                                 mesh.BoneTable < boneTables.Length ? boneTables[mesh.BoneTable] : null, boneNames);
@@ -162,7 +165,12 @@ public static class MdlReader
                     {
                         case UsagePosition: pos[v] = new Vector3(value.X, value.Y, value.Z); break;
                         case UsageNormal: nrm[v] = el.Type is TUByte4N ? new Vector3(value.X, value.Y, value.Z) * 2 - Vector3.One : new Vector3(value.X, value.Y, value.Z); break;
-                        default: uv[v] = new Vector2(value.X, value.Y); break;
+                        default:
+                            uv[v] = new Vector2(value.X, value.Y);
+                            // Four components carry the second set of coordinates too.
+                            if (el.Type is TSingle4 or THalf4 or TShort4N or TShort4)
+                                (uv2 ??= new Vector2[mesh.VertexCount])[v] = new Vector2(value.Z, value.W);
+                            break;
                     }
                 }
                 hasPos |= el.Usage == UsagePosition;
@@ -180,7 +188,7 @@ public static class MdlReader
                 if (idx[i] >= mesh.VertexCount)
                     throw new InvalidDataException("vertex index out of range");
             }
-            result.Add(new MdlMesh { MaterialIndex = mesh.Material, Positions = pos, Normals = nrm, Uvs = uv, Indices = idx, Skin = skin });
+            result.Add(new MdlMesh { MaterialIndex = mesh.Material, Positions = pos, Normals = nrm, Uvs = uv, Indices = idx, Skin = skin, Uvs2 = uv2 });
         }
         return new MdlData { Meshes = result, MaterialNames = materialNames, BoneNames = boneNames };
     }

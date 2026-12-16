@@ -16,8 +16,13 @@ public sealed class RenderMesh
     /// <summary>World +u and +v of each triangle.</summary>
     public required Vector3[] Tangents { get; init; }
     public required Vector3[] Bitangents { get; init; }
+    /// <summary>
+    /// Part of the skin you paint: clicking it picks a point of the body. Other meshes (eyes, hair…) are drawn and hide
+    /// what is behind them, but are not picked; their texels with little alpha are not drawn.
+    /// </summary>
+    public bool Pickable { get; init; } = true;
 
-    public static RenderMesh Of(BakeSurface s, int skin)
+    public static RenderMesh Of(BakeSurface s, int skin, bool pickable = true)
     {
         var n = s.Indices.Length / 3;
         var t = new Vector3[n];
@@ -27,7 +32,7 @@ public sealed class RenderMesh
             int i0 = s.Indices[i * 3], i1 = s.Indices[i * 3 + 1], i2 = s.Indices[i * 3 + 2];
             (t[i], b[i]) = Baker.TangentFrame(s.Positions[i0], s.Positions[i1], s.Positions[i2], s.Uvs[i0], s.Uvs[i1], s.Uvs[i2]);
         }
-        return new RenderMesh { Surface = s, Skin = skin, Tangents = t, Bitangents = b };
+        return new RenderMesh { Surface = s, Skin = skin, Tangents = t, Bitangents = b, Pickable = pickable };
     }
 }
 
@@ -38,17 +43,23 @@ public sealed class RenderScene
     public Vector3 Min { get; init; }
     public Vector3 Max { get; init; }
 
-    public static RenderScene Of(IEnumerable<(IEnumerable<BakeSurface> Surfaces, int Skin)> skins)
+    /// <param name="skins">The skin you paint, with the index of its textures.</param>
+    /// <param name="around">What is drawn around it (eyes, hair…), with the index of its textures; not picked, and left out of the bounds.</param>
+    public static RenderScene Of(IEnumerable<(IEnumerable<BakeSurface> Surfaces, int Skin)> skins,
+                                 IEnumerable<(IEnumerable<BakeSurface> Surfaces, int Skin)>? around = null)
     {
         var meshes = skins.SelectMany(s => s.Surfaces.Select(x => RenderMesh.Of(x, s.Skin))).ToList();
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
-        foreach (var p in meshes.SelectMany(m => m.Surface.Positions))
+        var bodyCount = meshes.Count;
+        if (around != null)
+            meshes.AddRange(around.SelectMany(s => s.Surfaces.Select(x => RenderMesh.Of(x, s.Skin, false))));
+        foreach (var p in meshes.Take(bodyCount).SelectMany(m => m.Surface.Positions))
         {
             min = Vector3.Min(min, p);
             max = Vector3.Max(max, p);
         }
-        if (meshes.Count == 0)
+        if (bodyCount == 0)
             min = max = Vector3.Zero;
         return new RenderScene { Meshes = meshes, Min = min, Max = max };
     }
@@ -190,16 +201,18 @@ public static class SoftRenderer
                 var o = y * width + x;
                 if (d >= depth[o])
                     continue;
-                depth[o] = d;
                 z0 *= d; z1 *= d; z2 *= d;
+                var uv = s.Uvs[i0] * z0 + s.Uvs[i1] * z1 + s.Uvs[i2] * z2;
+                uv -= new Vector2(MathF.Floor(uv.X), MathF.Floor(uv.Y));
+                var col = color != null ? Fetch(color, uv) : new Vector4(190, 190, 190, 255);
+                if (!mesh.Pickable && col.W < CharacterLook.AlphaCut)
+                    continue; // a cut-out (between hair strands, around lashes)
+                depth[o] = d;
                 var position = s.Positions[i0] * z0 + s.Positions[i1] * z1 + s.Positions[i2] * z2;
                 var n = s.Normals[i0] * z0 + s.Normals[i1] * z1 + s.Normals[i2] * z2;
                 n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.Normalize(Vector3.Cross(tan, bit));
                 if (Vector3.Dot(n, view) < 0)
                     n = -n; // seen from inside (an open edge): light it like the outside
-                var uv = s.Uvs[i0] * z0 + s.Uvs[i1] * z1 + s.Uvs[i2] * z2;
-                uv -= new Vector2(MathF.Floor(uv.X), MathF.Floor(uv.Y));
-
                 var shade = n;
                 if (nmap != null)
                 {
@@ -210,7 +223,6 @@ public static class SoftRenderer
                     if (mapped.LengthSquared() > 1e-12f)
                         shade = Vector3.Normalize(mapped);
                 }
-                var col = color != null ? Fetch(color, uv) : new Vector4(190, 190, 190, 255);
                 var diffuse = MathF.Max(0f, Vector3.Dot(shade, light));
                 var k = 0.32f + 0.78f * diffuse;
                 var o4 = o * 4;
@@ -220,7 +232,7 @@ public static class SoftRenderer
                 f.Rgba[o4 + 3] = 255;
                 f.Position[o] = position;
                 f.Normal[o] = n;
-                f.Hit[o] = true;
+                f.Hit[o] = mesh.Pickable;
                 f.Uv[o] = uv;
                 f.Skin[o] = mesh.Skin;
             }

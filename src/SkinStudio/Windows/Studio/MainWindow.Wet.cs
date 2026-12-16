@@ -20,7 +20,6 @@ internal sealed partial class MainWindow
 {
     private const string WetPopup = "##wetSkin";
     private string wetShine = "v1";
-    private string? shineBeforeFace;
     /// <summary>The drips' relief: empty for none, or a <see cref="WetSkin.PatternKind.Drops"/> pattern's id.</summary>
     private string wetDrops = string.Empty;
     /// <summary>Repeat the patterns over the body in 3D (any body) instead of painting them as made for TBSE or Bibo+.</summary>
@@ -45,17 +44,6 @@ internal sealed partial class MainWindow
     private void OpenWetSkin(SkinGroup group)
     {
         wetRepeat = LayoutOf(group) == WetSkin.BodyLayout.Other;
-        // No pattern on the face (its mask's blue is the lips); the body's choice comes back after.
-        if (group.IsFace && shineBeforeFace == null)
-        {
-            shineBeforeFace = wetShine;
-            wetShine = string.Empty;
-        }
-        else if (!group.IsFace && shineBeforeFace != null)
-        {
-            wetShine = shineBeforeFace;
-            shineBeforeFace = null;
-        }
         wetError = null;
         ImGui.OpenPopup(WetPopup);
     }
@@ -125,7 +113,7 @@ internal sealed partial class MainWindow
             }, ref fit))
             wetRepeat = fit == 1;
         Ui.Hint(group.IsFace
-            ? T("The face: use “Repeated in 3D” for the drips.", "La cara: usa «Repetido en 3D» para las gotas.")
+            ? T("The face: use “Repeated in 3D” for the patterns and drips.", "La cara: usa «Repetido en 3D» para los patrones y las gotas.")
             : layout switch
         {
             WetSkin.BodyLayout.Tbse => T("This skin is TBSE: “As made” places the drops exactly as the mod does.", "Esta piel es TBSE: «Tal cual» pone las gotas exactamente como el mod."),
@@ -144,9 +132,6 @@ internal sealed partial class MainWindow
                     "Este patrón sigue el mapa de TBSE y no se puede repetir: elige otro, o «Tal cual».")
                 : T("This pattern was only painted for TBSE: choose another one for this body.",
                     "Este patrón solo se pintó para TBSE: elige otro para este cuerpo.");
-        else if (shine != null && group.IsFace)
-            problem = T("On the face, the mask's blue channel marks the lips: a pattern would colour the whole face. Use the material and the drips in relief.",
-                        "En la cara, el canal azul de la máscara marca los labios: un patrón colorearía toda la cara. Usa el material y las gotas en relieve.");
         else if (shine != null && group.Mask == null)
             problem = T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.");
         if (layout == WetSkin.BodyLayout.Other && !wetRepeat && problem == null && shine != null && shine.Id != "uniform")

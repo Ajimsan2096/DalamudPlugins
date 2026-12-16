@@ -24,7 +24,7 @@ internal static class BodyReader
                 if (t != null)
                     sources.TryAdd(t.GamePath.ToLowerInvariant(), t.Source);
         var poseDetails = new List<string>();
-        var (files, collection, pose, cplus) = await Plugin.Framework.RunOnFrameworkThread(() =>
+        var (files, collection, pose, cplus, colors, paintFile) = await Plugin.Framework.RunOnFrameworkThread(() =>
         {
             if (!penumbra.Available)
                 throw new InvalidOperationException(Text.T("Penumbra is not loaded.", "Penumbra no está cargado."));
@@ -32,19 +32,46 @@ internal static class BodyReader
                 throw new InvalidOperationException(Text.T("Your character is not loaded.", "Tu personaje no está cargado."));
             // The skeleton is read before taking the preview out of the collection, which may redraw your character.
             var pose = faceWithCustomizePlus ? PoseCapture.Capture(poseDetails) : null;
+            var (colors, paintFile) = PoseCapture.CaptureLook(poseDetails);
             preview.Suspend();
             var c = penumbra.PlayerCollection() ?? (Guid.Empty, "?");
             return (new GameFiles(penumbra.PlayerResources(), p => Plugin.Framework.RunOnFrameworkThread(() => penumbra.ResolvePlayer(p)).Result,
-                                  preview.Owns, sources), c, pose, PoseCapture.CustomizePlusLoaded());
+                                  preview.Owns, sources), c, pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile);
         });
         return await Task.Run(() =>
         {
             var notes = new List<string>();
             var details = new List<string>(poseDetails);
-            var groups = BodyLoader.Load(files, notes, details, pose);
+            var look = new List<LookPart>();
+            var groups = BodyLoader.Load(files, notes, details, pose, look);
+            details.AddRange(look.Select(l => $"Look {l.Source} {l.MaterialGamePath} ({l.Material.Shader}{(l.Side != Core.EyeSide.Both ? $", {l.Side}" : "")}): {l.Surfaces.Sum(s => s.Indices.Length / 3)} triangles"));
+            var facePaint = ReadFacePaint(files, paintFile, details);
             details.AddRange(groups.Select(g => $"Skin {g.Key}: {string.Join(", ", g.Parts.Select(p => $"{p.Slot} {p.ModelGamePath}"))}"));
             return new BodyScan { Groups = groups, Notes = notes, Details = details, Collection = collection.Item1, CollectionName = collection.Item2,
-                                 CustomizePlus = cplus, FaceWithCustomizePlus = faceWithCustomizePlus };
+                                 CustomizePlus = cplus, FaceWithCustomizePlus = faceWithCustomizePlus, Look = look, Colors = colors, FacePaint = facePaint };
         });
+    }
+
+    /// <summary>The face paint texture, from the file the game loaded (a mod's file is named "|…|disk path").</summary>
+    private static DalamudPlugins.Shared.Textures.RgbaImage? ReadFacePaint(IGameFiles files, string? file, List<string> details)
+    {
+        if (string.IsNullOrEmpty(file))
+            return null;
+        try
+        {
+            var path = file.StartsWith('|') && file.IndexOf('|', 1) is var end and > 0 ? file[(end + 1)..] : file;
+            var bytes = files.Read(path) ?? files.Read(files.Resolve(path));
+            if (bytes == null)
+            {
+                details.Add($"Face paint {file}: no file");
+                return null;
+            }
+            return DalamudPlugins.Shared.Textures.TexReader.Read(bytes);
+        }
+        catch (Exception ex)
+        {
+            details.Add($"Face paint {file}: {ex.Message}");
+            return null;
+        }
     }
 }

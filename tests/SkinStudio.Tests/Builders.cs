@@ -15,7 +15,7 @@ public static class Builders
     /// A version 6 model with one mesh of the given triangles: positions as Single3 in stream 0; normal (Half4) and
     /// UV (Half2) in stream 1. One material.
     /// </summary>
-    public static byte[] Mdl(Vector3[] pos, Vector3[] nrm, Vector2[] uv, ushort[] idx, string material, bool extraLods = false)
+    public static byte[] Mdl(Vector3[] pos, Vector3[] nrm, Vector2[] uv, ushort[] idx, string material, bool extraLods = false, Vector2[]? uv2 = null)
     {
         var ms = new MemoryStream();
         var w = new BinaryWriter(ms);
@@ -30,7 +30,7 @@ public static class Builders
         void El(byte stream, byte off, byte type, byte usage, byte ui) { w.Write(stream); w.Write(off); w.Write(type); w.Write(usage); w.Write(ui); w.Write(new byte[3]); }
         El(0, 0, 2, 0, 0);   // position Single3
         El(1, 0, 14, 3, 0);  // normal Half4
-        El(1, 8, 13, 4, 0);  // uv Half2
+        El(1, 8, (byte)(uv2 != null ? 14 : 13), 4, 0);  // uv Half2 (Half4 with the second set)
         El(0xFF, 0, 0, 0, 0);
         for (var i = 4; i < 17; i++) El(0, 0, 0, 0, 0);
         // strings
@@ -62,7 +62,7 @@ public static class Builders
         w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)1); w.Write((ushort)0);
         w.Write(0u);
         w.Write(0u); w.Write((uint)(pos.Length * 12)); w.Write(0u);
-        w.Write((byte)12); w.Write((byte)12); w.Write((byte)0); w.Write((byte)2);
+        w.Write((byte)12); w.Write((byte)(uv2 != null ? 16 : 12)); w.Write((byte)0); w.Write((byte)2);
         w.Write(0u);                       // attribute name offset
         w.Write(0u); w.Write((uint)idx.Length); w.Write(1u); w.Write((ushort)0); w.Write((ushort)0); // submesh
         w.Write((uint)"atr_dummy\0".Length); // material name offset
@@ -73,6 +73,7 @@ public static class Builders
         {
             w.Write((Half)nrm[i].X); w.Write((Half)nrm[i].Y); w.Write((Half)nrm[i].Z); w.Write((Half)0);
             w.Write((Half)uv[i].X); w.Write((Half)uv[i].Y);
+            if (uv2 != null) { w.Write((Half)uv2[i].X); w.Write((Half)uv2[i].Y); }
         }
         var ib = ms.Position;
         foreach (var i in idx) w.Write(i);
@@ -169,7 +170,10 @@ public static class Builders
     }
 
     /// <summary>A material with a shader package and textures, each read by the given sampler (0 = none).</summary>
-    public static byte[] Mtrl(string shader, params (string Path, uint Sampler, bool Dx11)[] textures)
+    public static byte[] Mtrl(string shader, params (string Path, uint Sampler, bool Dx11)[] textures) => Mtrl(shader, new byte[8], textures);
+
+    /// <summary>A material with a data set (a colour table: 32 rows of 32 half floats, or 16 of 16).</summary>
+    public static byte[] Mtrl(string shader, byte[] dataSet, params (string Path, uint Sampler, bool Dx11)[] textures)
     {
         var strings = new MemoryStream();
         var offsets = new List<int>();
@@ -179,13 +183,13 @@ public static class Builders
         while (strings.Length % 4 != 0) strings.WriteByte(0);
         var ms = new MemoryStream();
         var w = new BinaryWriter(ms);
-        w.Write(0x01030000u); w.Write((ushort)0); w.Write((ushort)8); w.Write((ushort)strings.Length); w.Write((ushort)shaderOffset);
+        w.Write(0x01030000u); w.Write((ushort)0); w.Write((ushort)dataSet.Length); w.Write((ushort)strings.Length); w.Write((ushort)shaderOffset);
         w.Write((byte)textures.Length); w.Write((byte)1); w.Write((byte)0); w.Write((byte)4);
         for (var i = 0; i < textures.Length; i++) { w.Write((ushort)offsets[i]); w.Write((ushort)(textures[i].Dx11 ? 0x8000 : 0)); }
         w.Write(0u);                       // one uv set
         w.Write(strings.ToArray());
         w.Write(new byte[4]);              // additional data
-        w.Write(new byte[8]);              // data set
+        w.Write(dataSet);                  // data set
         var samplers = textures.Length;
         w.Write((ushort)0); w.Write((ushort)1); w.Write((ushort)1); w.Write((ushort)samplers); w.Write((ushort)0); w.Write((ushort)0);
         w.Write(1u); w.Write(2u);          // shader key
