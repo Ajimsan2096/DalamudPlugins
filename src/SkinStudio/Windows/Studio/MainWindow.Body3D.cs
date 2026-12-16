@@ -127,7 +127,7 @@ internal sealed partial class MainWindow
         ImGui.TextColored(Muted, "|");
         if (Ws.Scan.Look.Any(l => l.Source != LookSource.Face))
         {
-            ImGui.SameLine();
+            ChipLine(T("Hair", "Pelo"));
             if (Ui.ChipToggle("look3dHair", T("Hair", "Pelo"), Ui.Ink, Cfg.Show3DHair,
                               T("Show your hair, tail and ears (hide them to see and paint the skin under them).",
                                 "Muestra tu pelo, cola y orejas (ocúltalos para ver y pintar la piel que tapan).")))
@@ -136,7 +136,7 @@ internal sealed partial class MainWindow
                 plugin.SaveConfig();
             }
         }
-        ImGui.SameLine();
+        ChipLine(T("Colours", "Colores"));
         if (Ui.ChipToggle("look3dColors", T("Colours", "Colores"), Ui.Ink, Cfg.Show3DColors,
                           Ws.Scan.Colors == null
                               ? T("Your character's colours could not be read: read the body again with your character drawn.",
@@ -149,7 +149,16 @@ internal sealed partial class MainWindow
         }
     }
 
-    private void ResetCamera()
+    /// <summary>Next to the last item, or on a new line when a chip with this text would not fit.</summary>
+    private static void ChipLine(string text)
+    {
+        ImGui.SameLine();
+        var need = ImGui.CalcTextSize(text).X + ImGui.GetTextLineHeight() + S(20);
+        if (ImGui.GetContentRegionAvail().X < need)
+            ImGui.NewLine();
+    }
+
+        private void ResetCamera()
     {
         if (scene != null)
             cam = OrbitCamera.Fit(scene.Min, scene.Max);
