@@ -20,6 +20,7 @@ Run("Normal maps with a flat background", FeatureTests07.RunFlatBackground);
 Run("Raised ink", FeatureTests07.RunInkRelief);
 Run("Opening a saved project", UndoAndProjectTests.RunProject);
 Run("Wet skin and patterns repeated over the body", WetTests.Run);
+Run("Wet or oily skin material", MaterialTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

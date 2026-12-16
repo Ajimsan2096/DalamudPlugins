@@ -59,7 +59,7 @@ internal sealed partial class MainWindow
         var hidden = Layers.Count(l => !l.Visible);
         if (hidden > 0)
             Ui.Status(TF("{0} hidden layer(s) will not be painted.", "{0} capa(s) oculta(s) no se pintarán.", hidden), StatusKind.Warning);
-        var broken = Layers.Count(l => l.Visible && l.Image == null);
+        var broken = Layers.Count(l => l.Visible && l.NeedsPicture && l.Image == null);
         if (broken > 0)
             Ui.Status(TF("{0} layer(s) without a picture will not be painted.", "{0} capa(s) sin imagen no se pintarán.", broken), StatusKind.Warning);
         var same = Cfg.LastSavedFolder.Length > 0 && string.Equals(Cfg.LastSavedFolder, (Cfg.ModName.Trim().Length > 0 ? Cfg.ModName.Trim() : "Skin Studio"), StringComparison.OrdinalIgnoreCase);

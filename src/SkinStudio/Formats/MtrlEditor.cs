@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace SkinStudio.Formats;
+
+/// <summary>
+/// Changes the shader constants of a material file (.mtrl) and keeps everything else byte for byte: textures, colour
+/// table, shader keys and samplers. Used for wet or oily skin (<see cref="Core.SkinFinish"/>).
+/// </summary>
+public static class MtrlEditor
+{
+    /// <summary>A shader constant: its id and its floats.</summary>
+    public readonly record struct Constant(uint Id, float[] Values);
+
+    /// <summary>Where the shader values start, and the counts, of a material.</summary>
+    private readonly record struct Layout(int Info, int ValuesSize, int Keys, int Constants, int Samplers)
+    {
+        /// <summary>Start of the constants' table (after the info block and the shader keys).</summary>
+        public int ConstantTable => Info + 12 + Keys * 8;
+        public int SamplerTable => ConstantTable + Constants * 8;
+        public int Values => SamplerTable + Samplers * 12;
+    }
+
+    private static Layout Read(byte[] data)
+    {
+        var r = new BinaryReader(new MemoryStream(data, false));
+        r.ReadUInt32(); // version
+        r.ReadUInt16(); // file size
+        int dataSetSize = r.ReadUInt16();
+        int stringTableSize = r.ReadUInt16();
+        r.ReadUInt16(); // shader package name
+        int textureCount = r.ReadByte(), uvSetCount = r.ReadByte(), colorSetCount = r.ReadByte(), additionalSize = r.ReadByte();
+        var info = 16 + (textureCount + uvSetCount + colorSetCount) * 4 + stringTableSize + additionalSize + dataSetSize;
+        r.BaseStream.Position = info;
+        int valuesSize = r.ReadUInt16(), keys = r.ReadUInt16(), constants = r.ReadUInt16(), samplers = r.ReadUInt16();
+        var layout = new Layout(info, valuesSize, keys, constants, samplers);
+        if (layout.Values + valuesSize > data.Length)
+            throw new InvalidDataException("material file is cut short");
+        return layout;
+    }
+
+    /// <summary>The shader constants of a material, in file order.</summary>
+    public static List<Constant> Constants(byte[] data)
+    {
+        var l = Read(data);
+        var list = new List<Constant>(l.Constants);
+        for (var i = 0; i < l.Constants; i++)
+        {
+            var at = l.ConstantTable + i * 8;
+            var id = BitConverter.ToUInt32(data, at);
+            int offset = BitConverter.ToUInt16(data, at + 4), size = BitConverter.ToUInt16(data, at + 6);
+            var values = new float[size / 4];
+            for (var k = 0; k < values.Length; k++)
+                values[k] = offset + k * 4 + 4 <= l.ValuesSize ? BitConverter.ToSingle(data, l.Values + offset + k * 4) : 0f;
+            list.Add(new Constant(id, values));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// A copy of the material with these constants set (added at the end when missing) or, for a null value, removed.
+    /// The others keep their order and values; the shader values are written again packed in that order.
+    /// </summary>
+    public static byte[] WithConstants(byte[] data, IReadOnlyDictionary<uint, float[]?> changes)
+    {
+        var l = Read(data);
+        var constants = Constants(data);
+        var result = new List<Constant>();
+        var done = new HashSet<uint>();
+        foreach (var c in constants)
+        {
+            if (!changes.TryGetValue(c.Id, out var v))
+                result.Add(c);
+            else if (v != null && done.Add(c.Id))
+                result.Add(new Constant(c.Id, v));
+            done.Add(c.Id);
+        }
+        foreach (var (id, v) in changes)
+            if (v != null && !done.Contains(id))
+                result.Add(new Constant(id, v));
+
+        var valuesSize = 0;
+        foreach (var c in result)
+            valuesSize += c.Values.Length * 4;
+        if (valuesSize > ushort.MaxValue || result.Count > ushort.MaxValue)
+            throw new InvalidDataException("too many shader values");
+
+        using var ms = new MemoryStream(data.Length + 64);
+        var w = new BinaryWriter(ms);
+        // Everything up to the info block, then the shader keys.
+        w.Write(data, 0, l.Info);
+        w.Write((ushort)valuesSize);
+        w.Write((ushort)l.Keys);
+        w.Write((ushort)result.Count);
+        w.Write((ushort)l.Samplers);
+        w.Write(data, l.Info + 8, 4 + l.Keys * 8); // material flags and shader keys
+        var offset = 0;
+        foreach (var c in result)
+        {
+            w.Write(c.Id);
+            w.Write((ushort)offset);
+            w.Write((ushort)(c.Values.Length * 4));
+            offset += c.Values.Length * 4;
+        }
+        w.Write(data, l.SamplerTable, l.Samplers * 12);
+        foreach (var c in result)
+            foreach (var f in c.Values)
+                w.Write(f);
+        // Anything after the shader values stays as it was.
+        var tail = l.Values + l.ValuesSize;
+        w.Write(data, tail, data.Length - tail);
+        var bytes = ms.ToArray();
+        // The header's file size (16 bits: the game does not rely on it for large files).
+        BitConverter.TryWriteBytes(bytes.AsSpan(4, 2), (ushort)(bytes.Length & 0xFFFF));
+        return bytes;
+    }
+}

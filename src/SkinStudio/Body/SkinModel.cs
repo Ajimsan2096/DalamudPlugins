@@ -18,6 +18,9 @@ public sealed class SkinTexture
     public string FileName => System.IO.Path.GetFileName(GamePath);
 }
 
+/// <summary>A skin material (.mtrl) in use: its game path and the file as your character loads it.</summary>
+public sealed record SkinMaterial(string GamePath, string Source, byte[] Data);
+
 /// <summary>One model of the body (top, hands, legs or feet) and its skin meshes.</summary>
 public sealed class SkinPart
 {
@@ -56,6 +59,8 @@ public sealed class SkinGroup
     /// <summary>The skin's mask texture (shine and other per-texel settings of the skin shader), when it has one.</summary>
     public SkinTexture? Mask { get; init; }
     public required List<SkinPart> Parts { get; init; }
+    /// <summary>The materials drawing this skin (one per game path), for wet or oily skin (<see cref="LayerKind.Material"/>).</summary>
+    public List<SkinMaterial> Materials { get; init; } = new();
 
     /// <summary>The texture a layer of <paramref name="kind"/> is painted on.</summary>
     public SkinTexture? TextureFor(LayerKind kind) => kind switch

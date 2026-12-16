@@ -125,4 +125,8 @@ internal sealed class Workspace : IProjectHost, IDisposable
     /// <summary>Paints every texture at full size for saving.</summary>
     public Task<List<(TextureJob Job, DalamudPlugins.Shared.Textures.RgbaImage Image)>> PaintForSave() =>
         Painter.PaintForSave(Scan ?? throw new InvalidOperationException(Text.T("Read your body first.", "Primero lee tu cuerpo.")), Layers);
+
+    /// <summary>The skin materials changed by material layers (wet or oily skin), for saving.</summary>
+    public Dictionary<string, byte[]> MaterialsForSave() =>
+        Painter.MaterialsForSave(Scan ?? throw new InvalidOperationException(Text.T("Read your body first.", "Primero lee tu cuerpo.")), Layers);
 }

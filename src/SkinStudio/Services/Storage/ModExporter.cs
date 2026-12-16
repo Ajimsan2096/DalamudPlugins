@@ -59,7 +59,8 @@ internal sealed class ModExporter
             var cfg = plugin.Configuration;
             var name = string.IsNullOrWhiteSpace(cfg.ModName) ? "Skin Studio" : cfg.ModName.Trim();
             var results = await plugin.Workspace.PaintForSave();
-            if (results.Count == 0)
+            var materials = await Plugin.Framework.RunOnFrameworkThread(() => plugin.Workspace.MaterialsForSave());
+            if (results.Count == 0 && materials.Count == 0)
                 throw new InvalidOperationException(Text.T("There is nothing to save: add a layer first.", "No hay nada que guardar: añade una capa primero."));
 
             var (modRoot, collection) = await Plugin.Framework.RunOnFrameworkThread(() =>
@@ -105,6 +106,15 @@ internal sealed class ModExporter
             }
 
             SetStatus(Text.T("Writing the mod…", "Escribiendo el mod…"), progress: 0.82f);
+            // Materials (wet or oily skin): your material with only its finish changed.
+            foreach (var (game, data) in materials)
+            {
+                var relative = game.Replace('/', Path.DirectorySeparatorChar);
+                var file = Path.Combine(dir, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllBytes(file, data);
+                files[game] = relative.Replace('/', '\\');
+            }
             WriteJson(Path.Combine(dir, "meta.json"), new JObject
             {
                 ["FileVersion"] = 3,
@@ -113,6 +123,9 @@ internal sealed class ModExporter
                 ["Description"] = Text.T("Made with Skin Studio.", "Hecho con Skin Studio.") +
                                   (plugin.Configuration.Layers.Any(l => l.Visible && WetSkin.Find(l.PatternId) != null)
                                       ? "\n" + Text.TF("Wet skin patterns: {0}.", "Patrones de piel mojada: {0}.", WetSkin.Credit)
+                                      : string.Empty) +
+                                  (materials.Count > 0
+                                      ? "\n" + Text.TF("Wet or oily skin material: values from {0}.", "Material de piel mojada o aceitosa: valores de {0}.", SkinFinish.Credit)
                                       : string.Empty),
                 ["Version"] = DateTime.Now.ToString("yyyy.MM.dd.HHmm"),
                 ["Website"] = string.Empty,

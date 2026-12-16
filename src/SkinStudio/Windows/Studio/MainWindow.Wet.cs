@@ -24,6 +24,8 @@ internal sealed partial class MainWindow
     private string wetDrops = string.Empty;
     /// <summary>Repeat the patterns over the body in 3D (any body) instead of painting them as made for TBSE or Bibo+.</summary>
     private bool wetRepeat;
+    /// <summary>The material finish added with the patterns: none, or wet / oily (<see cref="FinishKind"/>).</summary>
+    private FinishKind? wetFinish = FinishKind.Wet;
     private bool wetBusy;
     private string? wetError;
 
@@ -56,8 +58,23 @@ internal sealed partial class MainWindow
         Ui.Icon(FontAwesomeIcon.Tint, Ui.Shine);
         ImGui.SameLine();
         ImGui.TextUnformatted(T("Wet skin", "Piel mojada"));
-        ImGui.TextColored(Muted, T("Shine and drips of water on the skin, painted on its mask texture (and its relief).",
-                                   "Brillo y regueros de agua sobre la piel, pintados en su textura de máscara (y en su relieve)."));
+        ImGui.TextColored(Muted, T("Shine and drips of water on the skin, painted on its mask texture (and its relief), and tiny drops all over from its material.",
+                                   "Brillo y regueros de agua sobre la piel, pintados en su textura de máscara (y en su relieve), y gotitas por todo el cuerpo desde su material."));
+        ImGui.Dummy(Ui.S(0, 4));
+
+        // ---- material
+        var finish = wetFinish is { } f ? (int)f + 1 : 0;
+        ImGui.TextUnformatted(T("Material", "Material"));
+        ImGui.SameLine();
+        if (Ui.Segmented("wetFinish", new (FontAwesomeIcon?, string, string?)[]
+            {
+                (null, T("None", "Ninguno"), T("Leave the skin's material as it is.", "Deja el material de la piel como está.")),
+                (FontAwesomeIcon.Tint, T("Wet", "Mojado"), FinishTip(FinishKind.Wet)),
+                (FontAwesomeIcon.Flask, T("Oily", "Aceitoso"), FinishTip(FinishKind.Oily)),
+            }, ref finish, true))
+            wetFinish = finish == 0 ? null : (FinishKind)(finish - 1);
+        if (wetFinish != null && group.Materials.Count == 0)
+            Ui.Status(T("No material of this skin could be read: the material is left out.", "No se pudo leer ningún material de esta piel: se omite el material."), StatusKind.Warning, true);
         ImGui.Dummy(Ui.S(0, 4));
 
         var layout = LayoutOf(group);
@@ -65,11 +82,11 @@ internal sealed partial class MainWindow
         var drops = WetSkin.Patterns.Where(p => p.Kind == WetSkin.PatternKind.Drops).ToArray();
 
         // ---- pattern
-        var shineIndex = Math.Max(0, Array.FindIndex(shines, p => p.Id == wetShine));
+        var shineIndex = Array.FindIndex(shines, p => p.Id == wetShine) + 1;
         ImGui.SetNextItemWidth(S(240));
-        var names = shines.Select(PatternName).ToArray();
+        var names = new[] { T("None", "Ninguno") }.Concat(shines.Select(PatternName)).ToArray();
         if (ImGui.Combo(T("Pattern", "Patrón"), ref shineIndex, names, names.Length))
-            wetShine = shines[shineIndex].Id;
+            wetShine = shineIndex == 0 ? string.Empty : shines[shineIndex - 1].Id;
         var dropIndex = Array.FindIndex(drops, p => p.Id == wetDrops) + 1;
         var dropNames = new[] { T("None", "Ninguno") }.Concat(drops.Select(PatternName)).ToArray();
         ImGui.SetNextItemWidth(S(240));
@@ -78,9 +95,13 @@ internal sealed partial class MainWindow
         Tooltip(T("Also raises the drips on the skin's normal map, so they catch the light. Optional.",
                   "También levanta las gotas en el normal map de la piel, para que cojan la luz. Opcional."));
 
+        var shine = shineIndex > 0 ? shines[shineIndex - 1] : null;
+        var drop = dropIndex > 0 ? drops[dropIndex - 1] : null;
+
         // ---- how it fits the body
         ImGui.Dummy(Ui.S(0, 4));
         var fit = wetRepeat ? 1 : 0;
+        using (ImRaii.Disabled(shine == null && drop == null))
         if (Ui.Segmented("wetFit", new (FontAwesomeIcon?, string, string?)[]
             {
                 (FontAwesomeIcon.BorderAll, T("As made (TBSE, Bibo+)", "Tal cual (TBSE, Bibo+)"),
@@ -97,20 +118,21 @@ internal sealed partial class MainWindow
             WetSkin.BodyLayout.Bibo => T("This skin is Bibo+: “As made” gives exactly the mod's look.", "Esta piel es Bibo+: «Tal cual» da exactamente el aspecto del mod."),
             _ => T("This skin is neither TBSE nor Bibo+ (another body mod): use “Repeated in 3D”.", "Esta piel no es TBSE ni Bibo+ (otro mod de cuerpo): usa «Repetido en 3D»."),
         });
-        var shine = shines[shineIndex];
-        var drop = dropIndex > 0 ? drops[dropIndex - 1] : null;
-        var shineFile = WetFile(shine, layout, wetRepeat);
+        var shineFile = shine != null ? WetFile(shine, layout, wetRepeat) : null;
         var dropFile = drop != null && group.Normal != null ? WetFile(drop, layout, wetRepeat) : null;
+        var material = wetFinish != null && group.Materials.Count > 0 ? wetFinish : null;
         string? problem = null;
-        if (shineFile == null)
+        if (shine == null && dropFile == null && material == null)
+            problem = T("Choose a material, a pattern or drips to add.", "Elige un material, un patrón o gotas para añadir.");
+        else if (shine != null && shineFile == null)
             problem = wetRepeat
                 ? T("This pattern follows the TBSE layout and cannot be repeated: choose another one, or “As made”.",
                     "Este patrón sigue el mapa de TBSE y no se puede repetir: elige otro, o «Tal cual».")
                 : T("This pattern was only painted for TBSE: choose another one for this body.",
                     "Este patrón solo se pintó para TBSE: elige otro para este cuerpo.");
-        else if (group.Mask == null)
+        else if (shine != null && group.Mask == null)
             problem = T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.");
-        if (layout == WetSkin.BodyLayout.Other && !wetRepeat && problem == null && shine.Id != "uniform")
+        if (layout == WetSkin.BodyLayout.Other && !wetRepeat && problem == null && shine != null && shine.Id != "uniform")
             Ui.Status(T("Painted as made for TBSE on another body, the pattern will not line up with this skin.",
                         "Pintado como para TBSE en otro cuerpo, el patrón no encajará con esta piel."), StatusKind.Warning, true);
         if (drop != null && group.Normal == null)
@@ -122,8 +144,10 @@ internal sealed partial class MainWindow
         ImGui.Dummy(Ui.S(0, 4));
         var download = new[] { shineFile, dropFile }.Where(f => f != null && !Ws.Wet.Has(f.Value.File)).ToList();
         using (ImRaii.Disabled(wetBusy || problem != null))
-            if (Ui.Button(FontAwesomeIcon.Plus, T("Add to this skin", "Añadir a esta piel"), true) && shineFile is { } addShine)
-                _ = AddWetSkin(group, (shine, addShine.File, addShine.Repeat), drop != null && dropFile is { } addDrop ? (drop, addDrop.File, addDrop.Repeat) : null);
+            if (Ui.Button(FontAwesomeIcon.Plus, T("Add to this skin", "Añadir a esta piel"), true))
+                _ = AddWetSkin(group, material,
+                               shine != null && shineFile is { } addShine ? (shine, addShine.File, addShine.Repeat) : null,
+                               drop != null && dropFile is { } addDrop ? (drop, addDrop.File, addDrop.Repeat) : null);
         if (download.Count > 0 && !wetBusy)
         {
             ImGui.SameLine();
@@ -143,25 +167,33 @@ internal sealed partial class MainWindow
         ImGui.Dummy(Ui.S(0, 4));
         ImGui.TextColored(Muted, TF("Patterns: {0}. Used with permission; free mods only, with credit.",
                                     "Patrones: {0}. Usados con permiso; solo en mods gratuitos, con crédito.", WetSkin.Credit));
+        ImGui.TextColored(Muted, TF("Material: values from {0}, used with permission.", "Material: valores de {0}, usados con permiso.", SkinFinish.Credit));
         ImGui.PopTextWrapPos();
     }
 
-    /// <summary>Downloads the patterns if needed, then adds a wet shine layer (and a drips relief layer) to the skin.</summary>
-    private async Task AddWetSkin(SkinGroup group, (WetSkin.Pattern P, string File, bool Repeat) shine, (WetSkin.Pattern P, string File, bool Repeat)? drops)
+    /// <summary>
+    /// Downloads the patterns if needed, then adds to the skin what was chosen: a material layer (wet or oily), a wet
+    /// shine layer and a drips relief layer.
+    /// </summary>
+    private async Task AddWetSkin(SkinGroup group, FinishKind? finish, (WetSkin.Pattern P, string File, bool Repeat)? shine, (WetSkin.Pattern P, string File, bool Repeat)? drops)
     {
         wetBusy = true;
         wetError = null;
         try
         {
-            var shinePath = await Ws.Wet.Get(shine.File);
+            var shinePath = shine is { } s ? await Ws.Wet.Get(s.File) : null;
             var dropsPath = drops is { } d ? await Ws.Wet.Get(d.File) : null;
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {
-                var added = new List<Layer> { WetLayer(group, shine.P, shinePath, shine.Repeat) };
+                var added = new List<Layer>();
+                if (finish is { } f)
+                    added.Add(MaterialLayer(group, f));
+                if (shine is { } sh && shinePath != null)
+                    added.Add(WetLayer(group, sh.P, shinePath, sh.Repeat));
                 if (drops is { } dr && dropsPath != null)
                     added.Add(WetLayer(group, dr.P, dropsPath, dr.Repeat));
                 Ed.Add(added);
-                foreach (var layer in added)
+                foreach (var layer in added.Where(l => l.ImagePath.Length > 0))
                     _ = Ws.Pictures.Load(layer);
                 tool = Tool.Move;
             });

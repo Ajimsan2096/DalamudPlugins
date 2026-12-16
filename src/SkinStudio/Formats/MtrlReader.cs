@@ -22,6 +22,8 @@ public sealed class MtrlData
 {
     public required string ShaderPackage { get; init; }
     public required List<MtrlTexture> Textures { get; init; }
+    /// <summary>The file as read, to write a changed copy (<see cref="MtrlEditor"/>).</summary>
+    public byte[] Raw { get; init; } = Array.Empty<byte>();
 
     /// <summary>True for the skin shader (body, hands, legs, feet and the skin parts of gear).</summary>
     public bool IsSkin => ShaderPackage.Equals("skin.shpk", StringComparison.OrdinalIgnoreCase);
@@ -87,7 +89,7 @@ public static class MtrlReader
             if (path.Length > 0)
                 textures.Add(new MtrlTexture(path, roles[i] != TextureRole.Other ? roles[i] : RoleFromName(path)));
         }
-        return new MtrlData { ShaderPackage = ReadString(strings, shaderNameOffset), Textures = textures };
+        return new MtrlData { ShaderPackage = ReadString(strings, shaderNameOffset), Textures = textures, Raw = data };
     }
 
     /// <summary>The role from the file name when no sampler says it (_base/_d, _norm/_n, _mask/_m).</summary>

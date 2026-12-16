@@ -72,6 +72,9 @@ public static class BodyTests
         Check(g?.Diffuse?.Source == @"C:\mods\body\base.tex" && g.Diffuse.Image.Width == 16, "body: colour texture read from the mod");
         Check(g?.Normal?.Image.Pixels[0] == 128, "body: normal texture read from the game");
         Check(notes.Count == 0, "body: nothing failed: " + string.Join("; ", notes));
+        Check(g!.Materials.Count == 1 && g.Materials[0].GamePath == $"{body}/material/v0001/mt_c1801b0001_a.mtrl" &&
+              g.Materials[0].Source == @"C:\mods\body\skin.mtrl" && g.Materials[0].Data.SequenceEqual(skin),
+              "body: the skin keeps its material once, as loaded (for wet or oily skin)");
         Check(g!.Parts.Single(p => p.Slot == BodySlot.Body).FromGear && !g.Parts.Single(p => p.Slot == BodySlot.Legs).FromGear,
               "body: gear skin only when no base body can be read");
 

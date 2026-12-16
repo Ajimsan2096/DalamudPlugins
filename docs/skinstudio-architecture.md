@@ -62,6 +62,16 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      borrador y el pincel trabajan sobre la textura. Los patrones se ofrecen "tal cual" para TBSE (masculino; se
      reconoce por las rutas `_b_d/_b_n/_b_s`) y Bibo+ (femenino, también YAB; rutas `bibo_<raza>_base/norm/mask`), y
      repetidos en 3D para cualquier otro cuerpo (`WetSkin.Choose` elige el archivo de cada capa).
+   - Material mojado o aceitoso (`LayerKind.Material`, `Core/SkinFinish.cs`): una capa sin imagen que cambia el
+     material (.mtrl) de su piel, no sus texturas. El shader de piel pone por encima un normal de detalle del juego
+     ("tile") elegido y escalado por constantes: mojado pone `g_TileIndex` = 63 (gotas de agua), `g_TileScale` (200 en
+     el cuerpo) y `g_TileAlpha` 0,5; aceitoso quita `g_TileIndex` y usa `g_TileAlpha` 1. Son los valores de
+     *[SB] Wet Skin for Bibo+* de skateboards (con permiso y crédito): aplicados al "Wet" de ese mod dan su "Oily" byte a
+     byte. `Formats/MtrlEditor.cs` cambia solo esas constantes y deja todo lo demás del material igual (texturas,
+     tabla de color, claves, samplers), así sirve para cualquier mod de cuerpo. El lector del cuerpo guarda los
+     materiales de cada piel (`SkinGroup.Materials`); `Services/Painting/MaterialJob.cs` aplica la capa de material
+     visible más alta de cada piel, y la vista previa y el mod guardado escriben esos `.mtrl`. No se ve en las vistas
+     de la ventana, solo en el personaje.
    - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.
 4. **Vista previa en vivo** (`Services/Painting/Painter.cs`, `Services/Preview/LivePreview.cs`). Tras cada cambio
    (con 300 ms de espera) se vuelve a hornear en segundo plano, se escriben las texturas sin comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que

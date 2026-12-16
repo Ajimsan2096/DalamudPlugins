@@ -5,12 +5,25 @@ using Newtonsoft.Json;
 
 namespace SkinStudio.Core;
 
-/// <summary>What a layer changes: the colour of the skin, its relief (normal map) or one channel of its mask texture (shine).</summary>
+/// <summary>
+/// What a layer changes: the colour of the skin, its relief (normal map), one channel of its mask texture (shine), or
+/// the settings of the skin's material (wet or oily skin: <see cref="SkinFinish"/>), which needs no picture.
+/// </summary>
 public enum LayerKind
 {
     Color,
     Normal,
     Mask,
+    Material,
+}
+
+/// <summary>The look a material layer gives the whole skin (see <see cref="SkinFinish"/>).</summary>
+public enum FinishKind
+{
+    /// <summary>Tiny drops of water all over (the game's own droplet detail), shiny.</summary>
+    Wet,
+    /// <summary>Smooth and glossy all over, like oil.</summary>
+    Oily,
 }
 
 /// <summary>The channel of the skin's mask texture a mask layer paints.</summary>
@@ -110,6 +123,12 @@ public sealed class Layer
     /// <summary>What this mask layer paints: one channel, or the look of wet skin.</summary>
     public MaskPaint Paint { get; set; } = MaskPaint.Channel;
 
+    // ---- material layers (opacity is how strong the finish is)
+    /// <summary>Material layers: wet or oily.</summary>
+    public FinishKind Finish { get; set; } = FinishKind.Wet;
+    /// <summary>Material layers: how many times the fine detail (the drops) repeats over the skin; more is smaller drops.</summary>
+    public float DetailRepeat { get; set; } = SkinFinish.DefaultRepeat;
+
     // ---- repeated over the body
     /// <summary>
     /// The picture is a pattern repeated over the whole skin in 3D (projected from the sides, the front and above and
@@ -184,12 +203,17 @@ public sealed class Layer
     /// </summary>
     public bool Symmetric { get; set; }
 
+    /// <summary>The layer paints a picture (every kind but <see cref="LayerKind.Material"/>, which has none).</summary>
+    [JsonIgnore]
+    public bool NeedsPicture => Kind != LayerKind.Material;
+
     /// <summary>
     /// The layer covers its whole skin and is not moved by hand: a repeated pattern (<see cref="Tiled"/>) or a ready-made
-    /// pattern painted on the texture it was made for (<see cref="PatternId"/>). Its eraser and brush still work.
+    /// pattern painted on the texture it was made for (<see cref="PatternId"/>). Its eraser and brush still work. A
+    /// material layer is fixed too: it changes the whole skin's material, nothing is placed.
     /// </summary>
     [JsonIgnore]
-    public bool Fixed => Tiled || PatternId.Length > 0;
+    public bool Fixed => Tiled || PatternId.Length > 0 || Kind == LayerKind.Material;
 
     /// <summary>The decoded picture (RGBA), loaded from <see cref="ImagePath"/>.</summary>
     [JsonIgnore]

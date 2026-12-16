@@ -58,10 +58,10 @@ internal sealed class LivePreview
     }
 
     /// <summary>
-    /// Writes the textures (shrunk by <paramref name="divisor"/>) to new files. Runs in the background; a new name each
-    /// time so the game loads them again instead of keeping the old ones.
+    /// Writes the textures (shrunk by <paramref name="divisor"/>) and the changed materials to new files. Runs in the
+    /// background; a new name each time so the game loads them again instead of keeping the old ones.
     /// </summary>
-    public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, int divisor)
+    public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor)
     {
         Directory.CreateDirectory(folder);
         var n = Interlocked.Increment(ref counter);
@@ -76,6 +76,12 @@ internal sealed class LivePreview
             }
             var file = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.tex");
             TexWriter.Write(file, small);
+            files[game] = file;
+        }
+        foreach (var (game, data) in materials)
+        {
+            var file = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.mtrl");
+            File.WriteAllBytes(file, data);
             files[game] = file;
         }
         return files;

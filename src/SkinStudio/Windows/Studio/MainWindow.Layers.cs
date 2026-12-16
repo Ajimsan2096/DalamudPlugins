@@ -28,6 +28,7 @@ internal sealed partial class MainWindow
     {
         LayerKind.Color => FontAwesomeIcon.Image,
         LayerKind.Normal => FontAwesomeIcon.Mountain,
+        LayerKind.Material => FontAwesomeIcon.Tint,
         _ => FontAwesomeIcon.Sun,
     };
 
@@ -141,15 +142,15 @@ internal sealed partial class MainWindow
                     : T("Paint the skin's mask texture with a black-and-white picture: usually how shiny or wet the skin looks there (oil, sweat, scars, lips).",
                         "Pinta la textura de máscara de la piel con una imagen en blanco y negro: normalmente cuánto brilla o qué mojada se ve la piel ahí (aceite, sudor, cicatrices, labios)."));
             ImGui.SameLine();
-            using (ImRaii.Disabled(current?.Mask == null))
+            using (ImRaii.Disabled(current == null || (current.Mask == null && current.Materials.Count == 0)))
                 if (Ui.Button(FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"), tint: Ui.Shine) && current != null)
                     OpenWetSkin(current);
             Tooltip(current == null
                 ? T("Read your body first.", "Primero lee tu cuerpo.")
-                : current.Mask == null
+                : current.Mask == null && current.Materials.Count == 0
                     ? T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.")
-                    : T("Ready-made wet skin: shine and drips of water all over, on any body (female bodies too).",
-                        "Piel mojada ya hecha: brillo y regueros de agua por todo el cuerpo, en cualquier cuerpo (también femeninos)."));
+                    : T("Ready-made wet or oily skin: tiny drops all over from the skin's material, and shine and drips of water, on any body (female bodies too).",
+                        "Piel mojada o aceitosa ya hecha: gotitas por todo el cuerpo desde el material de la piel, y brillo y regueros de agua, en cualquier cuerpo (también femeninos)."));
             DrawWetSkinPopup(current);
         }
         var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
@@ -269,7 +270,7 @@ internal sealed partial class MainWindow
             dl.AddText(new Vector2(x, y), ImGui.GetColorU32(l.Visible ? kindColor : kindColor with { W = 0.45f }), KindIcon(l.Kind).ToIconString());
         x += Ui.IconWidth(FontAwesomeIcon.Image) + S(6);
         var nameWidth = rowMax.X - x - iconsW;
-        var text = Fit(name + (l.Image == null && l.ImageError == null ? "  " + T("(loading…)", "(cargando…)") : string.Empty), nameWidth);
+        var text = Fit(name + (l.NeedsPicture && l.Image == null && l.ImageError == null ? "  " + T("(loading…)", "(cargando…)") : string.Empty), nameWidth);
         dl.AddText(new Vector2(x, y), ImGui.GetColorU32(onOther || !l.Visible ? Muted : ImGui.GetStyle().Colors[(int)ImGuiCol.Text]), text);
         var right = rowMax.X - S(4);
         if (status is { } s2)
@@ -295,6 +296,9 @@ internal sealed partial class MainWindow
             (l.Mode == PlacementMode.Uv ? Ws.Group(l.GroupKey)?.Mask == null : scan.Groups.All(x => x.Mask == null)))
             return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("This skin has no mask texture: a shine layer paints nothing here.",
                                                                        "Esta piel no tiene textura de máscara: una capa de brillo no pinta nada aquí."));
+        if (l.Kind == LayerKind.Material && Ws.Group(l.GroupKey) is { Materials.Count: 0 })
+            return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("No material of this skin could be read: this layer changes nothing.",
+                                                                       "No se pudo leer ningún material de esta piel: esta capa no cambia nada."));
         if (onOther && Ws.Group(l.GroupKey) is { } g)
             return (FontAwesomeIcon.InfoCircle, Muted, TF("On another skin: {0}", "En otra piel: {0}", GroupLabel(g)));
         return null;
@@ -349,6 +353,12 @@ internal sealed partial class MainWindow
         var propsStart = ImGui.GetCursorScreenPos();
         using var id = ImRaii.PushId("props" + l.Id);
         Ui.Section(T("Selected layer", "Capa seleccionada"), FontAwesomeIcon.SlidersH);
+        if (l.Kind == LayerKind.Material)
+        {
+            DrawMaterialProperties(l);
+            Spot("left.properties", propsStart);
+            return;
+        }
 
         // Order and actions
         var index = Ed.IndexOf(l);

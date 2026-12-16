@@ -117,8 +117,12 @@ internal sealed class Painter
                 result[job.Texture.GamePath] = job.Bake(options, ct, reached);
                 display[job.Texture.GamePath] = ForDisplay(result[job.Texture.GamePath]);
             }
+            var problems = new List<string>();
+            var materials = MaterialJob.Plan(scan.Groups, layers, problems);
+            foreach (var p in problems)
+                Plugin.Log.Warning($"Skin Studio: could not change a material: {p}");
             ct.ThrowIfCancellationRequested();
-            var files = live && result.Count > 0 ? preview.Write(result, divisor) : null;
+            var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor) : null;
             ct.ThrowIfCancellationRequested();
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {
@@ -173,6 +177,16 @@ internal sealed class Painter
         for (var i = 3; i < px.Length; i += 4)
             px[i] = 255;
         return new RgbaImage { Width = w, Height = h, Pixels = px };
+    }
+
+    /// <summary>The skin materials changed by material layers, for saving (see <see cref="MaterialJob"/>).</summary>
+    public static Dictionary<string, byte[]> MaterialsForSave(BodyScan scan, IEnumerable<Layer> layers)
+    {
+        var problems = new List<string>();
+        var result = MaterialJob.Plan(scan.Groups, layers.Select(l => l.Snapshot()).ToList(), problems);
+        if (problems.Count > 0)
+            throw new InvalidOperationException(string.Join("\n", problems));
+        return result;
     }
 
     /// <summary>Paints every texture at full size for saving (waits for nothing else).</summary>
