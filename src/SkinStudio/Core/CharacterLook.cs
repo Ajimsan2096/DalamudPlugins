@@ -318,6 +318,66 @@ public static class CharacterLook
         }
     }
 
+    /// <summary>
+    /// Face paint as a shape in the alpha channel (its colour is the face paint colour). Face paint textures keep their
+    /// shape in the alpha, or, in one-channel formats with no alpha (fully opaque), in the red channel: then the
+    /// red becomes the alpha. Says which channel held it.
+    /// </summary>
+    public static (RgbaImage Paint, bool FromRed) FacePaintShape(RgbaImage paint)
+    {
+        var px = paint.Pixels;
+        for (var i = 3; i < px.Length; i += 4)
+            if (px[i] < 250)
+                return (paint, false);
+        var result = New(paint.Width, paint.Height);
+        var o = result.Pixels;
+        for (var i = 0; i < px.Length; i += 4)
+        {
+            o[i] = o[i + 1] = o[i + 2] = 255;
+            o[i + 3] = px[i];
+        }
+        return (result, true);
+    }
+
+    /// <summary>
+    /// How much of the face's colour texture the lips' mask (the normal map's alpha) covers, over the face's
+    /// triangles (0–1). Lips are a small part of a face: a mask over much of it is not a lip mask (older textures).
+    /// </summary>
+    public static float LipCoverage(RgbaImage normal, IEnumerable<BakeSurface> surfaces)
+    {
+        int w = normal.Width, h = normal.Height, inside = 0, lips = 0;
+        var seen = new bool[w * h];
+        foreach (var s in surfaces)
+            for (var t = 0; t + 2 < s.Indices.Length; t += 3)
+            {
+                var mid = (s.Uvs[s.Indices[t]] + s.Uvs[s.Indices[t + 1]] + s.Uvs[s.Indices[t + 2]]) / 3f;
+                var shift = new Vector2(MathF.Floor(mid.X), MathF.Floor(mid.Y));
+                Vector2 pa = (s.Uvs[s.Indices[t]] - shift) * new Vector2(w, h), pb = (s.Uvs[s.Indices[t + 1]] - shift) * new Vector2(w, h),
+                        pc = (s.Uvs[s.Indices[t + 2]] - shift) * new Vector2(w, h);
+                var area = Cross(pb - pa, pc - pa);
+                if (MathF.Abs(area) < 1e-6f)
+                    continue;
+                int x0 = Math.Max(0, (int)MathF.Floor(MathF.Min(pa.X, MathF.Min(pb.X, pc.X)))), x1 = Math.Min(w - 1, (int)MathF.Ceiling(MathF.Max(pa.X, MathF.Max(pb.X, pc.X))));
+                int y0 = Math.Max(0, (int)MathF.Floor(MathF.Min(pa.Y, MathF.Min(pb.Y, pc.Y)))), y1 = Math.Min(h - 1, (int)MathF.Ceiling(MathF.Max(pa.Y, MathF.Max(pb.Y, pc.Y))));
+                for (var y = y0; y <= y1; y++)
+                    for (var x = x0; x <= x1; x++)
+                    {
+                        var p = new Vector2(x + 0.5f, y + 0.5f);
+                        float wa = Cross(pc - pb, p - pb) / area, wb = Cross(pa - pc, p - pc) / area;
+                        if (wa < 0 || wb < 0 || wa + wb > 1 || seen[y * w + x])
+                            continue;
+                        seen[y * w + x] = true;
+                        inside++;
+                        if (normal.Pixels[(y * w + x) * 4 + 3] >= 128)
+                            lips++;
+                    }
+            }
+        return inside == 0 ? 0 : (float)lips / inside;
+    }
+
+    /// <summary>More of the face than this under the lip mask: not a lip mask.</summary>
+    public const float MaxLipCoverage = 0.2f;
+
     private static RgbaImage New(int w, int h) => new() { Width = w, Height = h, Pixels = new byte[w * h * 4] };
 
     private static Vector2 PaintUv(Vector2 uv, CharacterColors c) => new(uv.X * c.FacePaintScaleU + c.FacePaintOffsetU, uv.Y);

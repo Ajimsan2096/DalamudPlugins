@@ -46,10 +46,38 @@ internal static class BodyReader
             var groups = BodyLoader.Load(files, notes, details, pose, look);
             details.AddRange(look.Select(l => $"Look {l.Source} {l.MaterialGamePath} ({l.Material.Shader}{(l.Side != Core.EyeSide.Both ? $", {l.Side}" : "")}): {l.Surfaces.Sum(s => s.Indices.Length / 3)} triangles"));
             var facePaint = ReadFacePaint(files, paintFile, details);
+            var faceKey = MainFace(groups)?.Key;
+            colors = CheckLips(groups, colors, details);
             details.AddRange(groups.Select(g => $"Skin {g.Key}: {string.Join(", ", g.Parts.Select(p => $"{p.Slot} {p.ModelGamePath}"))}"));
             return new BodyScan { Groups = groups, Notes = notes, Details = details, Collection = collection.Item1, CollectionName = collection.Item2,
-                                 CustomizePlus = cplus, FaceWithCustomizePlus = faceWithCustomizePlus, Look = look, Colors = colors, FacePaint = facePaint };
+                                 CustomizePlus = cplus, FaceWithCustomizePlus = faceWithCustomizePlus, Look = look, Colors = colors, FacePaint = facePaint,
+                                 MainFaceKey = faceKey };
         });
+    }
+
+    /// <summary>The face's own skin (not the teeth and tongue a face model can also have).</summary>
+    private static SkinGroup? MainFace(List<SkinGroup> groups)
+    {
+        static bool Mouth(SkinGroup g) => new[] { "teeth", "tooth", "tongue", "mouth" }.Any(w => (g.Diffuse?.GamePath ?? g.Key).Contains(w, StringComparison.OrdinalIgnoreCase));
+        var faces = groups.Where(g => g.IsFace).ToList();
+        return faces.FirstOrDefault(g => !Mouth(g)) ?? faces.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The face's lips are where its normal map's alpha says (Dawntrail faces); a face whose normal alpha covers much
+    /// of it (older or modded textures) has no lip mask there: no lip colour then.
+    /// </summary>
+    private static Core.CharacterColors? CheckLips(List<SkinGroup> groups, Core.CharacterColors? colors, List<string> details)
+    {
+        var face = MainFace(groups);
+        if (colors == null || face?.Normal == null)
+            return colors;
+        var cover = Core.CharacterLook.LipCoverage(face.Normal!.Image, face.Surfaces);
+        details.Add($"Lips: the face normal's alpha covers {cover:P0} of the face");
+        if (cover <= Core.CharacterLook.MaxLipCoverage)
+            return colors;
+        details.Add("  too much for lips: no lip colour shown");
+        return colors with { LipOpacity = 0 };
     }
 
     /// <summary>The face paint texture, from the file the game loaded (a mod's file is named "|…|disk path").</summary>
@@ -66,7 +94,9 @@ internal static class BodyReader
                 details.Add($"Face paint {file}: no file");
                 return null;
             }
-            return DalamudPlugins.Shared.Textures.TexReader.Read(bytes);
+            var (paint, fromRed) = Core.CharacterLook.FacePaintShape(DalamudPlugins.Shared.Textures.TexReader.Read(bytes));
+            details.Add($"Face paint {file}: {paint.Width}×{paint.Height}, shape in its {(fromRed ? "red channel (no alpha)" : "alpha")}");
+            return paint;
         }
         catch (Exception ex)
         {

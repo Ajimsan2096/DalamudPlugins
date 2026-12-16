@@ -112,6 +112,18 @@ public static class LookTests
         // Flipped paint (u × −1 + 1): the right half of the paint (transparent) now covers the face.
         var flipped = CharacterLook.Skin(color, null, c with { FacePaintScaleU = -1, FacePaintOffsetU = 1 }, true, paint, new[] { face });
         Check(Builders.Px(flipped, 4, 4) is [128, 128, 128, 255], "face paint: flipped by the game's offset and scale");
+        // A paint texture with no alpha (one channel): the shape is its red, not the whole face.
+        var opaque = Image(8, 8, (x, _) => (x < 4 ? (byte)255 : (byte)0, x < 4 ? (byte)255 : (byte)0, x < 4 ? (byte)255 : (byte)0, 255));
+        var (shape, fromRed) = CharacterLook.FacePaintShape(opaque);
+        var fromShape = CharacterLook.Skin(color, null, c, true, shape, new[] { face });
+        Check(fromRed && Builders.Px(fromShape, 1, 4) is [255, 0, 0, 255] && Builders.Px(CharacterLook.Skin(color, null, c with { FacePaintScaleU = -1, FacePaintOffsetU = 1 }, true, shape, new[] { face }), 4, 4) is [128, 128, 128, 255],
+              "face paint: an opaque texture's shape is in its red channel");
+        Check(!CharacterLook.FacePaintShape(paint).FromRed, "face paint: a texture with alpha keeps it as the shape");
+        // Lips: a mask over a small part of the face is lips; over most of it, it is not.
+        var lipNormal = Image(8, 8, (x, y) => (128, 128, 255, x < 2 && y < 1 ? (byte)255 : (byte)0));
+        var allNormal = Builders.Solid(8, 8, 128, 128, 255, 255);
+        Check(CharacterLook.LipCoverage(lipNormal, new[] { face }) < CharacterLook.MaxLipCoverage && CharacterLook.LipCoverage(allNormal, new[] { face }) > 0.9f,
+              "lips: how much of the face the lip mask covers");
         var off = CharacterLook.Skin(color, null, c, false, paint, new[] { face });
         Check(Builders.Px(off, 1, 4) is [128, 128, 128, 255], "face paint: only on the face");
     }

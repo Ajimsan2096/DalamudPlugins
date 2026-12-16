@@ -42,7 +42,10 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      textura índice, legado 16 filas con el alfa del normal). La piel se tiñe al mostrarla: difusa × color de piel según
      el azul del normal, labios según el alfa del normal en la cara, y la pintura facial sobre las segundas coordenadas
      UV de la cara (`MdlReader` lee `Uvs2`, u × escala + desplazamiento para la pintura invertida). Esas mallas tapan pero
-     no se pueden elegir ni pintar (`RenderMesh.Pickable`); los chips *Pelo* y *Colores del personaje* las controlan.
+     no se pueden elegir ni pintar (`RenderMesh.Pickable`); los chips *Pelo* y *Colores* las controlan. Labios y pintura
+     facial solo van en la piel de la cara (`BodyScan.MainFaceKey`, no en dientes y lengua). La pintura facial sin alfa
+     (formatos de un canal) tiene la forma en el rojo (`FacePaintShape`); si el alfa del normal cubre más del 20 % de la
+     cara no es una máscara de labios y no se pintan (`LipCoverage`). El informe dice ambas cosas.
      Es una aproximación: sin la iluminación del juego (especular, SSS), y los tintes de la ropa no se aplican.
 2. **Capas** (`Core/Layer.cs`). Cada capa es una imagen con su tipo (color, relieve o brillo), opacidad, modo de fusión, tinte,
    intensidad, espejo y colocación. El lienzo tiñe las zonas de la textura que están sobre el cuerpo, y una capa que no

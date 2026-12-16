@@ -125,6 +125,8 @@ public sealed class BodyScan
     public List<LookPart> Look { get; init; } = new();
     /// <summary>Your character's colours when the body was read (null: not read).</summary>
     public CharacterColors? Colors { get; init; }
+    /// <summary>The face's own skin (where lips and face paint go; not the teeth), when one was read.</summary>
+    public string? MainFaceKey { get; init; }
     /// <summary>Your character's face paint, when it has one.</summary>
     public RgbaImage? FacePaint { get; init; }
     /// <summary>Customize+ was loaded when the body was read.</summary>

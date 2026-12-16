@@ -137,7 +137,7 @@ internal sealed partial class MainWindow
             }
         }
         ImGui.SameLine();
-        if (Ui.ChipToggle("look3dColors", T("Character colours", "Colores del personaje"), Ui.Ink, Cfg.Show3DColors,
+        if (Ui.ChipToggle("look3dColors", T("Colours", "Colores"), Ui.Ink, Cfg.Show3DColors,
                           Ws.Scan.Colors == null
                               ? T("Your character's colours could not be read: read the body again with your character drawn.",
                                   "No se pudieron leer los colores de tu personaje: vuelve a leer el cuerpo con tu personaje visible.")
@@ -319,7 +319,7 @@ internal sealed partial class MainWindow
         if (tintCache.TryGetValue(index, out var known) && ReferenceEquals(known.Color, color) && ReferenceEquals(known.Normal, normal) && ReferenceEquals(known.Tones, tones))
             return known.Result;
         var group = scan.Groups[index];
-        var tinted = CharacterLook.Skin(color, normal, tones, group.IsFace, scan.FacePaint, group.Surfaces);
+        var tinted = CharacterLook.Skin(color, normal, tones, group.Key == scan.MainFaceKey, scan.FacePaint, group.Surfaces);
         tintCache[index] = (color, normal, tones, tinted);
         return tinted;
     }

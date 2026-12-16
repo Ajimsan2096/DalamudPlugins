@@ -490,7 +490,7 @@
   "How glossy the wet parts are: 0.5 is the gloss of the mod [SB] Wet Skin, 1 a perfect mirror.": "濡れた部分の光沢：0.5 は [SB] Wet Skin MODと同じ、1 は完全な鏡です。",
   "Show or hide the UV layout over the texture (G). Right-click: how strong it shows.": "テクスチャ上のUV展開を表示／非表示（G）。右クリック：表示の濃さ。",
   "Hair": "髪",
-  "Character colours": "キャラクターの色",
+  "Colours": "色",
   "Show your hair, tail and ears (hide them to see and paint the skin under them).": "髪・尻尾・耳を表示します（隠すとその下の肌を見て塗れます）。",
   "Colour the 3D view like the game: your skin tone, lips, face paint, eye and hair colours. Off: the textures as they are.": "3Dビューをゲームのように色付けします：肌の色、唇、フェイスペイント、目と髪の色。オフ：テクスチャそのまま。",
   "Your character's colours could not be read: read the body again with your character drawn.": "キャラクターの色を読み取れませんでした：キャラクターが表示されている状態で体を読み直してください。"
