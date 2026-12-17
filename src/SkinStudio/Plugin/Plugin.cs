@@ -51,7 +51,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin. /skinstudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings.",
+            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin. /skinstudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings · report: copy a report for problems.",
         });
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         PluginInterface.UiBuilder.Draw += DrawUi;
@@ -112,6 +112,9 @@ public sealed class Plugin : IDalamudPlugin
                     Notify(Text.T("Read your body first: open /skinstudio.", "Primero lee tu cuerpo: abre /skinstudio."), true);
                 else
                     _ = Exporter.Save();
+                break;
+            case "report":
+                Windows.MainWindow.CopyReport(this);
                 break;
             case "settings":
             case "config":

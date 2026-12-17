@@ -152,7 +152,7 @@ internal sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, $"Skin Studio: could not open the project of {p.Folder}");
+            DiagLog.Warning(ex, $"Skin Studio: could not open the project of {p.Folder}");
             Plugin.Notify(TF("Could not open “{0}”: {1}", "No se pudo abrir “{0}”: {1}", p.Name, ex.Message), true);
         }
     }

@@ -84,6 +84,13 @@ public static class MaterialTests
         var wet = Mtrl(true, Enumerable.Range(0, 64).Select(i => (byte)i).ToArray());
         var oily = Mtrl(false, Enumerable.Range(0, 64).Select(i => (byte)i).ToArray());
 
+        // ---- shader keys (the diagnostic report names the skin type)
+        var keys = MtrlEditor.Keys(wet);
+        Check(keys.Count == 1 && keys[0] == (ShaderKey, 0x2BDB45F1u), "material: the shader keys are read");
+        Check(MtrlEditor.SkinTypeName(keys[0].Value) == "Body" && MtrlEditor.SkinTypeName(0x57FF3B64) == "Hrothgar", "material: skin types are named");
+        Check(MtrlEditor.Keys(MtrlEditor.WithConstants(wet, new Dictionary<uint, float[]?> { [SkinFinish.TileIndex] = null })).SequenceEqual(keys),
+              "material: changing constants keeps the shader keys");
+
         // ---- the editor
         Check(MtrlEditor.WithConstants(wet, new Dictionary<uint, float[]?>()).SequenceEqual(wet), "material: changing nothing gives the same file, byte for byte");
         var layer = new Layer { Kind = LayerKind.Material, Finish = FinishKind.Oily, Opacity = 1f, DetailRepeat = 200f };

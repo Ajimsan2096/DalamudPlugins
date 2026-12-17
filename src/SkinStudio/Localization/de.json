@@ -56,7 +56,6 @@
   "Colour: ": "Farbe: ",
   "Compressing texture {0} of {1}…": "Textur {0} von {1} wird komprimiert…",
   "Contrast": "Kontrast",
-  "Copy details of the reading: what was read from each model and material and why each part was kept or left out. Paste them when you report a problem.": "Details des Einlesens kopieren: was aus jedem Modell und Material gelesen wurde und warum jedes Teil verwendet oder weggelassen wurde. Füge sie ein, wenn du ein Problem meldest.",
   "Could not open {0}: {1}": "{0} konnte nicht geöffnet werden: {1}",
   "Could not open “{0}”: {1}": "„{0}“ konnte nicht geöffnet werden: {1}",
   "Could not save: {0}": "Speichern fehlgeschlagen: {0}",
@@ -67,7 +66,6 @@
   "Delete (Del)": "Löschen (Entf)",
   "Delete the selected layer": "Ausgewählte Ebene löschen",
   "Depth (cm)": "Tiefe (cm)",
-  "Details of the reading copied: paste them where you report the problem.": "Details des Einlesens kopiert: Füge sie dort ein, wo du das Problem meldest.",
   "Done! Press Next.": "Geschafft! Drücke auf Weiter.",
   "Drag a layer to change its order: the top one is painted over the others.": "Ziehe eine Ebene, um ihre Reihenfolge zu ändern: Die oberste wird über die anderen gemalt.",
   "Drag it on the texture · corners: size · circle: turn · arrows: nudge": "Ziehe sie auf der Textur · Ecken: Größe · Kreis: drehen · Pfeiltasten: verschieben",
@@ -547,5 +545,8 @@
   "Read again?": "Neu einlesen?",
   "The mod “{0}” changed in your collection after your body was read.": "Der Mod „{0}“ hat sich in deiner Sammlung geändert, nachdem dein Körper eingelesen wurde.",
   "Updates the mod “{0}” saved with Skin Studio.": "Aktualisiert den mit Skin Studio gespeicherten Mod „{0}“.",
-  "Your character's appearance changed (Glamourer) after your body was read.": "Das Aussehen deines Charakters hat sich (Glamourer) geändert, nachdem dein Körper eingelesen wurde."
+  "Your character's appearance changed (Glamourer) after your body was read.": "Das Aussehen deines Charakters hat sich (Glamourer) geändert, nachdem dein Körper eingelesen wurde.",
+  "Copy a full report for problems: versions, your body's files and materials, each layer, the preview and saving, your settings and the latest messages. Paste it when you report a problem. Your Windows user name is left out.": "Einen vollständigen Fehlerbericht kopieren: Versionen, die Dateien und Materialien deines Körpers, jede Ebene, Vorschau und Speichern, deine Einstellungen und die letzten Meldungen. Füge ihn ein, wenn du ein Problem meldest. Dein Windows-Benutzername wird weggelassen.",
+  "{0} warning(s) or error(s) recorded.": "{0} Warnung(en) oder Fehler aufgezeichnet.",
+  "Report copied: paste it where you report the problem. It is also saved as skinstudio-report.txt in Skin Studio's settings folder.": "Bericht kopiert: Füge ihn dort ein, wo du das Problem meldest. Er wird auch als skinstudio-report.txt im Einstellungsordner von Skin Studio gespeichert."
 }

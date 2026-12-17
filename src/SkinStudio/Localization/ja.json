@@ -56,7 +56,6 @@
   "Colour: ": "カラー：",
   "Compressing texture {0} of {1}…": "テクスチャ {0}/{1} を圧縮中…",
   "Contrast": "コントラスト",
-  "Copy details of the reading: what was read from each model and material and why each part was kept or left out. Paste them when you report a problem.": "読み込みの詳細をコピー：各モデルとマテリアルから何を読んだか、各パーツを使った・除外した理由。問題を報告するときに貼り付けてください。",
   "Could not open {0}: {1}": "{0} を開けませんでした：{1}",
   "Could not open “{0}”: {1}": "「{0}」を開けませんでした：{1}",
   "Could not save: {0}": "保存できませんでした：{0}",
@@ -67,7 +66,6 @@
   "Delete (Del)": "削除（Del）",
   "Delete the selected layer": "選択中のレイヤーを削除",
   "Depth (cm)": "奥行き（cm）",
-  "Details of the reading copied: paste them where you report the problem.": "読み込みの詳細をコピーしました。問題を報告する場所に貼り付けてください。",
   "Done! Press Next.": "できました！「次へ」を押してください。",
   "Drag a layer to change its order: the top one is painted over the others.": "レイヤーをドラッグして順番を変えます。一番上のレイヤーが他の上に描かれます。",
   "Drag it on the texture · corners: size · circle: turn · arrows: nudge": "テクスチャ上でドラッグ · 角：サイズ · 円：回転 · 矢印キー：微調整",
@@ -547,5 +545,8 @@
   "Read again?": "読み直しますか？",
   "The mod “{0}” changed in your collection after your body was read.": "体を読み込んだ後に、コレクション内のMod「{0}」が変更されました。",
   "Updates the mod “{0}” saved with Skin Studio.": "Skin Studioで保存したMod「{0}」を更新します。",
-  "Your character's appearance changed (Glamourer) after your body was read.": "体を読み込んだ後に、キャラクターの外見が（Glamourerで）変更されました。"
+  "Your character's appearance changed (Glamourer) after your body was read.": "体を読み込んだ後に、キャラクターの外見が（Glamourerで）変更されました。",
+  "Copy a full report for problems: versions, your body's files and materials, each layer, the preview and saving, your settings and the latest messages. Paste it when you report a problem. Your Windows user name is left out.": "問題報告用の完全なレポートをコピー：バージョン、体のファイルとマテリアル、各レイヤー、プレビューと保存、設定、最近のメッセージ。問題を報告するときに貼り付けてください。Windowsのユーザー名は含まれません。",
+  "{0} warning(s) or error(s) recorded.": "警告またはエラーが{0}件記録されています。",
+  "Report copied: paste it where you report the problem. It is also saved as skinstudio-report.txt in Skin Studio's settings folder.": "レポートをコピーしました：問題を報告する場所に貼り付けてください。Skin Studioの設定フォルダーにskinstudio-report.txtとしても保存されています。"
 }

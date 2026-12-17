@@ -39,7 +39,7 @@ internal sealed class PaintStore
             }
             catch (Exception ex)
             {
-                Plugin.Log.Warning(ex, $"Skin Studio: could not save the painting of {l.Name}");
+                DiagLog.Warning(ex, $"Skin Studio: could not save the painting of {l.Name}");
             }
         }
     }
@@ -58,7 +58,7 @@ internal sealed class PaintStore
         }
         catch (Exception ex)
         {
-            Plugin.Log.Debug(ex, "Skin Studio: could not tidy the paintings folder");
+            DiagLog.Debug(ex, "Skin Studio: could not tidy the paintings folder");
         }
     }
 }

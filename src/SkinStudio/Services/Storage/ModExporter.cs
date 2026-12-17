@@ -69,6 +69,7 @@ internal sealed class ModExporter
                 throw new InvalidOperationException(Text.T("Penumbra's mod folder was not found.", "No se encontró la carpeta de mods de Penumbra."));
 
             var folderName = FolderName(modRoot, name, out var existing);
+            DiagLog.Info($"Skin Studio: saving '{name}' to '{folderName}' ({(existing ? "update" : "new")}): {results.Count} texture(s), {materials.Count} material(s)");
             var dir = Path.Combine(modRoot, folderName);
             Directory.CreateDirectory(dir);
             // Saving again over a Skin Studio mod: the textures of the last save go first, so a skin no layer reaches
@@ -99,10 +100,11 @@ internal sealed class ModExporter
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Log.Warning(ex, "Skin Studio: BC7 conversion failed, saving uncompressed");
+                    DiagLog.Warning(ex, "Skin Studio: BC7 conversion failed, saving uncompressed");
                     TexWriter.Write(file, image);
                 }
                 files[job.Texture.GamePath] = relative.Replace('/', '\\');
+                DiagLog.Debug($"Skin Studio: wrote {job.Texture.GamePath} ({image.Width}×{image.Height}, {job.Layers.Count} layer(s), {job.Dropped} left out)");
             }
 
             SetStatus(Text.T("Writing the mod…", "Escribiendo el mod…"), progress: 0.82f);
@@ -170,6 +172,7 @@ internal sealed class ModExporter
                 ZipFile.CreateFromDirectory(dir, pmp, CompressionLevel.Optimal, false);
             }
 
+            DiagLog.Info($"Skin Studio: saved '{folderName}'{(message != null ? ": " + message : string.Empty)}");
             cfg.LastSavedFolder = folderName;
             plugin.SaveConfig();
             SetStatus(message ?? Text.TF("Saved as “{0}”.", "Guardado como “{0}”.", folderName), message != null, 1f);
@@ -177,7 +180,7 @@ internal sealed class ModExporter
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "Skin Studio: saving the mod failed");
+            DiagLog.Warning(ex, "Skin Studio: saving the mod failed");
             SetStatus(Text.TF("Could not save: {0}", "No se pudo guardar: {0}", ex.Message), true);
             Plugin.Notify(status!, true);
         }
@@ -227,7 +230,7 @@ internal sealed class ModExporter
         }
         catch (Exception ex)
         {
-            Plugin.Log.Debug(ex, "Skin Studio: could not remove the textures of the last save");
+            DiagLog.Debug(ex, "Skin Studio: could not remove the textures of the last save");
         }
     }
 
@@ -249,7 +252,7 @@ internal sealed class ModExporter
         }
         catch (Exception ex)
         {
-            Plugin.Log.Debug(ex, "Skin Studio: could not tidy the project folder");
+            DiagLog.Debug(ex, "Skin Studio: could not tidy the project folder");
         }
         foreach (var l in layers)
         {
@@ -264,7 +267,7 @@ internal sealed class ModExporter
             }
             catch (Exception ex)
             {
-                Plugin.Log.Debug(ex, $"Skin Studio: could not write the mask of {l.Name}");
+                DiagLog.Debug(ex, $"Skin Studio: could not write the mask of {l.Name}");
             }
             if (!File.Exists(l.ImagePath))
                 continue;
@@ -278,7 +281,7 @@ internal sealed class ModExporter
             }
             catch (Exception ex)
             {
-                Plugin.Log.Debug(ex, $"Skin Studio: could not copy {l.ImagePath}");
+                DiagLog.Debug(ex, $"Skin Studio: could not copy {l.ImagePath}");
             }
         }
         File.WriteAllText(Path.Combine(dir, "project.json"), JsonConvert.SerializeObject(new { Version = 1, Layers = layers }, Formatting.Indented));

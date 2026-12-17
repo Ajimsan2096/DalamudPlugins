@@ -40,6 +40,32 @@ public static class MtrlEditor
         return layout;
     }
 
+    /// <summary>The shader keys of a material (category id → value id), in file order.</summary>
+    public static List<(uint Key, uint Value)> Keys(byte[] data)
+    {
+        var l = Read(data);
+        var list = new List<(uint, uint)>(l.Keys);
+        for (var i = 0; i < l.Keys; i++)
+        {
+            var at = l.Info + 12 + i * 8;
+            list.Add((BitConverter.ToUInt32(data, at), BitConverter.ToUInt32(data, at + 4)));
+        }
+        return list;
+    }
+
+    /// <summary>skin.shpk's skin type key (Penumbra's MaterialExporter: no key = face).</summary>
+    public const uint SkinTypeKey = 0x380CAED0;
+
+    /// <summary>The name of a skin type value, for reports: face, body, Hrothgar (also TBSE) or emissive.</summary>
+    public static string SkinTypeName(uint value) => value switch
+    {
+        0xF5673524 => "Face",
+        0x2BDB45F1 => "Body",
+        0x57FF3B64 => "Hrothgar",
+        0x72E697CD => "Emissive",
+        _ => $"0x{value:X8}",
+    };
+
     /// <summary>The shader constants of a material, in file order.</summary>
     public static List<Constant> Constants(byte[] data)
     {

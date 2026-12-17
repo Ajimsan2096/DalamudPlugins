@@ -38,6 +38,9 @@ internal sealed class LivePreview
     }
 
     public string? Error { get; private set; }
+    /// <summary>How many files the last preview put on your character, and when (for the diagnostic report).</summary>
+    public int LastFiles { get; private set; }
+    public DateTime LastShown { get; private set; }
     public bool Active => collection != null;
     public Guid? Collection => collection;
     /// <summary>Where the preview's textures are written: files there are never the skin's own.</summary>
@@ -107,8 +110,12 @@ internal sealed class LivePreview
                 penumbra.RemoveTemporaryMod(old);
             penumbra.RemoveTemporaryMod(target);
             var ec = penumbra.AddTemporaryMod(target, files);
+            LastFiles = files.Count;
+            LastShown = DateTime.UtcNow;
+            DiagLog.Debug($"Skin Studio: preview of {files.Count} file(s) on {target}: {ec}");
             if (ec != 0)
             {
+                DiagLog.Warning($"Skin Studio: Penumbra refused the preview, error {ec}: {string.Join(", ", files.Keys)}");
                 Error = Text.TF("Penumbra refused the preview (error {0}).", "Penumbra rechazó la vista previa (error {0}).", ec);
                 collection = null;
                 return;
@@ -121,7 +128,7 @@ internal sealed class LivePreview
         catch (Exception ex)
         {
             Error = ex.Message;
-            Plugin.Log.Warning(ex, "Skin Studio: preview failed");
+            DiagLog.Warning(ex, "Skin Studio: preview failed");
         }
     }
 
@@ -134,7 +141,7 @@ internal sealed class LivePreview
             {
                 stale = false;
                 try { penumbra.RedrawPlayer(); }
-                catch (Exception ex) { Plugin.Log.Debug(ex, "Skin Studio: could not redraw"); }
+                catch (Exception ex) { DiagLog.Debug(ex, "Skin Studio: could not redraw"); }
             }
             return;
         }
@@ -147,7 +154,7 @@ internal sealed class LivePreview
         }
         catch (Exception ex)
         {
-            Plugin.Log.Debug(ex, "Skin Studio: could not remove the preview");
+            DiagLog.Debug(ex, "Skin Studio: could not remove the preview");
         }
     }
 
@@ -177,7 +184,7 @@ internal sealed class LivePreview
         }
         catch (Exception ex)
         {
-            Plugin.Log.Debug(ex, "Skin Studio: could not suspend the preview");
+            DiagLog.Debug(ex, "Skin Studio: could not suspend the preview");
         }
     }
 

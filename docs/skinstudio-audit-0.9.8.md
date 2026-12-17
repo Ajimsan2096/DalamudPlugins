@@ -93,3 +93,29 @@ fuente oficial de las APIs que usa el plugin y con la documentación de la comun
 - Guardar los normal maps como BC5 o los de máscara como BC4 para reducir tamaño: Penumbra lo permite
   (`Bc5Tex = 14`), pero el shader de piel usa también el azul y el alfa del normal, así que habría que comprobar qué se
   pierde.
+
+## Informe de diagnóstico
+
+El botón del portapapeles de la barra de estado (y `/skinstudio report`) copia ahora un informe completo, no solo los
+pasos de la lectura (`Services/Diagnostics/DiagnosticReport.cs`). El botón también sale cuando la lectura falla, y se
+pone naranja si hay avisos o errores registrados. El informe se guarda además como `skinstudio-report.txt` en la carpeta
+de ajustes del plugin. Contiene:
+
+- Versiones de Skin Studio, Dalamud y el juego, el idioma del cliente y de la interfaz, el sistema (Wine incluido) y la
+  escala de la interfaz.
+- Penumbra (versión de la API, carpeta de mods, colección del personaje ahora) y las versiones de los plugins que
+  influyen: Glamourer, Customize+, Brio, Ktisis, Simple Heels y los de sincronización.
+- El personaje: raza, sexo, tipo de cuerpo, clan, cara, color de piel, pecho, pintura facial y los bytes de
+  personalización. El nombre nunca se incluye.
+- La lectura: cuándo se hizo, cuánto tardó, la colección, la forma de la cara, los colores leídos y si está
+  desactualizada.
+- Cada piel: su forma de cuerpo (TBSE, Bibo+ u otra) y cada pieza: modelo y archivo, mallas, triángulos, vértices, pesos,
+  rango UV, caja y si viene del equipo. Cada textura: tamaño y media de cada canal, más qué parte tiene alfa. Cada
+  material: tipo de piel (Body, Face, Hrothgar…), claves del shader y constantes.
+- Las notas y la lectura paso a paso.
+- Cada capa, con todos sus ajustes y su estado (oculta, sin imagen, fuera del cuerpo, su piel ya no existe).
+- El pintado, la vista previa y el guardado.
+- Los ajustes.
+- Los últimos 300 mensajes del plugin (`DiagLog`), con las excepciones.
+
+La carpeta de usuario se sustituye por `%USERPROFILE%`.

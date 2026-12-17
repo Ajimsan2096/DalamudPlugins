@@ -1,3 +1,4 @@
+using SkinStudio.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -204,7 +205,7 @@ internal sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "Skin Studio: could not get a wet skin pattern");
+            DiagLog.Warning(ex, "Skin Studio: could not get a wet skin pattern");
             wetError = TF("Could not download the pattern: {0}", "No se pudo descargar el patrón: {0}", ex.Message);
         }
         finally

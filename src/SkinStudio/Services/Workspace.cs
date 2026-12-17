@@ -40,6 +40,9 @@ internal sealed class Workspace : IProjectHost, IDisposable
     /// null. Cleared by reading again.
     /// </summary>
     public string? OutOfDate { get; private set; }
+    /// <summary>When the last reading finished and how long it took (for the diagnostic report).</summary>
+    public DateTime LastScanAt { get; private set; }
+    public TimeSpan LastScanTime { get; private set; }
 
     public Workspace(Plugin plugin)
     {
@@ -111,6 +114,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         if (disposed || Scan == null || Scanning || collection != Scan.Collection || plugin.Exporter.Saving ||
             string.Equals(mod, plugin.Configuration.LastSavedFolder, StringComparison.OrdinalIgnoreCase))
             return;
+        DiagLog.Info($"Skin Studio: mod '{mod}' changed in the collection the body was read from");
         OutOfDate = Text.TF("The mod “{0}” changed in your collection after your body was read.",
                             "El mod “{0}” cambió en tu colección después de leer tu cuerpo.", mod);
     }
@@ -120,6 +124,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
     {
         if (disposed || Scan == null || Scanning || Plugin.ObjectTable.LocalPlayer is not { } me || me.Address != actor)
             return;
+        DiagLog.Info("Skin Studio: Glamourer changed the character's appearance");
         OutOfDate = Text.T("Your character's appearance changed (Glamourer) after your body was read.",
                            "El aspecto de tu personaje cambió (Glamourer) después de leer tu cuerpo.");
     }
@@ -129,6 +134,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
     {
         if (disposed)
             return;
+        DiagLog.Info($"Skin Studio: Penumbra {(loaded ? "loaded again" : "unloaded")}");
         Preview.Forget();
         if (!loaded)
             return;
@@ -146,6 +152,8 @@ internal sealed class Workspace : IProjectHost, IDisposable
         Scanning = true;
         ScanError = null;
         OutOfDate = null;
+        var started = DateTime.UtcNow;
+        DiagLog.Info("Skin Studio: reading the body");
         BodyReader.Read(plugin.Penumbra, Preview, Scan, plugin.Configuration.FaceWithCustomizePlus).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
         {
             Scanning = false;
@@ -154,12 +162,15 @@ internal sealed class Workspace : IProjectHost, IDisposable
             if (t.IsFaulted)
             {
                 ScanError = t.Exception?.InnerException?.Message ?? "?";
-                Plugin.Log.Warning(t.Exception!, "Skin Studio: could not read the body");
+                DiagLog.Warning(t.Exception!, "Skin Studio: could not read the body");
                 Painter.MarkDirty(); // puts the preview back
                 return;
             }
             var old = Scan;
             Scan = t.Result;
+            LastScanAt = DateTime.UtcNow;
+            LastScanTime = LastScanAt - started;
+            DiagLog.Info($"Skin Studio: body read in {LastScanTime.TotalMilliseconds:F0} ms: {Scan.Groups.Count} skin(s), {Scan.Notes.Count} note(s), collection {Scan.CollectionName}");
             Painter.Reset();
             if (Scan.Groups.Count == 0)
                 ScanError = Text.T("No skin was found on your character.", "No se encontró piel en tu personaje.");

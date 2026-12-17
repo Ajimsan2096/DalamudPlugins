@@ -117,6 +117,13 @@ public sealed class PenumbraIpc : IDisposable
 
     public string ModDirectory() => modDirectory.InvokeFunc();
 
+    /// <summary>Penumbra's API version (breaking, features), or null when it does not answer.</summary>
+    public (int Breaking, int Features)? ApiVersion()
+    {
+        try { return apiVersion.InvokeFunc(); }
+        catch { return null; }
+    }
+
     /// <summary>The collection your character (object 0) uses, or null.</summary>
     public (Guid Id, string Name)? PlayerCollection()
     {

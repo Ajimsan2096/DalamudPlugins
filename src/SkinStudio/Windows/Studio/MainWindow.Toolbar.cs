@@ -105,6 +105,35 @@ internal sealed partial class MainWindow
         ImGui.Dummy(Ui.S(0, 2));
     }
 
+    /// <summary>The button that copies the diagnostic report (also when the reading failed).</summary>
+    private void DrawCopyReport()
+    {
+        var problems = DiagLog.Count(DiagLog.Level.Warning);
+        if (Ui.GhostButton("copyDetails", FontAwesomeIcon.Clipboard,
+                           T("Copy a full report for problems: versions, your body's files and materials, each layer, the preview and saving, your settings and the latest messages. Paste it when you report a problem. Your Windows user name is left out.",
+                             "Copiar un informe completo para problemas: versiones, los archivos y materiales de tu cuerpo, cada capa, la vista previa y el guardado, tus ajustes y los últimos mensajes. Pégalo al informar de un problema. Tu nombre de usuario de Windows no se incluye.") +
+                           (problems > 0 ? "\n" + TF("{0} warning(s) or error(s) recorded.", "{0} aviso(s) o error(es) registrados.", problems) : string.Empty),
+                           problems > 0 ? Ui.Warning : null))
+            CopyReport(plugin);
+    }
+
+    /// <summary>Copies the diagnostic report and also writes it next to the settings (for reports too long to paste).</summary>
+    internal static void CopyReport(Plugin plugin)
+    {
+        var report = DiagnosticReport.Build(plugin);
+        ImGui.SetClipboardText(report);
+        try
+        {
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "skinstudio-report.txt"), report);
+        }
+        catch (Exception ex)
+        {
+            DiagLog.Debug(ex, "Skin Studio: could not write the report file");
+        }
+        Plugin.Notify(T("Report copied: paste it where you report the problem. It is also saved as skinstudio-report.txt in Skin Studio's settings folder.",
+                        "Informe copiado: pégalo donde informes del problema. También se guarda como skinstudio-report.txt en la carpeta de ajustes de Skin Studio."), false);
+    }
+
     /// <summary>One line under the toolbar: what Skin Studio is doing or what went wrong, with an icon.</summary>
     private void DrawStatusLine(bool penumbra)
     {
@@ -117,7 +146,11 @@ internal sealed partial class MainWindow
         if (Ws.Scanning)
             Ui.Status(T("Reading your body…", "Leyendo tu cuerpo…"), StatusKind.Busy);
         else if (Ws.ScanError != null)
+        {
             Ui.Status(Ws.ScanError, StatusKind.Error);
+            ImGui.SameLine();
+            DrawCopyReport();
+        }
         else if (Ws.Scan is { } scan)
         {
             var statusStart = ImGui.GetCursorScreenPos();
@@ -148,14 +181,7 @@ internal sealed partial class MainWindow
                         string.Join("\n", Ws.Painter.Dropped.Select(d => $"{System.IO.Path.GetFileName(d.Key)}: {d.Value}")));
             }
             ImGui.SameLine();
-            if (Ui.GhostButton("copyDetails", FontAwesomeIcon.Clipboard,
-                               T("Copy details of the reading: what was read from each model and material and why each part was kept or left out. Paste them when you report a problem.",
-                                 "Copiar los detalles de la lectura: qué se leyó de cada modelo y material y por qué se usó o se dejó fuera cada parte. Pégalos al informar de un problema.")))
-            {
-                ImGui.SetClipboardText(string.Join("\n", scan.Details));
-                Plugin.Notify(T("Details of the reading copied: paste them where you report the problem.",
-                                "Detalles de la lectura copiados: pégalos donde informes del problema."), false);
-            }
+            DrawCopyReport();
             Tut.AnchorRect("header.status", statusStart, ImGui.GetItemRectMax());
         }
         else
