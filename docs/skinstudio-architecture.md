@@ -99,8 +99,9 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      En los normal maps la pendiente de cada lado se pone a lo largo de la piel, así una imagen plana no inclina el
      cuerpo. La capa sigue plana sobre su piel cubriendo toda la textura (`Layer.Fixed`: no se mueve a mano), así el
      borrador y el pincel trabajan sobre la textura. Los patrones se ofrecen "tal cual" para TBSE (masculino; se
-     reconoce por las rutas `_b_d/_b_n/_b_s`) y Bibo+ (femenino, también YAB; rutas `bibo_<raza>_base/norm/mask`), y
-     repetidos en 3D para cualquier otro cuerpo (`WetSkin.Choose` elige el archivo de cada capa).
+     reconoce por las rutas `_b_d/_b_n/_b_s`) y Bibo+ (femenino, también YAB y Rue+; rutas `bibo_<raza>_base/norm/mask`,
+     con las máscaras por pelaje de Hrothgar `bibo_hroth_mask_v01…v05`; vale cualquiera de las texturas de la piel,
+     `WetSkin.LayoutOfAny`), y repetidos en 3D para cualquier otro cuerpo (`WetSkin.Choose` elige el archivo de cada capa).
    - Material mojado o aceitoso (`LayerKind.Material`, `Core/SkinFinish.cs`): una capa sin imagen que cambia el
      material (.mtrl) de su piel, no sus texturas. El shader de piel pone por encima un normal de detalle del juego
      ("tile") elegido y escalado por constantes: mojado pone `g_TileIndex` = 63 (gotas de agua), `g_TileScale` (200 en
