@@ -211,7 +211,7 @@
   "Reset adjustments": "Réinitialiser les réglages",
   "Reset view: the whole body (double-click does it too)": "Réinitialiser la vue : tout le corps (un double-clic le fait aussi)",
   "Right": "Droite",
-  "Rolls the picture around the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides. A picture wider than the limb's girth is cut where its ends meet.": "Enroule l'image comme une bande autour du bras, de la jambe ou de la taille en dessous, pour qu'elle continue dans le dos au lieu de s'estomper sur les côtés. Une image plus large que le tour du membre est coupée là où ses extrémités se rejoignent.",
+  "Rolls the picture around the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides. Its width goes round the limb (turn it 90° to run it along). A picture wider than the limb's girth is cut where its ends meet.": "Enroule l'image comme une bande autour du bras, de la jambe ou de la taille en dessous, pour qu'elle continue dans le dos au lieu de s'estomper sur les côtés. Sa largeur fait le tour du membre (tournez-la de 90° pour qu'elle suive sa longueur). Une image plus large que le tour du membre est coupée là où ses extrémités se rejoignent.",
   "Rotation": "Rotation",
   "Same as Dalamud": "Comme Dalamud",
   "Saturation": "Saturation",

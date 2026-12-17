@@ -211,7 +211,7 @@
   "Reset adjustments": "調整をリセット",
   "Reset view: the whole body (double-click does it too)": "表示をリセット：体全体（ダブルクリックでも可）",
   "Right": "右",
-  "Rolls the picture around the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides. A picture wider than the limb's girth is cut where its ends meet.": "下にある腕・脚・腰に画像を帯のように巻き付け、側面で消えずに背中まで続けます。周囲より幅の広い画像は、両端が出会う場所で切れます。",
+  "Rolls the picture around the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides. Its width goes round the limb (turn it 90° to run it along). A picture wider than the limb's girth is cut where its ends meet.": "下にある腕・脚・腰に画像を帯のように巻き付け、側面で消えずに背中まで続けます。画像の幅が周囲を回ります（90°回転すると長さ方向に沿います）。周囲より幅の広い画像は、両端が出会う場所で切れます。",
   "Rotation": "回転",
   "Same as Dalamud": "Dalamudと同じ",
   "Saturation": "彩度",

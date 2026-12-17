@@ -92,8 +92,54 @@ public static class WrapTests
         var back = wrapped.ToSkinTangent(new Vector3(1, 0, 0), t, -Vector3.UnitY, Out(90));
         Check(Near(back.X, 1f, 0.02f), $"wrap: normal map turned round the side ({back})");
 
+        // Arms sloping down at 45° (Bibo+, A-pose) and 34° (TBSE), the band placed facing the view (up = world up):
+        // it still makes a ring round the arm, not a slanted strip across its front; turned 90° it runs along it.
+        foreach (var slope in new[] { Vector3.Normalize(new Vector3(1, -1, 0)), Vector3.Normalize(new Vector3(0.83f, -0.57f, 0)) })
+            SlopingBand(slope, girth);
+
         // Without a limb to wrap around (or with it off) it is a flat sticker.
         Check(!new Projection(layer).Map(default, At(120), Out(120), out _, out _), "wrap: flat when no limb was found");
     }
 
+    private static void SlopingBand(Vector3 slope, float girth)
+    {
+        const float R = 0.04f;
+        var aPose = new[] { Tube(R, slope) };
+        var fit4 = LimbFit.Fit(new Vector3(0, 0, R), -Vector3.UnitZ, aPose);
+        var ring = new Layer
+        {
+            Mode = PlacementMode.Projected, Origin = new Vector3(0, 0, R), Direction = -Vector3.UnitZ, Up = Vector3.UnitY,
+            WorldSize = new Vector2(girth * 0.96f, 0.03f), Wrap = true,
+        };
+        var ringProjection = new Projection(ring, fit4);
+        var sideAxis = Vector3.Normalize(Vector3.Cross(slope, Vector3.UnitZ));
+        Vector3 Round(float deg) => (Vector3.UnitZ * MathF.Cos(deg * MathF.PI / 180f) + sideAxis * MathF.Sin(deg * MathF.PI / 180f)) * R;
+        var allRound = true;
+        for (var deg = -160; deg <= 160; deg += 20)
+            allRound &= ringProjection.Map(default, Round(deg), Vector3.Normalize(Round(deg)), out _, out _);
+        Check(fit4 != null && allRound, $"wrap: a band on an arm sloping {MathF.Atan2(-slope.Y, slope.X) * 180 / MathF.PI:0}° goes all the way round it");
+        Check(!ringProjection.Map(default, Round(0) + slope * 0.03f, Vector3.UnitZ, out _, out _), "wrap: …and stays a narrow ring");
+        // The outline the 3D view draws lies on the arm and is the picture's border.
+        var outline = ringProjection.WrappedOutline(8)!;
+        var onBorder = true;
+        var why = "";
+        // Read back through a picture 2% larger (the border itself sits exactly on 0 or 1).
+        var larger = ring.Clone();
+        larger.WorldSize *= 1.02f;
+        var check = new Projection(larger, fit4);
+        foreach (var q in outline)
+        {
+            if (!onBorder) break;
+            var radial = q - Vector3.Dot(q, slope) * slope;
+            var mapped = check.Map(default, q, Vector3.Normalize(radial), out var qs, out _);
+            onBorder &= MathF.Abs(radial.Length() - R) < R * 0.2f && mapped
+                        && MathF.Min(MathF.Min(qs.X, 1 - qs.X), MathF.Min(qs.Y, 1 - qs.Y)) < 0.02f;
+            if (!onBorder) why = $" {q} r={radial.Length():0.000} mapped={mapped} st={qs}";
+        }
+        Check(outline.Length == 32 && onBorder && new Projection(ring).WrappedOutline() == null, $"wrap: its outline runs round the arm along the picture's border{why}");
+        ring.Rotation = MathF.PI / 2;
+        var along = new Projection(ring, fit4);
+        Check(along.Map(default, Round(0) + slope * 0.1f, Vector3.UnitZ, out _, out _) && !along.Map(default, Round(90), Vector3.Normalize(Round(90)), out _, out _),
+              "wrap: …turned 90° it runs along the arm");
+    }
 }

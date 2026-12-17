@@ -56,12 +56,17 @@ public readonly struct Projection
             radial -= f.Axis * h0;
             out0 = SafeNormalize(radial, toward);
             around0 = Vector3.Cross(f.Axis, out0);
-            rightU = SafeNormalize2(new Vector2(Vector3.Dot(right, around0), Vector3.Dot(right, f.Axis)), Vector2.UnitX);
-            downU = SafeNormalize2(new Vector2(Vector3.Dot(down, around0), Vector3.Dot(down, f.Axis)), Vector2.UnitY);
+            // The picture's width goes around the limb and its height along it, whatever the view (a band makes a ring
+            // even on the sloping arms of the body's pose), turned the way that matches the view best without
+            // mirroring it; the rotation then turns it from there. In (around, along) the view's right × down points
+            // into the body, so the picture's axes are (±1, 0) and (0, ∓1).
+            var sign = Vector3.Dot(r0, around0) - Vector3.Dot(d0, f.Axis) >= 0 ? 1f : -1f;
+            var baseRight = new Vector2(sign, 0);
+            var baseDown = new Vector2(0, -sign);
+            rightU = baseRight * c + baseDown * s;
+            downU = -baseRight * s + baseDown * c;
         }
     }
-
-    private static Vector2 SafeNormalize2(Vector2 v, Vector2 fallback) => v.LengthSquared() > 1e-12f ? Vector2.Normalize(v) : fallback;
 
     /// <summary>True when the layer is rolled around a limb.</summary>
     public bool Wrapped => wrapped;
@@ -191,6 +196,29 @@ public readonly struct Projection
     }
 
     /// <summary>The picture's corners on the body (3D placement), clockwise from top-left, at its centre's depth.</summary>
+    /// <summary>
+    /// For a layer rolled around a limb: the outline of its picture on the limb (each side in <paramref name="steps"/>
+    /// pieces, so it curves round it), else null. What the 3D view draws to show where a band paints.
+    /// </summary>
+    public Vector3[]? WrappedOutline(int steps = 16)
+    {
+        if (!wrapped)
+            return null;
+        var corners = new[] { Vector2.Zero, Vector2.UnitX, Vector2.One, Vector2.UnitY };
+        var points = new Vector3[4 * steps];
+        for (var side = 0; side < 4; side++)
+            for (var k = 0; k < steps; k++)
+            {
+                var st = Vector2.Lerp(corners[side], corners[(side + 1) % 4], k / (float)steps);
+                // The inverse of Map: picture coordinates back to (around, along) on the unrolled skin.
+                var u = rightU * ((st.X - 0.5f) / invW) + downU * ((st.Y - 0.5f) / invH);
+                var angle = u.X / MathF.Max(1e-4f, limbRadius);
+                var outward = out0 * MathF.Cos(angle) + around0 * MathF.Sin(angle);
+                points[side * steps + k] = limbCenter + limbAxis * (h0 + u.Y) + outward * limbRadius;
+            }
+        return points;
+    }
+
     public static Vector3[] WorldCorners(Layer layer)
     {
         var p = new Projection(layer);

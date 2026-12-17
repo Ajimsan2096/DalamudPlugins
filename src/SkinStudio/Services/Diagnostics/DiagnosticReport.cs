@@ -162,7 +162,7 @@ internal static class DiagnosticReport
 
     private static void DescribeGroup(StringBuilder sb, SkinGroup g, string? mainFace)
     {
-        var layout = WetSkin.LayoutOf(g.Diffuse?.GamePath ?? g.Normal?.GamePath);
+        var layout = WetSkin.LayoutOfAny(g.Mask?.GamePath, g.Normal?.GamePath, g.Diffuse?.GamePath);
         sb.AppendLine($"### {g.Key}");
         sb.AppendLine($"slots {string.Join("+", g.Slots)} · layout {layout}{(g.Key == mainFace ? " · main face" : string.Empty)}");
         foreach (var p in g.Parts)

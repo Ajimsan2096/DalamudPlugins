@@ -163,9 +163,10 @@ public static class WetSkin
     /// </summary>
     public static bool IsTbse(string? texturePath) => texturePath != null && TbseTexture.IsMatch(texturePath.Replace('\\', '/'));
 
-    // Bibo+ names its body textures chara/bibo_<race>_<base|norm|mask>.tex (mid, high, raen, xaela, viera…), whatever
-    // folder a mod puts them in.
-    private static readonly Regex BiboTexture = new(@"(^|/)bibo_[a-z0-9]+_(base|norm|mask|d|n|m|s)\.tex$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // Bibo+ names its body textures chara/bibo_<race>_<base|norm|mask>.tex (mid, high, raen, xaela, viera, hroth…),
+    // whatever folder a mod puts them in. Some carry more: Rue+ and YAB+ give Hrothgar one mask per fur pattern
+    // (bibo_hroth_mask_v01 … v05) and Bibo+'s old NPC skins are bibo_old_raen_multi.
+    private static readonly Regex BiboTexture = new(@"(^|/)bibo_[a-z0-9_]+?_(base|norm|mask|multi|d|n|m|s)(_v\d+)?\.tex$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>True when a skin texture is Bibo+'s (the female body layout, also YAB's).</summary>
     public static bool IsBibo(string? texturePath) => texturePath != null && BiboTexture.IsMatch(texturePath.Replace('\\', '/'));
@@ -173,6 +174,18 @@ public static class WetSkin
     /// <summary>Which layout a skin texture is painted for, from its game path.</summary>
     public static BodyLayout LayoutOf(string? texturePath) =>
         IsTbse(texturePath) ? BodyLayout.Tbse : IsBibo(texturePath) ? BodyLayout.Bibo : BodyLayout.Other;
+
+    /// <summary>
+    /// Which layout a skin is painted for, from the game paths of its textures: the first that names a known layout
+    /// (a mod can rename one of them, such as a mask of its own, and keep the others).
+    /// </summary>
+    public static BodyLayout LayoutOfAny(params string?[] texturePaths)
+    {
+        foreach (var path in texturePaths)
+            if (LayoutOf(path) is var layout and not BodyLayout.Other)
+                return layout;
+        return BodyLayout.Other;
+    }
 }
 
 /// <summary>

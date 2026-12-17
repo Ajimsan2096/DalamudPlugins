@@ -276,6 +276,24 @@ internal sealed partial class MainWindow
                 if (mok)
                     dl.AddPolyline(ref mp[0], 4, selected ? (Ui.HandleColor & 0x00FFFFFF) | 0x90000000 : 0x40FFFFFFu, ImDrawFlags.Closed, S(1));
             }
+            if (l.Wrap)
+            {
+                // Where a band paints: round the limb under it (the box keeps the handles).
+                foreach (var ring in new[] { WrapOutline(l, false), l.Symmetric ? WrapOutline(l, true) : null })
+                {
+                    if (ring == null)
+                        continue;
+                    var rp = new Vector2[ring.Length];
+                    var rok = true;
+                    for (var i = 0; i < ring.Length && rok; i++)
+                    {
+                        rok &= cam.ToScreen(ring[i], w, h, out var sp, out _);
+                        rp[i] = origin + sp / scale;
+                    }
+                    if (rok)
+                        dl.AddPolyline(ref rp[0], rp.Length, (col & 0x00FFFFFF) | 0xB0000000, ImDrawFlags.Closed, S(1.5f));
+                }
+            }
             if (selected && !Painting)
                 DrawGizmo3D(dl, pts, col);
         }
@@ -370,6 +388,23 @@ internal sealed partial class MainWindow
     // ------------------------------------------------------------------ handles of the selected sticker
 
     /// <summary>Corner handles (size) and a circle above the top edge (turn), like on the flat texture.</summary>
+    private readonly Dictionary<(Guid, bool), (object Key, Vector3[]? Ring)> wrapOutlines = new();
+
+    /// <summary>A wrapped layer's outline round its limb (or its mirror copy's), kept while it stays in place.</summary>
+    private Vector3[]? WrapOutline(Layer l, bool mirrored)
+    {
+        if (Ws.Scan is not { } scan)
+            return null;
+        var key = (object)(l.Origin, l.Direction, l.Up, l.WorldSize, l.Rotation, l.Mirror, scan);
+        if (wrapOutlines.TryGetValue((l.Id, mirrored), out var known) && Equals(known.Key, key))
+            return known.Ring;
+        var placed = mirrored ? Symmetry.Mirrored(l) : l;
+        var limb = LimbFit.Fit(placed.Origin, placed.Direction, scan.Groups.SelectMany(g => g.Surfaces));
+        var ring = limb == null ? null : new Projection(placed, limb).WrappedOutline();
+        wrapOutlines[(l.Id, mirrored)] = (key, ring);
+        return ring;
+    }
+
     private void DrawGizmo3D(ImDrawListPtr dl, Vector2[] pts, uint col)
     {
         var center = (pts[0] + pts[1] + pts[2] + pts[3]) / 4;
