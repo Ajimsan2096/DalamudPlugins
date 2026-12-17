@@ -119,6 +119,24 @@ public static class WrapTests
             allRound &= ringProjection.Map(default, Round(deg), Vector3.Normalize(Round(deg)), out _, out _);
         Check(fit4 != null && allRound, $"wrap: a band on an arm sloping {MathF.Atan2(-slope.Y, slope.X) * 180 / MathF.PI:0}° goes all the way round it");
         Check(!ringProjection.Map(default, Round(0) + slope * 0.03f, Vector3.UnitZ, out _, out _), "wrap: …and stays a narrow ring");
+        // The outline the 3D view draws lies on the arm and is the picture's border.
+        var outline = ringProjection.WrappedOutline(8)!;
+        var onBorder = true;
+        var why = "";
+        // Read back through a picture 2% larger (the border itself sits exactly on 0 or 1).
+        var larger = ring.Clone();
+        larger.WorldSize *= 1.02f;
+        var check = new Projection(larger, fit4);
+        foreach (var q in outline)
+        {
+            if (!onBorder) break;
+            var radial = q - Vector3.Dot(q, slope) * slope;
+            var mapped = check.Map(default, q, Vector3.Normalize(radial), out var qs, out _);
+            onBorder &= MathF.Abs(radial.Length() - R) < R * 0.2f && mapped
+                        && MathF.Min(MathF.Min(qs.X, 1 - qs.X), MathF.Min(qs.Y, 1 - qs.Y)) < 0.02f;
+            if (!onBorder) why = $" {q} r={radial.Length():0.000} mapped={mapped} st={qs}";
+        }
+        Check(outline.Length == 32 && onBorder && new Projection(ring).WrappedOutline() == null, $"wrap: its outline runs round the arm along the picture's border{why}");
         ring.Rotation = MathF.PI / 2;
         var along = new Projection(ring, fit4);
         Check(along.Map(default, Round(0) + slope * 0.1f, Vector3.UnitZ, out _, out _) && !along.Map(default, Round(90), Vector3.Normalize(Round(90)), out _, out _),

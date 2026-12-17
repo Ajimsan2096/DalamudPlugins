@@ -196,6 +196,29 @@ public readonly struct Projection
     }
 
     /// <summary>The picture's corners on the body (3D placement), clockwise from top-left, at its centre's depth.</summary>
+    /// <summary>
+    /// For a layer rolled around a limb: the outline of its picture on the limb (each side in <paramref name="steps"/>
+    /// pieces, so it curves round it), else null. What the 3D view draws to show where a band paints.
+    /// </summary>
+    public Vector3[]? WrappedOutline(int steps = 16)
+    {
+        if (!wrapped)
+            return null;
+        var corners = new[] { Vector2.Zero, Vector2.UnitX, Vector2.One, Vector2.UnitY };
+        var points = new Vector3[4 * steps];
+        for (var side = 0; side < 4; side++)
+            for (var k = 0; k < steps; k++)
+            {
+                var st = Vector2.Lerp(corners[side], corners[(side + 1) % 4], k / (float)steps);
+                // The inverse of Map: picture coordinates back to (around, along) on the unrolled skin.
+                var u = rightU * ((st.X - 0.5f) / invW) + downU * ((st.Y - 0.5f) / invH);
+                var angle = u.X / MathF.Max(1e-4f, limbRadius);
+                var outward = out0 * MathF.Cos(angle) + around0 * MathF.Sin(angle);
+                points[side * steps + k] = limbCenter + limbAxis * (h0 + u.Y) + outward * limbRadius;
+            }
+        return points;
+    }
+
     public static Vector3[] WorldCorners(Layer layer)
     {
         var p = new Projection(layer);
