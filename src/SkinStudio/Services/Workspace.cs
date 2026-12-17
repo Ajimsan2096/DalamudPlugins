@@ -13,7 +13,7 @@ namespace SkinStudio.Services;
 /// The project being edited, and the services around it. A thin coordinator: each job lives in its own class.
 /// <list type="bullet">
 /// <item><see cref="Editor"/>: the layers, the selection, every edit and undo/redo.</item>
-/// <item><see cref="Pictures"/> and <see cref="Masks"/>: the files behind the layers.</item>
+/// <item><see cref="Pictures"/>, <see cref="Masks"/> and <see cref="Paintings"/>: the files behind the layers.</item>
 /// <item><see cref="Painter"/>: the painted textures, kept up to date in the background.</item>
 /// <item><see cref="Preview"/>: the painted textures shown on your character.</item>
 /// <item><see cref="Scan"/>: the body read from your character (<see cref="BodyReader"/>).</item>
@@ -27,6 +27,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
     public ProjectEditor Editor { get; }
     public PictureStore Pictures { get; }
     public MaskStore Masks { get; }
+    public PaintStore Paintings { get; }
     public Painter Painter { get; }
     public LivePreview Preview { get; }
     public WetLibrary Wet { get; }
@@ -41,6 +42,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         var folder = Plugin.PluginInterface.ConfigDirectory.FullName;
         Preview = new LivePreview(plugin.Penumbra, Path.Combine(folder, "preview"));
         Masks = new MaskStore(Path.Combine(folder, "masks"));
+        Paintings = new PaintStore(Path.Combine(folder, "paint"));
         Wet = new WetLibrary(Path.Combine(folder, "wet"));
         Painter = new Painter(plugin.Configuration, Preview, () => disposed);
         Pictures = new PictureStore(l =>
@@ -52,6 +54,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
 
         Plugin.Framework.Update += Tick;
         Masks.RemoveOrphans(Layers);
+        Paintings.RemoveOrphans(Layers);
         _ = Pictures.LoadAll(Layers.ToList());
     }
 
@@ -82,6 +85,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
     {
         plugin.SaveConfig();
         Masks.Save(Layers);
+        Paintings.Save(Layers);
         Pictures.Trim(Layers);
         Painter.MarkDirty();
     }

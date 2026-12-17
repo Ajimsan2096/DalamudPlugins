@@ -119,20 +119,28 @@ public sealed class MaskStroke
     private readonly byte[] start;
     private readonly float[] cover;
     private readonly bool erase;
-    private readonly float strength, hardness;
+    private readonly BrushSettings brush;
     private Vector2? last;
+    private uint random;
 
     /// <param name="erase">True: hide; false: bring back.</param>
     /// <param name="strength">0–1: how far one stroke goes.</param>
     /// <param name="hardness">0 = soft edge from the centre out, 1 = hard edge.</param>
     public MaskStroke(LayerMask mask, bool erase, float strength, float hardness)
+        : this(mask, erase, new BrushSettings(BrushTip.Round, hardness, strength))
+    {
+    }
+
+    /// <param name="erase">True: hide; false: bring back.</param>
+    /// <param name="brush">The tip, its hardness and the strength of the stroke (0–1: how far one stroke goes).</param>
+    public MaskStroke(LayerMask mask, bool erase, BrushSettings brush)
     {
         this.mask = mask;
         start = (byte[])mask.Alpha.Clone();
         cover = new float[mask.Alpha.Length];
         this.erase = erase;
-        this.strength = Math.Clamp(strength, 0f, 1f);
-        this.hardness = Math.Clamp(hardness, 0f, 0.99f);
+        this.brush = brush with { Strength = Math.Clamp(brush.Strength, 0f, 1f) };
+        random = (uint)(brush.Seed * 2654435761u) | 1u;
     }
 
     /// <summary>
@@ -142,18 +150,7 @@ public sealed class MaskStroke
     public bool To(Vector2 st, Vector2 radius)
     {
         radius = Vector2.Max(radius, new Vector2(0.5f / mask.Width, 0.5f / mask.Height));
-        var changed = false;
-        if (last is { } from)
-        {
-            // Dabs a quarter of the radius apart, in pixels of the mask.
-            var step = MathF.Min(radius.X, radius.Y) * 0.25f;
-            var dist = Vector2.Distance(from, st);
-            var n = Math.Clamp((int)MathF.Ceiling(dist / MathF.Max(step, 1e-6f)), 1, 2000);
-            for (var i = 1; i <= n; i++)
-                changed |= Dab(Vector2.Lerp(from, st, i / (float)n), radius);
-        }
-        else
-            changed = Dab(st, radius);
+        var changed = Dabs.Along(last, st, radius, brush.Tip, c => Dab(c, radius));
         last = st;
         if (changed)
             mask.Revision++;
@@ -161,6 +158,18 @@ public sealed class MaskStroke
     }
 
     private bool Dab(Vector2 c, Vector2 r)
+    {
+        if (brush.Tip == BrushTip.Spray)
+        {
+            var any = false;
+            foreach (var p in Dabs.Speckles(ref random, out var size))
+                any |= Disc(c + p * r, r * size, 1f);
+            return any;
+        }
+        return Disc(c, r, brush.Tip == BrushTip.Airbrush ? brush.Flow : 1f);
+    }
+
+    private bool Disc(Vector2 c, Vector2 r, float flow)
     {
         int w = mask.Width, h = mask.Height;
         var x0 = Math.Max(0, (int)MathF.Floor((c.X - r.X) * w));
@@ -174,16 +183,21 @@ public sealed class MaskStroke
             for (var x = x0; x <= x1; x++)
             {
                 var dx = ((x + 0.5f) / w - c.X) / r.X;
-                var d = MathF.Sqrt(dx * dx + dy * dy);
-                if (d >= 1f)
+                var f = brush.Falloff(MathF.Sqrt(dx * dx + dy * dy));
+                if (f <= 0)
                     continue;
-                var f = d <= hardness ? 1f : 1f - (d - hardness) / (1f - hardness);
-                f = f * f * (3 - 2 * f); // smooth falloff
+                if (brush.Tip == BrushTip.Chalk)
+                {
+                    f = BrushSettings.Chalk(f, x, y);
+                    if (f <= 0)
+                        continue;
+                }
                 var o = y * w + x;
-                if (f <= cover[o])
+                var cov = brush.Tip == BrushTip.Airbrush ? cover[o] + f * flow * (1 - cover[o]) : MathF.Max(cover[o], f);
+                if (cov <= cover[o])
                     continue;
-                cover[o] = f;
-                var k = strength * f;
+                cover[o] = cov;
+                var k = brush.Strength * cov;
                 var s = start[o];
                 var v = erase ? s * (1 - k) : s + (255 - s) * k;
                 var b = (byte)Math.Clamp((int)MathF.Round(v), 0, 255);

@@ -65,6 +65,16 @@ public enum ReliefSource
     Detail,
 }
 
+/// <summary>Which skins a layer placed on the body (3D) paints: the body, the face or both.</summary>
+public enum SkinReach
+{
+    /// <summary>The one under its centre: the face when its centre is on the face, otherwise the body.</summary>
+    Auto,
+    Body,
+    Face,
+    Both,
+}
+
 /// <summary>How a layer is placed: flat on the texture (UV) or projected from a point of view onto the body (3D).</summary>
 public enum PlacementMode
 {
@@ -202,10 +212,23 @@ public sealed class Layer
     public bool Wrap { get; set; }
 
     /// <summary>
+    /// 3D placement: which skins it paints. A sticker on the chest no longer reaches the chin (the face is its own
+    /// skin, and its texture is painted separately).
+    /// </summary>
+    public SkinReach Reach { get; set; } = SkinReach.Auto;
+
+    /// <summary>
     /// 3D placement: also painted mirrored on the other side of the body (left ↔ right), sharing its picture, settings
     /// and mask. See <see cref="Symmetry"/>.
     /// </summary>
     public bool Symmetric { get; set; }
+
+    /// <summary>
+    /// The picture is painted in Skin Studio with the brush (a blank canvas over the whole skin texture), not a file
+    /// you chose. It is kept in the plugin's folder (<see cref="ImagePath"/>) and in the saved mod like any picture;
+    /// each stroke makes a new copy of it, so strokes can be undone.
+    /// </summary>
+    public bool Painted { get; set; }
 
     /// <summary>The layer paints a picture (every kind but <see cref="LayerKind.Material"/>, which has none).</summary>
     [JsonIgnore]
@@ -213,11 +236,12 @@ public sealed class Layer
 
     /// <summary>
     /// The layer covers its whole skin and is not moved by hand: a repeated pattern (<see cref="Tiled"/>) or a ready-made
-    /// pattern painted on the texture it was made for (<see cref="PatternId"/>). Its eraser and brush still work. A
+    /// pattern painted on the texture it was made for (<see cref="PatternId"/>), or a canvas painted with the brush
+    /// (<see cref="Painted"/>). Its eraser and brush still work. A
     /// material layer is fixed too: it changes the whole skin's material, nothing is placed.
     /// </summary>
     [JsonIgnore]
-    public bool Fixed => Tiled || PatternId.Length > 0 || Kind == LayerKind.Material;
+    public bool Fixed => Tiled || PatternId.Length > 0 || Kind == LayerKind.Material || Painted;
 
     /// <summary>The decoded picture (RGBA), loaded from <see cref="ImagePath"/>.</summary>
     [JsonIgnore]

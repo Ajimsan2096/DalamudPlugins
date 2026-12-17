@@ -239,6 +239,12 @@ internal sealed partial class MainWindow
     private void DrawFixedPlacement(Layer l, float w)
     {
         Ui.Section(l.Tiled ? T("Repeated over the body", "Repetido por el cuerpo") : T("Placement", "Colocación"), l.Tiled ? FontAwesomeIcon.Cube : FontAwesomeIcon.BorderAll);
+        if (l.Painted)
+        {
+            Ui.Hint(T("Covers this whole skin: paint it with the brush (B) on the texture or on the body in 3D; the eraser (E) takes paint away.",
+                      "Cubre toda esta piel: píntala con el pincel (B) en la textura o en el cuerpo en 3D; el borrador (E) quita pintura."));
+            return;
+        }
         if (l.Tiled)
         {
             Ui.Hint(T("The picture repeats over the whole skin in 3D, its bottom always towards the feet, with no seams between parts. Use the eraser and brush to choose where it shows.",

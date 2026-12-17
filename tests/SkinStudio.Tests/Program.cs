@@ -23,6 +23,9 @@ Run("Wet skin and patterns repeated over the body", WetTests.Run);
 Run("Wet or oily skin material", MaterialTests.Run);
 Run("The face, its sculpt and Customize+", FaceTests.Run);
 Run("Your character's look in 3D", LookTests.Run);
+Run("Relief stickers on curves", FeatureTests097.RunFlatOnCurves);
+Run("Stickers on the body or the face", FeatureTests097.RunReach);
+Run("The paint brush and its tips", FeatureTests097.RunPaint);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

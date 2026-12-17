@@ -31,6 +31,7 @@ internal sealed partial class MainWindow
     private RenderScene? scene;
     private BodyScan? sceneScan;
     private bool sceneHair;
+    private int scenePart;
     /// <summary>What is drawn around the skin in the scene (after the skins, in this order).</summary>
     private List<LookPart> sceneLook = new();
     // Used by the render task only (one at a time).
@@ -147,6 +148,22 @@ internal sealed partial class MainWindow
             Cfg.Show3DColors = !Cfg.Show3DColors;
             plugin.SaveConfig();
         }
+        if (Ws.Scan.Face == null)
+            return;
+        ChipLine(T("Whole", "Entero") + T("Body", "Cuerpo") + T("Head", "Cabeza"));
+        var part = Math.Clamp(Cfg.Show3DPart, 0, 2);
+        if (Ui.Segmented("look3dPart", new (FontAwesomeIcon?, string, string?)[]
+            {
+                (null, T("Whole", "Entero"), T("Your whole character.", "Tu personaje entero.")),
+                (null, T("Body", "Cuerpo"), T("The body without the head: paint the neck and chest without the chin or hair in the way.",
+                                              "El cuerpo sin la cabeza: pinta el cuello y el pecho sin la barbilla ni el pelo en medio.")),
+                (null, T("Head", "Cabeza"), T("The head alone, close up: paint the face without the body in the way.",
+                                              "La cabeza sola, de cerca: pinta la cara sin el cuerpo en medio.")),
+            }, ref part, true))
+        {
+            Cfg.Show3DPart = part;
+            plugin.SaveConfig();
+        }
     }
 
     /// <summary>Next to the last item, or on a new line when a chip with this text would not fit.</summary>
@@ -168,20 +185,28 @@ internal sealed partial class MainWindow
     {
         var scan = Ws.Scan;
         var hair = Cfg.Show3DHair;
-        if (scan == null || ReferenceEquals(scan, sceneScan) && hair == sceneHair)
+        // Without a face there is no head to show apart.
+        var part = scan?.Face != null ? Math.Clamp(Cfg.Show3DPart, 0, 2) : 0;
+        if (scan == null || ReferenceEquals(scan, sceneScan) && hair == sceneHair && part == scenePart)
             return;
         var fresh = !ReferenceEquals(scan, sceneScan);
+        var refit = fresh || part != scenePart;
         sceneScan = scan;
         sceneHair = hair;
-        sceneLook = scan.Look.Where(l => hair || l.Source == LookSource.Face).ToList();
-        scene = RenderScene.Of(scan.Groups.Select((g, i) => (g.Surfaces, i)),
+        scenePart = part;
+        // The body alone: no face, nor what sits on the head; the head alone: the face, its eyes and hair, no tail.
+        sceneLook = scan.Look.Where(l => (hair || l.Source == LookSource.Face)
+                                         && (part != 1 || l.Source == LookSource.Tail)
+                                         && (part != 2 || l.Source != LookSource.Tail)).ToList();
+        scene = RenderScene.Of(scan.Groups.Select((g, i) => (g, i)).Where(x => part == 0 || x.g.IsFace == (part == 2)).Select(x => (x.g.Surfaces, x.i)),
                                sceneLook.Select((l, i) => ((IEnumerable<BakeSurface>)l.Surfaces, scan.Groups.Count + i)));
         if (fresh)
         {
             lookCache.Clear();
             tintCache.Clear();
-            ResetCamera();
         }
+        if (refit)
+            ResetCamera();
         frame = null;
         frameKey = requestedKey = null;
     }
@@ -283,7 +308,7 @@ internal sealed partial class MainWindow
     private void RequestRender(int w, int h)
     {
         var scan = Ws.Scan!;
-        var key = $"{w}x{h}|{cam.Target}|{cam.Yaw:F4}|{cam.Pitch:F4}|{cam.Distance:F4}|{Ws.Painter.Revision}|{Cfg.GameNormalGreenDown}|{scan.GetHashCode()}|{Cfg.Show3DColors}|{sceneHair}";
+        var key = $"{w}x{h}|{cam.Target}|{cam.Yaw:F4}|{cam.Pitch:F4}|{cam.Distance:F4}|{Ws.Painter.Revision}|{Cfg.GameNormalGreenDown}|{scan.GetHashCode()}|{Cfg.Show3DColors}|{sceneHair}|{scenePart}";
         if (renderTask is { IsCompleted: true } done)
         {
             if (done.IsCompletedSuccessfully)
@@ -527,7 +552,7 @@ internal sealed partial class MainWindow
             if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
             {
                 var projection = BodyProjection(brush);
-                if (BrushOnBody(brush, projection, mouse, origin, avail, out var st0, out var r0))
+                if (BrushOnBody(brush, projection, mouse, origin, avail, out var st0, out var r0) && !(tool == Tool.Brush && PickColor(brush, st0)))
                 {
                     BeginStroke(brush, projection);
                     StrokeTo(st0, r0);
@@ -583,8 +608,9 @@ internal sealed partial class MainWindow
                     BeginMoveLayer(sel, mouse, hit, origin, scale, w, h);
                 else if (picked)
                 {
-                    var under = sel != null && Covers(sel, p, n) ? sel
-                              : Layers.LastOrDefault(x => x.Visible && x.Mode == PlacementMode.Projected && x.WorldSize != Vector2.Zero && Covers(x, p, n));
+                    var onFace = SkinUnder(mouse, origin, avail)?.IsFace;
+                    var under = sel != null && Covers(sel, p, n) && Reaches(sel, onFace) ? sel
+                              : Layers.LastOrDefault(x => x.Visible && x.Mode == PlacementMode.Projected && x.WorldSize != Vector2.Zero && Covers(x, p, n) && Reaches(x, onFace));
                     if (under != null)
                         BeginMoveLayer(under, mouse, hit, origin, scale, w, h);
                 }
@@ -771,6 +797,29 @@ internal sealed partial class MainWindow
     }
 
     private static bool Covers(Layer l, Vector3 p, Vector3 n) => new Projection(l).Map(default, p, n, out _, out _);
+
+    /// <summary>The skin under the mouse in the 3D view (null off the body).</summary>
+    private SkinGroup? SkinUnder(Vector2 mouse, Vector2 origin, Vector2 avail)
+    {
+        if (frame == null || Ws.Scan is not { } scan || !FramePixel(mouse, origin, avail, out var x, out var y))
+            return null;
+        var i = frame.Skin[y * frame.Width + x];
+        return i >= 0 && i < scan.Groups.Count ? scan.Groups[i] : null;
+    }
+
+    /// <summary>True when a sticker paints the face (<paramref name="onFace"/>) or the body under the mouse (<see cref="Layer.Reach"/>).</summary>
+    private bool Reaches(Layer l, bool? onFace)
+    {
+        if (onFace is not { } face || Ws.Scan is not { Face: not null } scan)
+            return true;
+        return l.Reach switch
+        {
+            SkinReach.Both => true,
+            SkinReach.Face => face,
+            SkinReach.Body => !face,
+            _ => Services.TextureJob.CentreOnFace(l, scan.Groups) == face,
+        };
+    }
 
     // ------------------------------------------------------------------ placing new layers
 

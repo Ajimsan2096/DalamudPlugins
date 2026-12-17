@@ -61,6 +61,9 @@ internal sealed class UndoStack
             undo.Add(pending);
             if (undo.Count > Limit)
                 undo.RemoveAt(0);
+            // Each stroke on a painted picture keeps a whole copy of it (16 MB at 2048²): only the latest few are kept.
+            while (undo.Count > 1 && PaintedCopies(undo) > MaxPaintedCopies)
+                undo.RemoveAt(0);
             redo.Clear();
         }
         pending = null;
@@ -76,19 +79,30 @@ internal sealed class UndoStack
         return Copy(state);
     }
 
+    /// <summary>Most copies of painted pictures the undo steps keep (older steps are forgotten).</summary>
+    public const int MaxPaintedCopies = 12;
+
+    private static int PaintedCopies(List<List<Layer>> steps) =>
+        steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null).Select(l => l.Image!).Distinct(ReferenceEqualityComparer.Instance).Count();
+
     private static List<Layer> Copy(List<Layer> layers) => layers.Select(l => l.Snapshot()).ToList();
 
     /// <summary>
     /// Two states are the same when every setting matches and the layers share their masks. Pictures are compared by
-    /// path: a picture that finished loading in between is not a change.
+    /// path: a picture that finished loading in between is not a change; pictures painted with the brush by copy.
     /// </summary>
     public static bool Same(IReadOnlyList<Layer> a, IReadOnlyList<Layer> b)
     {
         if (a.Count != b.Count)
             return false;
         for (var i = 0; i < a.Count; i++)
+        {
             if (!ReferenceEquals(a[i].Mask, b[i].Mask) || (a[i].Mask?.Revision ?? 0) != (b[i].Mask?.Revision ?? 0))
                 return false;
+            // A picture painted with the brush gets a new copy per stroke.
+            if (a[i].Painted && b[i].Painted && a[i].Image != null && b[i].Image != null && !ReferenceEquals(a[i].Image, b[i].Image))
+                return false;
+        }
         return string.Equals(JsonConvert.SerializeObject(a), JsonConvert.SerializeObject(b), StringComparison.Ordinal);
     }
 }

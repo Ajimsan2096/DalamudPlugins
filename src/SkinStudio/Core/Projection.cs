@@ -147,8 +147,38 @@ public readonly struct Projection
             var w = (around * rightU.X + limbAxis * rightU.Y) * pic.X + (around * downU.X + limbAxis * downU.Y) * pic.Y + n * pic.Z;
             return new Vector3(Vector3.Dot(w, t), Vector3.Dot(w, b), Vector3.Dot(w, n));
         }
-        var world = right * pic.X + down * pic.Y + toward * pic.Z;
+        // Like a sticker laid on the skin: the picture's right and down are laid along the surface (projected onto its
+        // tangent plane) and its "out" is the skin's own normal, so a flat pixel stays flat where the body curves.
+        // (Taking "out" as the projection direction tilted every flat pixel on a curve: a coloured rectangle on the
+        // normal map and a dark patch on the body.)
+        var (sr, sd) = OnSurface(right, down, n);
+        var world = sr * pic.X + sd * pic.Y + n * pic.Z;
         return new Vector3(Vector3.Dot(world, t), Vector3.Dot(world, b), Vector3.Dot(world, n));
+    }
+
+    /// <summary>
+    /// The picture's right and down laid on a surface with normal <paramref name="n"/>: projected onto its tangent
+    /// plane and made perpendicular, keeping their sides. Where the surface is seen edge-on, a fallback around n.
+    /// </summary>
+    private static (Vector3 Right, Vector3 Down) OnSurface(Vector3 right, Vector3 down, Vector3 n)
+    {
+        var r = right - n * Vector3.Dot(right, n);
+        var d = down - n * Vector3.Dot(down, n);
+        if (r.LengthSquared() < 1e-8f && d.LengthSquared() < 1e-8f)
+            return (right, down);
+        if (r.LengthSquared() >= d.LengthSquared())
+        {
+            r = Vector3.Normalize(r);
+            var side = Vector3.Cross(n, r);
+            d = Vector3.Dot(side, down) >= 0 ? side : -side;
+        }
+        else
+        {
+            d = Vector3.Normalize(d);
+            var side = Vector3.Cross(d, n);
+            r = Vector3.Dot(side, right) >= 0 ? side : -side;
+        }
+        return (r, d);
     }
 
     /// <summary>The picture's corners in texture space (UV placement), clockwise from top-left.</summary>

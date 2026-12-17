@@ -5,21 +5,26 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Components;
 using Dalamud.Interface.Utility.Raii;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
 /// <summary>
-/// The eraser and the brush: they paint the selected layer's mask (what part of its picture shows), on the flat
-/// texture or on the body in 3D. The picture itself is never changed; "Show all again" undoes every stroke at once.
+/// The brush and the eraser. On a layer painted in Skin Studio (<see cref="Layer.Painted"/>) the brush paints colour,
+/// relief or shine on its picture and the eraser takes it away. On a picture you added they paint the layer's mask
+/// instead (what part of the picture shows): the eraser hides, the brush brings back; the picture file is never
+/// changed and "Show all again" undoes every stroke at once. Both work on the flat texture and on the body in 3D,
+/// with a choice of tips (round, airbrush, pencil, spray, chalk).
 /// </summary>
 internal sealed partial class MainWindow
 {
-    private enum Tool { Move, Erase, Restore }
+    private enum Tool { Move, Erase, Brush }
     private Tool tool = Tool.Move;
 
     private MaskStroke? stroke;
+    private PaintStroke? paintStroke;
     private Layer? strokeLayer;
     private Projection strokeProjection;
     private Vector2 lastBrushMouse = new(float.NaN);
@@ -29,21 +34,48 @@ internal sealed partial class MainWindow
 
     private float BrushPixels => S(Cfg.BrushSize);
 
+    private BrushSettings BrushNow() =>
+        new(Cfg.BrushTip, 1f - Cfg.BrushSoftness, Cfg.BrushStrength, Math.Clamp(Cfg.BrushFlow, 0.02f, 1f), Environment.TickCount);
+
+    private static string TipName(BrushTip t) => t switch
+    {
+        BrushTip.Airbrush => T("Airbrush", "Aerógrafo"),
+        BrushTip.Pencil => T("Pencil", "Lápiz"),
+        BrushTip.Spray => T("Spray", "Spray"),
+        BrushTip.Chalk => T("Chalk", "Tiza"),
+        _ => T("Round", "Redondo"),
+    };
+
+    private static string TipHelp(BrushTip t) => t switch
+    {
+        BrushTip.Airbrush => T("Soft and building up as you go over the same spot: shading, blush, bruises, dirt.",
+                               "Suave y se acumula al pasar por el mismo sitio: sombras, rubor, moratones, suciedad."),
+        BrushTip.Pencil => T("A hard edge without smoothing: fine lines and small details.", "Borde duro sin suavizar: líneas finas y detalles pequeños."),
+        BrushTip.Spray => T("Scattered speckles: freckles, pores, stubble, grime.", "Motitas dispersas: pecas, poros, barba incipiente, mugre."),
+        BrushTip.Chalk => T("Grainy and broken, like a dry brush on rough skin: scuffs, worn ink, texture.",
+                            "Granulado y roto, como un pincel seco sobre piel rugosa: rozaduras, tinta gastada, textura."),
+        _ => T("Round with the softness you choose: the all-purpose brush.", "Redondo con la suavidad que elijas: el pincel para todo."),
+    };
+
     // ------------------------------------------------------------------ panel
 
     private void DrawTools(Layer l)
     {
         var toolsStart = ImGui.GetCursorScreenPos();
         Ui.Section(T("Eraser and brush", "Borrador y pincel"), FontAwesomeIcon.PaintBrush,
-                   right: l.Mask is { IsFull: false } ? T("· part hidden", "· parte oculta") : null);
+                   right: !l.Painted && l.Mask is { IsFull: false } ? T("· part hidden", "· parte oculta") : null);
         ToolButton(Tool.Move, FontAwesomeIcon.ArrowsAlt, T("Move and place (V)", "Mover y colocar (V)"));
         ImGui.SameLine();
-        ToolButton(Tool.Erase, FontAwesomeIcon.Eraser, T("Eraser (E): hides part of the picture. Nothing is lost: the brush brings it back.",
-                                                         "Borrador (E): oculta parte de la imagen. No se pierde nada: el pincel la recupera."));
+        ToolButton(Tool.Brush, FontAwesomeIcon.PaintBrush, l.Painted
+            ? T("Brush (B): paints on this layer.", "Pincel (B): pinta en esta capa.")
+            : T("Brush (B): brings back what the eraser hid. To paint freely, add a paint layer (the brush button above the layers).",
+                "Pincel (B): recupera lo que ocultó el borrador. Para pintar libremente, añade una capa de pintura (el botón del pincel encima de las capas)."));
         ImGui.SameLine();
-        ToolButton(Tool.Restore, FontAwesomeIcon.PaintBrush, T("Brush (B): brings back what the eraser hid.",
-                                                               "Pincel (B): recupera lo que ocultó el borrador."));
-        if (l.Mask is { } m && !m.IsFull)
+        ToolButton(Tool.Erase, FontAwesomeIcon.Eraser, l.Painted
+            ? T("Eraser (E): takes away what you painted.", "Borrador (E): quita lo que pintaste.")
+            : T("Eraser (E): hides part of the picture. Nothing is lost: the brush brings it back.",
+                "Borrador (E): oculta parte de la imagen. No se pierde nada: el pincel la recupera."));
+        if (!l.Painted && l.Mask is { } m && !m.IsFull)
         {
             ImGui.SameLine();
             if (Ui.Button(FontAwesomeIcon.Undo, T("Show all again", "Mostrar todo")))
@@ -54,10 +86,22 @@ internal sealed partial class MainWindow
             }
             Tooltip(T("Brings back everything the eraser hid on this layer.", "Recupera todo lo que el borrador ocultó en esta capa."));
         }
+        if (tool == Tool.Brush && !l.Painted && (l.Mask == null || l.Mask.IsFull))
+            Ui.Hint(T("Nothing is hidden on this picture, so the brush has nothing to bring back. To paint, add a paint layer with the brush button above the layers.",
+                      "No hay nada oculto en esta imagen, así que el pincel no tiene nada que recuperar. Para pintar, añade una capa de pintura con el botón del pincel encima de las capas."));
 
         if (tool != Tool.Move)
         {
             var w = S(200);
+            if (tool == Tool.Brush && l.Painted)
+                DrawPaintValue(l, w);
+            var tip = (int)Cfg.BrushTip;
+            var tips = Enum.GetValues<BrushTip>();
+            if (Ui.Segmented("tip", tips.Select(t => ((FontAwesomeIcon?)null, TipName(t), (string?)TipHelp(t))).ToArray(), ref tip, true))
+            {
+                Cfg.BrushTip = (BrushTip)tip;
+                plugin.SaveConfig();
+            }
             var size = Cfg.BrushSize;
             ImGui.SetNextItemWidth(w);
             if (ImGui.SliderFloat(T("Brush size", "Tamaño del pincel"), ref size, 2f, 300f, "%.0f px", ImGuiSliderFlags.Logarithmic))
@@ -65,26 +109,91 @@ internal sealed partial class MainWindow
             if (ImGui.IsItemDeactivatedAfterEdit())
                 plugin.SaveConfig();
             Tooltip(T("[ and ] also change it.", "[ y ] también lo cambian."));
-            var soft = Cfg.BrushSoftness;
-            ImGui.SetNextItemWidth(w);
-            if (ImGui.SliderFloat(T("Softness", "Suavidad"), ref soft, 0f, 1f, "%.2f"))
-                Cfg.BrushSoftness = soft;
-            if (ImGui.IsItemDeactivatedAfterEdit())
-                plugin.SaveConfig();
-            Tooltip(T("0: a hard edge. 1: fades from the centre out.", "0: borde duro. 1: se difumina desde el centro."));
+            if (Cfg.BrushTip is BrushTip.Round or BrushTip.Chalk)
+            {
+                var soft = Cfg.BrushSoftness;
+                ImGui.SetNextItemWidth(w);
+                if (ImGui.SliderFloat(T("Softness", "Suavidad"), ref soft, 0f, 1f, "%.2f"))
+                    Cfg.BrushSoftness = soft;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                    plugin.SaveConfig();
+                Tooltip(T("0: a hard edge. 1: fades from the centre out.", "0: borde duro. 1: se difumina desde el centro."));
+            }
+            if (Cfg.BrushTip == BrushTip.Airbrush)
+            {
+                var flow = Cfg.BrushFlow;
+                ImGui.SetNextItemWidth(w);
+                if (ImGui.SliderFloat(T("Flow", "Flujo"), ref flow, 0.02f, 1f, "%.2f", ImGuiSliderFlags.Logarithmic))
+                    Cfg.BrushFlow = flow;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                    plugin.SaveConfig();
+                Tooltip(T("How much each pass adds: low builds up slowly as you go over the same spot.",
+                          "Cuánto añade cada pasada: bajo se acumula poco a poco al pasar por el mismo sitio."));
+            }
             var strength = Cfg.BrushStrength;
             ImGui.SetNextItemWidth(w);
             if (ImGui.SliderFloat(T("Strength", "Fuerza"), ref strength, 0.05f, 1f, "%.2f"))
                 Cfg.BrushStrength = strength;
             if (ImGui.IsItemDeactivatedAfterEdit())
                 plugin.SaveConfig();
-            Tooltip(T("How much one stroke erases or brings back. Lower it to fade parts of the tattoo little by little.",
-                      "Cuánto borra o recupera cada trazo. Bájala para ir desvaneciendo partes del tatuaje poco a poco."));
+            Tooltip(l.Painted
+                ? T("How much one stroke paints or erases (its opacity). Going over the same spot in one stroke doesn't add up; a new stroke does.",
+                    "Cuánto pinta o borra cada trazo (su opacidad). Pasar por el mismo sitio en un trazo no suma; un trazo nuevo sí.")
+                : T("How much one stroke erases or brings back. Lower it to fade parts of the tattoo little by little.",
+                    "Cuánto borra o recupera cada trazo. Bájala para ir desvaneciendo partes del tatuaje poco a poco."));
             Ui.Hint(l.Mode == PlacementMode.Uv
                 ? T("Paint over the layer on the texture or on the body.", "Pinta sobre la capa en la textura o en el cuerpo.")
                 : T("Paint over the layer on the body (3D view).", "Pinta sobre la capa en el cuerpo (vista 3D)."));
         }
         Spot("left.tools", toolsStart);
+    }
+
+    /// <summary>What the brush paints on a painted layer: a colour, raised or sunk relief, or how shiny.</summary>
+    private void DrawPaintValue(Layer l, float w)
+    {
+        switch (l.Kind)
+        {
+            case LayerKind.Color:
+            {
+                var c = Cfg.BrushColor;
+                ImGui.SetNextItemWidth(w);
+                if (ImGui.ColorEdit4(T("Colour", "Color"), ref c, ImGuiColorEditFlags.AlphaPreviewHalf | ImGuiColorEditFlags.AlphaBar))
+                    Cfg.BrushColor = c;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                    plugin.SaveConfig();
+                Tooltip(T("The colour the brush paints. Alt+click on the layer picks a colour from it.",
+                          "El color que pinta el pincel. Alt+clic sobre la capa toma un color de ella."));
+                break;
+            }
+            case LayerKind.Normal:
+            {
+                var raise = Cfg.BrushRaises ? 0 : 1;
+                if (Ui.Segmented("raise", new (FontAwesomeIcon?, string, string?)[]
+                    {
+                        (FontAwesomeIcon.ArrowUp, T("Raise", "Levantar"), T("Paints bumps: scars, veins, muscles, welts.", "Pinta bultos: cicatrices, venas, músculos, ronchas.")),
+                        (FontAwesomeIcon.ArrowDown, T("Sink", "Hundir"), T("Paints dents: cuts, wrinkles, engraved lines.", "Pinta hendiduras: cortes, arrugas, líneas grabadas.")),
+                    }, ref raise, true))
+                {
+                    Cfg.BrushRaises = raise == 0;
+                    plugin.SaveConfig();
+                }
+                Ui.Hint(T("The eraser flattens it again. The layer's Strength sets how deep it all looks.",
+                          "El borrador lo vuelve a aplanar. La Intensidad de la capa decide lo profundo que se ve todo."));
+                break;
+            }
+            default:
+            {
+                var v = Cfg.BrushShine;
+                ImGui.SetNextItemWidth(w);
+                if (ImGui.SliderFloat(T("Value", "Valor"), ref v, 0f, 1f, "%.2f"))
+                    Cfg.BrushShine = v;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                    plugin.SaveConfig();
+                Tooltip(T("What the brush paints on the channel: 1 high (usually shinier), 0 low (usually matte).",
+                          "Lo que pinta el pincel en el canal: 1 alto (normalmente más brillo), 0 bajo (normalmente mate)."));
+                break;
+            }
+        }
     }
 
     private void ToolButton(Tool t, FontAwesomeIcon icon, string tip)
@@ -100,7 +209,7 @@ internal sealed partial class MainWindow
         else if (ImGui.IsKeyPressed(ImGuiKey.E))
             tool = Tool.Erase;
         else if (ImGui.IsKeyPressed(ImGuiKey.B))
-            tool = Tool.Restore;
+            tool = Tool.Brush;
         else if (ImGui.IsKeyPressed(ImGuiKey.LeftBracket))
         {
             Cfg.BrushSize = MathF.Max(2f, Cfg.BrushSize / 1.2f);
@@ -115,42 +224,86 @@ internal sealed partial class MainWindow
 
     // ------------------------------------------------------------------ strokes
 
+    /// <summary>The colour a painted layer's brush lays down (its alpha scales the stroke).</summary>
+    private Vector4 PaintColor(Layer l) => l.Kind switch
+    {
+        LayerKind.Color => Cfg.BrushColor,
+        LayerKind.Normal => Cfg.BrushRaises ? Vector4.One : new Vector4(0, 0, 0, 1),
+        _ => new Vector4(Cfg.BrushShine, Cfg.BrushShine, Cfg.BrushShine, 1),
+    };
+
     private void BeginStroke(Layer l, Projection projection)
     {
         Ed.Begin();
+        strokeLayer = l;
+        strokeProjection = projection;
+        lastBrushMouse = new Vector2(float.NaN);
+        if (l.Painted)
+        {
+            // A new copy for the stroke: the picture before it stays with the undo step.
+            var canvas = PaintCanvas.Copy(l.Image!);
+            l.Image = canvas;
+            paintStroke = new PaintStroke(canvas, BrushNow(), PaintColor(l), tool == Tool.Erase, l.Kind == LayerKind.Normal);
+            return;
+        }
         // A new mask object for the stroke: the one before it stays with the undo step.
         // A layer repeated over the body is erased on its skin's texture, not on its (repeating) picture.
         var size = l.Tiled && Ws.Group(l.GroupKey)?.TextureFor(l.Kind)?.Image is { } tex ? (tex.Width, tex.Height) : (l.Image!.Width, l.Image.Height);
         var mask = l.Mask?.Clone() ?? LayerMask.For(size.Item1, size.Item2);
         l.Mask = mask;
-        stroke = new MaskStroke(mask, tool == Tool.Erase, Cfg.BrushStrength, 1f - Cfg.BrushSoftness);
-        strokeLayer = l;
-        strokeProjection = projection;
-        lastBrushMouse = new Vector2(float.NaN);
+        stroke = new MaskStroke(mask, tool == Tool.Erase, BrushNow());
     }
 
     private void StrokeTo(Vector2 st, Vector2 radius)
     {
+        if (paintStroke != null && strokeLayer is { } l)
+        {
+            if (!paintStroke.To(st, radius))
+                return;
+            // A relief is worked out from the picture once per copy: a new copy (same pixels) for each change.
+            if (l.Kind == LayerKind.Normal && l.Image is { } img)
+                l.Image = new RgbaImage { Width = img.Width, Height = img.Height, Pixels = img.Pixels };
+            Ws.Painter.MarkChanged();
+            return;
+        }
         if (stroke != null && stroke.To(st, radius))
             Ws.Painter.MarkChanged();
     }
 
     private void EndStroke()
     {
-        if (stroke == null)
+        if (stroke == null && paintStroke == null)
             return;
         stroke = null;
+        paintStroke = null;
         strokeLayer = null;
         Ed.End();
+    }
+
+    /// <summary>Alt+click with the brush on a painted colour layer: takes the colour under the brush.</summary>
+    private bool PickColor(Layer l, Vector2 st)
+    {
+        if (!l.Painted || l.Kind != LayerKind.Color || l.Image is not { } img || !ImGui.GetIO().KeyAlt)
+            return false;
+        int x = Math.Clamp((int)(st.X * img.Width), 0, img.Width - 1), y = Math.Clamp((int)(st.Y * img.Height), 0, img.Height - 1);
+        var o = (y * img.Width + x) * 4;
+        if (img.Pixels[o + 3] > 0)
+        {
+            Cfg.BrushColor = new Vector4(img.Pixels[o] / 255f, img.Pixels[o + 1] / 255f, img.Pixels[o + 2] / 255f, Cfg.BrushColor.W);
+            plugin.SaveConfig();
+        }
+        return true;
     }
 
     /// <summary>The brush's outline under the mouse.</summary>
     private void DrawBrushCursor(ImDrawListPtr dl, Vector2 mouse)
     {
         var col = tool == Tool.Erase ? 0xFF7F7FFFu : 0xFF7FFF9Fu;
+        if (tool == Tool.Brush && Ed.Selected is { Painted: true, Kind: LayerKind.Color })
+            col = ImGui.ColorConvertFloat4ToU32(Cfg.BrushColor with { W = 1 });
         dl.AddCircle(mouse, BrushPixels, 0xA0000000, 48, S(3));
         dl.AddCircle(mouse, BrushPixels, col, 48, S(1.5f));
-        if (Cfg.BrushSoftness > 0.05f)
+        if (Cfg.BrushTip is BrushTip.Round or BrushTip.Chalk && Cfg.BrushSoftness > 0.05f)
             dl.AddCircle(mouse, BrushPixels * (1f - Cfg.BrushSoftness), col & 0x80FFFFFF, 48, S(1));
         ImGui.SetMouseCursor(ImGuiMouseCursor.None);
     }
@@ -165,6 +318,9 @@ internal sealed partial class MainWindow
         var radius = new Vector2(r / MathF.Max(sel.Size.X, 1e-6f), r / MathF.Max(sel.Size.Y, 1e-6f));
         if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
         {
+            projection.Map(ToUv(mouse), default, default, out var st0, out _);
+            if (tool == Tool.Brush && PickColor(sel, st0))
+                return true;
             BeginStroke(sel, projection);
             drag = Drag.Paint;
         }

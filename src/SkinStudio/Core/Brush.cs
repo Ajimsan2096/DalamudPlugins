@@ -1,0 +1,271 @@
+using DalamudPlugins.Shared.Textures;
+using System;
+using System.Numerics;
+
+namespace SkinStudio.Core;
+
+/// <summary>The shape of the brush's tip, like the brush presets of painting programs.</summary>
+public enum BrushTip
+{
+    /// <summary>Round, with the softness setting on its edge (the default).</summary>
+    Round,
+    /// <summary>Round and fully soft, building up while it passes over the same spot (low flow): shading, blush, dirt.</summary>
+    Airbrush,
+    /// <summary>A hard, aliased edge of one pixel: line work and small details.</summary>
+    Pencil,
+    /// <summary>Speckles scattered inside the circle: freckles, pores, stubble, grime.</summary>
+    Spray,
+    /// <summary>A grainy, broken edge and fill, like chalk or a dry brush on rough skin.</summary>
+    Chalk,
+}
+
+/// <summary>The settings of one brush stroke, shared by the paint brush and the eraser.</summary>
+public readonly record struct BrushSettings(BrushTip Tip, float Hardness, float Strength, float Flow = 0.15f, int Seed = 1)
+{
+    /// <summary>How much of the tip covers a point at <paramref name="d"/> (0 centre … 1 edge) of a dab; 0–1.</summary>
+    public float Falloff(float d)
+    {
+        if (d >= 1f)
+            return 0f;
+        switch (Tip)
+        {
+            case BrushTip.Pencil:
+                return 1f;
+            case BrushTip.Airbrush:
+            {
+                var f = 1f - d;
+                return f * f * (3 - 2 * f);
+            }
+            default:
+            {
+                var hard = Math.Clamp(Hardness, 0f, 0.99f);
+                var f = d <= hard ? 1f : 1f - (d - hard) / (1f - hard);
+                return f * f * (3 - 2 * f);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A chalk tip's cover at a pixel: only the rough tops of the skin catch it, about three quarters of them in the
+    /// middle of a dab and fewer towards its edge.
+    /// </summary>
+    public static float Chalk(float f, int x, int y) => Math.Clamp((f * 0.75f - Grain(x, y)) * 6f + 0.5f, 0f, 1f);
+
+    /// <summary>The grain of the chalk tip at a pixel (fixed on the picture, so strokes over it look alike): 0–1.</summary>
+    public static float Grain(int x, int y)
+    {
+        var h = (uint)(x * 73856093) ^ (uint)(y * 19349663) ^ 0x9E3779B9u;
+        h ^= h >> 13;
+        h *= 0x5bd1e995;
+        h ^= h >> 15;
+        return (h & 0xFFFF) / 65535f;
+    }
+}
+
+/// <summary>Dabs along a path, a fraction of the radius apart (shared by the mask and paint strokes).</summary>
+internal static class Dabs
+{
+    /// <summary>Calls <paramref name="dab"/> for each dab from <paramref name="from"/> (excluded) to <paramref name="to"/>.</summary>
+    public static bool Along(Vector2? from, Vector2 to, Vector2 radius, BrushTip tip, Func<Vector2, bool> dab)
+    {
+        if (from is not { } a)
+            return dab(to);
+        // Spray and pencil need closer dabs; the others a quarter of the radius.
+        var step = MathF.Min(radius.X, radius.Y) * (tip == BrushTip.Spray ? 0.35f : tip == BrushTip.Airbrush ? 0.15f : 0.25f);
+        var dist = Vector2.Distance(a, to);
+        var n = Math.Clamp((int)MathF.Ceiling(dist / MathF.Max(step, 1e-6f)), 1, 2000);
+        var changed = false;
+        for (var i = 1; i <= n; i++)
+            changed |= dab(Vector2.Lerp(a, to, i / (float)n));
+        return changed;
+    }
+
+    /// <summary>The speckles of one spray dab: centres (inside the unit circle) and their radius as a fraction of the dab's.</summary>
+    public static Vector2[] Speckles(ref uint state, out float size)
+    {
+        size = 0.09f;
+        var pts = new Vector2[14];
+        for (var i = 0; i < pts.Length; i++)
+        {
+            // Uniform over the disc (more towards the middle would look like a soft brush).
+            var r = MathF.Sqrt(Next(ref state));
+            var t = Next(ref state) * MathF.PI * 2;
+            pts[i] = new Vector2(MathF.Cos(t), MathF.Sin(t)) * r * (1 - size);
+        }
+        return pts;
+    }
+
+    public static float Next(ref uint state)
+    {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return (state & 0xFFFFFF) / (float)0x1000000;
+    }
+}
+
+/// <summary>
+/// One stroke of the paint brush (or its eraser) on a picture painted in Skin Studio (<see cref="Layer.Painted"/>).
+/// Within a stroke each pixel is worked out from how it was before the stroke and how much the stroke covered it, so
+/// going over the same spot doesn't build up, except with the airbrush, which builds up by its flow.
+/// </summary>
+public sealed class PaintStroke
+{
+    private readonly RgbaImage canvas;
+    private readonly byte[] start;
+    private readonly float[] cover;
+    private readonly BrushSettings brush;
+    private readonly Vector4 color;
+    private readonly bool erase, opaque;
+    private Vector2? last;
+    private uint random;
+
+    /// <param name="canvas">The picture painted, changed in place.</param>
+    /// <param name="color">Paint colour (0–1, its alpha scales the strength); ignored when erasing.</param>
+    /// <param name="erase">True: takes paint away (transparent, or back to <see cref="PaintCanvas.FlatHeight"/> on an opaque relief canvas).</param>
+    /// <param name="opaque">An opaque canvas (relief heights): colours are mixed and the alpha stays.</param>
+    public PaintStroke(RgbaImage canvas, BrushSettings brush, Vector4 color, bool erase, bool opaque = false)
+    {
+        this.canvas = canvas;
+        start = (byte[])canvas.Pixels.Clone();
+        cover = new float[canvas.Width * canvas.Height];
+        this.brush = brush;
+        this.color = color;
+        this.erase = erase;
+        this.opaque = opaque;
+        random = (uint)(brush.Seed * 2654435761u) | 1u;
+    }
+
+    /// <summary>Paints from the last point to <paramref name="st"/> (0–1 on the picture) with a dab of <paramref name="radius"/>.</summary>
+    public bool To(Vector2 st, Vector2 radius)
+    {
+        radius = Vector2.Max(radius, new Vector2(0.5f / canvas.Width, 0.5f / canvas.Height));
+        var changed = Dabs.Along(last, st, radius, brush.Tip, c => Dab(c, radius));
+        last = st;
+        return changed;
+    }
+
+    private bool Dab(Vector2 c, Vector2 r)
+    {
+        if (brush.Tip == BrushTip.Spray)
+        {
+            var changed = false;
+            foreach (var p in Dabs.Speckles(ref random, out var size))
+                changed |= Disc(c + p * r, r * size, 1f);
+            return changed;
+        }
+        return Disc(c, r, brush.Tip == BrushTip.Airbrush ? brush.Flow : 1f);
+    }
+
+    private bool Disc(Vector2 c, Vector2 r, float flow)
+    {
+        int w = canvas.Width, h = canvas.Height;
+        var x0 = Math.Max(0, (int)MathF.Floor((c.X - r.X) * w));
+        var x1 = Math.Min(w - 1, (int)MathF.Ceiling((c.X + r.X) * w));
+        var y0 = Math.Max(0, (int)MathF.Floor((c.Y - r.Y) * h));
+        var y1 = Math.Min(h - 1, (int)MathF.Ceiling((c.Y + r.Y) * h));
+        var changed = false;
+        var px = canvas.Pixels;
+        var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f);
+        for (var y = y0; y <= y1; y++)
+        {
+            var dy = ((y + 0.5f) / h - c.Y) / r.Y;
+            for (var x = x0; x <= x1; x++)
+            {
+                var dx = ((x + 0.5f) / w - c.X) / r.X;
+                var f = brush.Falloff(MathF.Sqrt(dx * dx + dy * dy));
+                if (f <= 0)
+                    continue;
+                if (brush.Tip == BrushTip.Chalk)
+                {
+                    f = BrushSettings.Chalk(f, x, y);
+                    if (f <= 0)
+                        continue;
+                }
+                var i = y * w + x;
+                var cov = brush.Tip == BrushTip.Airbrush ? cover[i] + f * flow * (1 - cover[i]) : MathF.Max(cover[i], f);
+                if (cov <= cover[i])
+                    continue;
+                cover[i] = cov;
+                changed |= Mix(i * 4, strength * cov, px);
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>The pixel at <paramref name="o"/> from its colour before the stroke, painted by <paramref name="k"/> (0–1).</summary>
+    private bool Mix(int o, float k, byte[] px)
+    {
+        float sr = start[o] / 255f, sg = start[o + 1] / 255f, sb = start[o + 2] / 255f, sa = start[o + 3] / 255f;
+        float r, g, b, a;
+        if (opaque)
+        {
+            var target = erase ? new Vector3(PaintCanvas.FlatHeight / 255f) : new Vector3(color.X, color.Y, color.Z);
+            r = sr + (target.X - sr) * k;
+            g = sg + (target.Y - sg) * k;
+            b = sb + (target.Z - sb) * k;
+            a = sa;
+        }
+        else if (erase)
+        {
+            (r, g, b) = (sr, sg, sb);
+            a = sa * (1 - k);
+        }
+        else
+        {
+            // Paint over what is there ("over" with the brush's coverage as its alpha).
+            a = sa + (1 - sa) * k;
+            if (a <= 1e-5f)
+                return false;
+            r = (sr * sa * (1 - k) + color.X * k) / a;
+            g = (sg * sa * (1 - k) + color.Y * k) / a;
+            b = (sb * sa * (1 - k) + color.Z * k) / a;
+        }
+        var changed = false;
+        Set(o, r, ref changed, px);
+        Set(o + 1, g, ref changed, px);
+        Set(o + 2, b, ref changed, px);
+        Set(o + 3, a, ref changed, px);
+        return changed;
+    }
+
+    private static void Set(int o, float v, ref bool changed, byte[] px)
+    {
+        var b = (byte)Math.Clamp((int)MathF.Round(v * 255f), 0, 255);
+        if (px[o] == b)
+            return;
+        px[o] = b;
+        changed = true;
+    }
+}
+
+/// <summary>Blank pictures to paint on in Skin Studio (<see cref="Layer.Painted"/>).</summary>
+public static class PaintCanvas
+{
+    /// <summary>Largest side of a painted picture (a 2048² canvas is 16 MB; each stroke keeps a copy for undo).</summary>
+    public const int MaxSide = 2048;
+
+    /// <summary>The grey of a relief canvas where nothing is raised or sunk.</summary>
+    public const byte FlatHeight = 128;
+
+    /// <summary>
+    /// A blank canvas for a layer of <paramref name="kind"/> on a texture of this size: transparent for colour and
+    /// shine; for relief a height map of flat grey, opaque, so painting lighter raises and darker sinks.
+    /// </summary>
+    public static RgbaImage Blank(LayerKind kind, int textureWidth, int textureHeight)
+    {
+        var k = MathF.Min(1f, MaxSide / (float)Math.Max(1, Math.Max(textureWidth, textureHeight)));
+        int w = Math.Max(16, (int)MathF.Round(textureWidth * k)), h = Math.Max(16, (int)MathF.Round(textureHeight * k));
+        var px = new byte[w * h * 4];
+        if (kind == LayerKind.Normal)
+            for (var i = 0; i < px.Length; i += 4)
+            {
+                px[i] = px[i + 1] = px[i + 2] = FlatHeight;
+                px[i + 3] = 255;
+            }
+        return new RgbaImage { Width = w, Height = h, Pixels = px };
+    }
+
+    /// <summary>A copy to paint a new stroke on (the picture before it stays with the undo step).</summary>
+    public static RgbaImage Copy(RgbaImage img) => new() { Width = img.Width, Height = img.Height, Pixels = (byte[])img.Pixels.Clone() };
+}

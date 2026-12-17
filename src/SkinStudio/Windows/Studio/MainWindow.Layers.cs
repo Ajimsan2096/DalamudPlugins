@@ -154,6 +154,14 @@ internal sealed partial class MainWindow
                     : T("Ready-made wet or oily skin: tiny drops all over from the skin's material, and shine and drips of water, on any body (female bodies too).",
                         "Piel mojada o aceitosa ya hecha: gotitas por todo el cuerpo desde el material de la piel, y brillo y regueros de agua, en cualquier cuerpo (también femeninos)."));
             DrawWetSkinPopup(current);
+            ImGui.SameLine();
+            if (Ui.Button(FontAwesomeIcon.PaintBrush, T("Paint", "Pintar"), tint: Ui.Ink))
+                ImGui.OpenPopup("##newPaint");
+            Tooltip(current == null
+                ? T("Read your body first.", "Primero lee tu cuerpo.")
+                : T("A blank layer over this whole skin to paint on with the brush, on the texture or on the body in 3D: colour, relief or shine.",
+                    "Una capa en blanco sobre toda esta piel para pintar con el pincel, en la textura o en el cuerpo en 3D: color, relieve o brillo."));
+            DrawNewPaintPopup(current);
         }
         var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
         Ui.AlignRight(w3);
@@ -381,12 +389,15 @@ internal sealed partial class MainWindow
         if (Ui.GhostButton("dup", FontAwesomeIcon.Copy, T("Duplicate (Ctrl+D)", "Duplicar (Ctrl+D)")))
             DuplicateLayer(l);
         ImGui.SameLine();
-        if (Ui.GhostButton("pic", FontAwesomeIcon.FolderOpen, T("Change the picture", "Cambiar la imagen") + "\n" + l.ImagePath))
-            ChangePicture(l);
-        ImGui.SameLine();
-        if (Ui.GhostButton("reload", FontAwesomeIcon.Sync, T("Open the picture again (after editing it in another program)", "Volver a abrir la imagen (tras editarla en otro programa)")))
-            _ = Ws.Pictures.Reload(l);
-        ImGui.SameLine();
+        if (!l.Painted)
+        {
+            if (Ui.GhostButton("pic", FontAwesomeIcon.FolderOpen, T("Change the picture", "Cambiar la imagen") + "\n" + l.ImagePath))
+                ChangePicture(l);
+            ImGui.SameLine();
+            if (Ui.GhostButton("reload", FontAwesomeIcon.Sync, T("Open the picture again (after editing it in another program)", "Volver a abrir la imagen (tras editarla en otro programa)")))
+                _ = Ws.Pictures.Reload(l);
+            ImGui.SameLine();
+        }
         if (Ui.GhostButton("del", FontAwesomeIcon.Trash, T("Delete (Del)", "Borrar (Supr)"), Ui.Danger))
             DeleteLayer(l);
 
@@ -420,7 +431,7 @@ internal sealed partial class MainWindow
 
         var kind = (int)l.Kind;
         // A ready-made pattern is made for one texture: it keeps its kind.
-        if (l.PatternId.Length == 0 && Ui.Segmented("kind", new (FontAwesomeIcon?, string, string?)[]
+        if (l.PatternId.Length == 0 && !l.Painted && Ui.Segmented("kind", new (FontAwesomeIcon?, string, string?)[]
             {
                 (FontAwesomeIcon.Image, T("Colour", "Color"), T("Paints the skin's colour texture (a picture).", "Pinta la textura de color de la piel (una imagen).")),
                 (FontAwesomeIcon.Mountain, T("Relief", "Relieve"), T("Paints the skin's normal map (relief and shading).", "Pinta el normal map de la piel (relieve y sombreado).")),
@@ -455,20 +466,22 @@ internal sealed partial class MainWindow
         else if (l.Kind == LayerKind.Normal)
         {
             SliderEdit(T("Strength", "Intensidad"), l.Strength, 0f, 2f, "%.2f", v => l.Strength = v);
-            var height = l.FromHeight;
-            if (ImGui.Checkbox(T("It is a height map (black and white)", "Es un mapa de alturas (blanco y negro)"), ref height))
-                Edit(() => l.FromHeight = height);
-            Tooltip(T("For a black-and-white picture: white is raised, black sunken. Skin Studio works out the relief from it.",
-                      "Para una imagen en blanco y negro: el blanco sobresale y el negro se hunde. Skin Studio calcula el relieve a partir de ella."));
-            using (ImRaii.Disabled(l.FromHeight))
+            if (!l.Painted)
             {
-                var gl = l.OpenGlNormal;
-                if (ImGui.Checkbox(T("OpenGL normal map (green up)", "Normal map OpenGL (verde arriba)"), ref gl))
-                    Edit(() => l.OpenGlNormal = gl);
+                var height = l.FromHeight;
+                if (ImGui.Checkbox(T("It is a height map (black and white)", "Es un mapa de alturas (blanco y negro)"), ref height))
+                    Edit(() => l.FromHeight = height);
+                Tooltip(T("For a black-and-white picture: white is raised, black sunken. Skin Studio works out the relief from it.",
+                          "Para una imagen en blanco y negro: el blanco sobresale y el negro se hunde. Skin Studio calcula el relieve a partir de ella."));
+                using (ImRaii.Disabled(l.FromHeight))
+                {
+                    var gl = l.OpenGlNormal;
+                    if (ImGui.Checkbox(T("OpenGL normal map (green up)", "Normal map OpenGL (verde arriba)"), ref gl))
+                        Edit(() => l.OpenGlNormal = gl);
+                }
+                Tooltip(T("Turn this on if bumps look like dents (Blender and many sites make OpenGL normal maps).",
+                          "Actívalo si los bultos parecen hundidos (Blender y muchas webs hacen normal maps OpenGL)."));
             }
-            Tooltip(T("Turn this on if bumps look like dents (Blender and many sites make OpenGL normal maps).",
-                      "Actívalo si los bultos parecen hundidos (Blender y muchas webs hacen normal maps OpenGL)."));
-            DrawFlatBackgroundNotice(l);
         }
         else
         {
@@ -585,6 +598,7 @@ internal sealed partial class MainWindow
             TrackEdit();
             RotationSlider(l, w);
             FinePlacement(l);
+            DrawReach(l);
             var wrap = l.Wrap;
             if (ImGui.Checkbox(T("Wrap around", "Envolver"), ref wrap))
                 Edit(() => l.Wrap = wrap);
@@ -914,30 +928,102 @@ internal sealed partial class MainWindow
     }
 
     /// <summary>
-    /// A relief layer on the body whose picture has an opaque flat-blue background: offers to make it transparent
-    /// (the flat blue is projected too, so its whole rectangle shows where the body curves).
+    /// A layer on the body: whether it paints the body, the face or both (the face is its own skin; a big sticker on
+    /// the chest would otherwise also reach the chin).
     /// </summary>
-    private void DrawFlatBackgroundNotice(Layer l)
+    /// <summary>The choice of what a new paint layer paints: colour, relief or shine.</summary>
+    private void DrawNewPaintPopup(SkinGroup? group)
     {
-        if (l.Mode != PlacementMode.Projected || l.Image == null)
+        if (group == null || !ImGui.BeginPopup("##newPaint"))
             return;
-        var flatRemoved = l.RemoveColor && Vector3.Distance(l.KeyColor, NormalMath.FlatColor) < 0.02f;
-        if (flatRemoved || !NormalMath.HasFlatBackground(l.FromHeight ? NormalMath.FromHeight(l.Image) : l.Image))
-            return;
-        Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("The blue background shows", "Se ve el fondo azul"), () =>
+        ImGui.TextColored(Muted, T("A new layer to paint on", "Una capa nueva para pintar"));
+        foreach (var (kind, icon, label, tip) in new[]
+                 {
+                     (LayerKind.Color, FontAwesomeIcon.Palette, T("Colour", "Color"),
+                      T("Paint colour on the skin: make-up, freckles, blush, bruises, dirt, your own tattoo.",
+                        "Pinta color en la piel: maquillaje, pecas, rubor, moratones, suciedad, tu propio tatuaje.")),
+                     (LayerKind.Normal, FontAwesomeIcon.Mountain, T("Relief", "Relieve"),
+                      T("Paint bumps and dents on the skin's relief: scars, veins, muscles, wrinkles.",
+                        "Pinta bultos y hendiduras en el relieve de la piel: cicatrices, venas, músculos, arrugas.")),
+                     (LayerKind.Mask, FontAwesomeIcon.Sun, T("Shine", "Brillo"),
+                      T("Paint how shiny the skin is: sweat, oil, wet lips, matte patches.",
+                        "Pinta cuánto brilla la piel: sudor, aceite, labios mojados, zonas mate.")),
+                 })
         {
-            ImGui.TextWrapped(T("This normal map has a flat blue background instead of transparency. On the body (3D) it is painted too, so its whole rectangle shows. Keep only the relief:",
-                                "Este normal map tiene un fondo azul plano en vez de transparencia. Sobre el cuerpo (3D) también se pinta, así que se ve el rectángulo entero. Deja solo el relieve:"));
-            if (Ui.Button(FontAwesomeIcon.Magic, T("Remove the background", "Quitar el fondo"), true))
-                Ed.Edit(() =>
-                {
-                    l.RemoveColor = true;
-                    l.KeyColor = NormalMath.FlatColor;
-                    l.KeyTolerance = NormalMath.FlatTolerance;
-                });
-            Tooltip(T("Turns on “Remove a background colour” (in Adjust) with the flat blue: the picture file is not changed.",
-                      "Activa «Quitar un color de fondo» (en Ajustes) con el azul plano: el archivo de la imagen no se cambia."));
-        });
+            var tex = group.TextureFor(kind);
+            using (ImRaii.Disabled(tex == null))
+                if (ImGui.Selectable($"{label}##paint{(int)kind}"))
+                    AddPaintLayer(group, kind);
+            Tooltip(tex == null ? T("This skin has no texture of that kind to paint on.", "Esta piel no tiene una textura de ese tipo donde pintar.") : tip);
+        }
+        ImGui.EndPopup();
+    }
+
+    /// <summary>Adds a blank layer over the whole skin and takes the brush to paint on it.</summary>
+    private void AddPaintLayer(SkinGroup group, LayerKind kind)
+    {
+        if (group.TextureFor(kind)?.Image is not { } tex)
+            return;
+        var id = Guid.NewGuid();
+        var layer = new Layer
+        {
+            Id = id,
+            Name = kind switch
+            {
+                LayerKind.Color => T("Painted colour", "Color pintado"),
+                LayerKind.Normal => T("Painted relief", "Relieve pintado"),
+                _ => T("Painted shine", "Brillo pintado"),
+            },
+            Kind = kind,
+            Painted = true,
+            FromHeight = kind == LayerKind.Normal,
+            Blend = BlendMode.Normal,
+            GroupKey = group.Key,
+            Mode = PlacementMode.Uv,
+            Center = new Vector2(0.5f, 0.5f),
+            Size = Vector2.One,
+            Image = PaintCanvas.Blank(kind, tex.Width, tex.Height),
+            ImagePath = Ws.Paintings.FileOf(id),
+        };
+        Ed.Add(layer);
+        tool = Tool.Brush;
+        viewKind = kind; // the texture view shows what is painted
+    }
+
+    private (Guid, Vector3, bool, object)? reachKey;
+    private bool reachOnFace;
+
+    private void DrawReach(Layer l)
+    {
+        if (Ws.Scan is not { Face: not null } scan)
+            return;
+        var reach = (int)l.Reach;
+        string? auto = null;
+        if (l.Reach == SkinReach.Auto)
+        {
+            var key = (l.Id, l.Origin, l.Wrap, (object)scan);
+            if (reachKey != key)
+                (reachKey, reachOnFace) = (key, Services.TextureJob.CentreOnFace(l, scan.Groups));
+            auto = reachOnFace ? T("now: the face", "ahora: la cara") : T("now: the body", "ahora: el cuerpo");
+        }
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(T("Paints on", "Pinta en"));
+        ImGui.SameLine();
+        if (Ui.Segmented("reach", new (FontAwesomeIcon?, string, string?)[]
+            {
+                (null, T("Auto", "Auto"), T("The skin under its centre: the face when its centre is on the face, otherwise the body.",
+                                            "La piel bajo su centro: la cara si su centro está en la cara y, si no, el cuerpo.")),
+                (null, T("Body", "Cuerpo"), T("Only the body, never the face (a big sticker on the chest or neck stops at the chin).",
+                                              "Solo el cuerpo, nunca la cara (una calcomanía grande en el pecho o el cuello se para en la barbilla).")),
+                (null, T("Face", "Cara"), T("Only the face, never the body.", "Solo la cara, nunca el cuerpo.")),
+                (null, T("Both", "Ambos"), T("The face and the body, crossing the neck.", "La cara y el cuerpo, pasando por el cuello.")),
+            }, ref reach, true))
+            Edit(() => l.Reach = (SkinReach)reach);
+        if (auto != null)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(Muted, auto);
+        }
     }
 
     /// <summary>

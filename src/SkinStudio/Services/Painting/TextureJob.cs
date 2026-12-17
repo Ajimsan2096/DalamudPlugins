@@ -19,14 +19,15 @@ public sealed class TextureJob
 
     /// <summary>
     /// The textures of a body with the layers that reach each (a layer placed flat on a skin reaches that skin's
-    /// textures; a projected one reaches every texture of its kind). A texture shared by several skins is listed once,
+    /// textures; a projected one reaches the textures of its kind on the body, the face or both: <see cref="Layer.Reach"/>). A texture shared by several skins is listed once,
     /// with all their surfaces. Textures no layer reaches are left out. Symmetric layers come with their mirror image.
     /// </summary>
     public static List<TextureJob> Plan(IEnumerable<SkinGroup> groups, IReadOnlyList<Layer> layers)
     {
         var jobs = new Dictionary<string, TextureJob>(StringComparer.OrdinalIgnoreCase);
-        var groupsOf = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var g in groups)
+        var groupsOf = new Dictionary<string, List<SkinGroup>>(StringComparer.OrdinalIgnoreCase);
+        var all = groups.ToList();
+        foreach (var g in all)
             foreach (var kind in new[] { LayerKind.Color, LayerKind.Normal, LayerKind.Mask })
             {
                 var tex = g.TextureFor(kind);
@@ -35,15 +36,63 @@ public sealed class TextureJob
                 if (!jobs.TryGetValue(tex.GamePath, out var job))
                 {
                     jobs[tex.GamePath] = job = new TextureJob { Texture = tex, Kind = kind, Surfaces = new(), Layers = new() };
-                    groupsOf[tex.GamePath] = new HashSet<string>();
+                    groupsOf[tex.GamePath] = new List<SkinGroup>();
                 }
                 job.Surfaces.AddRange(g.Surfaces);
-                groupsOf[tex.GamePath].Add(g.Key);
+                groupsOf[tex.GamePath].Add(g);
             }
+        var expanded = WithInkRelief(Symmetry.Expand(layers)).Where(l => l.Visible && l.Image != null).ToList();
+        var hasFace = all.Any(g => g.IsFace);
+        // Where an automatic sticker lands (face or body), worked out once per layer (its mirror copy is apart).
+        var onFace = new Dictionary<Layer, bool>(ReferenceEqualityComparer.Instance);
         foreach (var (path, job) in jobs)
-            job.Layers.AddRange(WithInkRelief(Symmetry.Expand(layers)).Where(l => l.Visible && l.Kind == job.Kind && l.Image != null &&
-                                                  (l.Mode == PlacementMode.Projected || groupsOf[path].Contains(l.GroupKey))));
+            job.Layers.AddRange(expanded.Where(l => l.Kind == job.Kind &&
+                                                   (l.Mode == PlacementMode.Projected
+                                                       ? groupsOf[path].Any(g => Reaches(l, g, hasFace, all, onFace))
+                                                       : groupsOf[path].Any(g => g.Key == l.GroupKey))));
         return jobs.Values.Where(j => j.Layers.Count > 0).ToList();
+    }
+
+    /// <summary>True when a layer placed on the body paints <paramref name="g"/> (see <see cref="Layer.Reach"/>).</summary>
+    private static bool Reaches(Layer l, SkinGroup g, bool hasFace, List<SkinGroup> all, Dictionary<Layer, bool> onFace)
+    {
+        if (!hasFace)
+            return true;
+        var face = l.Reach switch
+        {
+            SkinReach.Both => (bool?)null,
+            SkinReach.Face => true,
+            SkinReach.Body => false,
+            _ => onFace.TryGetValue(l, out var known) ? known : onFace[l] = CentreOnFace(l, all),
+        };
+        return face == null || face == g.IsFace;
+    }
+
+    /// <summary>
+    /// True when the skin nearest a sticker's centre is the face's (its centre sits on the face). A band wrapped
+    /// around a limb is on the body.
+    /// </summary>
+    public static bool CentreOnFace(Layer l, IEnumerable<SkinGroup> groups)
+    {
+        if (l.Wrap)
+            return false;
+        float face = float.MaxValue, body = float.MaxValue;
+        foreach (var g in groups)
+        {
+            var best = g.IsFace ? face : body;
+            foreach (var s in g.Surfaces)
+                foreach (var p in s.Positions)
+                {
+                    var d = System.Numerics.Vector3.DistanceSquared(p, l.Origin);
+                    if (d < best)
+                        best = d;
+                }
+            if (g.IsFace)
+                face = best;
+            else
+                body = best;
+        }
+        return face < body;
     }
 
     /// <summary>

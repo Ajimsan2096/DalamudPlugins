@@ -54,7 +54,9 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    - **Sobre el cuerpo** (fase 2): proyectada en 3D como una calcomanía (origen, dirección, arriba, tamaño en metros,
      profundidad y ángulo de envoltura con borde suave), así pasa de una pieza a otra sin cortes. Se coloca con un clic
      en la vista 3D y se arrastra por la piel; `Core/Placement.cs` pasa una capa de plana a proyectada y al revés
-     manteniendo el sitio y el tamaño. Con *Ambos lados* (`Core/Symmetry.cs`) se pinta también su reflejo exacto
+     manteniendo el sitio y el tamaño. *Pinta en* (`Layer.Reach`): el cuerpo, la cara o ambos; en *Auto* la piel más
+     cercana a su centro (`TextureJob.CentreOnFace`), así una calcomanía grande en el pecho no llega a la barbilla.
+     La vista 3D puede mostrar el personaje entero, el cuerpo sin la cabeza o la cabeza sola (`Show3DPart`). Con *Ambos lados* (`Core/Symmetry.cs`) se pinta también su reflejo exacto
      x → −x, con la misma imagen, ajustes y máscara.
    - `Core/UvBox.cs` tiene la geometría de las asas planas (esquinas y bordes, escala anclada, libre o desde el
      centro, y el ajuste del borde que se mueve), sin ImGui y con pruebas.
@@ -73,8 +75,11 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      hace la altura con la tinta (bordes: opacidad, algo más donde es oscura; toda la imagen: su oscuridad, apenas
      suavizada; sin el color de fondo quitado; negativa si se hunde), la suaviza y deja
      solo las pendientes (el alfa sigue la inclinación), porque una normal plana proyectada sobre un cuerpo curvo lo
-     inclinaría. Por lo mismo, una capa de relieve sobre el cuerpo con fondo azul plano opaco
-     (`NormalMath.HasFlatBackground`) muestra un aviso que quita ese fondo con un clic.
+     inclinaría.
+     Un normal map sobre el cuerpo se pone sobre la piel como una pegatina (`Projection.ToSkinTangent`): la derecha y
+     abajo de la imagen se tumban sobre el plano tangente de la piel y su "fuera" es la normal de la piel, no la
+     dirección de proyección. Así un píxel plano (el fondo azul de un normal map) se queda plano donde el cuerpo se
+     curva; antes inclinaba la piel y dejaba un rectángulo de colores en el normal map y una mancha oscura en el juego.
    - Brillo (máscara): un canal elegido (R, G, B o A) de la textura de máscara se lleva hacia la luminosidad de la
      imagen (o su inversa) según su cobertura; los demás canales no se tocan. Lo que hace cada canal depende del shader:
      la interfaz dice "normalmente" y no promete más.
@@ -129,7 +134,15 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    Las capas y copias de sus imágenes se guardan dentro del mod (`skinstudio/project.json`) para poder reabrirlo
    (*Proyecto → Abrir un mod guardado*). Guardar otra vez sobre un mod de Skin Studio borra antes sus texturas y las
    copias de capas que ya no existen, y no sube su prioridad.
-7. **Editar y deshacer** (`Services/Editing/ProjectEditor.cs`, `UndoStack.cs`). Toda modificación de la lista de
+7. **Pincel y capas de pintura** (`Core/Brush.cs`, `Windows/Studio/MainWindow.Brush.cs`). Puntas (`BrushTip`):
+   redondo, aerógrafo (se acumula según el flujo), lápiz (borde duro), spray (motas) y tiza (grano). En una imagen
+   añadida, el borrador oculta y el pincel recupera (máscara, `MaskStroke`). Una **capa de pintura**
+   (`Layer.Painted`, botón *Pintar*) es un lienzo en blanco sobre toda la textura de una piel (color y brillo:
+   transparente; relieve: mapa de alturas gris opaco, `FromHeight`): el pincel pinta color, levanta o hunde, o pinta
+   brillo (`PaintStroke`) y el borrador quita pintura. Cada trazo trabaja sobre una copia nueva de la imagen, así
+   deshacer la recupera (`UndoStack.Same` compara la copia); `Services/Storage/PaintStore.cs` la guarda como
+   `paint/{id}.tex` y el mod la copia como cualquier imagen. Alt+clic con el pincel toma un color de la capa.
+8. **Editar y deshacer** (`Services/Editing/ProjectEditor.cs`, `UndoStack.cs`). Toda modificación de la lista de
    capas pasa por `ProjectEditor`, que tiene la lista, la selección y el historial. Tres formas de editar:
    `Edit(acción)` para un cambio suelto (un botón); `Begin` → `Live` → `End` para un arrastre o un deslizador (un paso
    de deshacer y se guarda al soltar); y `Burst(acción)` para toques rápidos (rueda, flechas), que se juntan en un
