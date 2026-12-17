@@ -222,7 +222,6 @@
   "Save as mod": "Modとして保存",
   "Save the result as a Penumbra mod (Ctrl+S).": "結果をPenumbra Modとして保存します（Ctrl+S）。",
   "Saved as “{0}”.": "「{0}」として保存しました。",
-  "Saving again with the same name updates that mod.": "同じ名前で保存し直すと、そのModが更新されます。",
   "Saving…": "保存中…",
   "Screen": "スクリーン",
   "Search…": "検索…",
@@ -287,7 +286,6 @@
   "This layer is not on the body: drag it onto the skin in the 3D view.": "このレイヤーは体の上にありません：3Dビューで肌の上にドラッグしてください。",
   "This layer is not on the body: move it over a tinted part of the texture.": "このレイヤーは体の上にありません：テクスチャの色の付いた部分の上に移動してください。",
   "This line shows the Penumbra collection used and how many skins were found. If a file could not be read, an orange chip says how many (hover it to see which).\n\nThe clipboard button copies a step-by-step account of what was read and why each part was kept or left out: paste it when you report a problem.": "この行には、使用中のPenumbraコレクションと見つかったスキンの数が表示されます。読めなかったファイルがあると、オレンジのチップがその数を示します（カーソルを合わせると詳細）。\n\nクリップボードボタンは、何を読み、各パーツを使った・除外した理由を順に記録したものをコピーします。問題を報告するときに貼り付けてください。",
-  "This name updates the mod you saved before.": "この名前は以前に保存したModを更新します。",
   "This part appears once you have added a layer and selected it.": "この部分は、レイヤーを追加して選択すると表示されます。",
   "This part appears once your body has been read.": "この部分は、体を読み込むと表示されます。",
   "This skin has no mask texture: a shine layer paints nothing here.": "このスキンにはマスクテクスチャがありません：ツヤレイヤーはここでは何も描きません。",
@@ -539,5 +537,15 @@
   "Whole": "全体",
   "Your whole character.": "キャラクター全体。",
   "now: the body": "現在：体",
-  "now: the face": "現在：顔"
+  "now: the face": "現在：顔",
+  "A new mod “{0}” is made. Saving again with the same name updates it.": "新しいMod「{0}」を作成します。同じ名前でもう一度保存すると更新されます。",
+  "Another mod is already called “{0}” (not made with Skin Studio): this one is saved as “{1}”.": "「{0}」という別のMod（Skin Studio製ではない）が既にあります：このModは「{1}」として保存されます。",
+  "Drag to make the panel wider or narrower · double-click: back to its size": "ドラッグでパネルの幅を変更 · ダブルクリック：元の幅に戻す",
+  "Enter saves too.": "Enterキーでも保存できます。",
+  "If your body, skin or face changed, press “Read again” so the preview and the saved mod use it.": "体・肌・顔が変わった場合は「読み直す」を押すと、プレビューと保存するModに反映されます。",
+  "Penumbra was reloaded after your body was read.": "体を読み込んだ後にPenumbraが再読み込みされました。",
+  "Read again?": "読み直しますか？",
+  "The mod “{0}” changed in your collection after your body was read.": "体を読み込んだ後に、コレクション内のMod「{0}」が変更されました。",
+  "Updates the mod “{0}” saved with Skin Studio.": "Skin Studioで保存したMod「{0}」を更新します。",
+  "Your character's appearance changed (Glamourer) after your body was read.": "体を読み込んだ後に、キャラクターの外見が（Glamourerで）変更されました。"
 }

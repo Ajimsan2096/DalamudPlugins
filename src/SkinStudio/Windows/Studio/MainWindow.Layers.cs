@@ -419,7 +419,7 @@ internal sealed partial class MainWindow
                            ? T("This layer is not on the body: move it over a tinted part of the texture.", "Esta capa no está sobre el cuerpo: muévela encima de una zona coloreada de la textura.")
                            : T("This layer is not on the body: drag it onto the skin in the 3D view.", "Esta capa no está sobre el cuerpo: arrástrala sobre la piel en la vista 3D."));
 
-        var w = S(200);
+        var w = FieldWidth;
         var name = l.Name;
         ImGui.SetNextItemWidth(w);
         if (ImGui.InputText(T("Name", "Nombre"), ref name, 80))
@@ -806,7 +806,7 @@ internal sealed partial class MainWindow
     /// <summary>A slider whose drag is one undo step, painted again when it is released.</summary>
     private void SliderEdit(string label, float value, float min, float max, string format, Action<float> set, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
     {
-        ImGui.SetNextItemWidth(S(200));
+        ImGui.SetNextItemWidth(FieldWidth);
         if (ImGui.SliderFloat(label, ref value, min, max, format, flags))
             set(value);
         TrackEdit();

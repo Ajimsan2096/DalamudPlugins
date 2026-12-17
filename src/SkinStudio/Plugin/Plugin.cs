@@ -29,6 +29,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public Configuration Configuration { get; }
     public PenumbraIpc Penumbra { get; }
+    public GlamourerIpc Glamourer { get; }
     internal Workspace Workspace { get; }
     internal ModExporter Exporter { get; }
     internal TutorialService Tutorial { get; }
@@ -41,6 +42,7 @@ public sealed class Plugin : IDalamudPlugin
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         ApplyLanguage();
         Penumbra = new PenumbraIpc(PluginInterface);
+        Glamourer = new GlamourerIpc(PluginInterface);
         Workspace = new Workspace(this);
         Exporter = new ModExporter(this);
         mainWindow = new MainWindow(this);
@@ -49,22 +51,24 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin. /skinstudio tour: the guided tour. /skinstudio save: save as mod.",
+            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin. /skinstudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings.",
         });
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         PluginInterface.UiBuilder.Draw += DrawUi;
-        PluginInterface.UiBuilder.OpenMainUi += mainWindow.Toggle;
-        PluginInterface.UiBuilder.OpenConfigUi += mainWindow.Toggle;
+        PluginInterface.UiBuilder.OpenMainUi += mainWindow.OpenMain;
+        PluginInterface.UiBuilder.OpenConfigUi += mainWindow.OpenSettings;
     }
 
     public void Dispose()
     {
         PluginInterface.UiBuilder.Draw -= DrawUi;
-        PluginInterface.UiBuilder.OpenMainUi -= mainWindow.Toggle;
-        PluginInterface.UiBuilder.OpenConfigUi -= mainWindow.Toggle;
+        PluginInterface.UiBuilder.OpenMainUi -= mainWindow.OpenMain;
+        PluginInterface.UiBuilder.OpenConfigUi -= mainWindow.OpenSettings;
         CommandManager.RemoveHandler(Command);
         CommandManager.RemoveHandler(ShortCommand);
         Workspace.Dispose();
+        Glamourer.Dispose();
+        Penumbra.Dispose();
         mainWindow.Dispose();
         windows.RemoveAllWindows();
     }
@@ -109,9 +113,15 @@ public sealed class Plugin : IDalamudPlugin
                 else
                     _ = Exporter.Save();
                 break;
+            case "settings":
+            case "config":
+                mainWindow.OpenSettings();
+                break;
             case "preview":
+            case "preview on":
             case "preview off":
-                Configuration.LivePreview = args.Trim().Length == "preview".Length ? !Configuration.LivePreview : false;
+                var arg = args.Trim().ToLowerInvariant();
+                Configuration.LivePreview = arg == "preview" ? !Configuration.LivePreview : arg == "preview on";
                 SaveConfig();
                 if (Configuration.LivePreview)
                     Workspace.Painter.MarkDirty();

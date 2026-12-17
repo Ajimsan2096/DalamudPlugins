@@ -57,7 +57,7 @@ internal sealed class ModExporter
         try
         {
             var cfg = plugin.Configuration;
-            var name = string.IsNullOrWhiteSpace(cfg.ModName) ? "Skin Studio" : cfg.ModName.Trim();
+            var name = DisplayName(cfg.ModName);
             var results = await plugin.Workspace.PaintForSave();
             var materials = await Plugin.Framework.RunOnFrameworkThread(() => plugin.Workspace.MaterialsForSave());
             if (results.Count == 0 && materials.Count == 0)
@@ -187,11 +187,14 @@ internal sealed class ModExporter
         }
     }
 
+    /// <summary>The mod's name as saved: the one typed, or "Skin Studio" when it is empty.</summary>
+    internal static string DisplayName(string typed) => string.IsNullOrWhiteSpace(typed) ? "Skin Studio" : typed.Trim();
+
     /// <summary>
     /// A folder for the mod: the same folder again when it was made by Skin Studio (saving again updates the mod),
     /// otherwise a free name.
     /// </summary>
-    private static string FolderName(string root, string name, out bool existing)
+    internal static string FolderName(string root, string name, out bool existing)
     {
         var clean = new string(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
         if (clean.Length == 0)

@@ -55,7 +55,7 @@ internal sealed partial class MainWindow
         }
 
         var name = l.Name;
-        ImGui.SetNextItemWidth(S(200));
+        ImGui.SetNextItemWidth(FieldWidth);
         if (ImGui.InputText(T("Name", "Nombre"), ref name, 80))
             l.Name = name;
         if (ImGui.IsItemActivated())

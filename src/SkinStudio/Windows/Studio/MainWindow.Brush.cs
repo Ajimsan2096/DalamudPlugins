@@ -92,7 +92,7 @@ internal sealed partial class MainWindow
 
         if (tool != Tool.Move)
         {
-            var w = S(200);
+            var w = FieldWidth;
             if (tool == Tool.Brush && l.Painted)
                 DrawPaintValue(l, w);
             var tip = (int)Cfg.BrushTip;

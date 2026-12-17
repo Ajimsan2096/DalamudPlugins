@@ -130,11 +130,11 @@ public sealed class PenumbraIpc : IDisposable
     private void OnDirectoryChanged(string a, bool b) => Changed?.Invoke();
     private void OnStateChanged() => Changed?.Invoke();
 
-    // ModSettingChange: 7 = TemporaryMod, 9 = TemporarySetting. Temporary changes (made by other plugins, e.g.
+    // ModSettingChange (Penumbra.Api Enums/ModSettingChange.cs): 6 = TemporaryMod, 7 = Edited, 8 = TemporarySetting. Temporary changes (made by other plugins, e.g.
     // sync or Glamourer) are not part of the user's organisation, so they don't trigger a new analysis.
     private void OnSettingChanged(int type, Guid collection, string mod, bool inherited)
     {
-        if (type is 7 or 9)
+        if (type is 6 or 8)
             return;
         Changed?.Invoke();
     }

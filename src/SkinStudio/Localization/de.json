@@ -222,7 +222,6 @@
   "Save as mod": "Als Mod speichern",
   "Save the result as a Penumbra mod (Ctrl+S).": "Das Ergebnis als Penumbra-Mod speichern (Strg+S).",
   "Saved as “{0}”.": "Als „{0}“ gespeichert.",
-  "Saving again with the same name updates that mod.": "Erneutes Speichern unter demselben Namen aktualisiert diese Mod.",
   "Saving…": "Wird gespeichert…",
   "Screen": "Negativ multiplizieren",
   "Search…": "Suchen…",
@@ -287,7 +286,6 @@
   "This layer is not on the body: drag it onto the skin in the 3D view.": "Diese Ebene ist nicht auf dem Körper: Ziehe sie in der 3D-Ansicht auf die Haut.",
   "This layer is not on the body: move it over a tinted part of the texture.": "Diese Ebene ist nicht auf dem Körper: Bewege sie über einen eingefärbten Teil der Textur.",
   "This line shows the Penumbra collection used and how many skins were found. If a file could not be read, an orange chip says how many (hover it to see which).\n\nThe clipboard button copies a step-by-step account of what was read and why each part was kept or left out: paste it when you report a problem.": "Diese Zeile zeigt die verwendete Penumbra-Sammlung und wie viele Häute gefunden wurden. Konnte eine Datei nicht gelesen werden, sagt ein oranger Chip, wie viele (darüberfahren, um zu sehen, welche).\n\nDer Zwischenablage-Knopf kopiert einen schrittweisen Bericht darüber, was gelesen wurde und warum jedes Teil verwendet oder weggelassen wurde: Füge ihn ein, wenn du ein Problem meldest.",
-  "This name updates the mod you saved before.": "Dieser Name aktualisiert die Mod, die du zuvor gespeichert hast.",
   "This part appears once you have added a layer and selected it.": "Dieser Teil erscheint, sobald du eine Ebene hinzugefügt und ausgewählt hast.",
   "This part appears once your body has been read.": "Dieser Teil erscheint, sobald dein Körper eingelesen wurde.",
   "This skin has no mask texture: a shine layer paints nothing here.": "Diese Haut hat keine Maskentextur: Eine Glanzebene malt hier nichts.",
@@ -539,5 +537,15 @@
   "Whole": "Ganz",
   "Your whole character.": "Dein ganzer Charakter.",
   "now: the body": "jetzt: der Körper",
-  "now: the face": "jetzt: das Gesicht"
+  "now: the face": "jetzt: das Gesicht",
+  "A new mod “{0}” is made. Saving again with the same name updates it.": "Ein neuer Mod „{0}“ wird erstellt. Erneutes Speichern unter demselben Namen aktualisiert ihn.",
+  "Another mod is already called “{0}” (not made with Skin Studio): this one is saved as “{1}”.": "Ein anderer Mod heißt bereits „{0}“ (nicht mit Skin Studio erstellt): Dieser wird als „{1}“ gespeichert.",
+  "Drag to make the panel wider or narrower · double-click: back to its size": "Ziehen, um das Feld breiter oder schmaler zu machen · Doppelklick: zurück zur Standardgröße",
+  "Enter saves too.": "Enter speichert ebenfalls.",
+  "If your body, skin or face changed, press “Read again” so the preview and the saved mod use it.": "Wenn sich dein Körper, deine Haut oder dein Gesicht geändert hat, drücke „Erneut einlesen“, damit Vorschau und gespeicherter Mod sie verwenden.",
+  "Penumbra was reloaded after your body was read.": "Penumbra wurde neu geladen, nachdem dein Körper eingelesen wurde.",
+  "Read again?": "Neu einlesen?",
+  "The mod “{0}” changed in your collection after your body was read.": "Der Mod „{0}“ hat sich in deiner Sammlung geändert, nachdem dein Körper eingelesen wurde.",
+  "Updates the mod “{0}” saved with Skin Studio.": "Aktualisiert den mit Skin Studio gespeicherten Mod „{0}“.",
+  "Your character's appearance changed (Glamourer) after your body was read.": "Das Aussehen deines Charakters hat sich (Glamourer) geändert, nachdem dein Körper eingelesen wurde."
 }

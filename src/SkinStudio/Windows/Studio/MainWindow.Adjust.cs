@@ -35,7 +35,7 @@ internal sealed partial class MainWindow
             Tooltip(T("Fades the picture out across it, for a tattoo that dissolves into the skin.", "Desvanece la imagen de un lado a otro, para un tatuaje que se disuelve en la piel."));
             if (l.FadeAmount > 0)
             {
-                ImGui.SetNextItemWidth(S(200));
+                ImGui.SetNextItemWidth(FieldWidth);
                 var angle = l.FadeAngle;
                 if (ImGui.SliderFloat(T("Fade towards", "Desvanecer hacia"), ref angle, -180f, 180f, "%.0f°"))
                     l.FadeAngle = angle;

@@ -152,6 +152,16 @@ internal sealed class LivePreview
     }
 
     /// <summary>
+    /// Penumbra was reloaded or unloaded: its temporary mods are gone, so there is nothing to remove. The next painting
+    /// puts the preview back.
+    /// </summary>
+    public void Forget()
+    {
+        collection = null;
+        stale = false;
+    }
+
+    /// <summary>
     /// Takes the preview's temporary mod out of the collection without redrawing (framework thread), so Penumbra
     /// resolves the skin's own files while the body is read. The next painting puts it back.
     /// </summary>

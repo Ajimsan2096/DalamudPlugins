@@ -26,13 +26,19 @@ internal sealed partial class MainWindow
         var name = Cfg.ModName;
         ImGui.SetNextItemWidth(w);
         if (ImGui.IsWindowAppearing())
+        {
             ImGui.SetKeyboardFocusHere();
+            saveTarget = null; // mods may have been added or saved since
+        }
         if (ImGui.InputTextWithHint(T("Name", "Nombre"), T("My skin", "Mi piel"), ref name, 100))
             Cfg.ModName = name;
+        // Enter in a field saves (the field gives up the keyboard on that same frame).
+        var enter = ImGui.IsItemDeactivated() && EnterPressed();
         var author = Cfg.ModAuthor;
         ImGui.SetNextItemWidth(w);
         if (ImGui.InputTextWithHint(T("Author", "Autor"), T("optional", "opcional"), ref author, 100))
             Cfg.ModAuthor = author;
+        enter |= ImGui.IsItemDeactivated() && EnterPressed();
         var enable = Cfg.EnableAfterSave;
         if (ImGui.Checkbox(T("Enable it in my collection, above my other mods", "Activarlo en mi colección, por encima de mis otros mods"), ref enable))
             Cfg.EnableAfterSave = enable;
@@ -62,11 +68,13 @@ internal sealed partial class MainWindow
         var broken = Layers.Count(l => l.Visible && l.NeedsPicture && l.Image == null);
         if (broken > 0)
             Ui.Status(TF("{0} layer(s) without a picture will not be painted.", "{0} capa(s) sin imagen no se pintarán.", broken), StatusKind.Warning);
-        var same = Cfg.LastSavedFolder.Length > 0 && string.Equals(Cfg.LastSavedFolder, (Cfg.ModName.Trim().Length > 0 ? Cfg.ModName.Trim() : "Skin Studio"), StringComparison.OrdinalIgnoreCase);
-        Ui.Status(same ? T("This name updates the mod you saved before.", "Este nombre actualiza el mod que guardaste antes.")
-                       : T("Saving again with the same name updates that mod.", "Guardar otra vez con el mismo nombre actualiza ese mod."), StatusKind.Info);
+        DrawSaveTarget();
         ImGui.Spacing();
-        if (Ui.Button(FontAwesomeIcon.Save, T("Save", "Guardar"), true) || ImGui.IsKeyPressed(ImGuiKey.Enter) && !ImGui.GetIO().WantTextInput)
+        var saving = plugin.Exporter.Saving;
+        bool save;
+        using (ImRaii.Disabled(saving))
+            save = Ui.Button(FontAwesomeIcon.Save, T("Save", "Guardar"), true, T("Enter saves too.", "Enter también guarda."));
+        if (!saving && (save || enter || ImGui.IsKeyPressed(ImGuiKey.Enter, false) && !ImGui.GetIO().WantTextInput))
         {
             plugin.SaveConfig();
             _ = plugin.Exporter.Save();
@@ -81,6 +89,45 @@ internal sealed partial class MainWindow
         ImGui.EndPopup();
     }
 
+    private static bool EnterPressed() => ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false);
+
+    private (string Name, string Root, string Folder, bool Existing)? saveTarget;
+
+    /// <summary>
+    /// Where the mod will go with this name: an update of a Skin Studio mod, a new mod, or, when another mod already has
+    /// that folder, a new one beside it with a number (said plainly, so nobody looks for it under the old name).
+    /// </summary>
+    private void DrawSaveTarget()
+    {
+        var name = Services.ModExporter.DisplayName(Cfg.ModName);
+        string root;
+        try { root = plugin.Penumbra.ModDirectory(); }
+        catch { root = string.Empty; }
+        if (root.Length == 0 || !System.IO.Directory.Exists(root))
+            return;
+        if (saveTarget is not { } t || t.Name != name || t.Root != root)
+        {
+            var folder = Services.ModExporter.FolderName(root, name, out var existing);
+            saveTarget = t = (name, root, folder, existing);
+        }
+        var clean = t.Folder;
+        if (t.Existing)
+            Ui.Status(TF("Updates the mod “{0}” saved with Skin Studio.", "Actualiza el mod “{0}” guardado con Skin Studio.", clean), StatusKind.Info, true);
+        else if (System.IO.Directory.Exists(System.IO.Path.Combine(root, NameOnly(name))) && !string.Equals(clean, NameOnly(name), StringComparison.OrdinalIgnoreCase))
+            Ui.Status(TF("Another mod is already called “{0}” (not made with Skin Studio): this one is saved as “{1}”.",
+                         "Ya hay otro mod llamado “{0}” (no hecho con Skin Studio): este se guarda como “{1}”.", NameOnly(name), clean), StatusKind.Warning, true);
+        else
+            Ui.Status(TF("A new mod “{0}” is made. Saving again with the same name updates it.",
+                         "Se crea un mod nuevo “{0}”. Guardar otra vez con el mismo nombre lo actualiza.", clean), StatusKind.Info, true);
+    }
+
+    /// <summary>The folder name a mod name gives before any number is added (what <see cref="Services.ModExporter.FolderName"/> starts from).</summary>
+    private static string NameOnly(string name)
+    {
+        var clean = new string(name.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
+        return clean.Length == 0 ? "Skin Studio" : clean;
+    }
+
     private void DrawSettingsPopup()
     {
         if (!ImGui.BeginPopup("##settings"))
@@ -88,7 +135,7 @@ internal sealed partial class MainWindow
         Ui.Section(T("Interface", "Interfaz"), FontAwesomeIcon.Language, true);
         var langs = new[] { T("Same as Dalamud", "Igual que Dalamud") }.Concat(Text.Languages.Select(l => l.Name)).ToArray();
         var li = Cfg.Language.Length == 0 ? 0 : Array.FindIndex(Text.Languages, l => l.Code == Cfg.Language) + 1;
-        ImGui.SetNextItemWidth(S(180));
+        ImGui.SetNextItemWidth(Math.Max(S(180), langs.Max(l => ImGui.CalcTextSize(l).X) + ImGui.GetFrameHeight() + ImGui.GetStyle().FramePadding.X * 2));
         if (ImGui.Combo(T("Language", "Idioma"), ref li, langs, langs.Length))
         {
             Cfg.Language = li <= 0 ? string.Empty : Text.Languages[li - 1].Code;

@@ -150,6 +150,16 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    capas se cambiaron por otras) y por eso tiene pruebas. Antes de cada posible cambio se toma una copia de las capas;
    solo se convierte en un paso si cambiaron de verdad, así un clic no gasta pasos ni borra lo que se puede rehacer.
 
+### Mantener la lectura al día
+
+La lectura del cuerpo es una foto de ese momento. `Ipc/PenumbraIpc.cs` se suscribe a `Penumbra.ModSettingChanged.V5`
+(menos los cambios temporales: 6 `TemporaryMod`, 8 `TemporarySetting`, que son la propia vista previa y los plugins de
+sincronización), `Penumbra.Initialized` y `Penumbra.Disposed`; `Ipc/GlamourerIpc.cs` a `StateChangedWithType` de
+Glamourer (su etiqueta es `Penumbra.StateChangedWithType`, así la escribe Glamourer.Api) para los tipos que cambian la
+piel: modelo, apariencia, parámetros (colores), diseño y reinicio. `Workspace.OutOfDate` guarda el motivo y la barra de
+estado muestra «¿Volver a leer?» con el botón de leer otra vez destacado. Si Penumbra se recarga, sus mods temporales
+desaparecen: `LivePreview.Forget` olvida la vista previa y el siguiente pintado la vuelve a poner.
+
 ### Servicios
 
 `Services/Workspace.cs` es solo un coordinador: crea los servicios, los une y los expone. Cada trabajo vive en su

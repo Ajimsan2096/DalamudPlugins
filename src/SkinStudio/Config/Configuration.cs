@@ -19,6 +19,10 @@ public sealed class Configuration : IPluginConfiguration
 
     public List<Layer> Layers { get; set; } = new();
 
+    public const float DefaultLeftPanelWidth = 360f;
+    /// <summary>Width of the left panel (skins, layers, settings), in unscaled pixels; dragged with the bar beside it.</summary>
+    public float LeftPanelWidth { get; set; } = DefaultLeftPanelWidth;
+
     /// <summary>Show the result on your character while you edit (a temporary Penumbra mod).</summary>
     public bool LivePreview { get; set; } = true;
     /// <summary>1 = full size, 2 = half, 4 = quarter: smaller preview textures update faster.</summary>

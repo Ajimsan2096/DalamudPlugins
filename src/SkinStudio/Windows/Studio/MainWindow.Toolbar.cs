@@ -19,7 +19,8 @@ internal sealed partial class MainWindow
     private void DrawHeader()
     {
         var penumbra = plugin.Penumbra.Available;
-        var firstRead = Ws.Scan == null;
+        // The primary action until the body is read, and again when the reading is out of date.
+        var firstRead = Ws.Scan == null || Ws.OutOfDate != null;
         using (ImRaii.Disabled(Ws.Scanning || !penumbra))
             if (Ui.Button(FontAwesomeIcon.Sync, Ws.Scan == null ? T("Read my body", "Leer mi cuerpo") : T("Read again", "Volver a leer"), firstRead))
                 Ws.Rescan();
@@ -58,8 +59,8 @@ internal sealed partial class MainWindow
         }
         using (ImRaii.Disabled(!Cfg.LivePreview))
         {
-            ImGui.SetNextItemWidth(S(110));
             var sizes = new[] { T("Full size", "Tamaño completo"), T("Half size", "Mitad"), T("Quarter size", "Un cuarto") };
+            ImGui.SetNextItemWidth(sizes.Max(x => ImGui.CalcTextSize(x).X) + ImGui.GetFrameHeight() + ImGui.GetStyle().FramePadding.X * 2);
             var idx = Cfg.PreviewDivisor switch { 1 => 0, 4 => 2, _ => 1 };
             if (ImGui.Combo("##previewSize", ref idx, sizes, sizes.Length))
             {
@@ -80,8 +81,11 @@ internal sealed partial class MainWindow
         if (Ui.IconButton("tour", FontAwesomeIcon.GraduationCap, T("Guided tour: every part of Skin Studio, step by step.", "Visita guiada: cada parte de Skin Studio, paso a paso.")))
             Tut.Start();
         ImGui.SameLine();
-        if (Ui.IconButton("settings", FontAwesomeIcon.Cog, T("Settings", "Ajustes")))
+        if (Ui.IconButton("settings", FontAwesomeIcon.Cog, T("Settings", "Ajustes")) || openSettings)
+        {
+            openSettings = false;
             ImGui.OpenPopup("##settings");
+        }
         Tut.Anchor("header.settings");
         ImGui.SameLine();
         var canSave = !plugin.Exporter.Saving && Ws.Scan != null && Layers.Any(l => l.Visible);
@@ -126,6 +130,13 @@ internal sealed partial class MainWindow
                 ImGui.SameLine();
                 Ui.Chip(TF("{0} file(s) could not be read", "{0} archivo(s) no se pudieron leer", scan.Notes.Count), Ui.Warning, FontAwesomeIcon.ExclamationTriangle,
                         string.Join("\n", scan.Notes.Take(15)));
+            }
+            if (Ws.OutOfDate is { } outOfDate)
+            {
+                ImGui.SameLine();
+                Ui.Chip(T("Read again?", "¿Volver a leer?"), Ui.Warning, FontAwesomeIcon.Sync,
+                        outOfDate + "\n" + T("If your body, skin or face changed, press “Read again” so the preview and the saved mod use it.",
+                                             "Si tu cuerpo, piel o cara cambiaron, pulsa “Volver a leer” para que la vista previa y el mod guardado los usen."));
             }
             if (Ws.Painter.Dropped.Count > 0)
             {

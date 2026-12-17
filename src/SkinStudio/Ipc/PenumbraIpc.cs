@@ -8,11 +8,11 @@ using Dalamud.Plugin.Ipc.Exceptions;
 namespace SkinStudio.Ipc;
 
 /// <summary>
-/// The parts of Penumbra's public IPC Skin Studio uses (labels and types as in Penumbra.Api 5): reading what your
+/// The parts of Penumbra's public IPC Skin Studio uses (labels and types as in Penumbra.Api 5: most labels end in ".V5", but the resolver's do not): reading what your
 /// character wears, the live preview (a temporary mod) and saving the result as a mod. Every call must run on the
 /// framework thread.
 /// </summary>
-public sealed class PenumbraIpc
+public sealed class PenumbraIpc : IDisposable
 {
     public const int TexBc7Tex = 7;
     public const string Tag = "SkinStudio";
@@ -33,6 +33,18 @@ public sealed class PenumbraIpc
     private readonly ICallGateSubscriber<Guid, string, string, bool, int> trySetMod;
     private readonly ICallGateSubscriber<Guid, string, string, int, int> trySetModPriority;
     private readonly ICallGateSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)> allModSettings;
+    // Events (Penumbra.Api IpcSubscribers): ModSettingChange is sent as its int value.
+    private readonly ICallGateSubscriber<int, Guid, string, bool, object> settingChanged;
+    private readonly ICallGateSubscriber<object> initialized;
+    private readonly ICallGateSubscriber<object> disposed;
+
+    /// <summary>
+    /// A mod's settings changed in a collection (enabled, priority, options, inheritance or its files edited):
+    /// collection and mod folder. Temporary mods and settings (the live preview, sync plugins) are left out.
+    /// </summary>
+    public event Action<Guid, string>? ModSettingsChanged;
+    /// <summary>Penumbra was loaded again (temporary mods are gone) or unloaded.</summary>
+    public event Action<bool>? Restarted;
 
     public PenumbraIpc(IDalamudPluginInterface pi)
     {
@@ -40,8 +52,8 @@ public sealed class PenumbraIpc
         modDirectory = pi.GetIpcSubscriber<string>("Penumbra.GetModDirectory");
         collectionForObject = pi.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5");
         resourcePaths = pi.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>("Penumbra.GetGameObjectResourcePaths.V5");
-        resolvePlayerPath = pi.GetIpcSubscriber<string, string>("Penumbra.ResolvePlayerPath.V5");
-        resolveObjectPath = pi.GetIpcSubscriber<string, int, string>("Penumbra.ResolveGameObjectPath.V5");
+        resolvePlayerPath = pi.GetIpcSubscriber<string, string>("Penumbra.ResolvePlayerPath");
+        resolveObjectPath = pi.GetIpcSubscriber<string, int, string>("Penumbra.ResolveGameObjectPath");
         addTempMod = pi.GetIpcSubscriber<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5");
         removeTempMod = pi.GetIpcSubscriber<string, Guid, int, int>("Penumbra.RemoveTemporaryMod.V5");
         redrawObject = pi.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5");
@@ -51,6 +63,39 @@ public sealed class PenumbraIpc
         trySetMod = pi.GetIpcSubscriber<Guid, string, string, bool, int>("Penumbra.TrySetMod.V5");
         trySetModPriority = pi.GetIpcSubscriber<Guid, string, string, int, int>("Penumbra.TrySetModPriority.V5");
         allModSettings = pi.GetIpcSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)>("Penumbra.GetAllModSettings");
+        settingChanged = pi.GetIpcSubscriber<int, Guid, string, bool, object>("Penumbra.ModSettingChanged.V5");
+        initialized = pi.GetIpcSubscriber<object>("Penumbra.Initialized");
+        disposed = pi.GetIpcSubscriber<object>("Penumbra.Disposed");
+        settingChanged.Subscribe(OnSettingChanged);
+        initialized.Subscribe(OnInitialized);
+        disposed.Subscribe(OnDisposed);
+    }
+
+    public void Dispose()
+    {
+        settingChanged.Unsubscribe(OnSettingChanged);
+        initialized.Unsubscribe(OnInitialized);
+        disposed.Unsubscribe(OnDisposed);
+    }
+
+    // ModSettingChange (Penumbra.Api Enums/ModSettingChange.cs): 6 = TemporaryMod, 8 = TemporarySetting.
+    private void OnSettingChanged(int type, Guid collection, string mod, bool inherited)
+    {
+        if (type is 6 or 8)
+            return;
+        ModSettingsChanged?.Invoke(collection, mod);
+    }
+
+    private void OnInitialized()
+    {
+        availableChecked = DateTime.MinValue;
+        Restarted?.Invoke(true);
+    }
+
+    private void OnDisposed()
+    {
+        availableChecked = DateTime.MinValue;
+        Restarted?.Invoke(false);
     }
 
     private bool available;

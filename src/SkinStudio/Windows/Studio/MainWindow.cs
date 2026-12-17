@@ -47,6 +47,33 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     private static float S(float px) => Ui.S(px);
 
+    /// <summary>
+    /// Width of a slider or field in the left panel: most of the line, leaving room for its label, so it grows with the
+    /// panel and longer labels (German, French) are not cut.
+    /// </summary>
+    private static float FieldWidth => Math.Max(S(110), ImGui.GetContentRegionAvail().X * 0.58f);
+
+    /// <summary>The left panel's width (unscaled pixels, saved): dragged with the bar between it and the canvas.</summary>
+    private const float MinLeftWidth = 300f, MaxLeftWidth = 640f;
+
+    /// <summary>Set by Dalamud's settings button or <c>/skinstudio settings</c>: the settings popup opens next frame.</summary>
+    private bool openSettings;
+
+    /// <summary>Opens the window with its settings shown (Dalamud's settings button in the plugin list).</summary>
+    public void OpenSettings()
+    {
+        IsOpen = true;
+        BringToFront();
+        openSettings = true;
+    }
+
+    /// <summary>Opens the window (Dalamud's open button), or brings it to the front when it is already open.</summary>
+    public void OpenMain()
+    {
+        IsOpen = true;
+        BringToFront();
+    }
+
     private TutorialService Tut => plugin.Tutorial;
 
     /// <summary>For the guided tour: whether the 3D view is open.</summary>
@@ -84,7 +111,9 @@ internal sealed partial class MainWindow : Window, IDisposable
         Shortcuts();
         DrawHeader();
 
-        var leftWidth = S(340);
+        var leftWidth = S(Math.Clamp(Cfg.LeftPanelWidth, MinLeftWidth, MaxLeftWidth));
+        // Never so wide that the canvas has no room left.
+        leftWidth = Math.Min(leftWidth, Math.Max(S(MinLeftWidth), ImGui.GetContentRegionAvail().X - S(360)));
         using (ImRaii.PushColor(ImGuiCol.ChildBg, ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg] with { W = 0.30f }))
         using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6)))
         using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Ui.S(8, 8)))
@@ -93,7 +122,9 @@ internal sealed partial class MainWindow : Window, IDisposable
             if (left)
                 DrawLeft();
         }
-        ImGui.SameLine();
+        ImGui.SameLine(0, 0);
+        DrawSplitter();
+        ImGui.SameLine(0, 0);
         using (var right = ImRaii.Child("##canvas", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
         {
             if (right)
@@ -116,6 +147,40 @@ internal sealed partial class MainWindow : Window, IDisposable
                     Tut.Anchor(view == View.Body ? "view.body" : "view.canvas");
             }
         }
+    }
+
+    /// <summary>The bar between the left panel and the canvas: drag it to make the panel wider or narrower, double-click to reset.</summary>
+    private void DrawSplitter()
+    {
+        var width = S(8);
+        var height = ImGui.GetContentRegionAvail().Y;
+        var pos = ImGui.GetCursorScreenPos();
+        ImGui.InvisibleButton("##splitter", new Vector2(width, Math.Max(height, 1)));
+        var hovered = ImGui.IsItemHovered();
+        var active = ImGui.IsItemActive();
+        if (hovered || active)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
+        if (active && ImGui.GetIO().MouseDelta.X != 0)
+            Cfg.LeftPanelWidth = Math.Clamp(Cfg.LeftPanelWidth + ImGui.GetIO().MouseDelta.X / Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, MinLeftWidth, MaxLeftWidth);
+        if (ImGui.IsItemDeactivated())
+            plugin.SaveConfig();
+        if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+        {
+            Cfg.LeftPanelWidth = Configuration.DefaultLeftPanelWidth;
+            plugin.SaveConfig();
+        }
+        if (hovered && !active)
+            ImGui.SetTooltip(T("Drag to make the panel wider or narrower · double-click: back to its size",
+                               "Arrastra para ensanchar o estrechar el panel · doble clic: volver a su tamaño"));
+        var x = pos.X + width / 2;
+        var color = active ? Ui.Accent : hovered ? Ui.Accent with { W = 0.6f } : Muted with { W = 0.25f };
+        var mid = pos.Y + height / 2;
+        var dl = ImGui.GetWindowDrawList();
+        // A grip of three dots in the middle, and the full line while hovered.
+        if (hovered || active)
+            dl.AddLine(new Vector2(x, pos.Y + S(4)), new Vector2(x, pos.Y + height - S(4)), ImGui.GetColorU32(color), S(2));
+        for (var i = -1; i <= 1; i++)
+            dl.AddCircleFilled(new Vector2(x, mid + i * S(6)), S(1.6f), ImGui.GetColorU32(color with { W = Math.Max(color.W, 0.6f) }));
     }
 
     // ------------------------------------------------------------------ shortcuts and helpers

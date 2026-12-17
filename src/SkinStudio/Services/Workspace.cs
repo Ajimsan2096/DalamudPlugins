@@ -35,6 +35,11 @@ internal sealed class Workspace : IProjectHost, IDisposable
     public BodyScan? Scan { get; private set; }
     public bool Scanning { get; private set; }
     public string? ScanError { get; private set; }
+    /// <summary>
+    /// Why the reading may be out of date (a mod of your collection or your character's appearance changed since), or
+    /// null. Cleared by reading again.
+    /// </summary>
+    public string? OutOfDate { get; private set; }
 
     public Workspace(Plugin plugin)
     {
@@ -53,6 +58,9 @@ internal sealed class Workspace : IProjectHost, IDisposable
         Editor = new ProjectEditor(plugin.Configuration.Layers, this);
 
         Plugin.Framework.Update += Tick;
+        plugin.Penumbra.ModSettingsChanged += OnModSettingsChanged;
+        plugin.Penumbra.Restarted += OnPenumbraRestarted;
+        plugin.Glamourer.AppearanceChanged += OnAppearanceChanged;
         Masks.RemoveOrphans(Layers);
         Paintings.RemoveOrphans(Layers);
         _ = Pictures.LoadAll(Layers.ToList());
@@ -62,6 +70,9 @@ internal sealed class Workspace : IProjectHost, IDisposable
     {
         disposed = true;
         Plugin.Framework.Update -= Tick;
+        plugin.Penumbra.ModSettingsChanged -= OnModSettingsChanged;
+        plugin.Penumbra.Restarted -= OnPenumbraRestarted;
+        plugin.Glamourer.AppearanceChanged -= OnAppearanceChanged;
         Painter.Cancel();
         Wet.Dispose();
         Preview.Stop();
@@ -92,6 +103,40 @@ internal sealed class Workspace : IProjectHost, IDisposable
 
     public void Reloaded() => Pictures.Ensure(Layers);
 
+    // ------------------------------------------------------------------ keeping the reading up to date
+
+    /// <summary>A mod changed in the collection the body was read from (not the mod Skin Studio is saving).</summary>
+    private void OnModSettingsChanged(Guid collection, string mod)
+    {
+        if (disposed || Scan == null || Scanning || collection != Scan.Collection || plugin.Exporter.Saving ||
+            string.Equals(mod, plugin.Configuration.LastSavedFolder, StringComparison.OrdinalIgnoreCase))
+            return;
+        OutOfDate = Text.TF("The mod “{0}” changed in your collection after your body was read.",
+                            "El mod “{0}” cambió en tu colección después de leer tu cuerpo.", mod);
+    }
+
+    /// <summary>Glamourer changed your character's race, body, face or colours after the body was read.</summary>
+    private void OnAppearanceChanged(nint actor)
+    {
+        if (disposed || Scan == null || Scanning || Plugin.ObjectTable.LocalPlayer is not { } me || me.Address != actor)
+            return;
+        OutOfDate = Text.T("Your character's appearance changed (Glamourer) after your body was read.",
+                           "El aspecto de tu personaje cambió (Glamourer) después de leer tu cuerpo.");
+    }
+
+    /// <summary>Penumbra reloaded: its temporary mods are gone (the preview is put back) and the reading may be old.</summary>
+    private void OnPenumbraRestarted(bool loaded)
+    {
+        if (disposed)
+            return;
+        Preview.Forget();
+        if (!loaded)
+            return;
+        Painter.MarkDirty();
+        if (Scan != null)
+            OutOfDate = Text.T("Penumbra was reloaded after your body was read.", "Penumbra se recargó después de leer tu cuerpo.");
+    }
+
     // ------------------------------------------------------------------ reading the body
 
     public void Rescan()
@@ -100,6 +145,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
             return;
         Scanning = true;
         ScanError = null;
+        OutOfDate = null;
         BodyReader.Read(plugin.Penumbra, Preview, Scan, plugin.Configuration.FaceWithCustomizePlus).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
         {
             Scanning = false;
