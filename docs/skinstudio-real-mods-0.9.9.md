@@ -58,7 +58,8 @@ materiales de *The Body SE*): para TBSE se creó un material `skin.shpk` con las
    imagen envuelta tomaba su horizontal de la vista, así que una banda quedaba como una tira inclinada por delante del
    brazo (solo un 40 % de la vuelta en Bibo+ y Rue+) en vez de un anillo. Ahora el ancho de la imagen siempre da la
    vuelta al miembro y el alto va a lo largo, sin espejar la imagen; el giro de la capa la gira desde ahí (90° para
-   que vaya a lo largo del brazo). Con eso la banda rodea el brazo entero en los tres cuerpos.
+   que vaya a lo largo del brazo). Con eso la banda rodea el brazo entero en los tres cuerpos. La vista 3D dibuja además
+   el contorno de la banda alrededor del miembro (la caja plana conserva las asas), para ver dónde pinta.
 
 ## Comprobado y correcto
 
