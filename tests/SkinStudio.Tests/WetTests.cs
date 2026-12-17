@@ -247,6 +247,15 @@ public static class WetTests
               WetSkin.LayoutOf("chara/human/c0201/obj/body/b0001/texture/c0201b0001_base.tex") == WetSkin.BodyLayout.Other &&
               WetSkin.LayoutOf("chara/tre_trans_mid_mask.tex") == WetSkin.BodyLayout.Other && WetSkin.LayoutOf(null) == WetSkin.BodyLayout.Other,
               "wet: TBSE stays TBSE, and other bodies are neither");
+        // Rue+ and YAB+ give Hrothgar one mask per fur pattern; Bibo+'s old NPC skins have their own names.
+        Check(WetSkin.LayoutOf("chara/bibo_hroth_mask_v01.tex") == WetSkin.BodyLayout.Bibo && WetSkin.LayoutOf("chara/bibo_hroth_mask_v05.tex") == WetSkin.BodyLayout.Bibo &&
+              WetSkin.LayoutOf("chara/bibo_old_raen_multi.tex") == WetSkin.BodyLayout.Bibo && WetSkin.LayoutOf("chara/bibo/undies_n.tex") == WetSkin.BodyLayout.Other &&
+              WetSkin.LayoutOf("chara/bibopube_mask.tex") == WetSkin.BodyLayout.Other,
+              "wet: Bibo+ textures with a fur pattern or an old NPC name are Bibo+, its underwear and pubic hair are not");
+        Check(WetSkin.LayoutOfAny("chara/human/c1601/obj/body/b0001/texture/v01_c1601b0001_mask.tex", "chara/bibo_hroth_norm.tex") == WetSkin.BodyLayout.Bibo &&
+              WetSkin.LayoutOfAny(null, "chara/human/c0101/obj/body/b0001/texture/c0101b0001_b_n.tex") == WetSkin.BodyLayout.Tbse &&
+              WetSkin.LayoutOfAny(null, null) == WetSkin.BodyLayout.Other,
+              "wet: a skin's layout comes from any of its textures that names one");
 
         // ---- which file each pattern is added as, for each body
         var v1 = WetSkin.Find("v1")!;

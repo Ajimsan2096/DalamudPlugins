@@ -56,12 +56,17 @@ public readonly struct Projection
             radial -= f.Axis * h0;
             out0 = SafeNormalize(radial, toward);
             around0 = Vector3.Cross(f.Axis, out0);
-            rightU = SafeNormalize2(new Vector2(Vector3.Dot(right, around0), Vector3.Dot(right, f.Axis)), Vector2.UnitX);
-            downU = SafeNormalize2(new Vector2(Vector3.Dot(down, around0), Vector3.Dot(down, f.Axis)), Vector2.UnitY);
+            // The picture's width goes around the limb and its height along it, whatever the view (a band makes a ring
+            // even on the sloping arms of the body's pose), turned the way that matches the view best without
+            // mirroring it; the rotation then turns it from there. In (around, along) the view's right × down points
+            // into the body, so the picture's axes are (±1, 0) and (0, ∓1).
+            var sign = Vector3.Dot(r0, around0) - Vector3.Dot(d0, f.Axis) >= 0 ? 1f : -1f;
+            var baseRight = new Vector2(sign, 0);
+            var baseDown = new Vector2(0, -sign);
+            rightU = baseRight * c + baseDown * s;
+            downU = -baseRight * s + baseDown * c;
         }
     }
-
-    private static Vector2 SafeNormalize2(Vector2 v, Vector2 fallback) => v.LengthSquared() > 1e-12f ? Vector2.Normalize(v) : fallback;
 
     /// <summary>True when the layer is rolled around a limb.</summary>
     public bool Wrapped => wrapped;

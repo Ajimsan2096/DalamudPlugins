@@ -32,8 +32,8 @@ internal sealed partial class MainWindow
 
     private static string PatternName(WetSkin.Pattern p) => T(p.En, p.Es);
 
-    /// <summary>The UV layout of a skin, from the game path of its mask (or normal) texture.</summary>
-    private static WetSkin.BodyLayout LayoutOf(SkinGroup group) => WetSkin.LayoutOf(group.Mask?.GamePath ?? group.Normal?.GamePath);
+    /// <summary>The UV layout of a skin, from the game paths of its textures (mask, normal, then colour).</summary>
+    private static WetSkin.BodyLayout LayoutOf(SkinGroup group) => WetSkin.LayoutOfAny(group.Mask?.GamePath, group.Normal?.GamePath, group.Diffuse?.GamePath);
 
     /// <summary>
     /// What a pattern is added as on this skin: as made for its layout (on a body of no known layout, as made for TBSE,
