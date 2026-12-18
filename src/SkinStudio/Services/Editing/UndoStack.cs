@@ -83,7 +83,7 @@ internal sealed class UndoStack
     public const int MaxPaintedCopies = 12;
 
     /// <summary>Most memory the copies of painted pictures in the undo steps may take (older steps are forgotten).</summary>
-    public const long MaxPaintedBytes = 400L * 1024 * 1024;
+    public const long MaxPaintedBytes = 640L * 1024 * 1024;
 
     private static long PaintedBytes(List<List<Layer>> steps) =>
         steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null).Select(l => l.Image!).Distinct(ReferenceEqualityComparer.Instance)

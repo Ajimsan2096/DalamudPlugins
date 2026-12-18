@@ -112,7 +112,8 @@ internal sealed partial class MainWindow
     private void LiftStroke(int path)
     {
         stroke?.Lift(path);
-        paintStroke?.Lift(path);
+        foreach (var (_, ps) in paintStrokes)
+            ps.Lift(path);
     }
 
     /// <summary>The outline of the brush's mirror image, a little fainter than the brush's.</summary>

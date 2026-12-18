@@ -43,6 +43,28 @@ public static class MirrorTests
 
     public static void Run()
     {
+        // ---- thin strokes and scars
+        var thin = PaintCanvas.Blank(LayerKind.Color, 64, 64);
+        var line = new PaintStroke(thin, new BrushSettings(BrushTip.Round, 1f, 1f), Vector4.One, false);
+        line.To(new Vector2(0.1f, 0.5f), new Vector2(1e-5f));
+        line.To(new Vector2(0.9f, 0.5f), new Vector2(1e-5f));
+        var gaps = 0;
+        for (var x = 8; x < 56; x++)
+            if (thin.Pixels[(32 * 64 + x) * 4 + 3] == 0 && thin.Pixels[(31 * 64 + x) * 4 + 3] == 0)
+                gaps++;
+        var wide = 0;
+        for (var y = 0; y < 64; y++)
+            if (thin.Pixels[(y * 64 + 30) * 4 + 3] > 0)
+                wide++;
+        Check(gaps == 0 && wide <= 2, $"thin strokes: the finest line is unbroken and one or two pixels wide ({gaps} gaps, {wide} wide)");
+        var scarLayer = new Layer { LinkId = "scar", PaintValue = new Vector4(1, 0, 0, 0.5f) };
+        var copy = scarLayer.Clone();
+        Check(copy.LinkId.Length == 0 && copy.PaintValue == scarLayer.PaintValue && new Layer().PaintValue == null,
+              "scars: a copy keeps its paint but is painted on its own; plain layers use the brush's paint");
+        var json = Newtonsoft.Json.JsonConvert.SerializeObject(scarLayer);
+        var back = Newtonsoft.Json.JsonConvert.DeserializeObject<Layer>(json)!;
+        Check(back.LinkId == "scar" && back.PaintValue == scarLayer.PaintValue, "scars: the link and the paint are saved with the project");
+
         // One piece laid out like most bodies: the texture's left half is the body's left, mirrored (u = 1 − u).
         var halves = MirrorMap.Build(new[] { Grid(-0.2f, 0.2f, 1.0f, 1.4f, 16, p => new Vector2(0.5f + p.X * 1.25f, V(p))) })!;
         Check(halves.Other(new Vector3(0.1f, 1.2f, 0.12f), out var op, out var on, out var ouv) &&

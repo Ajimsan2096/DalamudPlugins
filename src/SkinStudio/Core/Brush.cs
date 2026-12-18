@@ -123,6 +123,9 @@ public sealed class PaintStroke
     private readonly Vector2?[] last = new Vector2?[Dabs.Paths];
     private uint random;
 
+    /// <summary>The thinnest dab, in pixels of the canvas.</summary>
+    public const float MinRadius = 0.75f;
+
     /// <param name="canvas">The picture painted, changed in place.</param>
     /// <param name="color">Paint colour (0–1, its alpha scales the strength); ignored when erasing.</param>
     /// <param name="erase">True: takes paint away (transparent, or back to <see cref="PaintCanvas.FlatHeight"/> on an opaque relief canvas).</param>
@@ -143,7 +146,8 @@ public sealed class PaintStroke
     /// <param name="path">Which line of the stroke: 0 the brush, 1 its mirror image (see <see cref="MaskStroke.To"/>).</param>
     public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
-        radius = Vector2.Max(radius, new Vector2(0.5f / canvas.Width, 0.5f / canvas.Height));
+        // At least the reach of the nearest pixel centre (√½ of a pixel), so the thinnest line never skips pixels.
+        radius = Vector2.Max(radius, new Vector2(MinRadius / canvas.Width, MinRadius / canvas.Height));
         var changed = Dabs.Along(last[path], st, radius, brush.Tip, c => Dab(c, radius));
         last[path] = st;
         return changed;

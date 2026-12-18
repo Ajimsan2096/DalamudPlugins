@@ -579,5 +579,12 @@
   "Quality": "Qualität",
   "Sharp textures (paint small ones enlarged, up to 4096)": "Scharfe Texturen (kleine vergrößert malen, bis 4096)",
   "Many skin textures are small for a tattoo (a face's is often 1024×2048, its normal map 512×1024): what is painted on them looks soft in game. With this on, each texture is painted at double size until it reaches 4096, so layers come out sharp; the skin itself looks as before. Bigger files and slower painting; new paint layers are made at that size too.": "Viele Hauttexturen sind für ein Tattoo klein (die eines Gesichts oft 1024×2048, ihre Normal Map 512×1024): Was darauf gemalt wird, wirkt im Spiel unscharf. Ist dies an, wird jede Textur in doppelter Größe gemalt, bis sie 4096 erreicht, damit die Ebenen scharf werden; die Haut selbst sieht aus wie vorher. Größere Dateien und langsameres Malen; neue Malebenen werden auch in dieser Größe angelegt.",
-  "Exactly like the mod Drenched: a pattern alone, with no drips in relief and no material (those two are extras). V6 is only drops; in the other patterns the drops sit among the streaks.": "Genau wie der Mod Drenched: nur ein Muster, ohne Tropfen als Relief und ohne Material (diese beiden sind Extras). V6 sind nur Tropfen; in den anderen Mustern liegen die Tropfen zwischen den Rinnsalen."
+  "Exactly like the mod Drenched: a pattern alone, with no drips in relief and no material (those two are extras). V6 is only drops; in the other patterns the drops sit among the streaks.": "Genau wie der Mod Drenched: nur ein Muster, ohne Tropfen als Relief und ohne Material (diese beiden sind Extras). V6 sind nur Tropfen; in den anderen Mustern liegen die Tropfen zwischen den Rinnsalen.",
+  "Scar": "Narbe",
+  "Scar · colour": "Narbe · Farbe",
+  "Scar · relief": "Narbe · Relief",
+  "Scar · shine": "Narbe · Glanz",
+  "A scar: each stroke paints its relief, colour and shine at once (hide one of them to leave it out). Thin lines: a small, soft brush, zoomed in.": "Eine Narbe: Jeder Strich malt gleichzeitig ihr Relief, ihre Farbe und ihren Glanz (blende eines davon aus, um es wegzulassen). Feine Linien: ein kleiner, weicher Pinsel, hineingezoomt.",
+  "Three layers painted together by one brush: a raised ridge on the relief, a paler or pinker colour and a slight sheen. Paint the line once and all three follow it.": "Drei Ebenen, die ein einziger Pinsel zusammen malt: ein erhabener Wulst im Relief, eine hellere oder rosigere Farbe und ein leichter Glanz. Die Linie einmal malen, alle drei folgen ihr.",
+  "This layer's own colour (its alpha is how strongly a stroke tints).": "Die eigene Farbe dieser Ebene (ihr Alpha bestimmt, wie stark ein Strich tönt)."
 }

@@ -142,6 +142,17 @@ public sealed class Layer
     /// </summary>
     public float WetDarken { get; set; }
 
+    /// <summary>
+    /// Painted layers: what this layer's brush paints (a colour, or white for shine), instead of the brush's own
+    /// setting; null uses the brush's. Scars keep their own tint this way.
+    /// </summary>
+    public System.Numerics.Vector4? PaintValue { get; set; }
+    /// <summary>
+    /// Painted layers painted together: a stroke on one paints all the visible ones of its skin with the same id (a
+    /// scar's relief, colour and shine). Empty: painted alone.
+    /// </summary>
+    public string LinkId { get; set; } = string.Empty;
+
     // ---- material layers (opacity is how strong the finish is)
     /// <summary>Material layers: wet or oily.</summary>
     public FinishKind Finish { get; set; } = FinishKind.Wet;
@@ -270,6 +281,7 @@ public sealed class Layer
     {
         var c = (Layer)MemberwiseClone();
         c.Id = Guid.NewGuid();
+        c.LinkId = string.Empty; // a copy is painted on its own
         return c;
     }
 
