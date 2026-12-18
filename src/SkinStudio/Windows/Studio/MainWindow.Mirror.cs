@@ -33,6 +33,9 @@ internal sealed partial class MainWindow
         return map;
     }
 
+    /// <summary>A flat layer on a skin whose two sides share the texture (a face): painting it always shows on both sides.</summary>
+    private bool SidesShared(Layer l) => l.Mode == PlacementMode.Uv && MirrorOf(l.GroupKey) is { SidesShareTexture: true };
+
     // ------------------------------------------------------------------ strokes
 
     /// <summary>

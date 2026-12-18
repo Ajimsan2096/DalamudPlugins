@@ -64,8 +64,36 @@ public static class MirrorTests
         Check(pieces.OtherUv(new Vector2(0.75f, 0.5f), out var o3) && Near2(o3, new Vector2(0.25f, 0.5f)), $"mirror: across pieces of the texture ({o3})");
         CheckMoved(pieces, "pieces", expectFlip: false);
 
+        Check(!halves.SidesShareTexture && !pieces.SidesShareTexture, "mirror: a body with each side on its own part of the texture");
+        // A face: the texture holds one half and the model draws it on both (u from the distance to the middle).
+        var face = MirrorMap.Build(new[] { Grid(-0.08f, 0.08f, 1.5f, 1.7f, 16, p => new Vector2(0.1f + MathF.Abs(p.X) * 5f, V(p))) })!;
+        Check(face.SidesShareTexture, "mirror: a face whose two halves share the texture is told apart");
+
         RunStrokes();
         RunDelete();
+        RunFixes();
+    }
+
+    /// <summary>Wet skin seen in the 3D view, a material layer at no strength, a skin already wet from a mod.</summary>
+    private static void RunFixes()
+    {
+        var half = Vector3.UnitZ;
+        var plain = SoftRenderer.Highlight(new Vector4(165, 119, 153, 255), Vector3.UnitZ, half);
+        var wet = SoftRenderer.Highlight(new Vector4(255, 38, 153, 255), Vector3.UnitZ, half);
+        Check(wet > 0.5f && plain < wet * 0.5f && SoftRenderer.Highlight(new Vector4(0, 0, 0, 255), Vector3.UnitZ, half) == 0f,
+              $"3D view: wet skin shines, plain skin a little, no shine none ({plain:0.00} / {wet:0.00})");
+
+        var layer = new Layer { Kind = LayerKind.Material, Finish = FinishKind.Oily, Opacity = 0f, FinishStrength = 0f };
+        Check(SkinFinish.Constants(layer, 1f).Count == 0, "material: at no strength nothing changes (the detail is not taken away)");
+        layer.FinishStrength = 0.5f;
+        Check(Near(SkinFinish.Constants(layer, 1f)[SkinFinish.TileAlpha]![0], 0.5f), "material: half strength goes halfway from the material's own detail");
+        layer.FinishStrength = 1f;
+        Check(SkinFinish.Constants(layer, 1f)[SkinFinish.TileAlpha]![0] == 0f, "material: full strength is the finish's value");
+        Check(new Layer().FinishStrength == 1f, "material: layers saved before (no strength in the file) keep their look");
+
+        Check(WetSkin.FromWetMod(@"E:\PenumbraMods\Drenched Wet Skin TBSE 7.0\common\11\c0101b0001_b_s.tex") &&
+              !WetSkin.FromWetMod(@"E:\PenumbraMods\The Body SE\common\15\c0101b0001_s.tex") && !WetSkin.FromWetMod(null),
+              "wet: a mask from a wet-skin mod is recognised");
     }
 
     /// <summary>A flat layer moved to the other side shows the same picture point at every reflected point of the skin.</summary>

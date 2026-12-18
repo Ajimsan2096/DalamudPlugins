@@ -39,15 +39,26 @@ public static class SkinFinish
     /// <summary>
     /// The constants a material layer sets (a value) or removes (null). Wet picks the drops' detail; oily removes the
     /// choice, so the shader's default detail is used, as the mod does.
+    /// <para>
+    /// The detail's strength (<see cref="Layer.Opacity"/>) goes from the material's own (<paramref name="originalAlpha"/>,
+    /// 1 when it has none) towards the finish's by <see cref="Layer.FinishStrength"/>; at 0 nothing changes at all.
+    /// (The detail is what keeps skin from looking polished: with none, the skin is at its glossiest.)
+    /// </para>
     /// </summary>
-    public static IReadOnlyDictionary<uint, float[]?> Constants(Layer l)
+    public static IReadOnlyDictionary<uint, float[]?> Constants(Layer l, float? originalAlpha = null)
     {
+        var amount = Math.Clamp(l.FinishStrength, 0f, 1f);
+        if (amount <= 0f)
+            return new Dictionary<uint, float[]?>();
         var repeat = Math.Clamp(l.DetailRepeat, RepeatMin, RepeatMax);
+        var alpha = Math.Clamp(l.Opacity, 0f, 1f);
+        if (amount < 1f)
+            alpha = (originalAlpha ?? 1f) + (alpha - (originalAlpha ?? 1f)) * amount;
         return new Dictionary<uint, float[]?>
         {
             [TileIndex] = l.Finish == FinishKind.Wet ? new[] { DropsTile } : null,
             [TileScale] = new[] { repeat, repeat },
-            [TileAlpha] = new[] { Math.Clamp(l.Opacity, 0f, 1f) },
+            [TileAlpha] = new[] { alpha },
         };
     }
 }

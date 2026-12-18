@@ -28,6 +28,13 @@ public static class WetSkin
     /// <summary>What a wet layer paints on the mask's red and green at <paramref name="gloss"/>.</summary>
     public static (float Shine, float Roughness) TargetFor(float gloss) => (Shine, (1 - Math.Clamp(gloss, 0f, 1f)) * MaxRoughness);
 
+    /// <summary>
+    /// The skin's mask texture comes from a wet-skin mod (Drenched, [SB] Wet Skin…, told by its file path): the skin is
+    /// already wet where that mod's pattern is, so a wet layer only shows where the two patterns differ.
+    /// </summary>
+    public static bool FromWetMod(string? source) =>
+        source != null && (source.Contains("drench", StringComparison.OrdinalIgnoreCase) || source.Contains("wet", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Who made the patterns, for the window, the saved mod's description and the credits.</summary>
     public const string Credit = "Drenched (TBSE 7.0, Bibo+) by Silentbunny (ko-fi.com/silentbunny)";
 

@@ -203,6 +203,33 @@ public sealed class MirrorMap
     }
 
     /// <summary>
+    /// True when both sides use the same part of the texture (the game's faces: the texture holds half the face and
+    /// the model draws it on both halves), so whatever is painted on the texture shows on both sides.
+    /// </summary>
+    public bool SidesShareTexture
+    {
+        get
+        {
+            if (shared is { } known)
+                return known;
+            int tried = 0, same = 0;
+            var step = Math.Max(1, pos.Length / 400);
+            for (var i = 0; i < pos.Length; i += step)
+            {
+                if (MathF.Abs(pos[i].X) < 0.01f || !Other(pos[i], out _, out _, out var t))
+                    continue;
+                tried++;
+                if (Vector2.Distance(t, uv[i]) < 0.01f)
+                    same++;
+            }
+            shared = tried > 0 && same >= tried * 0.7f;
+            return shared.Value;
+        }
+    }
+
+    private bool? shared;
+
+    /// <summary>
     /// A flat layer moved to the other side of the body: centre, size, rotation and flip such that it lands as the
     /// reflection of where it is now. The texture of each side can be laid out differently (turned, flipped or
     /// scaled), so the change is measured around the layer's centre. False when its centre has no other side.

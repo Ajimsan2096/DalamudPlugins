@@ -23,11 +23,15 @@ public static class MaterialJob
             var layer = layers.LastOrDefault(l => l.Visible && l.Kind == LayerKind.Material && l.GroupKey == g.Key);
             if (layer == null)
                 continue;
-            var constants = SkinFinish.Constants(layer);
             foreach (var m in g.Materials)
             {
                 try
                 {
+                    var own = MtrlEditor.Constants(m.Data).FirstOrDefault(c => c.Id == SkinFinish.TileAlpha);
+                    var constants = SkinFinish.Constants(layer, own.Values is { Length: > 0 } v ? v[0] : null);
+                    // At no strength the material stays as it is (not written at all).
+                    if (constants.Count == 0)
+                        continue;
                     result[m.GamePath] = MtrlEditor.WithConstants(m.Data, constants);
                 }
                 catch (Exception ex)

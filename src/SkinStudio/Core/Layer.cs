@@ -142,6 +142,11 @@ public sealed class Layer
     public FinishKind Finish { get; set; } = FinishKind.Wet;
     /// <summary>Material layers: how many times the fine detail (the drops) repeats over the skin; more is smaller drops.</summary>
     public float DetailRepeat { get; set; } = SkinFinish.DefaultRepeat;
+    /// <summary>
+    /// Material layers: how much of the finish replaces the skin's own material settings (0 = the material as it is,
+    /// the layer changes nothing; 1 = the finish's values). <see cref="Opacity"/> is the finish's detail strength.
+    /// </summary>
+    public float FinishStrength { get; set; } = 1f;
 
     // ---- repeated over the body
     /// <summary>

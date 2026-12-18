@@ -77,19 +77,23 @@ internal sealed partial class MainWindow
                 l.Opacity = SkinFinish.DefaultStrength(l.Finish);
             });
         var modRepeat = SkinFinish.RepeatFor(Ws.Group(l.GroupKey)?.IsFace == true);
-        SliderEdit(T("Strength", "Intensidad"), l.Opacity, 0f, 1f, "%.2f", v => l.Opacity = v);
-        Tooltip(T("How strongly the fine detail shows on the skin (wet: the drops). The mod uses 0.5 for wet and 1 for oily.",
-                  "Cuánto se nota el detalle fino en la piel (mojado: las gotas). El mod usa 0,5 para mojado y 1 para aceitoso."));
+        SliderEdit(T("Strength", "Intensidad"), l.FinishStrength, 0f, 1f, "%.2f", v => l.FinishStrength = v);
+        Tooltip(T("How much of this finish replaces your skin's own material: 0 leaves your material as it is (the layer changes nothing), 1 is the finish as the mod makes it.",
+                  "Cuánto de este acabado sustituye al material propio de tu piel: 0 deja tu material como está (la capa no cambia nada), 1 es el acabado tal como lo hace el mod."));
+        SliderEdit(T("Detail", "Detalle"), l.Opacity, 0f, 1f, "%.2f", v => l.Opacity = v);
+        Tooltip(T("How strongly the fine detail shows on the skin (wet: the drops). The detail is what keeps skin from looking polished: lower is glossier, 0 the glossiest. The mod uses 0.5 for wet and 1 for oily.",
+                  "Cuánto se nota el detalle fino en la piel (mojado: las gotas). El detalle es lo que evita que la piel parezca pulida: más bajo brilla más, 0 lo máximo. El mod usa 0,5 para mojado y 1 para aceitoso."));
         SliderEdit(T("Detail repeat", "Repetición del detalle"), l.DetailRepeat, SkinFinish.RepeatMin, SkinFinish.RepeatMax, "%.0f",
                    v => l.DetailRepeat = Math.Clamp(v, SkinFinish.RepeatMin, SkinFinish.RepeatMax), ImGuiSliderFlags.Logarithmic);
         Tooltip(T("How many times the detail repeats over the skin: higher gives smaller, denser drops. The mod uses 200 on the body and 20 on the face.",
                   "Cuántas veces se repite el detalle por la piel: más alto da gotas más pequeñas y densas. El mod usa 200 en el cuerpo y 20 en la cara."));
-        if (l.DetailRepeat != modRepeat || l.Opacity != SkinFinish.DefaultStrength(l.Finish))
+        if (l.DetailRepeat != modRepeat || l.Opacity != SkinFinish.DefaultStrength(l.Finish) || l.FinishStrength != 1f)
             if (ImGui.SmallButton(T("Back to the mod's values", "Volver a los valores del mod")))
                 Edit(() =>
                 {
                     l.Opacity = SkinFinish.DefaultStrength(l.Finish);
                     l.DetailRepeat = modRepeat;
+                    l.FinishStrength = 1f;
                 });
 
         Ui.Hint(T("Changes only these settings of the skin's own material (whatever body mod it comes from); its textures and everything else are kept. It shows on your character (live preview and the saved mod), not in the window's views.",

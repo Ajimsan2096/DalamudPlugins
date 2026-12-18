@@ -96,7 +96,8 @@ public sealed class RenderFrame
 
 /// <summary>
 /// Draws the body on the CPU: perspective, depth buffer, the skin's colour texture with its normal map lit by a light
-/// near the camera. Nothing touches the game's renderer; the result is uploaded as an image.
+/// near the camera, and a highlight from its mask texture (shine and roughness, so wet or oiled skin shows). Nothing
+/// touches the game's renderer; the result is uploaded as an image.
 /// </summary>
 public static class SoftRenderer
 {
@@ -113,9 +114,11 @@ public static class SoftRenderer
 
     /// <param name="color">Colour texture of each skin (null: plain grey).</param>
     /// <param name="normal">Normal texture of each skin (null: smooth).</param>
+    /// <param name="mask">Mask texture of each skin (red: shine, green: roughness; null or missing: no highlight).</param>
     public static RenderFrame Render(RenderScene scene, IReadOnlyList<RgbaImage?> color, IReadOnlyList<RgbaImage?> normal, bool greenDown,
-                                     OrbitCamera cam, int width, int height, CancellationToken ct = default)
+                                     OrbitCamera cam, int width, int height, CancellationToken ct = default, IReadOnlyList<RgbaImage?>? mask = null)
     {
+        mask ??= Array.Empty<RgbaImage?>();
         var rgba = new byte[width * height * 4];
         var pos = new Vector3[width * height];
         var nrm = new Vector3[width * height];
@@ -164,7 +167,7 @@ public static class SoftRenderer
             int y0 = band * BandRows, y1 = Math.Min(height, y0 + BandRows);
             foreach (var tri in bands[band])
                 Raster(scene.Meshes[tri.Mesh], screens[tri.Mesh], tri, Math.Max(y0, tri.MinY), Math.Min(y1 - 1, tri.MaxY),
-                       width, color, normal, greenDown, light, view, depth, frame);
+                       width, color, normal, mask, greenDown, light, view, depth, frame);
         });
         return frame;
     }
@@ -172,7 +175,8 @@ public static class SoftRenderer
     private static float Edge(Vector2 a, Vector2 b, Vector2 p) => (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X);
 
     private static void Raster(RenderMesh mesh, Vector3[] sc, in Tri tri, int yFrom, int yTo, int width, IReadOnlyList<RgbaImage?> colors,
-                               IReadOnlyList<RgbaImage?> normals, bool greenDown, Vector3 light, Vector3 view, float[] depth, RenderFrame f)
+                               IReadOnlyList<RgbaImage?> normals, IReadOnlyList<RgbaImage?> masks, bool greenDown, Vector3 light, Vector3 view,
+                               float[] depth, RenderFrame f)
     {
         var s = mesh.Surface;
         int i0 = s.Indices[tri.Index], i1 = s.Indices[tri.Index + 1], i2 = s.Indices[tri.Index + 2];
@@ -184,6 +188,8 @@ public static class SoftRenderer
         var inv = 1f / area;
         var color = mesh.Skin < colors.Count ? colors[mesh.Skin] : null;
         var nmap = mesh.Skin < normals.Count ? normals[mesh.Skin] : null;
+        var smap = mesh.Skin < masks.Count ? masks[mesh.Skin] : null;
+        var half = Vector3.Normalize(light + view);
         var ti = tri.Index / 3;
         Vector3 tan = mesh.Tangents[ti], bit = mesh.Bitangents[ti];
 
@@ -225,10 +231,11 @@ public static class SoftRenderer
                 }
                 var diffuse = MathF.Max(0f, Vector3.Dot(shade, light));
                 var k = 0.32f + 0.78f * diffuse;
+                var spec = smap != null ? Highlight(Fetch(smap, uv), shade, half) * 255f : 0f;
                 var o4 = o * 4;
-                f.Rgba[o4] = (byte)MathF.Min(255f, col.X * k);
-                f.Rgba[o4 + 1] = (byte)MathF.Min(255f, col.Y * k);
-                f.Rgba[o4 + 2] = (byte)MathF.Min(255f, col.Z * k);
+                f.Rgba[o4] = (byte)MathF.Min(255f, col.X * k + spec);
+                f.Rgba[o4 + 1] = (byte)MathF.Min(255f, col.Y * k + spec);
+                f.Rgba[o4 + 2] = (byte)MathF.Min(255f, col.Z * k + spec);
                 f.Rgba[o4 + 3] = 255;
                 f.Position[o] = position;
                 f.Normal[o] = n;
@@ -236,6 +243,22 @@ public static class SoftRenderer
                 f.Uv[o] = uv;
                 f.Skin[o] = mesh.Skin;
             }
+    }
+
+    /// <summary>
+    /// The white highlight a skin's mask gives at a point (0–1): its red is how shiny, its green how rough (as wet skin
+    /// paints them). Plain skin gets a faint, broad sheen; wet skin a bright, tight one. An approximation of the game's
+    /// shader, enough to see where the skin is wet.
+    /// </summary>
+    public static float Highlight(Vector4 maskTexel, Vector3 normal, Vector3 half)
+    {
+        var shine = maskTexel.X / 255f;
+        var smooth = 1f - maskTexel.Y / 255f;
+        var strength = shine * shine * smooth * smooth * 0.9f;
+        if (strength <= 0.002f)
+            return 0f;
+        var exponent = 8f + 120f * smooth * smooth;
+        return strength * MathF.Pow(MathF.Max(0f, Vector3.Dot(normal, half)), exponent);
     }
 
     /// <summary>Bilinear read of an opaque texture (0–255 per channel), wrapping.</summary>

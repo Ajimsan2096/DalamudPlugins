@@ -446,7 +446,6 @@
   "Material: values from {0}, used with permission.": "マテリアル：{0}の値（許可を得て使用）。",
   "Move up": "上へ",
   "Skin material": "肌のマテリアル",
-  "How strongly the fine detail shows on the skin (wet: the drops). The mod uses 0.5 for wet and 1 for oily.": "細かなディテールが肌にどれだけ出るか（濡れ：水滴）。MODは濡れに0.5、オイルに1を使います。",
   "Detail repeat": "ディテールの繰り返し",
   "How many times the detail repeats over the skin: higher gives smaller, denser drops. The mod uses 200 on the body and 20 on the face.": "肌の上で細部を繰り返す回数：大きいほど水滴が小さく密になります。MODは体で200、顔で20を使います。",
   "Back to the mod's values": "MODの値に戻す",
@@ -567,5 +566,12 @@
   "Moves it to the same spot on the other side of the body (left ↔ right), mirrored.": "体の反対側（左 ↔ 右）の同じ場所へ、反転して移動します。",
   "Show": "表示",
   "To the other side": "反対側へ",
-  "Mirror strokes (the other side too)": "ミラーストローク（反対側にも）"
+  "Mirror strokes (the other side too)": "ミラーストローク（反対側にも）",
+  "Your skin is already wet": "肌はすでに濡れています",
+  "Its mask texture comes from a wet-skin mod ({0}), so it is already wet where that mod's pattern is, and this layer changes little there. Turn that mod off in Penumbra and read your body again to start from dry skin. (“Invert” wets the parts that were dry instead.)": "マスクテクスチャが濡れ肌Mod（{0}）のものなので、そのModの模様がある所はすでに濡れていて、このレイヤーではあまり変わりません。乾いた肌から始めるには、PenumbraでそのModを無効にして体を読み直してください。（「反転」は代わりに乾いていた部分を濡らします。）",
+  "How much of this finish replaces your skin's own material: 0 leaves your material as it is (the layer changes nothing), 1 is the finish as the mod makes it.": "この仕上げが肌本来のマテリアルをどれだけ置き換えるか：0はマテリアルをそのまま（レイヤーは何も変えません）、1はModの仕上げそのものです。",
+  "Detail": "ディテール",
+  "How strongly the fine detail shows on the skin (wet: the drops). The detail is what keeps skin from looking polished: lower is glossier, 0 the glossiest. The mod uses 0.5 for wet and 1 for oily.": "肌の細かいディテール（濡れ：水滴）の強さ。ディテールは肌が磨いたように見えるのを防ぎます：低いほど艶が増し、0で最大です。Modは濡れに0.5、オイルに1を使います。",
+  "Both sides share this texture": "両側がこのテクスチャを共有しています",
+  "The game draws this skin's texture on both halves (its texture holds only one half, as in every face), so whatever you paint shows on both sides, with or without mirror strokes. To change only one side you need a face mod with its own texture for each side.": "ゲームはこの肌のテクスチャを左右両方に描きます（すべての顔と同じく、テクスチャには片側しかありません）。そのため、ミラーストロークの有無にかかわらず、描いたものは両側に表示されます。片側だけ変えるには、左右別々のテクスチャを持つ顔Modが必要です。"
 }
