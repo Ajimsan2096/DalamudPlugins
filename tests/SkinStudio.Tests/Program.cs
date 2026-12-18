@@ -28,6 +28,7 @@ Run("Stickers on the body or the face", FeatureTests097.RunReach);
 Run("The paint brush and its tips", FeatureTests097.RunPaint);
 Run("Left and right: mirror strokes, the other side, deleting layers", MirrorTests.Run);
 Run("Sharp textures", QualityTests.Run);
+Run("Brushes: picture tips and imported brushes", BrushTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

@@ -186,8 +186,10 @@ internal sealed partial class MainWindow
             if (Ui.GhostButton("deleteHidden", FontAwesomeIcon.Trash, DeleteHiddenTip(hiddenCount), hiddenCount > 0 ? Ui.Danger : null))
                 DeleteHiddenLayers();
 
+        var sections = LayerSections(current);
         var rowH = ImGui.GetFrameHeightWithSpacing();
-        var listHeight = Math.Clamp(Layers.Count, 2, 8) * rowH + ImGui.GetStyle().WindowPadding.Y * 2;
+        var rows = sections.Sum(x => 1 + (collapsedSections.Contains(x.Key) ? 0 : x.Layers.Count));
+        var listHeight = Math.Clamp(rows, 2, 11) * rowH + ImGui.GetStyle().WindowPadding.Y * 2;
         using (ImRaii.PushColor(ImGuiCol.ChildBg, ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg] with { W = 0.55f }))
         using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(5)))
         using (var list = ImRaii.Child("##layers", new Vector2(0, listHeight), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
@@ -202,8 +204,13 @@ internal sealed partial class MainWindow
                 }
                 // Top of the list = drawn last (on top), like in painting programs. What a row's buttons or menu do to
                 // the list waits until the list is drawn.
-                foreach (var row in Layers.Reverse().ToList())
-                    DrawLayerRow(row);
+                // Grouped by where they paint (the skin in hand first), each group in painting order.
+                foreach (var section in sections)
+                {
+                    if (DrawSectionHeader(section))
+                        foreach (var row in section.Layers)
+                            DrawLayerRow(row);
+                }
                 if (afterLayerList is { } act)
                 {
                     afterLayerList = null;
@@ -218,6 +225,94 @@ internal sealed partial class MainWindow
 
         if (Ed.Selected is { } sel)
             DrawProperties(sel);
+    }
+
+    /// <summary>Layer groups folded in the list (by <see cref="LayerSection.Key"/>).</summary>
+    private readonly HashSet<string> collapsedSections = new();
+
+    /// <summary>A group of the layer list: the layers of one skin, or those placed on the body in 3D.</summary>
+    private sealed record LayerSection(string Key, SkinGroup? Group, string Label, List<Layer> Layers);
+
+    private const string BodySectionKey = "\u00013d";
+
+    /// <summary>
+    /// The layers grouped by where they paint: the skin in hand first, then the other skins in the order they were
+    /// read, the stickers placed on the body in 3D, and last the skins not read now. Top of each = drawn last.
+    /// </summary>
+    private List<LayerSection> LayerSections(SkinGroup? current)
+    {
+        var top = Layers.Reverse().ToList();
+        var result = new List<LayerSection>();
+        var groups = Ws.Scan?.Groups ?? new List<SkinGroup>();
+        foreach (var g in groups.OrderBy(g => g == current ? 0 : 1))
+        {
+            var mine = top.Where(l => l.Mode == PlacementMode.Uv && l.GroupKey == g.Key).ToList();
+            if (mine.Count > 0)
+                result.Add(new LayerSection(g.Key, g, GroupLabel(g), mine));
+        }
+        var body = top.Where(l => l.Mode != PlacementMode.Uv).ToList();
+        if (body.Count > 0)
+            result.Add(new LayerSection(BodySectionKey, null, T("On the body (3D stickers)", "Sobre el cuerpo (calcomanías 3D)"), body));
+        var unknown = top.Where(l => l.Mode == PlacementMode.Uv && groups.All(g => g.Key != l.GroupKey)).ToList();
+        if (unknown.Count > 0)
+            result.Add(new LayerSection("\u0001other", null, Ws.Scan == null ? T("Skins (read your body to name them)", "Pieles (lee tu cuerpo para nombrarlas)")
+                                                                          : T("Skins not read now (other gear or body)", "Pieles no leídas ahora (otro equipo u otro cuerpo)"), unknown));
+        return result;
+    }
+
+    /// <summary>A group's header: fold arrow, the body parts it covers and how many layers. True when it is open.</summary>
+    private bool DrawSectionHeader(LayerSection section)
+    {
+        using var id = ImRaii.PushId("sec" + section.Key);
+        var open = !collapsedSections.Contains(section.Key);
+        var start = ImGui.GetCursorPos();
+        var isCurrent = section.Group != null && section.Group.Key == selectedGroup;
+        using (ImRaii.PushColor(ImGuiCol.Header, Ui.Accent with { W = 0.10f }))
+            if (ImGui.Selectable("##head", true, ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, ImGui.GetFrameHeight())))
+            {
+                if (!open)
+                    collapsedSections.Remove(section.Key);
+                else
+                    collapsedSections.Add(section.Key);
+                open = !open;
+            }
+        Tooltip(section.Group != null
+            ? T("Layers painted on this skin. Click to fold or unfold; double-click to work on this skin.",
+                "Capas pintadas en esta piel. Clic para plegar o desplegar; doble clic para trabajar en esta piel.")
+            : T("Click to fold or unfold.", "Clic para plegar o desplegar."));
+        if (section.Group != null && ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+        {
+            selectedGroup = section.Group.Key;
+            collapsedSections.Remove(section.Key);
+            open = true;
+        }
+        var end = ImGui.GetCursorPos();
+        ImGui.SetCursorPos(start + new Vector2(S(2), (ImGui.GetFrameHeight() - ImGui.GetTextLineHeight()) / 2 - S(1)));
+        Ui.Icon(open ? FontAwesomeIcon.CaretDown : FontAwesomeIcon.CaretRight, Muted);
+        ImGui.SameLine(0, S(5));
+        if (section.Group is { } g)
+        {
+            foreach (var slot in g.Slots)
+            {
+                Ui.Chip(SlotName(slot), SlotColor(slot));
+                ImGui.SameLine(0, S(3));
+            }
+            if (Ws.Scan is { } scan && scan.Groups.Count(x => x.Slots.SequenceEqual(g.Slots)) > 1)
+            {
+                ImGui.TextColored(Muted, Path.GetFileNameWithoutExtension(g.Diffuse?.FileName ?? g.Normal?.FileName ?? "?"));
+                ImGui.SameLine();
+            }
+        }
+        else
+        {
+            Ui.Icon(section.Key == BodySectionKey ? FontAwesomeIcon.Cube : FontAwesomeIcon.QuestionCircle, Muted);
+            ImGui.SameLine(0, S(5));
+            ImGui.TextColored(Muted, section.Label);
+            ImGui.SameLine();
+        }
+        ImGui.TextColored(isCurrent ? Ui.Accent : Muted, section.Layers.Count.ToString() + (isCurrent ? "  · " + T("in hand", "en uso") : string.Empty));
+        ImGui.SetCursorPos(end);
+        return open;
     }
 
     private void DrawSkinRow(SkinGroup g, bool selected)
@@ -1051,6 +1146,33 @@ internal sealed partial class MainWindow
             Tooltip(tex == null ? T("This skin has no texture of that kind to paint on.", "Esta piel no tiene una textura de ese tipo donde pintar.") : tip);
         }
         ImGui.Separator();
+        ImGui.TextColored(Muted, T("Ready-made", "Preparadas"));
+        var hasMask = group.TextureFor(LayerKind.Mask) != null;
+        foreach (var (id, label, tip, gloss, darken) in new[]
+                 {
+                     ("wet", T("Shine · wet", "Brillo · mojado"),
+                      T("Wet skin, as the mod Drenched paints it: very shiny and a little darker.", "Piel mojada, como la pinta el mod Drenched: muy brillante y algo más oscura."), WetSkin.DrenchedGloss, 1f),
+                     ("gloss", T("Shine · glossy", "Brillo · lustroso"),
+                      T("Strong shine without darkening: oiled or glossy skin, highlights on cheekbones, lips and shoulders.",
+                        "Brillo fuerte sin oscurecer: piel aceitada o lustrosa, luces en pómulos, labios y hombros."), WetSkin.DrenchedGloss, 0f),
+                     ("satin", T("Shine · satin", "Brillo · satinado"),
+                      T("A soft sheen: sweat, a dewy look, healthy skin.", "Un brillo suave: sudor, aspecto jugoso, piel sana."), 0.5f, 0f),
+                 })
+        {
+            using (ImRaii.Disabled(!hasMask))
+                if (ImGui.Selectable($"{label}##paint{id}"))
+                    AddShine(group, label, gloss, darken);
+            Tooltip(hasMask ? tip : T("This skin has no texture of that kind to paint on.", "Esta piel no tiene una textura de ese tipo donde pintar."));
+        }
+        using (ImRaii.Disabled(!hasMask))
+            if (ImGui.Selectable(T("Matte", "Mate") + "##paintMatte"))
+                AddMatte(group);
+        Tooltip(T("Takes the shine away where you paint: powdered or dry skin, a matte T-zone.", "Quita el brillo donde pintas: piel empolvada o seca, zona T mate."));
+        using (ImRaii.Disabled(group.TextureFor(LayerKind.Color) == null))
+            if (ImGui.Selectable(T("Glow", "Resplandor") + "##paintGlow"))
+                AddGlow(group);
+        Tooltip(T("A soft light colour that brightens the skin with the airbrush (screen blend). Skin can't truly give off light in game, so a glow is painted as light colour.",
+                  "Un color claro y suave que ilumina la piel con el aerógrafo (fusión trama). La piel no puede emitir luz de verdad en el juego, así que el resplandor se pinta como color claro."));
         using (ImRaii.Disabled(group.TextureFor(LayerKind.Normal) == null))
             if (ImGui.Selectable(T("Scar", "Cicatriz") + "##paintScar"))
                 AddScar(group);
@@ -1067,6 +1189,51 @@ internal sealed partial class MainWindow
         Ed.Add(layer);
         tool = Tool.Brush;
         viewKind = kind; // the texture view shows what is painted
+    }
+
+    /// <summary>A shine layer of the given kind: wet (darker), glossy or satin (<see cref="MaskPaint.Wet"/>).</summary>
+    private void AddShine(SkinGroup group, string name, float gloss, float darken)
+    {
+        if (PaintLayer(group, LayerKind.Mask) is not { } l)
+            return;
+        l.Name = name;
+        l.WetGloss = gloss;
+        l.WetDarken = darken;
+        l.PaintValue = Vector4.One;
+        Ed.Add(l);
+        tool = Tool.Brush;
+        viewKind = LayerKind.Mask;
+    }
+
+    /// <summary>A matte layer: roughness (green) up where painted, so the skin loses its shine.</summary>
+    private void AddMatte(SkinGroup group)
+    {
+        if (PaintLayer(group, LayerKind.Mask) is not { } l)
+            return;
+        l.Name = T("Matte", "Mate");
+        l.Paint = MaskPaint.Channel;
+        l.Channel = MaskChannel.Green;
+        l.PaintValue = Vector4.One;
+        Ed.Add(l);
+        tool = Tool.Brush;
+        viewKind = LayerKind.Mask;
+    }
+
+    /// <summary>The colour a new glow layer paints: a warm light, screened over the skin.</summary>
+    public static readonly Vector4 GlowColour = new(1f, 0.88f, 0.72f, 0.6f);
+
+    /// <summary>A glow: a light colour screened over the skin, painted with the airbrush.</summary>
+    private void AddGlow(SkinGroup group)
+    {
+        if (PaintLayer(group, LayerKind.Color) is not { } l)
+            return;
+        l.Name = T("Glow", "Resplandor");
+        l.Blend = BlendMode.Screen;
+        l.PaintValue = GlowColour;
+        Ed.Add(l);
+        Cfg.BrushTip = BrushTip.Airbrush;
+        tool = Tool.Brush;
+        viewKind = LayerKind.Color;
     }
 
     /// <summary>The colour a new scar's colour layer paints: paler and a little pink, half strength.</summary>

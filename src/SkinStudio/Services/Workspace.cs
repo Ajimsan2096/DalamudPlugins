@@ -31,6 +31,8 @@ internal sealed class Workspace : IProjectHost, IDisposable
     public Painter Painter { get; }
     public LivePreview Preview { get; }
     public WetLibrary Wet { get; }
+    /// <summary>The picture brushes the user imported.</summary>
+    public BrushLibrary Brushes { get; }
 
     public BodyScan? Scan { get; private set; }
     public bool Scanning { get; private set; }
@@ -52,6 +54,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         Masks = new MaskStore(Path.Combine(folder, "masks"));
         Paintings = new PaintStore(Path.Combine(folder, "paint"));
         Wet = new WetLibrary(Path.Combine(folder, "wet"));
+        Brushes = new BrushLibrary(Path.Combine(folder, "brushes"));
         Painter = new Painter(plugin.Configuration, Preview, () => disposed);
         Pictures = new PictureStore(l =>
         {
@@ -78,6 +81,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         plugin.Glamourer.AppearanceChanged -= OnAppearanceChanged;
         Painter.Cancel();
         Wet.Dispose();
+        Brushes.Dispose();
         Preview.Stop();
     }
 

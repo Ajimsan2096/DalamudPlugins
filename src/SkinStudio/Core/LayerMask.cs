@@ -152,8 +152,8 @@ public sealed class MaskStroke
     public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
         radius = Vector2.Max(radius, new Vector2(0.5f / mask.Width, 0.5f / mask.Height));
-        var changed = Dabs.Along(last[path], st, radius, brush.Tip, c => Dab(c, radius));
-        last[path] = st;
+        var changed = Dabs.Along(last[path], st, radius, brush, (c, d) => Dab(c, d, radius));
+        last[path] = Dabs.Advance(last[path], st, radius, brush);
         if (changed)
             mask.Revision++;
         return changed;
@@ -162,8 +162,14 @@ public sealed class MaskStroke
     /// <summary>The line <paramref name="path"/> stops here (its mirror left the skin): the next point starts afresh.</summary>
     public void Lift(int path) => last[path] = null;
 
-    private bool Dab(Vector2 c, Vector2 r)
+    private bool Dab(Vector2 c, Vector2 direction, Vector2 r)
     {
+        if (brush.Stamped)
+        {
+            int w = mask.Width, h = mask.Height;
+            return brush.Stamp!.Step(w, h, c * new Vector2(w, h), direction * new Vector2(w, h), (r.X * w + r.Y * h) / 2, ref random,
+                                     (x, y, f) => Cover(y * w + x, f, 1f));
+        }
         if (brush.Tip == BrushTip.Spray)
         {
             var any = false;
@@ -197,22 +203,26 @@ public sealed class MaskStroke
                     if (f <= 0)
                         continue;
                 }
-                var o = y * w + x;
-                var cov = brush.Tip == BrushTip.Airbrush ? cover[o] + f * flow * (1 - cover[o]) : MathF.Max(cover[o], f);
-                if (cov <= cover[o])
-                    continue;
-                cover[o] = cov;
-                var k = brush.Strength * cov;
-                var s = start[o];
-                var v = erase ? s * (1 - k) : s + (255 - s) * k;
-                var b = (byte)Math.Clamp((int)MathF.Round(v), 0, 255);
-                if (b != mask.Alpha[o])
-                {
-                    mask.Alpha[o] = b;
-                    changed = true;
-                }
+                changed |= Cover(y * w + x, f, flow);
             }
         }
         return changed;
+    }
+
+    /// <summary>A mask pixel covered by <paramref name="f"/> of a dab: changed by the most the stroke covered it.</summary>
+    private bool Cover(int o, float f, float flow)
+    {
+        var cov = brush.Tip == BrushTip.Airbrush ? cover[o] + f * flow * (1 - cover[o]) : MathF.Max(cover[o], f);
+        if (cov <= cover[o])
+            return false;
+        cover[o] = cov;
+        var k = brush.Strength * cov;
+        var s = start[o];
+        var v = erase ? s * (1 - k) : s + (255 - s) * k;
+        var b = (byte)Math.Clamp((int)MathF.Round(v), 0, 255);
+        if (b == mask.Alpha[o])
+            return false;
+        mask.Alpha[o] = b;
+        return true;
     }
 }

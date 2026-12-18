@@ -49,6 +49,8 @@ public sealed class Configuration : IPluginConfiguration
     public float BrushStrength { get; set; } = 1f;
     /// <summary>The brush's tip (round, airbrush, pencil, spray, chalk), for the brush and the eraser.</summary>
     public BrushTip BrushTip { get; set; } = BrushTip.Round;
+    /// <summary>The imported picture tip the picture brush uses (<see cref="SkinStudio.Services.BrushLibrary"/>).</summary>
+    public string BrushStampId { get; set; } = string.Empty;
     /// <summary>Airbrush: how much each pass adds (0.02–1).</summary>
     public float BrushFlow { get; set; } = 0.15f;
     /// <summary>The colour the brush paints on a painted colour layer.</summary>
