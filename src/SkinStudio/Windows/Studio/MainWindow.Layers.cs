@@ -1073,7 +1073,7 @@ internal sealed partial class MainWindow
             Mode = PlacementMode.Uv,
             Center = new Vector2(0.5f, 0.5f),
             Size = Vector2.One,
-            Image = PaintCanvas.Blank(kind, tex.Width, tex.Height),
+            Image = PaintCanvas.Blank(kind, WorkSize.For(tex.Width, tex.Height, Cfg.SharpTextures).W, WorkSize.For(tex.Width, tex.Height, Cfg.SharpTextures).H),
             ImagePath = Ws.Paintings.FileOf(id),
         };
         Ed.Add(layer);

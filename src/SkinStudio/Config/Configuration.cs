@@ -62,6 +62,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Layers snap to the texture's edges and centre, and to each other, on the flat texture view.</summary>
     public bool Snap { get; set; } = true;
 
+    /// <summary>Small skin textures are painted enlarged, up to 4096 (see <see cref="WorkSize"/>).</summary>
+    public bool SharpTextures { get; set; } = true;
+
     /// <summary>See <see cref="BakeOptions.GameNormalGreenDown"/>.</summary>
     public bool GameNormalGreenDown { get; set; } = true;
 

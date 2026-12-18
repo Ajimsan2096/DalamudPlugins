@@ -249,8 +249,9 @@ public sealed class PaintStroke
 /// <summary>Blank pictures to paint on in Skin Studio (<see cref="Layer.Painted"/>).</summary>
 public static class PaintCanvas
 {
-    /// <summary>Largest side of a painted picture (a 2048² canvas is 16 MB; each stroke keeps a copy for undo).</summary>
-    public const int MaxSide = 2048;
+    /// <summary>Largest side of a painted picture (a 4096² canvas is 64 MB; each stroke keeps a copy for undo, see
+    /// <see cref="SkinStudio.Services.UndoStack.MaxPaintedBytes"/>).</summary>
+    public const int MaxSide = 4096;
 
     /// <summary>The grey of a relief canvas where nothing is raised or sunk.</summary>
     public const byte FlatHeight = 128;

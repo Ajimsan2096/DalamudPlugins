@@ -100,7 +100,7 @@ internal sealed class Painter
         task = previous.ContinueWith(_ => Paint(scan, copy, options, live, divisor, token), TaskScheduler.Default).Unwrap();
     }
 
-    private BakeOptions Options() => new() { GameNormalGreenDown = config.GameNormalGreenDown };
+    private BakeOptions Options() => new() { GameNormalGreenDown = config.GameNormalGreenDown, Sharp = config.SharpTextures };
 
     private async Task Paint(BodyScan scan, List<Layer> layers, BakeOptions options, bool live, int divisor, CancellationToken ct)
     {
