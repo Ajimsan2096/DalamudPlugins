@@ -17,11 +17,16 @@ public enum BrushTip
     Spray,
     /// <summary>A grainy, broken edge and fill, like chalk or a dry brush on rough skin.</summary>
     Chalk,
+    /// <summary>A picture stamped along the stroke (<see cref="BrushSettings.Stamp"/>; round without one).</summary>
+    Image,
 }
 
 /// <summary>The settings of one brush stroke, shared by the paint brush and the eraser.</summary>
-public readonly record struct BrushSettings(BrushTip Tip, float Hardness, float Strength, float Flow = 0.15f, int Seed = 1)
+public readonly record struct BrushSettings(BrushTip Tip, float Hardness, float Strength, float Flow = 0.15f, int Seed = 1, BrushStamp? Stamp = null)
 {
+    /// <summary>A picture tip is in use (the image tip with a loaded picture).</summary>
+    public bool Stamped => Tip == BrushTip.Image && Stamp is { Loaded: true };
+
     /// <summary>How much of the tip covers a point at <paramref name="d"/> (0 centre … 1 edge) of a dab; 0–1.</summary>
     public float Falloff(float d)
     {
@@ -68,19 +73,47 @@ internal static class Dabs
     /// <summary>Lines one stroke can draw at once: the brush and its mirror image.</summary>
     public const int Paths = 2;
 
-    /// <summary>Calls <paramref name="dab"/> for each dab from <paramref name="from"/> (excluded) to <paramref name="to"/>.</summary>
-    public static bool Along(Vector2? from, Vector2 to, Vector2 radius, BrushTip tip, Func<Vector2, bool> dab)
+    /// <summary>
+    /// Calls <paramref name="dab"/> for each dab from <paramref name="from"/> (excluded) to <paramref name="to"/>, with
+    /// the stroke's direction there (picture coordinates).
+    /// </summary>
+    public static bool Along(Vector2? from, Vector2 to, Vector2 radius, BrushSettings brush, Func<Vector2, Vector2, bool> dab)
     {
         if (from is not { } a)
-            return dab(to);
-        // Spray and pencil need closer dabs; the others a quarter of the radius.
-        var step = MathF.Min(radius.X, radius.Y) * (tip == BrushTip.Spray ? 0.35f : tip == BrushTip.Airbrush ? 0.15f : 0.25f);
+            return dab(to, Vector2.Zero);
+        var tip = brush.Tip;
+        // A picture tip: its own spacing, a share of its size (the diameter). Spray and pencil need closer dabs; the
+        // others a quarter of the radius.
+        var step = brush.Stamped
+            ? MathF.Min(radius.X, radius.Y) * 2f * Math.Clamp(brush.Stamp!.Spacing, 0.02f, 3f)
+            : MathF.Min(radius.X, radius.Y) * (tip == BrushTip.Spray ? 0.35f : tip == BrushTip.Airbrush ? 0.15f : 0.25f);
         var dist = Vector2.Distance(a, to);
+        if (brush.Stamped && dist < step)
+            return false; // a picture tip waits until the stroke has gone its spacing (the caller keeps the start)
         var n = Math.Clamp((int)MathF.Ceiling(dist / MathF.Max(step, 1e-6f)), 1, 2000);
+        if (brush.Stamped)
+            n = Math.Clamp((int)MathF.Floor(dist / MathF.Max(step, 1e-6f)), 1, 2000);
+        var direction = to - a;
         var changed = false;
         for (var i = 1; i <= n; i++)
-            changed |= dab(Vector2.Lerp(a, to, i / (float)n));
+            changed |= dab(brush.Stamped ? a + direction * (i * step / MathF.Max(dist, 1e-9f)) : Vector2.Lerp(a, to, i / (float)n), direction);
         return changed;
+    }
+
+    /// <summary>
+    /// Where the next stretch of a stroke starts: the point reached, except with a picture tip, which keeps its last
+    /// stamp's place until the stroke has gone its spacing (so slow strokes are not crowded with stamps).
+    /// </summary>
+    public static Vector2? Advance(Vector2? from, Vector2 to, Vector2 radius, BrushSettings brush)
+    {
+        if (!brush.Stamped || from is not { } a)
+            return to;
+        var step = MathF.Min(radius.X, radius.Y) * 2f * Math.Clamp(brush.Stamp!.Spacing, 0.02f, 3f);
+        var dist = Vector2.Distance(a, to);
+        if (dist < step || step <= 0)
+            return a;
+        var n = Math.Clamp((int)MathF.Floor(dist / step), 1, 2000);
+        return a + (to - a) * (n * step / dist);
     }
 
     /// <summary>The speckles of one spray dab: centres (inside the unit circle) and their radius as a fraction of the dab's.</summary>
@@ -148,16 +181,23 @@ public sealed class PaintStroke
     {
         // At least the reach of the nearest pixel centre (√½ of a pixel), so the thinnest line never skips pixels.
         radius = Vector2.Max(radius, new Vector2(MinRadius / canvas.Width, MinRadius / canvas.Height));
-        var changed = Dabs.Along(last[path], st, radius, brush.Tip, c => Dab(c, radius));
-        last[path] = st;
+        var changed = Dabs.Along(last[path], st, radius, brush, (c, d) => Dab(c, d, radius));
+        last[path] = Dabs.Advance(last[path], st, radius, brush);
         return changed;
     }
 
     /// <summary>The line <paramref name="path"/> stops here: the next point starts afresh.</summary>
     public void Lift(int path) => last[path] = null;
 
-    private bool Dab(Vector2 c, Vector2 r)
+    private bool Dab(Vector2 c, Vector2 direction, Vector2 r)
     {
+        if (brush.Stamped)
+        {
+            int w = canvas.Width, h = canvas.Height;
+            var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f);
+            return brush.Stamp!.Step(w, h, c * new Vector2(w, h), direction * new Vector2(w, h), (r.X * w + r.Y * h) / 2, ref random,
+                                     (x, y, f) => Cover(y * w + x, f, 1f, strength));
+        }
         if (brush.Tip == BrushTip.Spray)
         {
             var changed = false;
@@ -176,7 +216,6 @@ public sealed class PaintStroke
         var y0 = Math.Max(0, (int)MathF.Floor((c.Y - r.Y) * h));
         var y1 = Math.Min(h - 1, (int)MathF.Ceiling((c.Y + r.Y) * h));
         var changed = false;
-        var px = canvas.Pixels;
         var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f);
         for (var y = y0; y <= y1; y++)
         {
@@ -193,15 +232,20 @@ public sealed class PaintStroke
                     if (f <= 0)
                         continue;
                 }
-                var i = y * w + x;
-                var cov = brush.Tip == BrushTip.Airbrush ? cover[i] + f * flow * (1 - cover[i]) : MathF.Max(cover[i], f);
-                if (cov <= cover[i])
-                    continue;
-                cover[i] = cov;
-                changed |= Mix(i * 4, strength * cov, px);
+                changed |= Cover(y * w + x, f, flow, strength);
             }
         }
         return changed;
+    }
+
+    /// <summary>A pixel covered by <paramref name="f"/> of a dab: painted by the most the stroke covered it (built up by flow with the airbrush).</summary>
+    private bool Cover(int i, float f, float flow, float strength)
+    {
+        var cov = brush.Tip == BrushTip.Airbrush ? cover[i] + f * flow * (1 - cover[i]) : MathF.Max(cover[i], f);
+        if (cov <= cover[i])
+            return false;
+        cover[i] = cov;
+        return Mix(i * 4, strength * cov, canvas.Pixels);
     }
 
     /// <summary>The pixel at <paramref name="o"/> from its colour before the stroke, painted by <paramref name="k"/> (0–1).</summary>

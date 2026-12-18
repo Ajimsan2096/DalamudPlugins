@@ -1,0 +1,129 @@
+using System;
+using System.Numerics;
+using Newtonsoft.Json;
+
+namespace SkinStudio.Core;
+
+/// <summary>
+/// A brush tip made from a picture, like the brushes of painting programs (Photoshop, Procreate, ZBrush alphas…):
+/// the picture is stamped along the stroke, as big as the brush, with the dynamics below. Its pixels say how much
+/// each point paints (255 = fully). The picture is kept in <see cref="Alpha"/>; the settings are saved as JSON.
+/// </summary>
+public sealed class BrushStamp
+{
+    /// <summary>The largest side a tip is kept at (bigger pictures are shrunk when imported).</summary>
+    public const int MaxSide = 1024;
+
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = string.Empty;
+    /// <summary>The file it was imported from (its name only), to tell where it came from.</summary>
+    public string Source { get; set; } = string.Empty;
+
+    /// <summary>Distance between two stamps, as a share of the tip's size (0.02–3).</summary>
+    public float Spacing { get; set; } = 0.25f;
+    /// <summary>The tip's angle, in degrees.</summary>
+    public float Angle { get; set; }
+    /// <summary>Random turn of each stamp: 0 none, 1 any angle.</summary>
+    public float AngleJitter { get; set; }
+    /// <summary>Random shrinking of each stamp: 0 none, 1 down to nothing.</summary>
+    public float SizeJitter { get; set; }
+    /// <summary>How far each stamp is thrown off the line, across it, in tip sizes (0–2).</summary>
+    public float Scatter { get; set; }
+    /// <summary>Random lowering of each stamp's strength: 0 none, 1 down to nothing.</summary>
+    public float OpacityJitter { get; set; }
+    /// <summary>The tip turns with the stroke's direction (a chain or a braid follows the line).</summary>
+    public bool FollowStroke { get; set; }
+    /// <summary>Stamps laid at each step (with scatter, a spray of them).</summary>
+    public int Count { get; set; } = 1;
+    /// <summary>Each stamp may be flipped at random (left–right).</summary>
+    public bool FlipJitter { get; set; }
+
+    [JsonIgnore]
+    public int Width { get; set; }
+    [JsonIgnore]
+    public int Height { get; set; }
+    /// <summary>How much each pixel paints, row by row (0–255).</summary>
+    [JsonIgnore]
+    public byte[] Alpha { get; set; } = Array.Empty<byte>();
+
+    [JsonIgnore]
+    public bool Loaded => Alpha.Length == Width * Height && Width > 0 && Height > 0;
+
+    /// <summary>The settings only (the same picture), to change them without touching the one in use.</summary>
+    public BrushStamp CopySettings() => (BrushStamp)MemberwiseClone();
+
+    /// <summary>The tip at a point (pixels of the tip, centres at +0.5), bilinear; 0 outside. 0–1.</summary>
+    public float Sample(float x, float y)
+    {
+        x -= 0.5f;
+        y -= 0.5f;
+        if (x <= -1 || y <= -1 || x >= Width || y >= Height)
+            return 0f;
+        int x0 = (int)MathF.Floor(x), y0 = (int)MathF.Floor(y);
+        float tx = x - x0, ty = y - y0;
+        float P(int px, int py) => px < 0 || py < 0 || px >= Width || py >= Height ? 0f : Alpha[py * Width + px];
+        var top = P(x0, y0) + (P(x0 + 1, y0) - P(x0, y0)) * tx;
+        var bottom = P(x0, y0 + 1) + (P(x0 + 1, y0 + 1) - P(x0, y0 + 1)) * tx;
+        return (top + (bottom - top) * ty) / 255f;
+    }
+
+    /// <summary>
+    /// The pixels one stamp touches on a <paramref name="w"/>×<paramref name="h"/> picture and how much (0–1), given to
+    /// <paramref name="apply"/> (x, y, amount; true when it changed something). The stamp is centred on
+    /// <paramref name="centre"/> (pixels), <paramref name="radius"/> pixels from the centre to the middle of its longer
+    /// side, turned by <paramref name="angle"/> (radians) and flipped when asked.
+    /// </summary>
+    public bool Footprint(int w, int h, Vector2 centre, float radius, float angle, bool flip, float amount, Func<int, int, float, bool> apply)
+    {
+        if (!Loaded || radius <= 0 || amount <= 0)
+            return false;
+        var reach = radius * 1.4143f;
+        var x0 = Math.Max(0, (int)MathF.Floor(centre.X - reach));
+        var x1 = Math.Min(w - 1, (int)MathF.Ceiling(centre.X + reach));
+        var y0 = Math.Max(0, (int)MathF.Floor(centre.Y - reach));
+        var y1 = Math.Min(h - 1, (int)MathF.Ceiling(centre.Y + reach));
+        float cos = MathF.Cos(-angle), sin = MathF.Sin(-angle);
+        // Tip pixels per picture pixel: its longer side spans the brush's diameter.
+        var scale = Math.Max(Width, Height) / (2f * radius);
+        var changed = false;
+        for (var y = y0; y <= y1; y++)
+        {
+            var dy = y + 0.5f - centre.Y;
+            for (var x = x0; x <= x1; x++)
+            {
+                var dx = x + 0.5f - centre.X;
+                var lx = dx * cos - dy * sin;
+                var ly = dx * sin + dy * cos;
+                if (flip)
+                    lx = -lx;
+                var f = Sample(Width / 2f + lx * scale, Height / 2f + ly * scale) * amount;
+                if (f > 0)
+                    changed |= apply(x, y, f);
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>
+    /// The stamps of one step of a stroke on a picture of <paramref name="w"/>×<paramref name="h"/>: the tip's
+    /// dynamics (scatter, size, angle, strength, flip) drawn from <paramref name="random"/>, each given to
+    /// <paramref name="apply"/>. <paramref name="direction"/> is the stroke's, in picture pixels.
+    /// </summary>
+    public bool Step(int w, int h, Vector2 centre, Vector2 direction, float radius, ref uint random, Func<int, int, float, bool> apply)
+    {
+        var dir = direction.LengthSquared() > 1e-12f ? Vector2.Normalize(direction) : Vector2.UnitX;
+        var across = new Vector2(-dir.Y, dir.X);
+        var changed = false;
+        for (var i = 0; i < Math.Clamp(Count, 1, 16); i++)
+        {
+            var r = radius * (1f - Math.Clamp(SizeJitter, 0f, 1f) * Dabs.Next(ref random));
+            var angle = Angle * MathF.PI / 180f + (FollowStroke ? MathF.Atan2(dir.Y, dir.X) : 0f) +
+                        (Dabs.Next(ref random) * 2 - 1) * MathF.PI * Math.Clamp(AngleJitter, 0f, 1f);
+            var offset = across * ((Dabs.Next(ref random) * 2 - 1) * Math.Clamp(Scatter, 0f, 2f) * 2 * radius);
+            var amount = 1f - Math.Clamp(OpacityJitter, 0f, 1f) * Dabs.Next(ref random);
+            var flip = FlipJitter && Dabs.Next(ref random) < 0.5f;
+            changed |= Footprint(w, h, centre + offset, r, angle, flip, amount, apply);
+        }
+        return changed;
+    }
+}
