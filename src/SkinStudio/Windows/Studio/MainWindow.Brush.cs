@@ -75,6 +75,8 @@ internal sealed partial class MainWindow
             ? T("Eraser (E): takes away what you painted.", "Borrador (E): quita lo que pintaste.")
             : T("Eraser (E): hides part of the picture. Nothing is lost: the brush brings it back.",
                 "Borrador (E): oculta parte de la imagen. No se pierde nada: el pincel la recupera."));
+        ImGui.SameLine();
+        MirrorStrokeToggle();
         if (!l.Painted && l.Mask is { } m && !m.IsFull)
         {
             ImGui.SameLine();
@@ -144,6 +146,12 @@ internal sealed partial class MainWindow
             Ui.Hint(l.Mode == PlacementMode.Uv
                 ? T("Paint over the layer on the texture or on the body.", "Pinta sobre la capa en la textura o en el cuerpo.")
                 : T("Paint over the layer on the body (3D view).", "Pinta sobre la capa en el cuerpo (vista 3D)."));
+            if (Cfg.BrushMirror)
+                Ui.Hint(l.Mode == PlacementMode.Uv
+                    ? T("Mirror strokes: the faint circle shows where the other side is painted. It only paints this layer, so the other side has to be on it too.",
+                        "Trazos en espejo: el círculo tenue muestra dónde se pinta el otro lado. Solo pinta esta capa, así que el otro lado también tiene que estar en ella.")
+                    : T("Mirror strokes: the faint circle shows where the other side is painted, where this sticker reaches it (on a sticker painted on both sides, always).",
+                        "Trazos en espejo: el círculo tenue muestra dónde se pinta el otro lado, donde esta calcomanía llega (en una calcomanía en ambos lados, siempre)."));
         }
         Spot("left.tools", toolsStart);
     }
@@ -210,6 +218,11 @@ internal sealed partial class MainWindow
             tool = Tool.Erase;
         else if (ImGui.IsKeyPressed(ImGuiKey.B))
             tool = Tool.Brush;
+        else if (ImGui.IsKeyPressed(ImGuiKey.M, false))
+        {
+            Cfg.BrushMirror = !Cfg.BrushMirror;
+            plugin.SaveConfig();
+        }
         else if (ImGui.IsKeyPressed(ImGuiKey.LeftBracket))
         {
             Cfg.BrushSize = MathF.Max(2f, Cfg.BrushSize / 1.2f);
@@ -238,6 +251,7 @@ internal sealed partial class MainWindow
         strokeLayer = l;
         strokeProjection = projection;
         lastBrushMouse = new Vector2(float.NaN);
+        lastStrokeSt = lastMirrorSt = null;
         if (l.Painted)
         {
             // A new copy for the stroke: the picture before it stays with the undo step.
@@ -254,11 +268,11 @@ internal sealed partial class MainWindow
         stroke = new MaskStroke(mask, tool == Tool.Erase, BrushNow());
     }
 
-    private void StrokeTo(Vector2 st, Vector2 radius)
+    private void StrokeTo(Vector2 st, Vector2 radius, int path = 0)
     {
         if (paintStroke != null && strokeLayer is { } l)
         {
-            if (!paintStroke.To(st, radius))
+            if (!paintStroke.To(st, radius, path))
                 return;
             // A relief is worked out from the picture once per copy: a new copy (same pixels) for each change.
             if (l.Kind == LayerKind.Normal && l.Image is { } img)
@@ -266,7 +280,7 @@ internal sealed partial class MainWindow
             Ws.Painter.MarkChanged();
             return;
         }
-        if (stroke != null && stroke.To(st, radius))
+        if (stroke != null && stroke.To(st, radius, path))
             Ws.Painter.MarkChanged();
     }
 
@@ -333,13 +347,18 @@ internal sealed partial class MainWindow
             }
             else if (mouse != lastBrushMouse)
             {
-                projection.Map(ToUv(mouse), default, default, out var st, out _);
-                StrokeTo(st, radius);
+                var uv = ToUv(mouse);
+                projection.Map(uv, default, default, out var st, out _);
+                StrokeAt(new BrushHit(st, MirrorFromUv(sel, projection, uv, out _), radius));
                 lastBrushMouse = mouse;
             }
         }
         if (hovered || drag == Drag.Paint)
+        {
             DrawBrushCursor(dl, mouse);
+            if (MirrorFromUv(sel, projection, ToUv(mouse), out var other) != null)
+                DrawMirrorCursor(dl, ToScreen(other));
+        }
         return true;
     }
 
@@ -365,29 +384,30 @@ internal sealed partial class MainWindow
         return new Projection(l);
     }
 
-    /// <summary>Where the brush is on the layer's picture, and its radius there; false when it is not on the layer's skin.</summary>
-    private bool BrushOnBody(Layer l, Projection projection, Vector2 mouse, Vector2 origin, Vector2 avail, out Vector2 st, out Vector2 radius)
+    /// <summary>
+    /// Where the brush is on the layer's picture (and its mirror image, see <see cref="MirrorFromBody"/>), and its
+    /// radius there; nothing when neither is on the layer.
+    /// </summary>
+    private BrushHit BrushOnBody(Layer l, Projection projection, Vector2 mouse, Vector2 origin, Vector2 avail)
     {
-        st = radius = default;
         if (frame == null || !FramePixel(mouse, origin, avail, out var x, out var y))
-            return false;
+            return default;
         var o = y * frame.Width + x;
         var framePixels = BrushPixels * frame.Height / MathF.Max(avail.Y, 1f);
+        var p = frame.Position[o];
+        var mirror = MirrorFromBody(l, projection, p, frame.Normal[o], out var mirrorWorld);
         if (l.Mode == PlacementMode.Projected)
         {
-            var p = frame.Position[o];
-            if (!projection.Map(default, p, frame.Normal[o], out st, out _))
-                return false;
+            Vector2? st = projection.Map(default, p, frame.Normal[o], out var s, out _) ? s : null;
             var depth = MathF.Max(0.01f, Vector3.Dot(p - frame.Camera.Position, frame.Camera.Forward));
             var world = framePixels * depth / frame.Camera.Focal(frame.Height);
-            radius = new Vector2(world / MathF.Max(l.WorldSize.X, 1e-6f), world / MathF.Max(l.WorldSize.Y, 1e-6f));
-            return true;
+            return new BrushHit(st, mirror, new Vector2(world / MathF.Max(l.WorldSize.X, 1e-6f), world / MathF.Max(l.WorldSize.Y, 1e-6f)), mirrorWorld);
         }
         // A flat layer: only on its own skin, through the texture position under the mouse.
         if (Ws.Scan is not { } scan || scan.Groups.FindIndex(g => g.Key == l.GroupKey) != frame.Skin[o])
-            return false;
+            return default;
         var uv = frame.Uv[o];
-        projection.Map(uv, default, default, out st, out _);
+        projection.Map(uv, default, default, out var stFlat, out _);
         // Texture units per frame pixel, from a neighbouring pixel on the same part.
         var perPixel = 0f;
         foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
@@ -405,7 +425,6 @@ internal sealed partial class MainWindow
         if (perPixel <= 0)
             perPixel = 1f / 2048;
         var r = framePixels * perPixel;
-        radius = new Vector2(r / MathF.Max(l.Size.X, 1e-6f), r / MathF.Max(l.Size.Y, 1e-6f));
-        return true;
+        return new BrushHit(stFlat, mirror, new Vector2(r / MathF.Max(l.Size.X, 1e-6f), r / MathF.Max(l.Size.Y, 1e-6f)), mirrorWorld);
     }
 }

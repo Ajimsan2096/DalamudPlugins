@@ -587,14 +587,18 @@ internal sealed partial class MainWindow
             if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
             {
                 var projection = BodyProjection(brush);
-                if (BrushOnBody(brush, projection, mouse, origin, avail, out var st0, out var r0) && !(tool == Tool.Brush && PickColor(brush, st0)))
+                var hit0 = BrushOnBody(brush, projection, mouse, origin, avail);
+                if (hit0.Any && !(tool == Tool.Brush && hit0.St is { } pick && PickColor(brush, pick)))
                 {
                     BeginStroke(brush, projection);
-                    StrokeTo(st0, r0);
+                    StrokeAt(hit0);
                     lastMouse3D = mouse;
                     drag3D = Drag3D.Paint;
                 }
             }
+            // While painting: where the stroke goes. Otherwise only to show where a mirror image would paint.
+            var hit = drag3D == Drag3D.Paint ? BrushOnBody(brush, strokeProjection, mouse, origin, avail)
+                : Cfg.BrushMirror || brush.Symmetric ? BrushOnBody(brush, BodyProjection(brush), mouse, origin, avail) : default;
             if (drag3D == Drag3D.Paint)
             {
                 if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || strokeLayer != brush)
@@ -602,15 +606,17 @@ internal sealed partial class MainWindow
                     EndStroke();
                     drag3D = Drag3D.None;
                 }
-                else if (mouse != lastMouse3D && BrushOnBody(brush, strokeProjection, mouse, origin, avail, out var st, out var r))
+                else if (mouse != lastMouse3D)
                 {
-                    StrokeTo(st, r);
+                    StrokeAt(hit);
                     lastMouse3D = mouse;
                 }
                 DrawBrushCursor(dl, mouse);
+                DrawMirrorCursor3D(dl, hit, origin, avail);
                 return;
             }
             DrawBrushCursor(dl, mouse);
+            DrawMirrorCursor3D(dl, hit, origin, avail);
         }
 
         if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left) && brush == null && sel != null && (OnTurnHandle(mouse) || OnCornerHandle(mouse)))

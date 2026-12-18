@@ -57,7 +57,14 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      manteniendo el sitio y el tamaño. *Pinta en* (`Layer.Reach`): el cuerpo, la cara o ambos; en *Auto* la piel más
      cercana a su centro (`TextureJob.CentreOnFace`), así una calcomanía grande en el pecho no llega a la barbilla.
      La vista 3D puede mostrar el personaje entero, el cuerpo sin la cabeza o la cabeza sola (`Show3DPart`). Con *Ambos lados* (`Core/Symmetry.cs`) se pinta también su reflejo exacto
-     x → −x, con la misma imagen, ajustes y máscara.
+     x → −x, con la misma imagen, ajustes y máscara (el borrador y el pincel también funcionan sobre ese reflejo).
+   - **El otro lado** (`Core/MirrorMap.cs`): para un punto del cuerpo o de la textura, el mismo punto al otro lado
+     (x → −x, devuelto a la piel: el punto más cercano de sus triángulos, con una rejilla 3D y otra de UV; a más de
+     4 cm de la piel no hay otro lado). *Al otro lado* / *Copiar al otro lado* (botones bajo *Espejo* y menú del
+     clic derecho en la capa) mueven o copian una capa al mismo sitio del otro lado: una calcomanía con
+     `Symmetry.Mirrored`; una capa plana con `MirrorMap.MirrorFlat`, que mide alrededor de su centro cómo cambia la
+     textura al otro lado (girada, volteada o con otra escala, porque cada lado puede estar en su propia pieza del
+     mapa UV) y saca de ahí centro, tamaño, giro y volteo.
    - `Core/UvBox.cs` tiene la geometría de las asas planas (esquinas y bordes, escala anclada, libre o desde el
      centro, y el ajuste del borde que se mueve), sin ImGui y con pruebas.
 3. **Horneado** (`Core/Baker.cs`). Cada triángulo se rasteriza en el espacio de la textura. Para cada texel cubierto
@@ -143,8 +150,18 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    brillo (`PaintStroke`) y el borrador quita pintura. Cada trazo trabaja sobre una copia nueva de la imagen, así
    deshacer la recupera (`UndoStack.Same` compara la copia); `Services/Storage/PaintStore.cs` la guarda como
    `paint/{id}.tex` y el mod la copia como cualquier imagen. Alt+clic con el pincel toma un color de la capa.
+   **Trazos en espejo** (`Cfg.BrushMirror`, botón ↔ o M): cada trazo tiene una segunda línea en el mismo sitio del
+   otro lado del cuerpo (`MirrorMap` en una capa plana; el reflejo exacto en una calcomanía, siempre activo en una
+   calcomanía en ambos lados). Las dos líneas comparten el trazo (`MaskStroke`/`PaintStroke` con `path` 0 y 1), así
+   donde se cruzan un píxel cambia una sola vez; la del espejo se levanta (`Lift`) donde sale de la piel o salta de
+   pieza en la textura, para no dibujar una línea a través de ella. Un círculo tenue muestra dónde pinta.
+   Mientras el borrador o el pincel están en la mano, el lienzo ya no dibuja encima la imagen entera de la capa
+   seleccionada (eso, mientras se pintaba de nuevo, volvía a mostrar todo lo borrado); al moverla se dibuja con su
+   máscara aplicada.
 8. **Editar y deshacer** (`Services/Editing/ProjectEditor.cs`, `UndoStack.cs`). Toda modificación de la lista de
-   capas pasa por `ProjectEditor`, que tiene la lista, la selección y el historial. Tres formas de editar:
+   capas pasa por `ProjectEditor`, que tiene la lista, la selección y el historial. Una capa se borra con la papelera
+   de su fila (al pasar el ratón o seleccionada), su menú del clic derecho, Supr o la papelera de *Capa seleccionada*;
+   la papelera de arriba de la lista borra de una vez las capas ocultas (`DeleteAll`, un solo paso de deshacer). Tres formas de editar:
    `Edit(acción)` para un cambio suelto (un botón); `Begin` → `Live` → `End` para un arrastre o un deslizador (un paso
    de deshacer y se guarda al soltar); y `Burst(acción)` para toques rápidos (rueda, flechas), que se juntan en un
    paso y se escriben cuando paran. El editor no conoce Dalamud: avisa a un `IProjectHost` (repintar, guardar, las

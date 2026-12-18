@@ -163,6 +163,32 @@ internal sealed class ProjectEditor
         return copy;
     }
 
+    /// <summary>Adds <paramref name="added"/> just above <paramref name="layer"/> (on top if it is not in the list) and selects it.</summary>
+    public void InsertAbove(Layer layer, Layer added)
+    {
+        Begin();
+        var at = layers.IndexOf(layer);
+        layers.Insert(at < 0 ? layers.Count : at + 1, added);
+        SelectedId = added.Id;
+        End();
+    }
+
+    /// <summary>Takes several layers out at once (one undo step).</summary>
+    public void DeleteAll(IEnumerable<Layer> removed)
+    {
+        var list = removed.Where(layers.Contains).ToList();
+        if (list.Count == 0)
+            return;
+        Begin();
+        foreach (var l in list)
+        {
+            layers.Remove(l);
+            if (SelectedId == l.Id)
+                SelectedId = null;
+        }
+        End();
+    }
+
     /// <summary>Puts <paramref name="moving"/> where <paramref name="target"/> is (dropped on it in the list).</summary>
     public void MoveOnto(Layer moving, Layer target)
     {

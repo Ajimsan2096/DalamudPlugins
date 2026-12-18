@@ -26,6 +26,7 @@ Run("Your character's look in 3D", LookTests.Run);
 Run("Relief stickers on curves", FeatureTests097.RunFlatOnCurves);
 Run("Stickers on the body or the face", FeatureTests097.RunReach);
 Run("The paint brush and its tips", FeatureTests097.RunPaint);
+Run("Left and right: mirror strokes, the other side, deleting layers", MirrorTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

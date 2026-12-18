@@ -120,7 +120,7 @@ public sealed class MaskStroke
     private readonly float[] cover;
     private readonly bool erase;
     private readonly BrushSettings brush;
-    private Vector2? last;
+    private readonly Vector2?[] last = new Vector2?[Dabs.Paths];
     private uint random;
 
     /// <param name="erase">True: hide; false: bring back.</param>
@@ -147,15 +147,20 @@ public sealed class MaskStroke
     /// Paints from the last point to <paramref name="st"/> (picture coordinates) with a dab of
     /// <paramref name="radius"/> (picture coordinates on each axis). True when anything changed.
     /// </summary>
-    public bool To(Vector2 st, Vector2 radius)
+    /// <param name="path">Which line of the stroke: 0 the brush, 1 its mirror image on the other side. Both share the
+    /// stroke, so where they cross a pixel still changes only once.</param>
+    public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
         radius = Vector2.Max(radius, new Vector2(0.5f / mask.Width, 0.5f / mask.Height));
-        var changed = Dabs.Along(last, st, radius, brush.Tip, c => Dab(c, radius));
-        last = st;
+        var changed = Dabs.Along(last[path], st, radius, brush.Tip, c => Dab(c, radius));
+        last[path] = st;
         if (changed)
             mask.Revision++;
         return changed;
     }
+
+    /// <summary>The line <paramref name="path"/> stops here (its mirror left the skin): the next point starts afresh.</summary>
+    public void Lift(int path) => last[path] = null;
 
     private bool Dab(Vector2 c, Vector2 r)
     {

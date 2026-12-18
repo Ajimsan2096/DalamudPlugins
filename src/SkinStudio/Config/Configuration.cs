@@ -57,6 +57,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool BrushRaises { get; set; } = true;
     /// <summary>The value the brush paints on a painted shine layer (0 matte … 1 shiny).</summary>
     public float BrushShine { get; set; } = 1f;
+    /// <summary>The brush and the eraser also paint the same spot on the other side of the body (left ↔ right).</summary>
+    public bool BrushMirror { get; set; }
     /// <summary>Layers snap to the texture's edges and centre, and to each other, on the flat texture view.</summary>
     public bool Snap { get; set; } = true;
 

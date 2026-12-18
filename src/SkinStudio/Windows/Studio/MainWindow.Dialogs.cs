@@ -211,6 +211,7 @@ internal sealed partial class MainWindow
             (T("Alt + drag (3D)", "Alt + arrastrar (3D)"), T("Move the sticker without sticking it to the skin", "Mover la calcomanía sin pegarla a la piel")),
             ("V / E / B", T("Move · Eraser · Brush", "Mover · Borrador · Pincel")),
             ("[ / ]", T("Brush size", "Tamaño del pincel")),
+            ("M", T("Mirror strokes (the other side too)", "Trazos en espejo (también el otro lado)")),
             ("Tab", T("Texture ↔ 3D view", "Textura ↔ vista 3D")),
             (T("Alt (dragging)", "Alt (arrastrando)"), T("Move without snapping", "Mover sin ajustar")),
             (T("Shift (turning)", "Mayús (girando)"), T("Steps of 15°", "Pasos de 15°")),

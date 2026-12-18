@@ -163,7 +163,7 @@ internal sealed partial class MainWindow
                     "Una capa en blanco sobre toda esta piel para pintar con el pincel, en la textura o en el cuerpo en 3D: color, relieve o brillo."));
             DrawNewPaintPopup(current);
         }
-        var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
+        var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 4 + ImGui.GetStyle().ItemSpacing.X * 3;
         Ui.AlignRight(w3);
         using (ImRaii.Disabled(!Ed.CanUndo))
             if (Ui.GhostButton("undo", FontAwesomeIcon.Undo, T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)")))
@@ -180,6 +180,11 @@ internal sealed partial class MainWindow
                                             "Oculta todas las capas por ahora, para comparar con tu piel como estaba. No se borra nada.")
                                         : T("Show every layer again.", "Vuelve a mostrar todas las capas.")))
                 Ed.SetAllVisible(!anyShown);
+        ImGui.SameLine();
+        var hiddenCount = Layers.Count(l => !l.Visible);
+        using (ImRaii.Disabled(hiddenCount == 0))
+            if (Ui.GhostButton("deleteHidden", FontAwesomeIcon.Trash, DeleteHiddenTip(hiddenCount), hiddenCount > 0 ? Ui.Danger : null))
+                DeleteHiddenLayers();
 
         var rowH = ImGui.GetFrameHeightWithSpacing();
         var listHeight = Math.Clamp(Layers.Count, 2, 8) * rowH + ImGui.GetStyle().WindowPadding.Y * 2;
@@ -195,15 +200,21 @@ internal sealed partial class MainWindow
                         ? T("Read your body, then add a picture or a normal map.", "Lee tu cuerpo y luego añade una imagen o un normal map.")
                         : T("No layers yet: add a picture or a normal map above.", "Todavía no hay capas: añade una imagen o un normal map arriba."));
                 }
-                // Top of the list = drawn last (on top), like in painting programs.
-                for (var i = Layers.Count - 1; i >= 0; i--)
-                    DrawLayerRow(Layers[i]);
+                // Top of the list = drawn last (on top), like in painting programs. What a row's buttons or menu do to
+                // the list waits until the list is drawn.
+                foreach (var row in Layers.Reverse().ToList())
+                    DrawLayerRow(row);
+                if (afterLayerList is { } act)
+                {
+                    afterLayerList = null;
+                    act();
+                }
             }
         }
         Spot("left.layers", layersStart);
         if (Layers.Count > 1)
-            Ui.Hint(T("Drag a layer to change its order: the top one is painted over the others.",
-                      "Arrastra una capa para cambiar su orden: la de arriba se pinta encima de las demás."));
+            Ui.Hint(T("Drag a layer to change its order: the top one is painted over the others. Right-click a layer for more (delete, duplicate, other side).",
+                      "Arrastra una capa para cambiar su orden: la de arriba se pinta encima de las demás. Clic derecho en una capa para más (borrar, duplicar, otro lado)."));
 
         if (Ed.Selected is { } sel)
             DrawProperties(sel);
@@ -263,7 +274,8 @@ internal sealed partial class MainWindow
         var status = LayerStatus(l, onOther);
         var statusW = status is { } st ? Ui.IconWidth(st.Icon) + S(6) : 0;
         var placementIcon = l.Mode == PlacementMode.Projected ? FontAwesomeIcon.Cube : FontAwesomeIcon.BorderAll;
-        var iconsW = Ui.IconWidth(FontAwesomeIcon.Image) + Ui.IconWidth(placementIcon) + S(14) + statusW;
+        var trashW = Ui.IconButtonWidth(FontAwesomeIcon.Trash);
+        var iconsW = Ui.IconWidth(FontAwesomeIcon.Image) + Ui.IconWidth(placementIcon) + S(14) + statusW + trashW;
         using (ImRaii.PushColor(ImGuiCol.Text, Muted, onOther || !l.Visible))
         {
             if (ImGui.Selectable("##row", selected, ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, ImGui.GetFrameHeight())))
@@ -273,13 +285,16 @@ internal sealed partial class MainWindow
                     selectedGroup = l.GroupKey;
             }
         }
+        var rowMin = ImGui.GetItemRectMin();
+        var rowEnd = ImGui.GetItemRectMax();
         if (status is { } s1)
             Tooltip(s1.Tip);
         LayerDragAndDrop(l);
+        LayerRowMenu(l);
 
         // Contents over the selectable: kind icon, name, then placement and status icons on the right.
         var dl = ImGui.GetWindowDrawList();
-        var rowMax = ImGui.GetItemRectMax();
+        var rowMax = rowEnd;
         var y = rowStart.Y + (ImGui.GetFrameHeight() - ImGui.GetTextLineHeight()) / 2;
         var x = rowStart.X + S(4);
         using (ImRaii.PushFont(UiBuilder.IconFont))
@@ -288,7 +303,17 @@ internal sealed partial class MainWindow
         var nameWidth = rowMax.X - x - iconsW;
         var text = Fit(name + (l.NeedsPicture && l.Image == null && l.ImageError == null ? "  " + T("(loading…)", "(cargando…)") : string.Empty), nameWidth);
         dl.AddText(new Vector2(x, y), ImGui.GetColorU32(onOther || !l.Visible ? Muted : ImGui.GetStyle().Colors[(int)ImGuiCol.Text]), text);
-        var right = rowMax.X - S(4);
+        // Delete: on the row under the mouse and the selected one.
+        var rowHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && ImGui.IsMouseHoveringRect(rowMin, rowEnd);
+        if ((rowHovered || selected) && !ImGui.IsMouseDragging(ImGuiMouseButton.Left))
+        {
+            // On the row's own line, over its right end (the selectable lets items overlap it).
+            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(rowEnd.X - trashW, rowMin.Y));
+            if (Ui.GhostButton("delRow", FontAwesomeIcon.Trash, T("Delete this layer (Del). Ctrl+Z brings it back.", "Borrar esta capa (Supr). Ctrl+Z la recupera."), Ui.Danger))
+                afterLayerList = () => DeleteLayer(l);
+        }
+        var right = rowMax.X - S(4) - trashW;
         if (status is { } s2)
         {
             right -= Ui.IconWidth(s2.Icon);
@@ -318,6 +343,44 @@ internal sealed partial class MainWindow
         if (onOther && Ws.Group(l.GroupKey) is { } g)
             return (FontAwesomeIcon.InfoCircle, Muted, TF("On another skin: {0}", "En otra piel: {0}", GroupLabel(g)));
         return null;
+    }
+
+    /// <summary>A change to the list asked for by a row (its delete button or menu), made once the list is drawn.</summary>
+    private Action? afterLayerList;
+
+    private static string DeleteHiddenTip(int count) => count == 0
+        ? T("Delete the hidden layers (none is hidden now).", "Borrar las capas ocultas (ahora no hay ninguna).")
+        : TF("Delete the {0} hidden layer(s) at once. Ctrl+Z brings them back.", "Borrar las {0} capas ocultas de una vez. Ctrl+Z las recupera.", count);
+
+    private void DeleteHiddenLayers() => Ed.DeleteAll(Layers.Where(l => !l.Visible).ToList());
+
+    /// <summary>Right-click on a layer: show or hide, duplicate, put it on the other side, delete.</summary>
+    private void LayerRowMenu(Layer l)
+    {
+        if (!ImGui.BeginPopupContextItem("##rowMenu"))
+            return;
+        Ed.SelectedId = l.Id;
+        if (ImGui.MenuItem(l.Visible ? T("Hide", "Ocultar") : T("Show", "Mostrar")))
+            afterLayerList = () => Edit(() => l.Visible = !l.Visible);
+        if (l.Kind != LayerKind.Material && ImGui.MenuItem(T("Duplicate", "Duplicar"), "Ctrl+D"))
+            afterLayerList = () => DuplicateLayer(l);
+        if (!l.Fixed)
+        {
+            if (ImGui.MenuItem(T("To the other side", "Al otro lado")))
+                afterLayerList = () => MirrorToOtherSide(l, copy: false);
+            if (ImGui.MenuItem(T("Copy to the other side", "Copiar al otro lado")))
+                afterLayerList = () => MirrorToOtherSide(l, copy: true);
+        }
+        ImGui.Separator();
+        using (ImRaii.PushColor(ImGuiCol.Text, Ui.Danger))
+        {
+            if (ImGui.MenuItem(T("Delete", "Borrar"), T("Del", "Supr")))
+                afterLayerList = () => DeleteLayer(l);
+            var hidden = Layers.Count(x => !x.Visible);
+            if (hidden > 0 && ImGui.MenuItem(TF("Delete the hidden layers ({0})", "Borrar las capas ocultas ({0})", hidden)))
+                afterLayerList = DeleteHiddenLayers;
+        }
+        ImGui.EndPopup();
     }
 
     /// <summary>Drag a layer row onto another to put it there (one undo step).</summary>
@@ -522,7 +585,9 @@ internal sealed partial class MainWindow
             var mirror = l.Mirror;
             if (ImGui.Checkbox(T("Mirror", "Espejo"), ref mirror))
                 Edit(() => l.Mirror = mirror);
-            Tooltip(T("Flips the picture left to right.", "Voltea la imagen de izquierda a derecha."));
+            Tooltip(T("Flips the picture left to right, where it is. To put it on the other side of the body, use “To the other side”.",
+                      "Voltea la imagen de izquierda a derecha, donde está. Para ponerla en el otro lado del cuerpo, usa “Al otro lado”."));
+            DrawOtherSide(l);
         }
         Spot("left.properties", propsStart);
 

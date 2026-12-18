@@ -65,6 +65,9 @@ public readonly record struct BrushSettings(BrushTip Tip, float Hardness, float 
 /// <summary>Dabs along a path, a fraction of the radius apart (shared by the mask and paint strokes).</summary>
 internal static class Dabs
 {
+    /// <summary>Lines one stroke can draw at once: the brush and its mirror image.</summary>
+    public const int Paths = 2;
+
     /// <summary>Calls <paramref name="dab"/> for each dab from <paramref name="from"/> (excluded) to <paramref name="to"/>.</summary>
     public static bool Along(Vector2? from, Vector2 to, Vector2 radius, BrushTip tip, Func<Vector2, bool> dab)
     {
@@ -117,7 +120,7 @@ public sealed class PaintStroke
     private readonly BrushSettings brush;
     private readonly Vector4 color;
     private readonly bool erase, opaque;
-    private Vector2? last;
+    private readonly Vector2?[] last = new Vector2?[Dabs.Paths];
     private uint random;
 
     /// <param name="canvas">The picture painted, changed in place.</param>
@@ -137,13 +140,17 @@ public sealed class PaintStroke
     }
 
     /// <summary>Paints from the last point to <paramref name="st"/> (0–1 on the picture) with a dab of <paramref name="radius"/>.</summary>
-    public bool To(Vector2 st, Vector2 radius)
+    /// <param name="path">Which line of the stroke: 0 the brush, 1 its mirror image (see <see cref="MaskStroke.To"/>).</param>
+    public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
         radius = Vector2.Max(radius, new Vector2(0.5f / canvas.Width, 0.5f / canvas.Height));
-        var changed = Dabs.Along(last, st, radius, brush.Tip, c => Dab(c, radius));
-        last = st;
+        var changed = Dabs.Along(last[path], st, radius, brush.Tip, c => Dab(c, radius));
+        last[path] = st;
         return changed;
     }
+
+    /// <summary>The line <paramref name="path"/> stops here: the next point starts afresh.</summary>
+    public void Lift(int path) => last[path] = null;
 
     private bool Dab(Vector2 c, Vector2 r)
     {

@@ -31,7 +31,7 @@ internal sealed partial class MainWindow
     private (string? Group, LayerKind Kind, MaskChannel Channel, object? Source) displayKey;
     private IDalamudTextureWrap? wire;
     private string? wireKey;
-    private readonly Dictionary<Guid, (RgbaImage Image, IDalamudTextureWrap Wrap)> pictures = new();
+    private readonly Dictionary<Guid, (RgbaImage Image, LayerMask? Mask, int MaskRevision, IDalamudTextureWrap Wrap)> pictures = new();
 
     // View: zoom 1 = the texture fits; pan = texture point at the centre of the canvas.
     private float zoom = 1f;
@@ -102,8 +102,10 @@ internal sealed partial class MainWindow
         dl.AddRect(p0, p1, 0x60FFFFFF);
 
         // Layers on this skin: outlines; the selected one with handles. While the painted result is behind, the
-        // selected picture is drawn on top so moving it feels immediate.
-        var behind = Ws.Painter.Pending;
+        // selected picture (with what the eraser hid taken out) is drawn on top so moving it feels immediate. Not
+        // while the eraser or the brush is in hand: the stroke itself is what changes, and the whole picture drawn
+        // over it would bring back, while painting, every part already erased.
+        var behind = Ws.Painter.Pending && tool == Tool.Move && drag != Drag.Paint;
         // Layers covering the whole skin (wet skin, repeated patterns) have no outline: they are not moved by hand.
         foreach (var l in Layers.Where(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && !l.Fixed))
         {
@@ -641,14 +643,32 @@ internal sealed partial class MainWindow
     {
         if (l.Image == null)
             return null;
-        if (pictures.TryGetValue(l.Id, out var p) && ReferenceEquals(p.Image, l.Image))
+        // The mask of a layer repeated over the body covers its skin's texture, not its picture.
+        var mask = l.Tiled ? null : l.Mask;
+        var revision = mask?.Revision ?? 0;
+        if (pictures.TryGetValue(l.Id, out var p) && ReferenceEquals(p.Image, l.Image) && ReferenceEquals(p.Mask, mask) && p.MaskRevision == revision)
             return p.Wrap;
         if (pictures.Remove(l.Id, out var old))
             old.Wrap.Dispose();
         var img = Shrink(l.Image, 1024);
+        if (mask != null && !mask.IsFull)
+            img = Masked(img, mask);
         var wrap = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio layer");
-        pictures[l.Id] = (l.Image, wrap);
+        pictures[l.Id] = (l.Image, mask, revision, wrap);
         return wrap;
+    }
+
+    /// <summary>A copy of a picture with what its mask hides taken out (as the painting does).</summary>
+    private static RgbaImage Masked(RgbaImage src, LayerMask mask)
+    {
+        var px = (byte[])src.Pixels.Clone();
+        for (var y = 0; y < src.Height; y++)
+            for (var x = 0; x < src.Width; x++)
+            {
+                var o = (y * src.Width + x) * 4 + 3;
+                px[o] = (byte)MathF.Round(px[o] * mask.Sample(new Vector2((x + 0.5f) / src.Width, (y + 0.5f) / src.Height)));
+            }
+        return new RgbaImage { Width = src.Width, Height = src.Height, Pixels = px };
     }
 
     /// <summary>A copy no bigger than <paramref name="max"/> (halved until it fits).</summary>
