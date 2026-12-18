@@ -163,7 +163,7 @@ internal sealed class TutorialService
         if (!window.IsOpen)
         {
             ImGui.Spacing();
-            ImGui.TextDisabled(Text.T("The Skin Studio window was closed.", "Se cerró la ventana de Skin Studio."));
+            ImGui.TextDisabled(Text.T("The Body Studio window was closed.", "Se cerró la ventana de Body Studio."));
             ImGui.SameLine();
             if (ImGui.SmallButton(Text.T("Open it again", "Abrirla otra vez")))
                 stepEntered = false;
@@ -201,7 +201,7 @@ internal sealed class TutorialService
             if (ImGui.Button(skip))
                 End();
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(Text.T("Close the tour. Start it again any time with the graduation cap at the top, the settings or /skinstudio tour.", "Cierra la visita. Vuelve a empezarla cuando quieras con el birrete de arriba, los ajustes o /skinstudio tour."));
+                ImGui.SetTooltip(Text.T("Close the tour. Start it again any time with the graduation cap at the top, the settings or /bodystudio tour.", "Cierra la visita. Vuelve a empezarla cuando quieras con el birrete de arriba, los ajustes o /bodystudio tour."));
         }
         Finish();
     }
@@ -213,7 +213,7 @@ internal sealed class TutorialService
         using (ImRaii.PushFont(UiBuilder.IconFont))
             ImGui.TextColored(Accent, FontAwesomeIcon.GraduationCap.ToIconString());
         ImGui.SameLine();
-        ImGui.TextColored(Accent, Text.T("New to Skin Studio?", "¿Primera vez en Skin Studio?"));
+        ImGui.TextColored(Accent, Text.T("New to Body Studio?", "¿Primera vez en Body Studio?"));
         ImGui.Spacing();
         ImGui.TextWrapped(Text.T("Take the guided tour: it shows every part of the window, step by step, from reading your body to saving your first tattoo as a mod.", "Haz la visita guiada: enseña cada parte de la ventana, paso a paso, desde leer tu cuerpo hasta guardar tu primer tatuaje como mod."));
         ImGui.Spacing();
@@ -229,7 +229,7 @@ internal sealed class TutorialService
             plugin.SaveConfig();
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Text.T("Start it later with the graduation cap at the top, the settings or /skinstudio tour.", "Empiézala más tarde con el birrete de arriba, los ajustes o /skinstudio tour."));
+            ImGui.SetTooltip(Text.T("Start it later with the graduation cap at the top, the settings or /bodystudio tour.", "Empiézala más tarde con el birrete de arriba, los ajustes o /bodystudio tour."));
         Finish();
     }
 

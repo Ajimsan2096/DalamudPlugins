@@ -25,7 +25,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     private string? selectedGroup;
     private bool scannedOnce;
 
-    public MainWindow(Plugin plugin) : base("Skin Studio###SkinStudioMain")
+    public MainWindow(Plugin plugin) : base("Body Studio###SkinStudioMain")
     {
         this.plugin = plugin;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(900, 560), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
@@ -57,7 +57,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     /// <summary>The left panel's width (unscaled pixels, saved): dragged with the bar between it and the canvas.</summary>
     private const float MinLeftWidth = 300f, MaxLeftWidth = 640f;
 
-    /// <summary>Set by Dalamud's settings button or <c>/skinstudio settings</c>: the settings popup opens next frame.</summary>
+    /// <summary>Set by Dalamud's settings button or <c>/bodystudio settings</c>: the settings popup opens next frame.</summary>
     private bool openSettings;
 
     /// <summary>Opens the window with its settings shown (Dalamud's settings button in the plugin list).</summary>

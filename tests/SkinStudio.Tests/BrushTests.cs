@@ -23,6 +23,8 @@ internal static class BrushTests
     public static void Run()
     {
         RunStamps();
+        RunHairlines();
+        RunTaper();
         RunImport().GetAwaiter().GetResult();
         RunSamples().GetAwaiter().GetResult();
     }
@@ -117,6 +119,71 @@ internal static class BrushTests
         var c4 = PaintCanvas.Blank(LayerKind.Color, 32, 32);
         new PaintStroke(c4, new BrushSettings(BrushTip.Image, 1, 1), Vector4.One, false).To(new Vector2(0.5f), new Vector2(0.2f));
         Check(c4.Pixels[(16 * 32 + 16) * 4 + 3] == 255, "picture tips: with no picture the brush is round");
+    }
+
+    /// <summary>Brushes thinner than a pixel (down to 0.1 in the panel): a one-pixel line, fainter the thinner the brush.</summary>
+    private static void RunHairlines()
+    {
+        byte Line(float radiusPx, bool mask)
+        {
+            if (mask)
+            {
+                var m = LayerMask.For(64, 64);
+                var ms = new MaskStroke(m, true, new BrushSettings(BrushTip.Round, 1, 1));
+                ms.To(new Vector2(0.1f, 32.5f / 64), new Vector2(radiusPx / 64));
+                ms.To(new Vector2(0.9f, 32.5f / 64), new Vector2(radiusPx / 64));
+                return (byte)(255 - m.Alpha[32 * 64 + 32]);
+            }
+            var c = PaintCanvas.Blank(LayerKind.Color, 64, 64);
+            var s = new PaintStroke(c, new BrushSettings(BrushTip.Round, 1, 1), Vector4.One, false);
+            s.To(new Vector2(0.1f, 32.5f / 64), new Vector2(radiusPx / 64));
+            s.To(new Vector2(0.9f, 32.5f / 64), new Vector2(radiusPx / 64));
+            return c.Pixels[(32 * 64 + 32) * 4 + 3];
+        }
+        foreach (var mask in new[] { false, true })
+        {
+            var what = mask ? "eraser" : "brush";
+            byte full = Line(1f, mask), half = Line(0.3f, mask), hair = Line(0.05f, mask);
+            Check(full == 255, $"hairlines: a one-pixel {what} line is solid ({full})");
+            Check(half > hair && half < full, $"hairlines: a thinner {what} paints fainter ({full} > {half} > {hair})");
+            Check(hair > 0, $"hairlines: the thinnest {what} still leaves a trace ({hair})");
+        }
+    }
+
+    /// <summary>Taper: a stroke narrows to a point at both ends when it ends, and stays as wide in the middle.</summary>
+    private static void RunTaper()
+    {
+        int Width(RgbaImage c, int x)
+        {
+            var n = 0;
+            for (var y = 0; y < c.Height; y++)
+                if (c.Pixels[(y * c.Width + x) * 4 + 3] > 127)
+                    n++;
+            return n;
+        }
+        RgbaImage Line(float taper, bool mirror)
+        {
+            var c = PaintCanvas.Blank(LayerKind.Color, 200, 40);
+            var s = new PaintStroke(c, new BrushSettings(BrushTip.Round, 1, 1, Taper: taper), Vector4.One, false);
+            for (var x = 0.05f; x <= 0.951f; x += 0.05f)
+            {
+                s.To(new Vector2(x, 0.5f), new Vector2(6f / 200, 6f / 40));
+                if (mirror)
+                    s.To(new Vector2(1 - x, 0.25f), new Vector2(3f / 200, 3f / 40), 1);
+            }
+            s.Finish();
+            return c;
+        }
+        var flat = Line(0f, false);
+        var tapered = Line(0.4f, false);
+        Check(Width(flat, 16) >= 10 && Width(flat, 184) >= 10, $"taper: without it the ends are as wide ({Width(flat, 16)})");
+        Check(Width(tapered, 100) == Width(flat, 100), $"taper: the middle keeps its width ({Width(tapered, 100)})");
+        Check(Width(tapered, 20) < Width(tapered, 60) && Width(tapered, 60) < Width(tapered, 100) && Width(tapered, 180) < Width(tapered, 140),
+              $"taper: narrows towards both ends ({Width(tapered, 20)} < {Width(tapered, 60)} < {Width(tapered, 100)} > {Width(tapered, 140)} > {Width(tapered, 180)})");
+        var both = Line(0.4f, true);
+        int Upper(int x) => Enumerable.Range(0, 13).Count(y => both.Pixels[(y * 200 + x) * 4 + 3] > 127);
+        Check(Upper(100) >= 5 && Upper(20) < Upper(100) && Upper(180) < Upper(100),
+              $"taper: a mirrored line is tapered on its own ({Upper(20)} < {Upper(100)} > {Upper(180)})");
     }
 
     private static Task<RgbaImage> Fake(byte[] bytes) => Task.FromResult(MiniPng.Decode(bytes));

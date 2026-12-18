@@ -53,6 +53,8 @@ public sealed class Configuration : IPluginConfiguration
     public string BrushStampId { get; set; } = string.Empty;
     /// <summary>Airbrush: how much each pass adds (0.02–1).</summary>
     public float BrushFlow { get; set; } = 0.15f;
+    /// <summary>Painted layers: the share of each stroke at both ends that narrows to a point (0–0.5).</summary>
+    public float BrushTaper { get; set; }
     /// <summary>The colour the brush paints on a painted colour layer.</summary>
     public System.Numerics.Vector4 BrushColor { get; set; } = new(0.12f, 0.1f, 0.1f, 1f);
     /// <summary>The brush on a painted relief layer: true raises the skin, false sinks it.</summary>

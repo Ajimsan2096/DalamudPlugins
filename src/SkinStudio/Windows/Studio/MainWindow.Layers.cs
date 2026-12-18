@@ -678,8 +678,8 @@ internal sealed partial class MainWindow
                 var height = l.FromHeight;
                 if (ImGui.Checkbox(T("It is a height map (black and white)", "Es un mapa de alturas (blanco y negro)"), ref height))
                     Edit(() => l.FromHeight = height);
-                Tooltip(T("For a black-and-white picture: white is raised, black sunken. Skin Studio works out the relief from it.",
-                          "Para una imagen en blanco y negro: el blanco sobresale y el negro se hunde. Skin Studio calcula el relieve a partir de ella."));
+                Tooltip(T("For a black-and-white picture: white is raised, black sunken. Body Studio works out the relief from it.",
+                          "Para una imagen en blanco y negro: el blanco sobresale y el negro se hunde. Body Studio calcula el relieve a partir de ella."));
                 using (ImRaii.Disabled(l.FromHeight))
                 {
                     var gl = l.OpenGlNormal;

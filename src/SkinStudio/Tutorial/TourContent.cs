@@ -42,18 +42,18 @@ internal static class TourContent
         var needsBody = T("This part appears once your body has been read.", "Esta parte aparece cuando se haya leído tu cuerpo.");
         return new List<TourStep>
         {
-            new(T("Welcome to Skin Studio", "Bienvenido a Skin Studio"),
-                T("Skin Studio paints tattoos, freckles, make-up and relief (scars, muscles, stitches…) onto your character's skin, without Substance Painter or Blender.\n\n" +
+            new(T("Welcome to Body Studio", "Bienvenido a Body Studio"),
+                T("Body Studio paints tattoos, freckles, make-up and relief (scars, muscles, stitches…) onto your character's skin, without Substance Painter or Blender.\n\n" +
                   "It reads the body you wear in game, lets you place pictures and normal maps on it, flat on the texture or like stickers on a 3D view of your body, shows the result live on your character and saves it as a Penumbra mod.\n\n" +
                   "This tour shows every part, step by step. You can go back, or skip it any time.",
-                  "Skin Studio pinta tatuajes, pecas, maquillaje y relieve (cicatrices, músculos, costuras…) en la piel de tu personaje, sin Substance Painter ni Blender.\n\n" +
+                  "Body Studio pinta tatuajes, pecas, maquillaje y relieve (cicatrices, músculos, costuras…) en la piel de tu personaje, sin Substance Painter ni Blender.\n\n" +
                   "Lee el cuerpo que llevas en el juego, te deja colocar imágenes y normal maps sobre él, planos sobre la textura o como calcomanías en una vista 3D de tu cuerpo, muestra el resultado en vivo en tu personaje y lo guarda como mod de Penumbra.\n\n" +
                   "Esta visita enseña cada parte, paso a paso. Puedes volver atrás o saltarla cuando quieras.")),
 
             new(T("1. Read your body", "1. Lee tu cuerpo"),
-                T("Everything starts here. Skin Studio reads the body your character shows right now, as your Penumbra collection draws it: your body mod, its textures and your skin.\n\n" +
+                T("Everything starts here. Body Studio reads the body your character shows right now, as your Penumbra collection draws it: your body mod, its textures and your skin.\n\n" +
                   "Take off your gear (or wear your body mod's smallclothes) before reading, so the whole body is there. Read it again whenever you change body mod or textures.",
-                  "Todo empieza aquí. Skin Studio lee el cuerpo que tu personaje muestra ahora mismo, tal como lo dibuja tu colección de Penumbra: tu mod de cuerpo, sus texturas y tu piel.\n\n" +
+                  "Todo empieza aquí. Body Studio lee el cuerpo que tu personaje muestra ahora mismo, tal como lo dibuja tu colección de Penumbra: tu mod de cuerpo, sus texturas y tu piel.\n\n" +
                   "Quítate el equipo (o ponte la ropa interior de tu mod de cuerpo) antes de leerlo, para que esté el cuerpo entero. Vuelve a leerlo cada vez que cambies de mod de cuerpo o de texturas."),
                 "header.read", TryIt: T("press “Read my body”.", "pulsa “Leer mi cuerpo”."), Done: () => ws.Scan != null && !ws.Scanning),
 
@@ -65,9 +65,9 @@ internal static class TourContent
                 "header.status", Missing: needsBody),
 
             new(T("Your project", "Tu proyecto"),
-                T("“Project” starts again with no layers, or opens a mod you saved with Skin Studio: every saved mod keeps its layers, pictures and erased parts, so you can change it and save it again, even on another computer.\n\n" +
+                T("“Project” starts again with no layers, or opens a mod you saved with Body Studio: every saved mod keeps its layers, pictures and erased parts, so you can change it and save it again, even on another computer.\n\n" +
                   "Both can be undone with Ctrl+Z.",
-                  "“Proyecto” empieza de nuevo sin capas, o abre un mod que guardaste con Skin Studio: cada mod guardado conserva sus capas, imágenes y partes borradas, así puedes cambiarlo y volver a guardarlo, incluso en otro ordenador.\n\n" +
+                  "“Proyecto” empieza de nuevo sin capas, o abre un mod que guardaste con Body Studio: cada mod guardado conserva sus capas, imágenes y partes borradas, así puedes cambiarlo y volver a guardarlo, incluso en otro ordenador.\n\n" +
                   "Las dos cosas se deshacen con Ctrl+Z."),
                 "header.project"),
 
@@ -241,9 +241,9 @@ internal static class TourContent
 
             new(T("You're ready!", "¡Listo!"),
                 T("A quick recap: Read my body → pick a skin → add a picture or a normal map → place it flat on the texture or on the body in 3D → check it live → Save as mod.\n\n" +
-                  "Start this tour again any time with the graduation cap at the top, the settings, or /skinstudio tour.",
+                  "Start this tour again any time with the graduation cap at the top, the settings, or /bodystudio tour.",
                   "Resumen: Leer mi cuerpo → elige una piel → añade una imagen o un normal map → colócala plana sobre la textura o sobre el cuerpo en 3D → compruébalo en vivo → Guardar como mod.\n\n" +
-                  "Vuelve a empezar esta visita cuando quieras con el birrete de arriba, los ajustes o /skinstudio tour.")),
+                  "Vuelve a empezar esta visita cuando quieras con el birrete de arriba, los ajustes o /bodystudio tour.")),
         };
     }
 }

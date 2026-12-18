@@ -69,7 +69,7 @@ internal sealed class BrushLibrary : IDisposable
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "Skin Studio: could not read the brush library");
+            Plugin.Log.Warning(ex, "Body Studio: could not read the brush library");
         }
     }
 
@@ -85,7 +85,7 @@ internal sealed class BrushLibrary : IDisposable
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "Skin Studio: could not save the brush library");
+            Plugin.Log.Warning(ex, "Body Studio: could not save the brush library");
         }
     }
 

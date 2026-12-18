@@ -8,7 +8,7 @@ using Dalamud.Plugin.Ipc.Exceptions;
 namespace SkinStudio.Ipc;
 
 /// <summary>
-/// The parts of Penumbra's public IPC Skin Studio uses (labels and types as in Penumbra.Api 5: most labels end in ".V5", but the resolver's do not): reading what your
+/// The parts of Penumbra's public IPC Body Studio uses (labels and types as in Penumbra.Api 5: most labels end in ".V5", but the resolver's do not): reading what your
 /// character wears, the live preview (a temporary mod) and saving the result as a mod. Every call must run on the
 /// framework thread.
 /// </summary>

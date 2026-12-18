@@ -19,7 +19,7 @@ internal sealed class GameFiles : IGameFiles
     /// <param name="resources">What your character uses now: actual file → the game paths it stands for.</param>
     /// <param name="resolve">Penumbra's resolver for your character.</param>
     /// <param name="ours">
-    /// True for files Skin Studio wrote itself (the live preview's painted textures): never read as the skin's own,
+    /// True for files Body Studio wrote itself (the live preview's painted textures): never read as the skin's own,
     /// or every tattoo would be painted into the "original" texture and stay there even after its layer is removed.
     /// </param>
     /// <param name="before">Game path → the file the previous reading used, for when only our own file is known.</param>

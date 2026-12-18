@@ -78,7 +78,7 @@ internal sealed partial class MainWindow
         var iconW = Ui.IconButtonWidth(FontAwesomeIcon.GraduationCap);
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         Ui.AlignRight(iconW * 2 + spacing * 2 + Ui.ButtonWidth(FontAwesomeIcon.Save, saveText));
-        if (Ui.IconButton("tour", FontAwesomeIcon.GraduationCap, T("Guided tour: every part of Skin Studio, step by step.", "Visita guiada: cada parte de Skin Studio, paso a paso.")))
+        if (Ui.IconButton("tour", FontAwesomeIcon.GraduationCap, T("Guided tour: every part of Body Studio, step by step.", "Visita guiada: cada parte de Body Studio, paso a paso.")))
             Tut.Start();
         ImGui.SameLine();
         if (Ui.IconButton("settings", FontAwesomeIcon.Cog, T("Settings", "Ajustes")) || openSettings)
@@ -128,19 +128,19 @@ internal sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            DiagLog.Debug(ex, "Skin Studio: could not write the report file");
+            DiagLog.Debug(ex, "Body Studio: could not write the report file");
         }
-        Plugin.Notify(T("Report copied: paste it where you report the problem. It is also saved as skinstudio-report.txt in Skin Studio's settings folder.",
-                        "Informe copiado: pégalo donde informes del problema. También se guarda como skinstudio-report.txt en la carpeta de ajustes de Skin Studio."), false);
+        Plugin.Notify(T("Report copied: paste it where you report the problem. It is also saved as skinstudio-report.txt in Body Studio's settings folder.",
+                        "Informe copiado: pégalo donde informes del problema. También se guarda como skinstudio-report.txt en la carpeta de ajustes de Body Studio."), false);
     }
 
-    /// <summary>One line under the toolbar: what Skin Studio is doing or what went wrong, with an icon.</summary>
+    /// <summary>One line under the toolbar: what Body Studio is doing or what went wrong, with an icon.</summary>
     private void DrawStatusLine(bool penumbra)
     {
         if (!penumbra)
         {
-            Ui.Status(T("Penumbra is not loaded: Skin Studio needs it to read your body and to preview and save.",
-                        "Penumbra no está cargado: Skin Studio lo necesita para leer tu cuerpo, la vista previa y guardar."), StatusKind.Error);
+            Ui.Status(T("Penumbra is not loaded: Body Studio needs it to read your body and to preview and save.",
+                        "Penumbra no está cargado: Body Studio lo necesita para leer tu cuerpo, la vista previa y guardar."), StatusKind.Error);
             return;
         }
         if (Ws.Scanning)

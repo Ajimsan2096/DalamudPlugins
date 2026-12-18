@@ -5,7 +5,7 @@ using System.Linq;
 namespace SkinStudio.Services;
 
 /// <summary>
-/// Skin Studio's own log: every message goes to Dalamud's log as before, and the latest ones (with the time and,
+/// Body Studio's own log: every message goes to Dalamud's log as before, and the latest ones (with the time and,
 /// for errors, the exception) are also kept here so the diagnostic report can include what happened recently
 /// without asking people to dig through dalamud.log. Thread-safe.
 /// </summary>

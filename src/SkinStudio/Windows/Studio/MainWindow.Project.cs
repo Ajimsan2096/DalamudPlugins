@@ -38,8 +38,8 @@ internal sealed partial class MainWindow
                     openOpenList = true;
                     RefreshSavedProjects();
                 }
-            Tooltip(T("Every mod saved with Skin Studio keeps its layers and pictures: open one to change it and save it again.",
-                      "Cada mod guardado con Skin Studio guarda sus capas e imágenes: abre uno para cambiarlo y guardarlo de nuevo."));
+            Tooltip(T("Every mod saved with Body Studio keeps its layers and pictures: open one to change it and save it again.",
+                      "Cada mod guardado con Body Studio guarda sus capas e imágenes: abre uno para cambiarlo y guardarlo de nuevo."));
             ImGui.EndPopup();
         }
         if (openNewConfirm)
@@ -99,7 +99,7 @@ internal sealed partial class MainWindow
         var list = savedProjects ?? new List<SavedProject>();
         if (list.Count == 0)
         {
-            Ui.Hint(T("No mod saved with Skin Studio was found in Penumbra's mod folder.", "No se encontró ningún mod guardado con Skin Studio en la carpeta de mods de Penumbra."));
+            Ui.Hint(T("No mod saved with Body Studio was found in Penumbra's mod folder.", "No se encontró ningún mod guardado con Body Studio en la carpeta de mods de Penumbra."));
             return;
         }
         ImGui.SetNextItemWidth(-1);
@@ -152,7 +152,7 @@ internal sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            DiagLog.Warning(ex, $"Skin Studio: could not open the project of {p.Folder}");
+            DiagLog.Warning(ex, $"Body Studio: could not open the project of {p.Folder}");
             Plugin.Notify(TF("Could not open “{0}”: {1}", "No se pudo abrir “{0}”: {1}", p.Name, ex.Message), true);
         }
     }

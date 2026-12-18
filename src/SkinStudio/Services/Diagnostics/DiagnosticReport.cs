@@ -37,11 +37,11 @@ internal static class DiagnosticReport
 
         var ws = plugin.Workspace;
         var cfg = plugin.Configuration;
-        Line("# Skin Studio diagnostic report");
+        Line("# Body Studio diagnostic report");
         Try("versions", () =>
         {
             Line($"Generated: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC");
-            Line($"Skin Studio {Assembly.GetExecutingAssembly().GetName().Version} · Dalamud {typeof(Dalamud.Plugin.IDalamudPluginInterface).Assembly.GetName().Version}");
+            Line($"Body Studio {Assembly.GetExecutingAssembly().GetName().Version} · Dalamud {typeof(Dalamud.Plugin.IDalamudPluginInterface).Assembly.GetName().Version}");
             Line($"Game {GameVersion()} · client language {Plugin.Data.Language} · interface {Text.Code(Text.Language)} (setting '{cfg.Language}', Dalamud '{Plugin.PluginInterface.UiLanguage}')");
             Line($"OS {Environment.OSVersion}{(IsWine() ? " (Wine)" : string.Empty)} · .NET {Environment.Version} · {Environment.ProcessorCount} cores · UI scale {Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale:F2}");
         });

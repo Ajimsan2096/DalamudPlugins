@@ -53,8 +53,8 @@ internal sealed partial class MainWindow
         var stamp = CurrentStamp;
         if (lib.Tips.Count == 0)
         {
-            Ui.Hint(T("Import brushes from your painting programs: Photoshop (.abr), Procreate (.brushset, .brush), Clip Studio (.sut), plain pictures (PNG, JPG, ZBrush alphas) or zips of them. They stay in your Skin Studio folder.",
-                      "Importa pinceles de tus programas de dibujo: Photoshop (.abr), Procreate (.brushset, .brush), Clip Studio (.sut), imágenes (PNG, JPG, alphas de ZBrush) o zips con ellos. Se guardan en tu carpeta de Skin Studio."));
+            Ui.Hint(T("Import brushes from your painting programs: Photoshop (.abr), Procreate (.brushset, .brush), Clip Studio (.sut), plain pictures (PNG, JPG, ZBrush alphas) or zips of them. They stay in your Body Studio folder.",
+                      "Importa pinceles de tus programas de dibujo: Photoshop (.abr), Procreate (.brushset, .brush), Clip Studio (.sut), imágenes (PNG, JPG, alphas de ZBrush) o zips con ellos. Se guardan en tu carpeta de Body Studio."));
             ImportBrushesButton();
             DrawBrushNotice();
             return;
@@ -137,7 +137,7 @@ internal sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "Skin Studio: brush import failed");
+            Plugin.Log.Warning(ex, "Body Studio: brush import failed");
             brushNotice = T("The brushes could not be imported: ", "No se pudieron importar los pinceles: ") + ex.Message;
             brushNoticeBad = true;
         }
@@ -462,7 +462,7 @@ internal sealed partial class MainWindow
     {
         var stamp = CurrentStamp;
         var brush = BrushNow() with { Seed = 7, Strength = 1f };
-        var key = $"{brush.Tip}|{brush.Hardness:0.00}|{brush.Flow:0.00}|{(stamp == null ? "" : Newtonsoft.Json.JsonConvert.SerializeObject(stamp))}";
+        var key = $"{brush.Tip}|{brush.Hardness:0.00}|{brush.Flow:0.00}|{brush.Taper:0.00}|{(stamp == null ? "" : Newtonsoft.Json.JsonConvert.SerializeObject(stamp))}";
         const int pw = 320, ph = 84;
         if (key != strokePreviewKey || strokePreview == null)
         {
@@ -476,6 +476,7 @@ internal sealed partial class MainWindow
                 var st = new Vector2(0.07f + x * 0.86f, 0.5f - 0.28f * MathF.Sin(x * MathF.Tau));
                 stroke.To(st, radius);
             }
+            stroke.Finish();
             strokePreview?.Dispose();
             strokePreview = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(pw, ph), img.Pixels, "SkinStudio brush preview");
         }

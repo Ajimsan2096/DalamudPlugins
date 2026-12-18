@@ -60,7 +60,7 @@ internal static unsafe class PoseCapture
         }
         catch (Exception ex)
         {
-            DiagLog.Warning(ex, "Skin Studio: could not read the pose");
+            DiagLog.Warning(ex, "Body Studio: could not read the pose");
             details?.Add($"Pose: {ex.Message}");
             return null;
         }
@@ -110,7 +110,7 @@ internal static unsafe class PoseCapture
         }
         catch (Exception ex)
         {
-            DiagLog.Warning(ex, "Skin Studio: could not read the colours");
+            DiagLog.Warning(ex, "Body Studio: could not read the colours");
             details?.Add($"Colours: {ex.Message}");
             return (null, null);
         }

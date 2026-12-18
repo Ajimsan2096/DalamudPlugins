@@ -112,10 +112,10 @@ internal sealed class LivePreview
             var ec = penumbra.AddTemporaryMod(target, files);
             LastFiles = files.Count;
             LastShown = DateTime.UtcNow;
-            DiagLog.Debug($"Skin Studio: preview of {files.Count} file(s) on {target}: {ec}");
+            DiagLog.Debug($"Body Studio: preview of {files.Count} file(s) on {target}: {ec}");
             if (ec != 0)
             {
-                DiagLog.Warning($"Skin Studio: Penumbra refused the preview, error {ec}: {string.Join(", ", files.Keys)}");
+                DiagLog.Warning($"Body Studio: Penumbra refused the preview, error {ec}: {string.Join(", ", files.Keys)}");
                 Error = Text.TF("Penumbra refused the preview (error {0}).", "Penumbra rechazó la vista previa (error {0}).", ec);
                 collection = null;
                 return;
@@ -128,7 +128,7 @@ internal sealed class LivePreview
         catch (Exception ex)
         {
             Error = ex.Message;
-            DiagLog.Warning(ex, "Skin Studio: preview failed");
+            DiagLog.Warning(ex, "Body Studio: preview failed");
         }
     }
 
@@ -141,7 +141,7 @@ internal sealed class LivePreview
             {
                 stale = false;
                 try { penumbra.RedrawPlayer(); }
-                catch (Exception ex) { DiagLog.Debug(ex, "Skin Studio: could not redraw"); }
+                catch (Exception ex) { DiagLog.Debug(ex, "Body Studio: could not redraw"); }
             }
             return;
         }
@@ -154,7 +154,7 @@ internal sealed class LivePreview
         }
         catch (Exception ex)
         {
-            DiagLog.Debug(ex, "Skin Studio: could not remove the preview");
+            DiagLog.Debug(ex, "Body Studio: could not remove the preview");
         }
     }
 
@@ -184,7 +184,7 @@ internal sealed class LivePreview
         }
         catch (Exception ex)
         {
-            DiagLog.Debug(ex, "Skin Studio: could not suspend the preview");
+            DiagLog.Debug(ex, "Body Studio: could not suspend the preview");
         }
     }
 

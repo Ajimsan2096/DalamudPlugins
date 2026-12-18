@@ -94,7 +94,7 @@ internal sealed partial class MainWindow
     private (string Name, string Root, string Folder, bool Existing)? saveTarget;
 
     /// <summary>
-    /// Where the mod will go with this name: an update of a Skin Studio mod, a new mod, or, when another mod already has
+    /// Where the mod will go with this name: an update of a Body Studio mod, a new mod, or, when another mod already has
     /// that folder, a new one beside it with a number (said plainly, so nobody looks for it under the old name).
     /// </summary>
     private void DrawSaveTarget()
@@ -112,10 +112,10 @@ internal sealed partial class MainWindow
         }
         var clean = t.Folder;
         if (t.Existing)
-            Ui.Status(TF("Updates the mod “{0}” saved with Skin Studio.", "Actualiza el mod “{0}” guardado con Skin Studio.", clean), StatusKind.Info, true);
+            Ui.Status(TF("Updates the mod “{0}” saved with Body Studio.", "Actualiza el mod “{0}” guardado con Body Studio.", clean), StatusKind.Info, true);
         else if (System.IO.Directory.Exists(System.IO.Path.Combine(root, NameOnly(name))) && !string.Equals(clean, NameOnly(name), StringComparison.OrdinalIgnoreCase))
-            Ui.Status(TF("Another mod is already called “{0}” (not made with Skin Studio): this one is saved as “{1}”.",
-                         "Ya hay otro mod llamado “{0}” (no hecho con Skin Studio): este se guarda como “{1}”.", NameOnly(name), clean), StatusKind.Warning, true);
+            Ui.Status(TF("Another mod is already called “{0}” (not made with Body Studio): this one is saved as “{1}”.",
+                         "Ya hay otro mod llamado “{0}” (no hecho con Body Studio): este se guarda como “{1}”.", NameOnly(name), clean), StatusKind.Warning, true);
         else
             Ui.Status(TF("A new mod “{0}” is made. Saving again with the same name updates it.",
                          "Se crea un mod nuevo “{0}”. Guardar otra vez con el mismo nombre lo actualiza.", clean), StatusKind.Info, true);
@@ -125,7 +125,7 @@ internal sealed partial class MainWindow
     private static string NameOnly(string name)
     {
         var clean = new string(name.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
-        return clean.Length == 0 ? "Skin Studio" : clean;
+        return clean.Length == 0 ? "Body Studio" : clean;
     }
 
     private void DrawSettingsPopup()

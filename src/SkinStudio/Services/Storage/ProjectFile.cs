@@ -8,7 +8,7 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>A Skin Studio mod found in Penumbra's mod folder: one that keeps its project, so it can be opened again.</summary>
+/// <summary>A Body Studio mod found in Penumbra's mod folder: one that keeps its project, so it can be opened again.</summary>
 public sealed record SavedProject(string Folder, string Name, string Author, DateTime Saved, int Layers);
 
 /// <summary>
@@ -20,7 +20,7 @@ public static class ProjectFile
     public const string Folder = "skinstudio";
     public const string File = "project.json";
 
-    /// <summary>The Skin Studio mods in Penumbra's mod folder, the last saved first.</summary>
+    /// <summary>The Body Studio mods in Penumbra's mod folder, the last saved first.</summary>
     public static List<SavedProject> Find(string modRoot)
     {
         var result = new List<SavedProject>();

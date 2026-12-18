@@ -44,7 +44,7 @@ internal sealed class MaskStore
             }
             catch (Exception ex)
             {
-                DiagLog.Warning(ex, $"Skin Studio: could not save the mask of {l.Name}");
+                DiagLog.Warning(ex, $"Body Studio: could not save the mask of {l.Name}");
             }
         }
     }
@@ -62,7 +62,7 @@ internal sealed class MaskStore
         }
         catch (Exception ex)
         {
-            DiagLog.Warning(ex, $"Skin Studio: could not read the mask of {layer.Name}");
+            DiagLog.Warning(ex, $"Body Studio: could not read the mask of {layer.Name}");
         }
     }
 
@@ -80,7 +80,7 @@ internal sealed class MaskStore
         }
         catch (Exception ex)
         {
-            DiagLog.Debug(ex, "Skin Studio: could not tidy the masks folder");
+            DiagLog.Debug(ex, "Body Studio: could not tidy the masks folder");
         }
     }
 }

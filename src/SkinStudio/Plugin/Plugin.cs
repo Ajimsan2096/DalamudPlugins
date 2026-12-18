@@ -14,8 +14,10 @@ namespace SkinStudio;
 
 public sealed class Plugin : IDalamudPlugin
 {
-    private const string Command = "/skinstudio";
+    private const string Command = "/bodystudio";
     private const string ShortCommand = "/skin";
+    /// <summary>The command from when the plugin was called Skin Studio, still working.</summary>
+    private static readonly string[] OldCommands = { "/skinstudio" };
 
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
@@ -51,9 +53,11 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Skin Studio: tattoos and normal maps on your character's skin. /skinstudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings · report: copy a report for problems.",
+            HelpMessage = "Open Body Studio: tattoos and normal maps on your character's skin. /bodystudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings · report: copy a report for problems.",
         });
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
+        foreach (var old in OldCommands)
+            CommandManager.AddHandler(old, new CommandInfo(OnCommand) { ShowInHelp = false });
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += mainWindow.OpenMain;
         PluginInterface.UiBuilder.OpenConfigUi += mainWindow.OpenSettings;
@@ -66,6 +70,8 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi -= mainWindow.OpenSettings;
         CommandManager.RemoveHandler(Command);
         CommandManager.RemoveHandler(ShortCommand);
+        foreach (var old in OldCommands)
+            CommandManager.RemoveHandler(old);
         Workspace.Dispose();
         Glamourer.Dispose();
         Penumbra.Dispose();
@@ -89,7 +95,7 @@ public sealed class Plugin : IDalamudPlugin
     internal static void Notify(string text, bool error) =>
         Notifications.AddNotification(new Notification
         {
-            Title = "Skin Studio",
+            Title = "Body Studio",
             Content = text,
             Type = error ? NotificationType.Warning : NotificationType.Success,
         });
@@ -109,7 +115,7 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "save":
                 if (Workspace.Scan == null)
-                    Notify(Text.T("Read your body first: open /skinstudio.", "Primero lee tu cuerpo: abre /skinstudio."), true);
+                    Notify(Text.T("Read your body first: open /bodystudio.", "Primero lee tu cuerpo: abre /bodystudio."), true);
                 else
                     _ = Exporter.Save();
                 break;

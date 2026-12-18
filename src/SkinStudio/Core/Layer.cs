@@ -265,7 +265,7 @@ public sealed class Layer
     public bool Symmetric { get; set; }
 
     /// <summary>
-    /// The picture is painted in Skin Studio with the brush (a blank canvas over the whole skin texture), not a file
+    /// The picture is painted in Body Studio with the brush (a blank canvas over the whole skin texture), not a file
     /// you chose. It is kept in the plugin's folder (<see cref="ImagePath"/>) and in the saved mod like any picture;
     /// each stroke makes a new copy of it, so strokes can be undone.
     /// </summary>

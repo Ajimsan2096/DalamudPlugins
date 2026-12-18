@@ -19,7 +19,7 @@ public enum StatusKind
 }
 
 /// <summary>
-/// Skin Studio's look, the same family as Mod Curator's and LinguaBridge's: colour tokens, sizes that follow the
+/// Body Studio's look, the same family as Mod Curator's and LinguaBridge's: colour tokens, sizes that follow the
 /// Dalamud font scale and a few pieces (section titles, icon buttons that always explain themselves, segmented
 /// controls, chips, callouts, status lines with a spinner). Rules: one primary button per area; colour is never the
 /// only signal (always with an icon or a word); every icon button has a tooltip.

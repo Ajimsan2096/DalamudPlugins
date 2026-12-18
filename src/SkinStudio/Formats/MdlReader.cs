@@ -7,7 +7,7 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Formats;
 
-/// <summary>One mesh of a model at its best level of detail: what Skin Studio needs to paint on it.</summary>
+/// <summary>One mesh of a model at its best level of detail: what Body Studio needs to paint on it.</summary>
 public sealed class MdlMesh
 {
     public required int MaterialIndex { get; init; }

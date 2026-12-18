@@ -120,7 +120,7 @@ internal sealed class Painter
             var problems = new List<string>();
             var materials = MaterialJob.Plan(scan.Groups, layers, problems);
             foreach (var p in problems)
-                DiagLog.Warning($"Skin Studio: could not change a material: {p}");
+                DiagLog.Warning($"Body Studio: could not change a material: {p}");
             ct.ThrowIfCancellationRequested();
             var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor) : null;
             ct.ThrowIfCancellationRequested();
@@ -149,7 +149,7 @@ internal sealed class Painter
         }
         catch (Exception ex)
         {
-            DiagLog.Warning(ex, "Skin Studio: painting failed");
+            DiagLog.Warning(ex, "Body Studio: painting failed");
             if (!stopped())
                 await Plugin.Framework.RunOnFrameworkThread(() => Error = ex.Message);
         }

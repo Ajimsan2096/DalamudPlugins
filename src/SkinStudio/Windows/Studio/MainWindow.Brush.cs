@@ -13,7 +13,7 @@ using static SkinStudio.Text;
 namespace SkinStudio.Windows;
 
 /// <summary>
-/// The brush and the eraser. On a layer painted in Skin Studio (<see cref="Layer.Painted"/>) the brush paints colour,
+/// The brush and the eraser. On a layer painted in Body Studio (<see cref="Layer.Painted"/>) the brush paints colour,
 /// relief or shine on its picture and the eraser takes it away. On a picture you added they paint the layer's mask
 /// instead (what part of the picture shows): the eraser hides, the brush brings back; the picture file is never
 /// changed and "Show all again" undoes every stroke at once. Both work on the flat texture and on the body in 3D,
@@ -36,14 +36,16 @@ internal sealed partial class MainWindow
 
     private float BrushPixels => S(Cfg.BrushSize);
 
-    /// <summary>The thinnest brush: half a screen pixel of radius (zoom in for finer lines still).</summary>
-    private const float MinBrushSize = 0.5f;
+    /// <summary>The thinnest brush: a tenth of a screen pixel of radius. Below a pixel of the picture the line stays
+    /// one pixel wide and gets fainter instead (a hairline: fine scars, stitches), zoom in for sharper ones.</summary>
+    private const float MinBrushSize = 0.1f;
 
     /// <summary>The hardest edge a scar's relief is painted with: a rounded ridge.</summary>
     private const float ScarHardness = 0.3f;
 
     private BrushSettings BrushNow() =>
-        new(Cfg.BrushTip, 1f - Cfg.BrushSoftness, Cfg.BrushStrength, Math.Clamp(Cfg.BrushFlow, 0.02f, 1f), Environment.TickCount, CurrentStamp);
+        new(Cfg.BrushTip, 1f - Cfg.BrushSoftness, Cfg.BrushStrength, Math.Clamp(Cfg.BrushFlow, 0.02f, 1f), Environment.TickCount, CurrentStamp,
+            Math.Clamp(Cfg.BrushTaper, 0f, 0.5f));
 
     private static string TipName(BrushTip t) => t switch
     {
@@ -123,7 +125,7 @@ internal sealed partial class MainWindow
             DrawStrokePreview(ImGui.GetContentRegionAvail().X);
             var size = Cfg.BrushSize;
             ImGui.SetNextItemWidth(w);
-            if (ImGui.SliderFloat(T("Brush size", "Tamaño del pincel"), ref size, MinBrushSize, 300f, size < 10 ? "%.1f px" : "%.0f px", ImGuiSliderFlags.Logarithmic))
+            if (ImGui.SliderFloat(T("Brush size", "Tamaño del pincel"), ref size, MinBrushSize, 300f, size < 1 ? "%.2f px" : size < 10 ? "%.1f px" : "%.0f px", ImGuiSliderFlags.Logarithmic))
                 Cfg.BrushSize = size;
             if (ImGui.IsItemDeactivatedAfterEdit())
                 plugin.SaveConfig();
@@ -151,6 +153,17 @@ internal sealed partial class MainWindow
             }
             if (CurrentStamp is { } stampNow)
                 DrawStampSettings(stampNow, w);
+            if (l.Painted)
+            {
+                var taper = Cfg.BrushTaper * 100f;
+                ImGui.SetNextItemWidth(w);
+                if (ImGui.SliderFloat(T("Taper", "Afinar puntas"), ref taper, 0f, 50f, "%.0f %%"))
+                    Cfg.BrushTaper = taper / 100f;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                    plugin.SaveConfig();
+                Tooltip(T("How much of each stroke narrows to a point at both ends, like a cut or a scar. It is applied when you lift the brush. 0: the same width all along.",
+                          "Cuánto de cada trazo se estrecha hasta acabar en punta por los dos extremos, como un corte o una cicatriz. Se aplica al levantar el pincel. 0: el mismo ancho en todo el trazo."));
+            }
             var strength = Cfg.BrushStrength;
             ImGui.SetNextItemWidth(w);
             if (ImGui.SliderFloat(T("Strength", "Fuerza"), ref strength, 0.05f, 1f, "%.2f"))
@@ -360,6 +373,18 @@ internal sealed partial class MainWindow
     {
         if (stroke == null && paintStrokes.Count == 0)
             return;
+        // Tapered ends: each painted layer of the stroke is painted again with its ends narrowed.
+        var tapered = false;
+        foreach (var (l, ps) in paintStrokes)
+        {
+            if (!ps.Finish())
+                continue;
+            tapered = true;
+            if (l.Kind == LayerKind.Normal && l.Image is { } img)
+                l.Image = new RgbaImage { Width = img.Width, Height = img.Height, Pixels = img.Pixels };
+        }
+        if (tapered)
+            Ws.Painter.MarkChanged();
         stroke = null;
         paintStrokes.Clear();
         strokeLayer = null;

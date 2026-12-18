@@ -22,7 +22,10 @@ public enum BrushTip
 }
 
 /// <summary>The settings of one brush stroke, shared by the paint brush and the eraser.</summary>
-public readonly record struct BrushSettings(BrushTip Tip, float Hardness, float Strength, float Flow = 0.15f, int Seed = 1, BrushStamp? Stamp = null)
+/// <param name="Taper">0–0.5: the share of a painted stroke at each end that narrows to a point (cuts, scars,
+/// hair strokes), applied when the stroke ends (<see cref="PaintStroke.Finish"/>).</param>
+public readonly record struct BrushSettings(BrushTip Tip, float Hardness, float Strength, float Flow = 0.15f, int Seed = 1, BrushStamp? Stamp = null,
+                                            float Taper = 0f)
 {
     /// <summary>A picture tip is in use (the image tip with a loaded picture).</summary>
     public bool Stamped => Tip == BrushTip.Image && Stamp is { Loaded: true };
@@ -141,7 +144,7 @@ internal static class Dabs
 }
 
 /// <summary>
-/// One stroke of the paint brush (or its eraser) on a picture painted in Skin Studio (<see cref="Layer.Painted"/>).
+/// One stroke of the paint brush (or its eraser) on a picture painted in Body Studio (<see cref="Layer.Painted"/>).
 /// Within a stroke each pixel is worked out from how it was before the stroke and how much the stroke covered it, so
 /// going over the same spot doesn't build up, except with the airbrush, which builds up by its flow.
 /// </summary>
@@ -159,6 +162,16 @@ public sealed class PaintStroke
     /// <summary>The thinnest dab, in pixels of the canvas.</summary>
     public const float MinRadius = 0.75f;
 
+    /// <summary>How strongly the current dabs paint: below 1 for a brush thinner than <see cref="MinRadius"/>.</summary>
+    private float thin = 1f;
+
+    /// <summary>
+    /// The share of a line <paramref name="min"/> pixels in radius that a brush of <paramref name="radius"/> (picture
+    /// coordinates) covers: 1 for a brush at least that wide, down to 0.05 so the thinnest brush still leaves a trace.
+    /// </summary>
+    internal static float Thinness(Vector2 radius, int width, int height, float min) =>
+        Math.Clamp(MathF.Min(radius.X * width, radius.Y * height) / min, 0.05f, 1f);
+
     /// <param name="canvas">The picture painted, changed in place.</param>
     /// <param name="color">Paint colour (0–1, its alpha scales the strength); ignored when erasing.</param>
     /// <param name="erase">True: takes paint away (transparent, or back to <see cref="PaintCanvas.FlatHeight"/> on an opaque relief canvas).</param>
@@ -175,11 +188,86 @@ public sealed class PaintStroke
         random = (uint)(brush.Seed * 2654435761u) | 1u;
     }
 
+    /// <summary>The points of the stroke so far (a null point: the line lifted), to paint it again with its ends tapered.</summary>
+    private readonly System.Collections.Generic.List<(int Path, Vector2? St, Vector2 Radius)> points = new();
+
     /// <summary>Paints from the last point to <paramref name="st"/> (0–1 on the picture) with a dab of <paramref name="radius"/>.</summary>
     /// <param name="path">Which line of the stroke: 0 the brush, 1 its mirror image (see <see cref="MaskStroke.To"/>).</param>
     public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
-        // At least the reach of the nearest pixel centre (√½ of a pixel), so the thinnest line never skips pixels.
+        if (brush.Taper > 0)
+            points.Add((path, st, radius));
+        return Paint(st, radius, path);
+    }
+
+    /// <summary>
+    /// Ends the stroke. With <see cref="BrushSettings.Taper"/> it is painted again from the picture before it, each
+    /// line narrowing to a point at both ends (fainter where it is thinner than a pixel). True when that changed it.
+    /// </summary>
+    public bool Finish()
+    {
+        var taper = Math.Clamp(brush.Taper, 0f, 0.5f);
+        if (taper <= 0 || points.Count == 0)
+            return false;
+        var size = new Vector2(canvas.Width, canvas.Height);
+        // Each line's length (in pixels of the canvas), lifted parts left out.
+        var total = new float[Dabs.Paths];
+        var prev = new Vector2?[Dabs.Paths];
+        foreach (var (p, st, _) in points)
+        {
+            if (st is { } a && prev[p] is { } b)
+                total[p] += Vector2.Distance(a * size, b * size);
+            prev[p] = st;
+        }
+        Buffer.BlockCopy(start, 0, canvas.Pixels, 0, start.Length);
+        Array.Clear(cover);
+        random = (uint)(brush.Seed * 2654435761u) | 1u;
+        Array.Clear(last);
+        Array.Clear(prev);
+        var done = new float[Dabs.Paths];
+        var lastRadius = new Vector2[Dabs.Paths];
+        float Scale(int p, float d)
+        {
+            var reach = MathF.Max(taper * total[p], 1e-3f);
+            return Math.Clamp(MathF.Min(d, total[p] - d) / reach, 0.02f, 1f);
+        }
+        foreach (var (p, st, radius) in points)
+        {
+            if (st is not { } to)
+            {
+                last[p] = null;
+                prev[p] = null;
+                continue;
+            }
+            if (prev[p] is not { } from)
+            {
+                Paint(to, radius * Scale(p, done[p]), p);
+                prev[p] = to;
+                lastRadius[p] = radius;
+                continue;
+            }
+            // Small steps, so the width changes smoothly between the points the mouse gave.
+            var len = Vector2.Distance(from * size, to * size);
+            var px = MathF.Min(radius.X * size.X, radius.Y * size.Y);
+            var steps = Math.Clamp((int)MathF.Ceiling(len / MathF.Max(0.5f, px * 0.25f)), 1, 4000);
+            for (var i = 1; i <= steps; i++)
+            {
+                var t = i / (float)steps;
+                var r = Vector2.Lerp(lastRadius[p], radius, t);
+                Paint(Vector2.Lerp(from, to, t), r * Scale(p, done[p] + len * t), p);
+            }
+            done[p] += len;
+            prev[p] = to;
+            lastRadius[p] = radius;
+        }
+        return true;
+    }
+
+    private bool Paint(Vector2 st, Vector2 radius, int path)
+    {
+        // At least the reach of the nearest pixel centre (√½ of a pixel), so the thinnest line never skips pixels; a
+        // thinner brush paints that line fainter, by how much of it the brush would cover (a hairline).
+        thin = Thinness(radius, canvas.Width, canvas.Height, MinRadius);
         radius = Vector2.Max(radius, new Vector2(MinRadius / canvas.Width, MinRadius / canvas.Height));
         var changed = Dabs.Along(last[path], st, radius, brush, (c, d) => Dab(c, d, radius));
         last[path] = Dabs.Advance(last[path], st, radius, brush);
@@ -187,14 +275,19 @@ public sealed class PaintStroke
     }
 
     /// <summary>The line <paramref name="path"/> stops here: the next point starts afresh.</summary>
-    public void Lift(int path) => last[path] = null;
+    public void Lift(int path)
+    {
+        last[path] = null;
+        if (brush.Taper > 0)
+            points.Add((path, null, Vector2.Zero));
+    }
 
     private bool Dab(Vector2 c, Vector2 direction, Vector2 r)
     {
         if (brush.Stamped)
         {
             int w = canvas.Width, h = canvas.Height;
-            var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f);
+            var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f) * thin;
             return brush.Stamp!.Step(w, h, c * new Vector2(w, h), direction * new Vector2(w, h), (r.X * w + r.Y * h) / 2, ref random,
                                      (x, y, f) => Cover(y * w + x, f, 1f, strength));
         }
@@ -216,7 +309,7 @@ public sealed class PaintStroke
         var y0 = Math.Max(0, (int)MathF.Floor((c.Y - r.Y) * h));
         var y1 = Math.Min(h - 1, (int)MathF.Ceiling((c.Y + r.Y) * h));
         var changed = false;
-        var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f);
+        var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f) * thin;
         for (var y = y0; y <= y1; y++)
         {
             var dy = ((y + 0.5f) / h - c.Y) / r.Y;
@@ -294,7 +387,7 @@ public sealed class PaintStroke
     }
 }
 
-/// <summary>Blank pictures to paint on in Skin Studio (<see cref="Layer.Painted"/>).</summary>
+/// <summary>Blank pictures to paint on in Body Studio (<see cref="Layer.Painted"/>).</summary>
 public static class PaintCanvas
 {
     /// <summary>Largest side of a painted picture (a 4096² canvas is 64 MB; each stroke keeps a copy for undo, see

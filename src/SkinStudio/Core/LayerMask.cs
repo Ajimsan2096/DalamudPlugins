@@ -91,7 +91,7 @@ public sealed class LayerMask
     public static LayerMask FromBytes(byte[] data)
     {
         if (data.Length < 12 || data[0] != Magic[0] || data[1] != Magic[1] || data[2] != Magic[2] || data[3] != Magic[3])
-            throw new InvalidDataException("not a Skin Studio mask");
+            throw new InvalidDataException("not a Body Studio mask");
         int w = BitConverter.ToInt32(data, 4), h = BitConverter.ToInt32(data, 8);
         if (w <= 0 || h <= 0 || w > MaxSide || h > MaxSide)
             throw new InvalidDataException("bad mask size");
@@ -122,6 +122,7 @@ public sealed class MaskStroke
     private readonly BrushSettings brush;
     private readonly Vector2?[] last = new Vector2?[Dabs.Paths];
     private uint random;
+    private float thin = 1f;
 
     /// <param name="erase">True: hide; false: bring back.</param>
     /// <param name="strength">0–1: how far one stroke goes.</param>
@@ -151,6 +152,8 @@ public sealed class MaskStroke
     /// stroke, so where they cross a pixel still changes only once.</param>
     public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
+        // At least half a pixel; a thinner brush changes that line less, by how much of it the brush would cover.
+        thin = PaintStroke.Thinness(radius, mask.Width, mask.Height, 0.5f);
         radius = Vector2.Max(radius, new Vector2(0.5f / mask.Width, 0.5f / mask.Height));
         var changed = Dabs.Along(last[path], st, radius, brush, (c, d) => Dab(c, d, radius));
         last[path] = Dabs.Advance(last[path], st, radius, brush);
@@ -216,7 +219,7 @@ public sealed class MaskStroke
         if (cov <= cover[o])
             return false;
         cover[o] = cov;
-        var k = brush.Strength * cov;
+        var k = brush.Strength * thin * cov;
         var s = start[o];
         var v = erase ? s * (1 - k) : s + (255 - s) * k;
         var b = (byte)Math.Clamp((int)MathF.Round(v), 0, 255);
