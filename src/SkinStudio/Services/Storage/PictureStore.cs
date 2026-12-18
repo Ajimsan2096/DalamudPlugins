@@ -38,6 +38,9 @@ internal sealed class PictureStore
     public async Task<bool> Load(Layer layer, bool notify = true)
     {
         var path = layer.ImagePath;
+        // Layers with no picture (material layers, painted layers) have nothing to open.
+        if (string.IsNullOrEmpty(path))
+            return true;
         try
         {
             Task<RgbaImage>? load;
