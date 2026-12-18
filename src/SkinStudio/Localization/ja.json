@@ -579,5 +579,12 @@
   "Quality": "品質",
   "Sharp textures (paint small ones enlarged, up to 4096)": "くっきりしたテクスチャ（小さいものを拡大して描く、最大4096）",
   "Many skin textures are small for a tattoo (a face's is often 1024×2048, its normal map 512×1024): what is painted on them looks soft in game. With this on, each texture is painted at double size until it reaches 4096, so layers come out sharp; the skin itself looks as before. Bigger files and slower painting; new paint layers are made at that size too.": "肌のテクスチャの多くはタトゥーには小さく（顔は1024×2048、そのノーマルマップは512×1024が多い）、そこに描いたものはゲーム内でぼやけます。オンにすると各テクスチャを4096に達するまで2倍のサイズで描くので、レイヤーがくっきりします。肌そのものの見た目は変わりません。ファイルが大きくなり描画も遅くなります。新しいペイントレイヤーもそのサイズで作られます。",
-  "Exactly like the mod Drenched: a pattern alone, with no drips in relief and no material (those two are extras). V6 is only drops; in the other patterns the drops sit among the streaks.": "Drenched MODとまったく同じにするには：パターンだけを使い、立体的な水滴とマテリアルはなしにします（この2つは追加機能です）。V6 は水滴のみで、他のパターンでは水滴が筋の中に紛れます。"
+  "Exactly like the mod Drenched: a pattern alone, with no drips in relief and no material (those two are extras). V6 is only drops; in the other patterns the drops sit among the streaks.": "Drenched MODとまったく同じにするには：パターンだけを使い、立体的な水滴とマテリアルはなしにします（この2つは追加機能です）。V6 は水滴のみで、他のパターンでは水滴が筋の中に紛れます。",
+  "Scar": "傷跡",
+  "Scar · colour": "傷跡・色",
+  "Scar · relief": "傷跡・凹凸",
+  "Scar · shine": "傷跡・光沢",
+  "A scar: each stroke paints its relief, colour and shine at once (hide one of them to leave it out). Thin lines: a small, soft brush, zoomed in.": "傷跡：1回のストロークで凹凸・色・光沢を同時に描きます（外したいものは非表示にしてください）。細い線は、小さく柔らかいブラシで拡大して描きます。",
+  "Three layers painted together by one brush: a raised ridge on the relief, a paler or pinker colour and a slight sheen. Paint the line once and all three follow it.": "1本のブラシで一緒に描く3つのレイヤー：盛り上がった凹凸、明るめ・ピンク寄りの色、わずかな光沢。線を1回描けば3つとも付いてきます。",
+  "This layer's own colour (its alpha is how strongly a stroke tints).": "このレイヤー独自の色（アルファで1回のストロークの濃さが決まります）。"
 }

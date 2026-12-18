@@ -579,5 +579,12 @@
   "Quality": "Qualité",
   "Sharp textures (paint small ones enlarged, up to 4096)": "Textures nettes (peindre les petites agrandies, jusqu’à 4096)",
   "Many skin textures are small for a tattoo (a face's is often 1024×2048, its normal map 512×1024): what is painted on them looks soft in game. With this on, each texture is painted at double size until it reaches 4096, so layers come out sharp; the skin itself looks as before. Bigger files and slower painting; new paint layers are made at that size too.": "Beaucoup de textures de peau sont petites pour un tatouage (celle d’un visage fait souvent 1024×2048, sa normal map 512×1024) : ce qui y est peint paraît flou en jeu. Activé, chaque texture est peinte en taille double jusqu’à atteindre 4096, pour des calques nets ; la peau elle-même reste comme avant. Fichiers plus gros et peinture plus lente ; les nouveaux calques de peinture sont aussi créés à cette taille.",
-  "Exactly like the mod Drenched: a pattern alone, with no drips in relief and no material (those two are extras). V6 is only drops; in the other patterns the drops sit among the streaks.": "Exactement comme le mod Drenched : un motif seul, sans gouttes en relief ni matériau (ces deux-là sont des extras). V6 n'a que des gouttes ; dans les autres motifs, les gouttes sont parmi les coulures."
+  "Exactly like the mod Drenched: a pattern alone, with no drips in relief and no material (those two are extras). V6 is only drops; in the other patterns the drops sit among the streaks.": "Exactement comme le mod Drenched : un motif seul, sans gouttes en relief ni matériau (ces deux-là sont des extras). V6 n'a que des gouttes ; dans les autres motifs, les gouttes sont parmi les coulures.",
+  "Scar": "Cicatrice",
+  "Scar · colour": "Cicatrice · couleur",
+  "Scar · relief": "Cicatrice · relief",
+  "Scar · shine": "Cicatrice · brillance",
+  "A scar: each stroke paints its relief, colour and shine at once (hide one of them to leave it out). Thin lines: a small, soft brush, zoomed in.": "Une cicatrice : chaque trait peint à la fois son relief, sa couleur et sa brillance (masquez-en un pour l'exclure). Lignes fines : un petit pinceau doux, en zoomant.",
+  "Three layers painted together by one brush: a raised ridge on the relief, a paler or pinker colour and a slight sheen. Paint the line once and all three follow it.": "Trois calques peints ensemble par un seul pinceau : un bourrelet en relief, une couleur plus pâle ou plus rosée et un léger brillant. Peignez la ligne une fois, les trois la suivent.",
+  "This layer's own colour (its alpha is how strongly a stroke tints).": "La couleur propre de ce calque (son alpha règle l'intensité de chaque trait)."
 }

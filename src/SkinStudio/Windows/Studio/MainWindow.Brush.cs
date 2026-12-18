@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -24,7 +25,8 @@ internal sealed partial class MainWindow
     private Tool tool = Tool.Move;
 
     private MaskStroke? stroke;
-    private PaintStroke? paintStroke;
+    /// <summary>The painted layers one brush stroke paints: the selected one and those painted with it (a scar's relief, colour and shine).</summary>
+    private readonly List<(Layer Layer, PaintStroke Stroke)> paintStrokes = new();
     private Layer? strokeLayer;
     private Projection strokeProjection;
     private Vector2 lastBrushMouse = new(float.NaN);
@@ -33,6 +35,12 @@ internal sealed partial class MainWindow
     private bool Painting => tool != Tool.Move && Ed.Selected is { Image: not null };
 
     private float BrushPixels => S(Cfg.BrushSize);
+
+    /// <summary>The thinnest brush: half a screen pixel of radius (zoom in for finer lines still).</summary>
+    private const float MinBrushSize = 0.5f;
+
+    /// <summary>The hardest edge a scar's relief is painted with: a rounded ridge.</summary>
+    private const float ScarHardness = 0.3f;
 
     private BrushSettings BrushNow() =>
         new(Cfg.BrushTip, 1f - Cfg.BrushSoftness, Cfg.BrushStrength, Math.Clamp(Cfg.BrushFlow, 0.02f, 1f), Environment.TickCount);
@@ -97,6 +105,9 @@ internal sealed partial class MainWindow
             var w = FieldWidth;
             if (tool == Tool.Brush && l.Painted)
                 DrawPaintValue(l, w);
+            if (l.Painted && l.LinkId.Length > 0 && PaintedWith(l).Count > 1)
+                Ui.Hint(T("A scar: each stroke paints its relief, colour and shine at once (hide one of them to leave it out). Thin lines: a small, soft brush, zoomed in.",
+                          "Una cicatriz: cada trazo pinta a la vez su relieve, su color y su brillo (oculta uno para dejarlo fuera). Líneas finas: pincel pequeño y suave, con zoom."));
             var tip = (int)Cfg.BrushTip;
             var tips = Enum.GetValues<BrushTip>();
             if (Ui.Segmented("tip", tips.Select(t => ((FontAwesomeIcon?)null, TipName(t), (string?)TipHelp(t))).ToArray(), ref tip, true))
@@ -106,7 +117,7 @@ internal sealed partial class MainWindow
             }
             var size = Cfg.BrushSize;
             ImGui.SetNextItemWidth(w);
-            if (ImGui.SliderFloat(T("Brush size", "Tamaño del pincel"), ref size, 2f, 300f, "%.0f px", ImGuiSliderFlags.Logarithmic))
+            if (ImGui.SliderFloat(T("Brush size", "Tamaño del pincel"), ref size, MinBrushSize, 300f, size < 10 ? "%.1f px" : "%.0f px", ImGuiSliderFlags.Logarithmic))
                 Cfg.BrushSize = size;
             if (ImGui.IsItemDeactivatedAfterEdit())
                 plugin.SaveConfig();
@@ -165,6 +176,17 @@ internal sealed partial class MainWindow
     {
         switch (l.Kind)
         {
+            case LayerKind.Color when l.PaintValue is { } ownColour:
+            {
+                var c = ownColour;
+                ImGui.SetNextItemWidth(w);
+                if (ImGui.ColorEdit4(T("Colour", "Color") + "##own", ref c, ImGuiColorEditFlags.AlphaPreviewHalf | ImGuiColorEditFlags.AlphaBar))
+                    l.PaintValue = c;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                    plugin.SaveConfig();
+                Tooltip(T("This layer's own colour (its alpha is how strongly a stroke tints).", "El color propio de esta capa (su alfa es cuánto tiñe cada trazo)."));
+                break;
+            }
             case LayerKind.Color:
             {
                 var c = Cfg.BrushColor;
@@ -195,6 +217,16 @@ internal sealed partial class MainWindow
             }
             default:
             {
+                if (l.PaintValue is { } ownValue)
+                {
+                    var own = ownValue.X;
+                    ImGui.SetNextItemWidth(w);
+                    if (ImGui.SliderFloat(T("Value", "Valor") + "##own", ref own, 0f, 1f, "%.2f"))
+                        l.PaintValue = new Vector4(own, own, own, 1);
+                    if (ImGui.IsItemDeactivatedAfterEdit())
+                        plugin.SaveConfig();
+                    break;
+                }
                 var v = Cfg.BrushShine;
                 ImGui.SetNextItemWidth(w);
                 if (ImGui.SliderFloat(T("Value", "Valor"), ref v, 0f, 1f, "%.2f"))
@@ -229,7 +261,7 @@ internal sealed partial class MainWindow
         }
         else if (ImGui.IsKeyPressed(ImGuiKey.LeftBracket))
         {
-            Cfg.BrushSize = MathF.Max(2f, Cfg.BrushSize / 1.2f);
+            Cfg.BrushSize = MathF.Max(MinBrushSize, Cfg.BrushSize / 1.2f);
             plugin.SaveConfig();
         }
         else if (ImGui.IsKeyPressed(ImGuiKey.RightBracket))
@@ -241,9 +273,23 @@ internal sealed partial class MainWindow
 
     // ------------------------------------------------------------------ strokes
 
+    /// <summary>
+    /// The painted layers a stroke on <paramref name="l"/> paints: itself, and the visible painted layers of the same
+    /// skin painted together with it (<see cref="Layer.LinkId"/>), so a scar's relief, colour and shine follow one line.
+    /// </summary>
+    private List<Layer> PaintedWith(Layer l)
+    {
+        var list = new List<Layer> { l };
+        if (l.LinkId.Length > 0)
+            list.AddRange(Layers.Where(o => o != l && o.Painted && o.Visible && o.Image != null && o.LinkId == l.LinkId && o.GroupKey == l.GroupKey));
+        return list;
+    }
+
     /// <summary>The colour a painted layer's brush lays down (its alpha scales the stroke).</summary>
     private Vector4 PaintColor(Layer l) => l.Kind switch
     {
+        LayerKind.Color when l.PaintValue is { } own => own,
+        LayerKind.Mask when l.PaintValue is { } own => own,
         LayerKind.Color => Cfg.BrushColor,
         LayerKind.Normal => Cfg.BrushRaises ? Vector4.One : new Vector4(0, 0, 0, 1),
         _ => new Vector4(Cfg.BrushShine, Cfg.BrushShine, Cfg.BrushShine, 1),
@@ -258,10 +304,18 @@ internal sealed partial class MainWindow
         lastStrokeSt = lastMirrorSt = null;
         if (l.Painted)
         {
-            // A new copy for the stroke: the picture before it stays with the undo step.
-            var canvas = PaintCanvas.Copy(l.Image!);
-            l.Image = canvas;
-            paintStroke = new PaintStroke(canvas, BrushNow(), PaintColor(l), tool == Tool.Erase, l.Kind == LayerKind.Normal);
+            // A new copy for the stroke: the picture before it stays with the undo step. Layers painted together
+            // (a scar: relief, colour, shine) all get the same stroke, each with its own paint.
+            paintStrokes.Clear();
+            var brush = BrushNow();
+            foreach (var p in PaintedWith(l))
+            {
+                var canvas = PaintCanvas.Copy(p.Image!);
+                p.Image = canvas;
+                // A scar's relief is always rounded (a hard edge would raise a flat step that reads as an outline).
+                var own = p.Kind == LayerKind.Normal && p.LinkId.Length > 0 ? brush with { Hardness = MathF.Min(brush.Hardness, ScarHardness) } : brush;
+                paintStrokes.Add((p, new PaintStroke(canvas, own, PaintColor(p), tool == Tool.Erase, p.Kind == LayerKind.Normal)));
+            }
             return;
         }
         // A new mask object for the stroke: the one before it stays with the undo step.
@@ -274,14 +328,20 @@ internal sealed partial class MainWindow
 
     private void StrokeTo(Vector2 st, Vector2 radius, int path = 0)
     {
-        if (paintStroke != null && strokeLayer is { } l)
+        if (paintStrokes.Count > 0)
         {
-            if (!paintStroke.To(st, radius, path))
-                return;
-            // A relief is worked out from the picture once per copy: a new copy (same pixels) for each change.
-            if (l.Kind == LayerKind.Normal && l.Image is { } img)
-                l.Image = new RgbaImage { Width = img.Width, Height = img.Height, Pixels = img.Pixels };
-            Ws.Painter.MarkChanged();
+            var any = false;
+            foreach (var (l, ps) in paintStrokes)
+            {
+                if (!ps.To(st, radius, path))
+                    continue;
+                any = true;
+                // A relief is worked out from the picture once per copy: a new copy (same pixels) for each change.
+                if (l.Kind == LayerKind.Normal && l.Image is { } img)
+                    l.Image = new RgbaImage { Width = img.Width, Height = img.Height, Pixels = img.Pixels };
+            }
+            if (any)
+                Ws.Painter.MarkChanged();
             return;
         }
         if (stroke != null && stroke.To(st, radius, path))
@@ -290,10 +350,10 @@ internal sealed partial class MainWindow
 
     private void EndStroke()
     {
-        if (stroke == null && paintStroke == null)
+        if (stroke == null && paintStrokes.Count == 0)
             return;
         stroke = null;
-        paintStroke = null;
+        paintStrokes.Clear();
         strokeLayer = null;
         Ed.End();
     }

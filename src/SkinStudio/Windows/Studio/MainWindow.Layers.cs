@@ -1050,14 +1050,70 @@ internal sealed partial class MainWindow
                     AddPaintLayer(group, kind);
             Tooltip(tex == null ? T("This skin has no texture of that kind to paint on.", "Esta piel no tiene una textura de ese tipo donde pintar.") : tip);
         }
+        ImGui.Separator();
+        using (ImRaii.Disabled(group.TextureFor(LayerKind.Normal) == null))
+            if (ImGui.Selectable(T("Scar", "Cicatriz") + "##paintScar"))
+                AddScar(group);
+        Tooltip(T("Three layers painted together by one brush: a raised ridge on the relief, a paler or pinker colour and a slight sheen. Paint the line once and all three follow it.",
+                  "Tres capas que pinta a la vez un solo pincel: un relieve levantado, un color más claro o rosado y un ligero brillo. Pintas la línea una vez y las tres la siguen."));
         ImGui.EndPopup();
     }
 
     /// <summary>Adds a blank layer over the whole skin and takes the brush to paint on it.</summary>
     private void AddPaintLayer(SkinGroup group, LayerKind kind)
     {
-        if (group.TextureFor(kind)?.Image is not { } tex)
+        if (PaintLayer(group, kind) is not { } layer)
             return;
+        Ed.Add(layer);
+        tool = Tool.Brush;
+        viewKind = kind; // the texture view shows what is painted
+    }
+
+    /// <summary>The colour a new scar's colour layer paints: paler and a little pink, half strength.</summary>
+    public static readonly Vector4 ScarColour = new(0.86f, 0.62f, 0.58f, 0.45f);
+
+    /// <summary>
+    /// Adds a scar: relief (raised, rounded), colour (a pale pink tint) and shine (a slight sheen), painted together by
+    /// one brush (<see cref="Layer.LinkId"/>). The relief is selected; skins without a colour or mask texture get what
+    /// they can.
+    /// </summary>
+    private void AddScar(SkinGroup group)
+    {
+        var link = Guid.NewGuid().ToString("N");
+        var added = new List<Layer>();
+        if (PaintLayer(group, LayerKind.Mask) is { } shine)
+        {
+            shine.Name = T("Scar · shine", "Cicatriz · brillo");
+            shine.Paint = MaskPaint.Wet;
+            shine.WetGloss = 0.4f;
+            shine.WetDarken = 0f;
+            shine.Opacity = 0.5f;
+            shine.PaintValue = Vector4.One;
+            added.Add(shine);
+        }
+        if (PaintLayer(group, LayerKind.Color) is { } colour)
+        {
+            colour.Name = T("Scar · colour", "Cicatriz · color");
+            colour.PaintValue = ScarColour;
+            added.Add(colour);
+        }
+        if (PaintLayer(group, LayerKind.Normal) is not { } relief)
+            return;
+        relief.Name = T("Scar · relief", "Cicatriz · relieve");
+        added.Add(relief);
+        foreach (var l in added)
+            l.LinkId = link;
+        Ed.Add(added);
+        Cfg.BrushRaises = true;
+        tool = Tool.Brush;
+        viewKind = LayerKind.Normal;
+    }
+
+    /// <summary>A blank painted layer over the whole skin, or null when the skin has no texture of that kind.</summary>
+    private Layer? PaintLayer(SkinGroup group, LayerKind kind)
+    {
+        if (group.TextureFor(kind)?.Image is not { } tex)
+            return null;
         var id = Guid.NewGuid();
         var layer = new Layer
         {
@@ -1079,9 +1135,14 @@ internal sealed partial class MainWindow
             Image = PaintCanvas.Blank(kind, WorkSize.For(tex.Width, tex.Height, Cfg.SharpTextures).W, WorkSize.For(tex.Width, tex.Height, Cfg.SharpTextures).H),
             ImagePath = Ws.Paintings.FileOf(id),
         };
-        Ed.Add(layer);
-        tool = Tool.Brush;
-        viewKind = kind; // the texture view shows what is painted
+        if (kind == LayerKind.Mask)
+        {
+            // Shine alone (red) barely shows in game: paint wet skin, as Drenched does (shine, no roughness, darker).
+            layer.Paint = MaskPaint.Wet;
+            layer.WetGloss = WetSkin.DrenchedGloss;
+            layer.WetDarken = 1f;
+        }
+        return layer;
     }
 
     private (Guid, Vector3, bool, object)? reachKey;

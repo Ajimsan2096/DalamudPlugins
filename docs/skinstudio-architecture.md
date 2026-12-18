@@ -145,7 +145,7 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      textura se pinta al doble de tamaño hasta que su lado mayor llega a 4096 (nunca más pequeña): la piel de debajo
      se amplía una vez (bilineal, guardada mientras exista la textura) y las capas se pintan al nuevo tamaño. La vista
      previa y el mod guardado usan ese tamaño; el juego acepta texturas de cualquier tamaño. Las capas de pintura nuevas
-     se crean a ese tamaño (hasta 4096, `PaintCanvas.MaxSide`), y el deshacer guarda como mucho 400 MB de copias de
+     se crean a ese tamaño (hasta 4096, `PaintCanvas.MaxSide`), y el deshacer guarda como mucho 640 MB de copias de
      pintura (`UndoStack.MaxPaintedBytes`).
    - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.
 4. **Vista previa en vivo** (`Services/Painting/Painter.cs`, `Services/Preview/LivePreview.cs`). Tras cada cambio
@@ -174,6 +174,14 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    brillo (`PaintStroke`) y el borrador quita pintura. Cada trazo trabaja sobre una copia nueva de la imagen, así
    deshacer la recupera (`UndoStack.Same` compara la copia); `Services/Storage/PaintStore.cs` la guarda como
    `paint/{id}.tex` y el mod la copia como cualquier imagen. Alt+clic con el pincel toma un color de la capa.
+   El brillo pintado nuevo pinta piel mojada (`MaskPaint.Wet`, con el brillo y el oscurecido de Drenched): solo el rojo
+   apenas se nota en el juego. El pincel más fino es de 0,5 px de pantalla (con zoom, más fino aún) y nunca menos de
+   `PaintStroke.MinRadius` (0,75 píxeles del lienzo), así una línea fina no deja huecos.
+   **Cicatriz** (menú *Pintar*): tres capas pintadas a la vez (`Layer.LinkId`): relieve levantado, color propio
+   (`Layer.PaintValue`, rosa pálido al 45 %) y un brillo leve (mojado al 50 %, sin oscurecer). Un trazo sobre una
+   pinta todas las visibles de la misma piel con el mismo id, cada una con su pintura (`PaintedWith`); el relieve se
+   pinta siempre redondeado (dureza ≤ 0,3), porque un borde duro levanta un escalón que se ve como un contorno. Una
+   copia (`Layer.Clone`) no hereda el enlace.
    **Trazos en espejo** (`Cfg.BrushMirror`, botón ↔ o M): cada trazo tiene una segunda línea en el mismo sitio del
    otro lado del cuerpo (`MirrorMap` en una capa plana; el reflejo exacto en una calcomanía, siempre activo en una
    calcomanía en ambos lados). Las dos líneas comparten el trazo (`MaskStroke`/`PaintStroke` con `path` 0 y 1), así
