@@ -57,7 +57,14 @@ internal sealed class BrushLibrary : IDisposable
                 return;
             var list = JsonConvert.DeserializeObject<List<BrushStamp>>(File.ReadAllText(IndexPath)) ?? new();
             foreach (var t in list)
+            {
                 ReadTip(t);
+                // Tips imported before packs and fingerprints existed.
+                if (t.Pack.Length == 0)
+                    t.Pack = BrushImport.PackName(Path.GetFileNameWithoutExtension(t.Source));
+                if (t.Hash.Length == 0 && t.Loaded)
+                    t.Hash = BrushStamp.HashOf(t.Width, t.Height, t.Alpha);
+            }
             tips = list.Where(t => t.Loaded).ToList();
         }
         catch (Exception ex)
@@ -109,37 +116,81 @@ internal sealed class BrushLibrary : IDisposable
         t.Alpha = r.ReadBytes(w * h);
     }
 
+    /// <summary>The packs, by name, each with its tips in the order they were imported.</summary>
+    public List<(string Pack, List<BrushStamp> Tips)> Packs() =>
+        tips.GroupBy(t => t.Pack).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(g => (g.Key, g.ToList())).ToList();
+
+    /// <summary>What an import did.</summary>
+    public sealed record ImportResult(List<BrushStamp> Added, int AlreadyThere, List<BrushProblem> Problems);
+
     /// <summary>
-    /// Imports brush files (pictures, .abr, .brushset/.brush, .sut, .zip). The tips found are added and saved;
-    /// returns them and what was left out.
+    /// Imports brush files (pictures, .abr, .brushset/.brush, .sut, .zip, .rar, .7z); each file is a pack. Tips
+    /// already in the library (the same picture in the same pack) are skipped.
     /// </summary>
-    public async Task<(List<BrushStamp> Added, List<BrushProblem> Problems)> Import(IReadOnlyList<string> files)
+    public Task<ImportResult> Import(IReadOnlyList<string> files) => Run(files.Select(f => (f, (string?)null)).ToList());
+
+    /// <summary>
+    /// Imports every brush file in a folder and its subfolders: each subfolder of it is a pack (its name), and the
+    /// files right in the folder make one pack named after the folder.
+    /// </summary>
+    public Task<ImportResult> ImportFolder(string root)
+    {
+        var rootName = Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
+        var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                             .Where(f => BrushImport.Extensions.Contains(Path.GetExtension(f).ToLowerInvariant()) &&
+                                         !f.Contains("__MACOSX", StringComparison.Ordinal) && !Path.GetFileName(f).StartsWith("._", StringComparison.Ordinal))
+                             .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                             .Select(f =>
+                             {
+                                 var rel = Path.GetRelativePath(root, f);
+                                 var first = rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+                                 if (first != rel)
+                                     return (f, (string?)first);
+                                 // Right in the folder: a set or an archive is a pack of its own (its name),
+                                 // single brushes and pictures make one pack named after the folder.
+                                 var ext = Path.GetExtension(f).ToLowerInvariant();
+                                 return (f, ext is ".abr" or ".brushset" || BrushImport.ArchiveExtensions.Contains(ext) ? null : (string?)rootName);
+                             })
+                             .ToList();
+        return Run(files);
+    }
+
+    private async Task<ImportResult> Run(List<(string File, string? Pack)> files)
     {
         Importing = true;
         try
         {
             var problems = new List<BrushProblem>();
+            var known = tips.Select(t => (t.Pack, t.Hash)).ToHashSet();
+            var already = 0;
             var added = await Task.Run(async () =>
             {
                 var found = new List<BrushStamp>();
-                foreach (var f in files)
+                foreach (var (f, pack) in files)
                 {
                     try
                     {
-                        found.AddRange(await BrushImport.FromFile(f, await File.ReadAllBytesAsync(f), Decode, problems));
+                        foreach (var t in await BrushImport.FromFile(f, await File.ReadAllBytesAsync(f), Decode, problems, 0, pack))
+                        {
+                            if (!known.Add((t.Pack, t.Hash)))
+                            {
+                                already++;
+                                continue;
+                            }
+                            WriteTip(t);
+                            found.Add(t);
+                        }
                     }
                     catch (Exception ex)
                     {
                         problems.Add(new BrushProblem(BrushProblemKind.Unreadable, Path.GetFileName(f), ex.Message));
                     }
                 }
-                foreach (var t in found)
-                    WriteTip(t);
                 return found;
             });
             tips = tips.Concat(added).ToList();
             Save();
-            return (added, problems);
+            return new ImportResult(added, already, problems);
         }
         finally
         {
@@ -157,19 +208,40 @@ internal sealed class BrushLibrary : IDisposable
         return new RgbaImage { Width = spec.Width, Height = spec.Height, Pixels = px };
     }
 
-    public void Remove(BrushStamp t)
+    /// <summary>Takes tips out of the library and deletes their pictures.</summary>
+    public void Remove(IEnumerable<BrushStamp> gone)
     {
-        tips = tips.Where(x => x != t).ToList();
-        if (thumbs.Remove(t.Id, out var wrap))
-            wrap.Dispose();
-        try
+        var set = gone.ToHashSet();
+        if (set.Count == 0)
+            return;
+        tips = tips.Where(x => !set.Contains(x)).ToList();
+        foreach (var t in set)
         {
-            File.Delete(TipPath(t.Id));
+            if (thumbs.Remove(t.Id, out var wrap))
+                wrap.Dispose();
+            try
+            {
+                File.Delete(TipPath(t.Id));
+            }
+            catch
+            {
+                // A file left behind does no harm.
+            }
         }
-        catch
-        {
-            // A file left behind does no harm.
-        }
+        Save();
+    }
+
+    public void Remove(BrushStamp t) => Remove(new[] { t });
+
+    /// <summary>Gives a pack another name (merging it with a pack of that name, if any).</summary>
+    public void RenamePack(string from, string to)
+    {
+        to = to.Trim();
+        if (to.Length == 0 || to == from)
+            return;
+        foreach (var t in tips.Where(t => t.Pack == from))
+            t.Pack = to;
+        tips = tips.ToList();
         Save();
     }
 
@@ -207,6 +279,8 @@ internal sealed class BrushLibrary : IDisposable
         var scale = MathF.Max(t.Width, t.Height) / (float)side;
         float ox = (side - t.Width / scale) / 2, oy = (side - t.Height / scale) / 2;
         var steps = Math.Clamp((int)MathF.Ceiling(scale), 1, 8);
+        var values = new float[side * side];
+        var peak = 0f;
         for (var y = 0; y < side; y++)
         for (var x = 0; x < side; x++)
         {
@@ -214,9 +288,16 @@ internal sealed class BrushLibrary : IDisposable
             for (var j = 0; j < steps; j++)
             for (var i = 0; i < steps; i++)
                 sum += t.Sample((x - ox + (i + 0.5f) / steps) * scale, (y - oy + (j + 0.5f) / steps) * scale);
-            var o = (y * side + x) * 4;
-            px[o] = px[o + 1] = px[o + 2] = 255;
-            px[o + 3] = (byte)Math.Clamp(sum / (steps * steps) * 255f + 0.5f, 0, 255);
+            values[y * side + x] = sum / (steps * steps);
+            peak = MathF.Max(peak, values[y * side + x]);
+        }
+        // Faint tips (soft glows, thin rain) brought up so they can be seen; the brush itself is not changed.
+        var gain = peak > 0 ? 1f / peak : 1f;
+        for (var i = 0; i < values.Length; i++)
+        {
+            var v = MathF.Pow(Math.Clamp(values[i] * gain, 0f, 1f), 0.7f);
+            px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 255;
+            px[i * 4 + 3] = (byte)(v * 255f + 0.5f);
         }
         return px;
     }

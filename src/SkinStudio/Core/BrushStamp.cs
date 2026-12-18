@@ -18,6 +18,10 @@ public sealed class BrushStamp
     public string Name { get; set; } = string.Empty;
     /// <summary>The file it was imported from (its name only), to tell where it came from.</summary>
     public string Source { get; set; } = string.Empty;
+    /// <summary>The pack it belongs to: the file or folder the user imported (a zip, a .brushset, a folder of brushes).</summary>
+    public string Pack { get; set; } = string.Empty;
+    /// <summary>A fingerprint of its picture, so the same tip is not imported twice.</summary>
+    public string Hash { get; set; } = string.Empty;
 
     /// <summary>Distance between two stamps, as a share of the tip's size (0.02–3).</summary>
     public float Spacing { get; set; } = 0.25f;
@@ -48,6 +52,16 @@ public sealed class BrushStamp
 
     [JsonIgnore]
     public bool Loaded => Alpha.Length == Width * Height && Width > 0 && Height > 0;
+
+    /// <summary>A fingerprint of a picture (its size and pixels).</summary>
+    public static string HashOf(int width, int height, byte[] alpha)
+    {
+        var data = new byte[alpha.Length + 8];
+        BitConverter.GetBytes(width).CopyTo(data, 0);
+        BitConverter.GetBytes(height).CopyTo(data, 4);
+        alpha.CopyTo(data, 8);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data), 0, 12);
+    }
 
     /// <summary>The settings only (the same picture), to change them without touching the one in use.</summary>
     public BrushStamp CopySettings() => (BrushStamp)MemberwiseClone();

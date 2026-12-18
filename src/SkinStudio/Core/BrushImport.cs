@@ -21,7 +21,7 @@ public enum BrushProblemKind
     Unreadable,
     /// <summary>A Clip Studio brush (.sut) with no picture tip found in it.</summary>
     ClipStudio,
-    /// <summary>RAR and 7z files have to be extracted first.</summary>
+    /// <summary>An archive (zip, RAR, 7z) that could not be opened: damaged or with a password.</summary>
     Archive,
     /// <summary>A Photoshop brush file of a version that is not read (<see cref="BrushProblem.Detail"/>: the version).</summary>
     AbrVersion,
@@ -40,15 +40,20 @@ public static class BrushImport
     public delegate Task<RgbaImage> Decoder(byte[] bytes);
 
     public static readonly string[] PictureExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".tga", ".webp", ".tif", ".tiff" };
-    public static readonly string[] Extensions = PictureExtensions.Concat(new[] { ".abr", ".brushset", ".brush", ".sut", ".zip" }).ToArray();
+    /// <summary>Archives opened to find the brushes inside (also nested in one another).</summary>
+    public static readonly string[] ArchiveExtensions = { ".zip", ".rar", ".7z" };
+    public static readonly string[] Extensions = PictureExtensions.Concat(new[] { ".abr", ".brushset", ".brush", ".sut" }).Concat(ArchiveExtensions).ToArray();
 
-    /// <summary>The tips in one file. What could not be read is named in <paramref name="problems"/>.</summary>
-    public static async Task<List<BrushStamp>> FromFile(string name, byte[] data, Decoder decode, List<BrushProblem> problems, int depth = 0)
+    /// <summary>
+    /// The tips in one file. What could not be read is named in <paramref name="problems"/>. Each tip's
+    /// <see cref="BrushStamp.Pack"/> is <paramref name="pack"/>, or the file's name.
+    /// </summary>
+    public static async Task<List<BrushStamp>> FromFile(string name, byte[] data, Decoder decode, List<BrushProblem> problems, int depth = 0, string? pack = null)
     {
         var ext = Path.GetExtension(name).ToLowerInvariant();
-        // A zip saved without its extension (or under another one): opened as a zip.
-        if (!Extensions.Contains(ext) && ext is not (".rar" or ".7z") && data.Length > 4 && data[0] == (byte)'P' && data[1] == (byte)'K' && data[2] == 3 && data[3] == 4)
-            ext = ".zip";
+        // An archive saved without its extension (or under another one) is told by its first bytes.
+        if (!Extensions.Contains(ext) && Sniff(data) is { } sniffed)
+            ext = sniffed;
         var label = Path.GetFileNameWithoutExtension(name);
         var result = new List<BrushStamp>();
         try
@@ -62,35 +67,11 @@ public static class BrushImport
                 case ".brush":
                     result.AddRange(await Procreate(data, label, decode, problems));
                     break;
-                case ".zip" when depth < 3:
-                    using (var zip = new ZipArchive(new MemoryStream(data), ZipArchiveMode.Read))
-                    {
-                        // A zip of Procreate brushes saved under another name.
-                        if (zip.Entries.Any(e => e.FullName.EndsWith("Brush.archive", StringComparison.OrdinalIgnoreCase)))
-                        {
-                            result.AddRange(await Procreate(data, label, decode, problems));
-                            break;
-                        }
-                        foreach (var e in zip.Entries)
-                        {
-                            if (e.Length == 0 || e.FullName.Contains("__MACOSX", StringComparison.Ordinal) || Path.GetFileName(e.FullName).StartsWith("._", StringComparison.Ordinal))
-                                continue;
-                            if (!Extensions.Contains(Path.GetExtension(e.Name).ToLowerInvariant()))
-                            {
-                                if (Unsupported(e.Name) is { } skip)
-                                    problems.Add(skip);
-                                continue;
-                            }
-                            result.AddRange(await FromFile(e.Name, ReadAll(e), decode, problems, depth + 1));
-                        }
-                    }
-                    break;
                 case ".sut":
                     result.AddRange(await ClipStudio(data, label, decode, problems, Path.GetFileName(name)));
                     break;
-                case ".rar":
-                case ".7z":
-                    problems.Add(Unsupported(name)!.Value);
+                case ".zip" or ".rar" or ".7z" when depth < 4:
+                    result.AddRange(await Archive(name, data, decode, problems, depth));
                     break;
                 default:
                     if (PictureExtensions.Contains(ext) && FromPicture(await decode(data), label) is { } tip)
@@ -100,19 +81,88 @@ public static class BrushImport
         }
         catch (Exception ex)
         {
-            problems.Add(new BrushProblem(BrushProblemKind.Unreadable, Path.GetFileName(name), ex.Message));
+            problems.Add(new BrushProblem(ArchiveExtensions.Contains(ext) ? BrushProblemKind.Archive : BrushProblemKind.Unreadable, Path.GetFileName(name), ex.Message));
         }
         foreach (var t in result)
+        {
             if (t.Source.Length == 0)
                 t.Source = Path.GetFileName(name);
+            if (depth == 0)
+                t.Pack = pack ?? PackName(label);
+        }
         return result;
     }
 
-    private static BrushProblem? Unsupported(string name) => Path.GetExtension(name).ToLowerInvariant() switch
+    /// <summary>A pack's name from a file name: underscores as spaces, no upload prefix (8 hex digits and a dash).</summary>
+    public static string PackName(string label)
     {
-        ".rar" or ".7z" => new BrushProblem(BrushProblemKind.Archive, Path.GetFileName(name)),
-        _ => null,
-    };
+        if (label.Length > 9 && label[8] == '-' && label[..8].All(Uri.IsHexDigit))
+            label = label[9..];
+        return label.Replace('_', ' ').Trim();
+    }
+
+    /// <summary>The archive kind of a file by its first bytes (zip, RAR, 7z), or null.</summary>
+    private static string? Sniff(byte[] d)
+    {
+        if (d.Length > 4 && d[0] == (byte)'P' && d[1] == (byte)'K' && d[2] == 3 && d[3] == 4)
+            return ".zip";
+        if (d.Length > 6 && d[0] == (byte)'R' && d[1] == (byte)'a' && d[2] == (byte)'r' && d[3] == (byte)'!')
+            return ".rar";
+        if (d.Length > 6 && d[0] == (byte)'7' && d[1] == (byte)'z' && d[2] == 0xBC && d[3] == 0xAF)
+            return ".7z";
+        return null;
+    }
+
+    /// <summary>The brushes in a zip, RAR or 7z file (and in archives inside it); a zip of Procreate brushes is one set.</summary>
+    private static async Task<List<BrushStamp>> Archive(string name, byte[] data, Decoder decode, List<BrushProblem> problems, int depth)
+    {
+        var result = new List<BrushStamp>();
+        var label = Path.GetFileNameWithoutExtension(name);
+        // A zip of Procreate brushes saved under another name.
+        if (Sniff(data) == ".zip")
+        {
+            using var zip = new ZipArchive(new MemoryStream(data), ZipArchiveMode.Read);
+            if (zip.Entries.Any(e => e.FullName.EndsWith("Brush.archive", StringComparison.OrdinalIgnoreCase)))
+                return await Procreate(data, label, decode, problems);
+        }
+        var files = new List<(string Key, byte[] Data)>();
+        using (var archive = SharpCompress.Archives.ArchiveFactory.OpenArchive(new MemoryStream(data)))
+        {
+            foreach (var e in archive.Entries)
+            {
+                if (e.IsDirectory || e.Key is not { } key || key.Contains("__MACOSX", StringComparison.Ordinal) ||
+                    Path.GetFileName(key).StartsWith("._", StringComparison.Ordinal))
+                    continue;
+                var ext = Path.GetExtension(key).ToLowerInvariant();
+                // Files with no extension may still be archives (told by their bytes); anything else is not a brush.
+                if (!Extensions.Contains(ext) && ext.Length > 0)
+                    continue;
+                using var s = e.OpenEntryStream();
+                using var m = new MemoryStream();
+                s.CopyTo(m);
+                files.Add((key, m.ToArray()));
+            }
+        }
+        // Brush files first (a pack's preview pictures next to its brushes are usually not brushes).
+        var hasBrushes = files.Any(f => !PictureExtensions.Contains(Path.GetExtension(f.Key).ToLowerInvariant()));
+        foreach (var (key, bytes) in files)
+        {
+            var ext = Path.GetExtension(key).ToLowerInvariant();
+            if (hasBrushes && PictureExtensions.Contains(ext) && IsPreviewPicture(key))
+                continue;
+            if (ext.Length == 0 && Sniff(bytes) == null)
+                continue;
+            result.AddRange(await FromFile(Path.GetFileName(key), bytes, decode, problems, depth + 1));
+        }
+        return result;
+    }
+
+    /// <summary>A picture that shows a pack rather than being a tip (thumbnail.png, preview.jpg, cover…).</summary>
+    private static bool IsPreviewPicture(string key)
+    {
+        var n = Path.GetFileNameWithoutExtension(key).ToLowerInvariant();
+        return n.Contains("thumbnail") || n.Contains("preview") || n.Contains("cover") || n.Contains("readme") || n.Contains("example") || n.Contains("sample");
+    }
 
     private static byte[] ReadAll(ZipArchiveEntry e)
     {
@@ -307,7 +357,7 @@ public static class BrushImport
             Buffer.BlockCopy(alpha, (y + y0) * w + x0, cut, y * cw, cw);
         while (cw > BrushStamp.MaxSide || ch > BrushStamp.MaxSide)
             (cut, cw, ch) = Half(cut, cw, ch);
-        return new BrushStamp { Name = name, Width = cw, Height = ch, Alpha = cut };
+        return new BrushStamp { Name = name, Width = cw, Height = ch, Alpha = cut, Hash = BrushStamp.HashOf(cw, ch, cut) };
     }
 
     private static (byte[], int, int) Half(byte[] a, int w, int h)

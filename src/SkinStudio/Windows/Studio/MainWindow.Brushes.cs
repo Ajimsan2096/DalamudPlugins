@@ -27,6 +27,15 @@ internal sealed partial class MainWindow
     private string brushFilter = string.Empty;
     private string? brushNotice;
     private bool brushNoticeBad;
+    /// <summary>The pack shown in the picker (null: all of them).</summary>
+    private string? brushPack;
+    /// <summary>Tips ticked in the picker (to delete several at once).</summary>
+    private readonly HashSet<string> brushTicked = new();
+    private bool brushSelecting;
+    /// <summary>A delete button pressed once, waiting for the second press (what, and until when).</summary>
+    private (string What, long Until)? brushArmed;
+    private string? packRenaming;
+    private string packNewName = string.Empty;
 
     private IDalamudTextureWrap? strokePreview;
     private string strokePreviewKey = string.Empty;
@@ -66,7 +75,7 @@ internal sealed partial class MainWindow
         {
             ImGui.TextUnformatted(stamp.Name);
             using (ImRaii.PushColor(ImGuiCol.Text, Ui.Muted))
-                ImGui.TextUnformatted(stamp.Source);
+                ImGui.TextUnformatted(stamp.Pack.Length > 0 && stamp.Pack != Path.GetFileNameWithoutExtension(stamp.Source) ? $"{stamp.Pack} · {stamp.Source}" : stamp.Source);
             if (Ui.Button(FontAwesomeIcon.ThLarge, T("Brushes…", "Pinceles…")))
                 ImGui.OpenPopup(BrushPickerPopup);
         }
@@ -83,32 +92,48 @@ internal sealed partial class MainWindow
                 if (!ok || files.Count == 0)
                     return;
                 Cfg.LastImageFolder = Path.GetDirectoryName(files[0]) ?? string.Empty;
-                _ = ImportBrushes(files);
-            }, 32, StartFolder, true);
-        Tooltip(T("Photoshop .abr, Procreate .brushset and .brush, Clip Studio .sut, pictures and zips. RAR and 7z files have to be extracted first.",
-                  "Photoshop .abr, Procreate .brushset y .brush, Clip Studio .sut, imágenes y zips. Los RAR y 7z hay que extraerlos antes."));
+                _ = ImportBrushes(Ws.Brushes.Import(files));
+            }, 64, StartFolder, true);
+        Tooltip(T("Photoshop .abr, Procreate .brushset and .brush, Clip Studio .sut, pictures, and zip, RAR or 7z files of them (no need to extract). Each file becomes a pack.",
+                  "Photoshop .abr, Procreate .brushset y .brush, Clip Studio .sut, imágenes, y archivos zip, RAR o 7z con ellos (sin extraer). Cada archivo es un paquete."));
+        ImGui.SameLine();
+        if (Ui.Button(FontAwesomeIcon.FolderOpen, T("Import a folder", "Importar una carpeta")))
+            fileDialog.OpenFolderDialog(T("Import a folder of brushes", "Importar una carpeta de pinceles"), (ok, folder) =>
+            {
+                if (!ok || string.IsNullOrEmpty(folder))
+                    return;
+                Cfg.LastImageFolder = folder;
+                _ = ImportBrushes(Ws.Brushes.ImportFolder(folder));
+            }, StartFolder);
+        Tooltip(T("Every brush file in a folder: each subfolder becomes a pack with its name (the folder the brush sorting tool makes, for example). Brushes already imported are skipped.",
+                  "Todos los pinceles de una carpeta: cada subcarpeta es un paquete con su nombre (por ejemplo, la carpeta que crea la herramienta para ordenar pinceles). Los ya importados se saltan."));
     }
 
-    private async Task ImportBrushes(List<string> files)
+    private async Task ImportBrushes(Task<BrushLibrary.ImportResult> import)
     {
         try
         {
-            var (added, problems) = await Ws.Brushes.Import(files);
+            var (added, already, problems) = await import;
             if (added.Count > 0)
             {
                 Cfg.BrushTip = BrushTip.Image;
                 Cfg.BrushStampId = added[0].Id;
+                brushPack = added[0].Pack;
                 plugin.SaveConfig();
             }
             var lines = new List<string>
             {
-                added.Count == 0 ? T("No brush could be imported.", "No se pudo importar ningún pincel.") : TF("{0} brushes imported.", "{0} pinceles importados.", added.Count),
+                added.Count == 0 && already == 0
+                    ? T("No brush could be imported.", "No se pudo importar ningún pincel.")
+                    : TF("{0} brushes imported in {1} packs.", "{0} pinceles importados en {1} paquetes.", added.Count, added.Select(t => t.Pack).Distinct().Count()),
             };
+            if (already > 0)
+                lines.Add(TF("{0} were already in the library and were skipped.", "{0} ya estaban en la biblioteca y se saltaron.", already));
             lines.AddRange(problems.Take(6).Select(ProblemText));
             if (problems.Count > 6)
                 lines.Add(TF("…and {0} more.", "…y {0} más.", problems.Count - 6));
             brushNotice = string.Join("\n", lines);
-            brushNoticeBad = added.Count == 0;
+            brushNoticeBad = added.Count == 0 && already == 0;
         }
         catch (Exception ex)
         {
@@ -122,8 +147,8 @@ internal sealed partial class MainWindow
     {
         BrushProblemKind.ClipStudio => TF("{0}: no picture tip in it (a round Clip Studio brush; use the round tip).",
                                           "{0}: no lleva punta de imagen (un pincel redondo de Clip Studio; usa la punta redonda).", p.File),
-        BrushProblemKind.Archive => TF("{0}: RAR and 7z files can't be opened; extract it and import what's inside.",
-                                       "{0}: los RAR y 7z no se pueden abrir; extráelo e importa lo que lleva dentro.", p.File),
+        BrushProblemKind.Archive => TF("{0}: the archive could not be opened (damaged, or it has a password): {1}",
+                                       "{0}: no se pudo abrir el archivo comprimido (dañado o con contraseña): {1}", p.File, p.Detail),
         BrushProblemKind.AbrVersion => TF("{0}: a Photoshop brush file of a version that isn't read ({1}).",
                                           "{0}: un archivo de pinceles de Photoshop de una versión que no se lee ({1}).", p.File, p.Detail),
         BrushProblemKind.AbrNoPictures => TF("{0}: only Photoshop's round (computed) brushes, no picture tips.",
@@ -153,56 +178,151 @@ internal sealed partial class MainWindow
             dl.AddRect(pos, pos + new Vector2(side), ImGui.GetColorU32(Ui.Accent), S(4), ImDrawFlags.None, S(2));
     }
 
-    /// <summary>The picker: every imported tip as a picture, a filter, import, and per tip duplicate and delete.</summary>
+    /// <summary>A delete button that asks for a second press within a few seconds. True on the second press.</summary>
+    private bool ConfirmButton(string what, string label, string confirm, string tip)
+    {
+        var armed = brushArmed is { } a && a.What == what && a.Until > Environment.TickCount64;
+        if (Ui.Button(FontAwesomeIcon.Trash, armed ? confirm : label, tint: Ui.Danger))
+        {
+            if (armed)
+            {
+                brushArmed = null;
+                return true;
+            }
+            brushArmed = (what, Environment.TickCount64 + 4000);
+        }
+        Tooltip(armed ? T("Press again to delete. Deleted brushes can be imported again from their files.", "Pulsa otra vez para borrar. Los pinceles borrados se pueden volver a importar de sus archivos.") : tip);
+        return false;
+    }
+
+    /// <summary>
+    /// The picker: packs on the left, their tips as pictures on the right; search, import (files or a folder),
+    /// and delete one tip, the ticked ones, a pack or everything.
+    /// </summary>
     private void DrawBrushPicker()
     {
-        ImGui.SetNextWindowSizeConstraints(Ui.S(300, 200), Ui.S(560, 640));
+        ImGui.SetNextWindowSizeConstraints(Ui.S(520, 300), Ui.S(900, 760));
         using var popup = ImRaii.Popup(BrushPickerPopup);
         if (!popup)
             return;
         var lib = Ws.Brushes;
+        var packs = lib.Packs();
+        if (brushPack != null && packs.All(p => p.Pack != brushPack))
+            brushPack = null;
+        brushTicked.RemoveWhere(id => lib.Find(id) == null);
+
         ImGui.SetNextItemWidth(S(180));
         ImGui.InputTextWithHint("##brushFilter", T("Find a brush", "Buscar un pincel"), ref brushFilter, 64);
         ImGui.SameLine();
         ImportBrushesButton();
-        var list = lib.Tips.Where(t => brushFilter.Length == 0 || t.Name.Contains(brushFilter, StringComparison.OrdinalIgnoreCase)
-                                                             || t.Source.Contains(brushFilter, StringComparison.OrdinalIgnoreCase)).ToList();
-        var side = S(52);
-        var gap = S(4);
-        var perRow = Math.Max(1, (int)((S(500) + gap) / (side + gap)));
-        using (var child = ImRaii.Child("##tips", new Vector2(perRow * (side + gap), Math.Min(S(420), (list.Count + perRow - 1) / perRow * (side + gap) + gap)), false))
+        DrawBrushNotice();
+
+        // ---- packs
+        var listH = S(400);
+        using (var left = ImRaii.Child("##packs", new Vector2(S(190), listH), true))
         {
-            if (child)
+            if (left)
             {
+                if (ImGui.Selectable(TF("All brushes ({0})", "Todos los pinceles ({0})", lib.Tips.Count), brushPack == null))
+                    brushPack = null;
+                ImGui.Separator();
+                foreach (var (pack, list) in packs)
+                {
+                    using var pid = ImRaii.PushId("pack" + pack);
+                    if (packRenaming == pack)
+                    {
+                        ImGui.SetNextItemWidth(-1);
+                        if (ImGui.IsWindowAppearing() || !ImGui.IsAnyItemActive())
+                            ImGui.SetKeyboardFocusHere();
+                        if (ImGui.InputText("##rename", ref packNewName, 80, ImGuiInputTextFlags.EnterReturnsTrue))
+                        {
+                            lib.RenamePack(pack, packNewName);
+                            if (brushPack == pack)
+                                brushPack = packNewName.Trim();
+                            packRenaming = null;
+                        }
+                        if (ImGui.IsItemDeactivated())
+                            packRenaming = null;
+                        continue;
+                    }
+                    if (ImGui.Selectable($"{(pack.Length > 0 ? pack : "?")}  ({list.Count})", brushPack == pack))
+                        brushPack = pack;
+                    using var ctx = ImRaii.ContextPopupItem("##packMenu");
+                    if (ctx)
+                    {
+                        if (ImGui.Selectable(T("Rename", "Renombrar")))
+                        {
+                            packRenaming = pack;
+                            packNewName = pack;
+                        }
+                        if (ImGui.Selectable(TF("Delete this pack ({0} brushes)", "Borrar este paquete ({0} pinceles)", list.Count)))
+                            lib.Remove(list);
+                    }
+                }
+            }
+        }
+        ImGui.SameLine();
+
+        // ---- tips
+        var shown = lib.Tips.Where(t => (brushPack == null || t.Pack == brushPack) &&
+                                        (brushFilter.Length == 0 || t.Name.Contains(brushFilter, StringComparison.OrdinalIgnoreCase) ||
+                                         t.Pack.Contains(brushFilter, StringComparison.OrdinalIgnoreCase) ||
+                                         t.Source.Contains(brushFilter, StringComparison.OrdinalIgnoreCase)))
+                            .OrderBy(t => t.Pack, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var side = S(56);
+        var gap = S(4);
+        var gridW = S(480);
+        using (var right = ImRaii.Child("##tips", new Vector2(gridW, listH), true))
+        {
+            if (right)
+            {
+                var perRow = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + gap) / (side + gap)));
                 BrushStamp? remove = null;
                 string? group = null;
                 var col = 0;
-                foreach (var t in list)
+                foreach (var t in shown)
                 {
-                    // A new file starts a new row, so each pack stays together.
-                    if (t.Source != group)
+                    // With every pack shown, each starts with its name on a new row.
+                    if (brushPack == null && t.Pack != group)
                     {
-                        group = t.Source;
+                        group = t.Pack;
                         if (col > 0)
                             ImGui.NewLine();
-                        using (ImRaii.PushColor(ImGuiCol.Text, Ui.Muted))
-                            ImGui.TextUnformatted(group);
+                        using (ImRaii.PushColor(ImGuiCol.Text, Ui.Accent))
+                            ImGui.TextUnformatted(group.Length > 0 ? group : "?");
                         col = 0;
                     }
                     if (col > 0)
                         ImGui.SameLine(0, gap);
                     using var id = ImRaii.PushId(t.Id);
                     var pos = ImGui.GetCursorScreenPos();
+                    var ticked = brushTicked.Contains(t.Id);
                     if (ImGui.InvisibleButton("##t", new Vector2(side)))
                     {
-                        Cfg.BrushStampId = t.Id;
-                        Cfg.BrushTip = BrushTip.Image;
-                        plugin.SaveConfig();
-                        ImGui.CloseCurrentPopup();
+                        if (brushSelecting || ImGui.GetIO().KeyCtrl)
+                        {
+                            if (!brushTicked.Remove(t.Id))
+                                brushTicked.Add(t.Id);
+                        }
+                        else
+                        {
+                            Cfg.BrushStampId = t.Id;
+                            Cfg.BrushTip = BrushTip.Image;
+                            plugin.SaveConfig();
+                            ImGui.CloseCurrentPopup();
+                        }
                     }
-                    DrawThumb(ImGui.GetWindowDrawList(), t, pos, side, ImGui.IsItemHovered(), t.Id == Cfg.BrushStampId);
+                    var dl = ImGui.GetWindowDrawList();
+                    DrawThumb(dl, t, pos, side, ImGui.IsItemHovered(), t.Id == Cfg.BrushStampId);
+                    if (ticked)
+                    {
+                        dl.AddRect(pos, pos + new Vector2(side), ImGui.GetColorU32(Ui.Danger), S(4), ImDrawFlags.None, S(2.5f));
+                        using (ImRaii.PushFont(UiBuilder.IconFont))
+                            dl.AddText(pos + new Vector2(S(4), S(2)), ImGui.GetColorU32(Ui.Danger), FontAwesomeIcon.CheckSquare.ToIconString());
+                    }
                     if (ImGui.IsItemHovered())
-                        Tooltip($"{t.Name}\n{t.Source} · {t.Width}×{t.Height}\n" + T("Right click: duplicate or delete.", "Clic derecho: duplicar o borrar."));
+                        Tooltip($"{t.Name}\n{t.Pack} · {t.Source} · {t.Width}×{t.Height}\n" +
+                                T("Click: use it. Ctrl+click: tick it. Right click: more.", "Clic: usarlo. Ctrl+clic: marcarlo. Clic derecho: más."));
                     using (var ctx = ImRaii.ContextPopupItem("##tipMenu"))
                     {
                         if (ctx)
@@ -211,6 +331,11 @@ internal sealed partial class MainWindow
                             ImGui.Separator();
                             if (ImGui.Selectable(T("Duplicate (to keep other settings)", "Duplicar (para guardar otros ajustes)")))
                                 Cfg.BrushStampId = lib.Duplicate(t, t.Name + " 2").Id;
+                            if (ImGui.Selectable(ticked ? T("Untick", "Desmarcar") : T("Tick", "Marcar")))
+                            {
+                                if (!brushTicked.Remove(t.Id))
+                                    brushTicked.Add(t.Id);
+                            }
                             if (ImGui.Selectable(T("Delete", "Borrar")))
                                 remove = t;
                         }
@@ -219,10 +344,52 @@ internal sealed partial class MainWindow
                 }
                 if (remove != null)
                     lib.Remove(remove);
+                if (shown.Count == 0)
+                    Ui.Hint(lib.Tips.Count == 0 ? T("No brushes yet: import some above.", "Aún no hay pinceles: importa algunos arriba.")
+                                                : T("No brush matches.", "Ningún pincel coincide."));
             }
         }
-        if (list.Count == 0)
-            Ui.Hint(T("No brush matches.", "Ningún pincel coincide."));
+
+        // ---- ticking and deleting
+        if (ImGui.Checkbox(T("Tick to delete", "Marcar para borrar"), ref brushSelecting) && !brushSelecting)
+            brushTicked.Clear();
+        Tooltip(T("While on, a click ticks a brush instead of using it (Ctrl+click always ticks).", "Mientras está activo, un clic marca un pincel en vez de usarlo (Ctrl+clic siempre marca)."));
+        ImGui.SameLine();
+        if (Ui.Button(FontAwesomeIcon.CheckDouble, T("Tick all shown", "Marcar todos los visibles")))
+        {
+            brushSelecting = true;
+            brushTicked.UnionWith(shown.Select(t => t.Id));
+        }
+        if (brushTicked.Count > 0)
+        {
+            ImGui.SameLine();
+            if (Ui.Button(FontAwesomeIcon.Times, T("Untick", "Desmarcar")))
+                brushTicked.Clear();
+            ImGui.SameLine();
+            if (ConfirmButton("ticked", TF("Delete ticked ({0})", "Borrar marcados ({0})", brushTicked.Count),
+                              TF("Sure? Delete {0}", "¿Seguro? Borrar {0}", brushTicked.Count),
+                              T("Deletes the ticked brushes.", "Borra los pinceles marcados.")))
+            {
+                lib.Remove(lib.Tips.Where(t => brushTicked.Contains(t.Id)).ToList());
+                brushTicked.Clear();
+            }
+        }
+        if (brushPack != null && packs.FirstOrDefault(p => p.Pack == brushPack) is { Tips: { } packTips })
+        {
+            if (ConfirmButton("pack", TF("Delete pack ({0})", "Borrar paquete ({0})", packTips.Count),
+                              TF("Sure? Delete {0}", "¿Seguro? Borrar {0}", packTips.Count),
+                              T("Deletes every brush of this pack.", "Borra todos los pinceles de este paquete.")))
+                lib.Remove(packTips);
+            ImGui.SameLine();
+        }
+        using (ImRaii.Disabled(lib.Tips.Count == 0))
+            if (ConfirmButton("all", T("Delete all brushes", "Borrar todos los pinceles"),
+                              TF("Sure? Delete all {0}", "¿Seguro? Borrar los {0}", lib.Tips.Count),
+                              T("Empties the brush library.", "Vacía la biblioteca de pinceles.")))
+            {
+                lib.Remove(lib.Tips.ToList());
+                brushTicked.Clear();
+            }
     }
 
     // ------------------------------------------------------------------ tip settings

@@ -309,12 +309,13 @@ public static class Baker
                 continue;
             hits[i] = true;
             var raw = l.Tiles is { } tiles ? tiles.Sample(l.Image, pos, nrm) : l.Adjust.Sample(l.Image, st);
-            var alpha = raw.W * l.Layer.Tint.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
+            var alpha = Layer.Solidify(raw.W, l.Layer.Solidity) * l.Layer.Tint.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
             if (alpha > 0 && !l.Adjust.None && l.Tiles == null)
                 alpha *= l.Adjust.Alpha(st, raw);
             if (alpha <= 0)
                 continue;
-            var s = l.Adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z)) * new Vector3(l.Layer.Tint.X, l.Layer.Tint.Y, l.Layer.Tint.Z);
+            var tint = new Vector3(l.Layer.Tint.X, l.Layer.Tint.Y, l.Layer.Tint.Z);
+            var s = l.Layer.TintMode == TintMode.Replace ? tint : l.Adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z)) * tint;
             var blended = l.Layer.Blend switch
             {
                 BlendMode.Multiply => col * s,

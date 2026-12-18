@@ -170,6 +170,16 @@ internal static class BrushTests
         var all = await BrushImport.FromFile("pack.zip", zip, Fake, problems);
         Check(all.Count == 3 && problems.Count(p => p.Kind == BrushProblemKind.ClipStudio) == 1, $"brush import: a zip of pictures and brush files ({all.Count} tips, {problems.Count} problems)");
 
+        Check(all.All(t => t.Pack == "pack") && all.Count(t => t.Source == "brushes.abr") == 2, "brush import: every tip of a zip belongs to its pack, and keeps the file it came from");
+        var nested = Zip(("inner/more", zip), ("readme.txt", new byte[] { 1, 2 }));
+        problems.Clear();
+        var deep = await BrushImport.FromFile("7c0ffee1-Big_Pack.zip", nested, Fake, problems, pack: null);
+        Check(deep.Count == 3 && deep.All(t => t.Pack == "Big Pack"), $"brush import: a zip inside a zip (no extension), its pack named from the outer file ({deep.Count}, {deep.FirstOrDefault()?.Pack})");
+        Check(deep.Select(t => t.Hash).Distinct().Count() == 3 && deep[0].Hash == BrushImport.FromPicture(light, "again")!.Hash,
+              "brush import: each tip has a fingerprint of its picture, the same for the same picture");
+        var named = await BrushImport.FromFile("dot.png", MiniPng.Encode(light), Fake, problems, pack: "Freckles");
+        Check(named.Single().Pack == "Freckles", "brush import: a folder import names the pack");
+
         // ---- Clip Studio: the tip's picture in a tar entry, spread over overflow pages that are out of order
         var leaf = Builders.Solid(48, 48, 255, 255, 255);
         var noise = new Random(3);

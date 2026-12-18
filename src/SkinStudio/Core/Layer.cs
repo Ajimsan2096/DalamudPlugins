@@ -47,6 +47,15 @@ public enum MaskPaint
     Wet,
 }
 
+/// <summary>How a colour layer's tint colours its picture.</summary>
+public enum TintMode
+{
+    /// <summary>The picture's colours times the tint: white takes the tint, black stays black.</summary>
+    Multiply,
+    /// <summary>The tint replaces the picture's colours; only its shape (alpha) is kept: any colour, black included.</summary>
+    Replace,
+}
+
 /// <summary>How a colour layer mixes with the skin under it.</summary>
 public enum BlendMode
 {
@@ -97,8 +106,19 @@ public sealed class Layer
 
     // ---- colour layers
     public BlendMode Blend { get; set; } = BlendMode.Normal;
-    /// <summary>Multiplies the picture (white keeps its colours).</summary>
+    /// <summary>Multiplies the picture (white keeps its colours), or replaces its colour (<see cref="TintMode"/>).</summary>
     public Vector4 Tint { get; set; } = Vector4.One;
+    /// <summary>How <see cref="Tint"/> colours the picture: multiplied with its colours, or one colour throughout.</summary>
+    public TintMode TintMode { get; set; } = TintMode.Multiply;
+    /// <summary>
+    /// Colour layers: how solid the picture's soft and faint parts become (1 as it is, up to 8: a faint stroke
+    /// becomes nearly opaque; what is fully clear stays clear). See <see cref="Solidify"/>.
+    /// </summary>
+    public float Solidity { get; set; } = 1f;
+
+    /// <summary>A coverage (0–1) made more solid: 1 − (1 − a)^solidity.</summary>
+    public static float Solidify(float a, float solidity) =>
+        solidity <= 1.001f ? a : 1f - MathF.Pow(1f - Math.Clamp(a, 0f, 1f), solidity);
     /// <summary>
     /// Colour layers: the ink is also raised on the skin's relief (normal map), from the picture's ink (0 = off, then from barely there to a deep brand).
     /// It is painted as a relief layer of its own that follows this one everywhere. See <see cref="FromInk"/>.

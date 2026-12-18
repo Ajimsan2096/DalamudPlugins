@@ -193,13 +193,23 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    `Shape.png` y los ajustes de `Brush.archive`, un NSKeyedArchiver leído por `Formats/BinaryPlist.cs`; las formas
    propias de Procreate no van en el archivo), Clip Studio `.sut` (una base SQLite: cada punta es un tar en un blob
    con su `thumbnail/thumbnail.png`, ~300 px; se sigue por las páginas de desbordamiento sin librería SQLite) y zips
-   de todo eso (también sin extensión). RAR y 7z no. Lo que se deja fuera vuelve como `BrushProblem` y la ventana lo
+   de todo eso: zip, RAR y 7z (SharpCompress, en memoria; también anidados y sin extensión). Cada archivo importado es un
+   **paquete** (`BrushStamp.Pack`); *Importar una carpeta* hace un paquete de cada subcarpeta. Una huella de la imagen
+   (`BrushStamp.Hash`) evita importar dos veces la misma punta en el mismo paquete. Lo que se deja fuera vuelve como `BrushProblem` y la ventana lo
    redacta. `Services/Storage/BrushLibrary.cs` guarda lo importado en `brushes/` (ajustes en `index.json`, cada
    imagen en `{id}.tip` comprimida) con miniaturas; `Cfg.BrushStampId` es la punta en uso. Los paquetes de pinceles
    de terceros **no** van en el repositorio (son obra de sus autores): cada usuario importa los suyos.
-   `MainWindow.Brushes.cs`: selector con miniaturas agrupadas por archivo (duplicar, borrar), ajustes de la punta y
+   `MainWindow.Brushes.cs`: selector con los paquetes a la izquierda (renombrar, borrar) y sus miniaturas a la derecha
+   (las tenues, realzadas solo en la miniatura); marcar varios y borrarlos, borrar un paquete o todo (con doble pulsación), ajustes de la punta y
    una vista previa (un trazo en S pintado con `PaintStroke` tal como está el pincel, para todas las puntas). El
    cursor muestra la imagen de la punta y, si el pincel es tan pequeño que no se ve, una cruz cuyo hueco es el pincel.
+   `tools/SkinStudio/SortBrushes.bat` (+ `.ps1`, PowerShell 5.1): arrastrando comprimidos o carpetas, los abre (7-Zip o
+   el `tar.exe` de Windows para RAR/7z), se queda con los pinceles y los deja en `Brushes/<paquete>/` (un .abr o .brushset
+   suelto es su propio paquete; un zip de Procreate se guarda como .brushset; repetido, salta lo que ya está).
+   **Tinte de una capa de color** (`Layer.TintMode`): *Sus colores × tinte* (multiplica, como siempre: sobre tinta
+   oscura apenas cambia) o *Un color* (el tinte sustituye el color y solo queda la forma: negro o rojo puros).
+   **Solidez** (`Layer.Solidity`, 1–8): la cobertura pasa a 1 − (1 − a)^solidez, así un trazo tenue se vuelve pleno y
+   lo transparente sigue transparente.
    **Preparadas** (menú *Pintar*): brillo mojado (Drenched), lustroso (brillo sin oscurecer), satinado (0,5), mate
    (sube el verde, la rugosidad), resplandor (color claro en trama con el aerógrafo: la piel no emite luz en el juego)
    y cicatriz.
