@@ -64,7 +64,9 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      clic derecho en la capa) mueven o copian una capa al mismo sitio del otro lado: una calcomanía con
      `Symmetry.Mirrored`; una capa plana con `MirrorMap.MirrorFlat`, que mide alrededor de su centro cómo cambia la
      textura al otro lado (girada, volteada o con otra escala, porque cada lado puede estar en su propia pieza del
-     mapa UV) y saca de ahí centro, tamaño, giro y volteo.
+     mapa UV) y saca de ahí centro, tamaño, giro y volteo. `MirrorMap.SidesShareTexture` reconoce una piel cuyos dos
+     lados usan la misma parte de la textura (las caras del juego: la textura tiene media cara y el modelo la dibuja
+     en las dos mitades); el panel del pincel avisa de que ahí todo lo que se pinta sale en los dos lados.
    - `Core/UvBox.cs` tiene la geometría de las asas planas (esquinas y bordes, escala anclada, libre o desde el
      centro, y el ajuste del borde que se mueve), sin ImGui y con pruebas.
 3. **Horneado** (`Core/Baker.cs`). Cada triángulo se rasteriza en el espacio de la textura. Para cada texel cubierto
@@ -115,7 +117,11 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      el cuerpo) y `g_TileAlpha` 0,5; aceitoso quita `g_TileIndex` y usa `g_TileAlpha` 1. Son los valores de
      *[SB] Wet Skin for Bibo+* de skateboards (con permiso y crédito): aplicados al "Wet" de ese mod dan su "Oily" byte a
      byte. `Formats/MtrlEditor.cs` cambia solo esas constantes y deja todo lo demás del material igual (texturas,
-     tabla de color, claves, samplers), así sirve para cualquier mod de cuerpo. El lector del cuerpo guarda los
+     tabla de color, claves, samplers), así sirve para cualquier mod de cuerpo. *Intensidad* (`Layer.FinishStrength`)
+     es cuánto del acabado sustituye al material: 0 no escribe el material (queda como estaba) y entre 0 y 1
+     `g_TileAlpha` va del valor propio del material al del acabado. *Detalle* (`Layer.Opacity`) es el `g_TileAlpha`
+     del acabado: el detalle es lo que quita a la piel el aspecto pulido, así que 0 es lo que más brilla (antes ese
+     era el único deslizador, «Intensidad», y a 0 dejaba la piel más brillante, no como estaba). El lector del cuerpo guarda los
      materiales de cada piel (`SkinGroup.Materials`); `Services/Painting/MaterialJob.cs` aplica la capa de material
      visible más alta de cada piel, y la vista previa y el mod guardado escriben esos `.mtrl`. No se ve en las vistas
      de la ventana, solo en el personaje.
@@ -124,6 +130,8 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      se ve bien, así que el azul se deja como está. `Layer.WetGloss` (0,5 = la rugosidad de SB, 38; 1 = ninguna)
      regula el brillo.
      Volver a añadir piel mojada a una piel sustituye lo que se añadió antes (apilado, el brillo se acumula).
+     Si la máscara de la piel ya viene de un mod de piel mojada (su ruta dice *drench* o *wet*,
+     `WetSkin.FromWetMod`), la capa lo avisa: esa piel ya está mojada donde está el patrón de ese mod.
    - La malla UV de la vista de textura se oculta (G o «Malla»), se atenúa (clic derecho) o se oculta por partes.
    - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.
 4. **Vista previa en vivo** (`Services/Painting/Painter.cs`, `Services/Preview/LivePreview.cs`). Tras cada cambio
@@ -132,7 +140,9 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
 5. **Vista 3D** (`Core/SoftRenderer.cs`, `Core/OrbitCamera.cs`, `Windows/Studio/MainWindow.Body3D.cs`). El cuerpo se dibuja
    en la CPU, en segundo plano (gana la última petición): perspectiva, búfer de profundidad, la textura de color pintada
    y su normal map iluminados por una luz cerca de la cámara. Por cada píxel guarda el punto y la normal del cuerpo, así
-   un clic sabe dónde cae sin lanzar rayos. Mientras la cámara se mueve dibuja a media resolución. No toca el
+   un clic sabe dónde cae sin lanzar rayos. La textura de máscara da un reflejo blanco (`SoftRenderer.Highlight`: el
+   rojo es cuánto brilla y el verde cuánta rugosidad), así se ve la piel mojada o aceitada; las capas de material
+   no se ven, solo en el personaje. Mientras la cámara se mueve dibuja a media resolución. No toca el
    renderizador del juego: el resultado se sube como una imagen. La calcomanía seleccionada tiene asas de tamaño en
    las esquinas y un círculo para girarla; el sentido del giro se mide al empezar a arrastrar (girándola un poco y
    viendo hacia dónde va su borde de arriba), así sigue al ratón se mire desde donde se mire.

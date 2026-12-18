@@ -124,7 +124,7 @@ internal sealed partial class MainWindow
                 ? T("Read your body first.", "Primero lee tu cuerpo.")
                 : T("Add a picture (tattoo, freckles, make-up…). PNG with transparency works best. Several files at once make several layers.",
                     "Añade una imagen (tatuaje, pecas, maquillaje…). Mejor un PNG con transparencia. Varios archivos a la vez crean varias capas."));
-            ImGui.SameLine();
+            SameLineIfFits(FontAwesomeIcon.Mountain, T("Normal map", "Normal map"));
             if (Ui.Button(FontAwesomeIcon.Mountain, T("Normal map", "Normal map"), tint: Ui.Relief))
                 AddLayer(LayerKind.Normal);
             if (current != null)
@@ -133,7 +133,7 @@ internal sealed partial class MainWindow
                 ? T("Read your body first.", "Primero lee tu cuerpo.")
                 : T("Add a normal map (scars, muscles, stitches…): it is blended with the skin's own relief. A black-and-white height map works too.",
                     "Añade un normal map (cicatrices, músculos, costuras…): se mezcla con el relieve propio de la piel. También sirve un mapa de alturas en blanco y negro."));
-            ImGui.SameLine();
+            SameLineIfFits(FontAwesomeIcon.Sun, T("Shine", "Brillo"));
             using (ImRaii.Disabled(current?.Mask == null))
                 if (Ui.Button(FontAwesomeIcon.Sun, T("Shine", "Brillo"), tint: Ui.Shine))
                     AddLayer(LayerKind.Mask);
@@ -143,7 +143,7 @@ internal sealed partial class MainWindow
                     ? T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.")
                     : T("Paint the skin's mask texture with a black-and-white picture: usually how shiny or wet the skin looks there (oil, sweat, scars, lips).",
                         "Pinta la textura de máscara de la piel con una imagen en blanco y negro: normalmente cuánto brilla o qué mojada se ve la piel ahí (aceite, sudor, cicatrices, labios)."));
-            ImGui.SameLine();
+            SameLineIfFits(FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"));
             using (ImRaii.Disabled(current == null || (current.Mask == null && current.Materials.Count == 0)))
                 if (Ui.Button(FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"), tint: Ui.Shine) && current != null)
                     OpenWetSkin(current);
@@ -154,7 +154,7 @@ internal sealed partial class MainWindow
                     : T("Ready-made wet or oily skin: tiny drops all over from the skin's material, and shine and drips of water, on any body (female bodies too).",
                         "Piel mojada o aceitosa ya hecha: gotitas por todo el cuerpo desde el material de la piel, y brillo y regueros de agua, en cualquier cuerpo (también femeninos)."));
             DrawWetSkinPopup(current);
-            ImGui.SameLine();
+            SameLineIfFits(FontAwesomeIcon.PaintBrush, T("Paint", "Pintar"));
             if (Ui.Button(FontAwesomeIcon.PaintBrush, T("Paint", "Pintar"), tint: Ui.Ink))
                 ImGui.OpenPopup("##newPaint");
             Tooltip(current == null
@@ -343,6 +343,27 @@ internal sealed partial class MainWindow
         if (onOther && Ws.Group(l.GroupKey) is { } g)
             return (FontAwesomeIcon.InfoCircle, Muted, TF("On another skin: {0}", "En otra piel: {0}", GroupLabel(g)));
         return null;
+    }
+
+    /// <summary>
+    /// Puts the next icon-and-text button on the same line when it fits in the panel, otherwise on the next line (a
+    /// narrow panel would cut it off).
+    /// </summary>
+    private static void SameLineIfFits(FontAwesomeIcon icon, string text)
+    {
+        var style = ImGui.GetStyle();
+        var width = Ui.IconWidth(icon) + style.ItemInnerSpacing.X + ImGui.CalcTextSize(text).X + style.FramePadding.X * 2;
+        var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
+        if (ImGui.GetItemRectMax().X + style.ItemSpacing.X + width <= right)
+            ImGui.SameLine();
+    }
+
+    /// <summary>The mod folder in a modded file's path (the folder under the mods' root), or the file name.</summary>
+    private static string ModFolderOf(string source)
+    {
+        var parts = source.Split('\\', '/');
+        var i = Array.FindIndex(parts, p => p.Contains("drench", StringComparison.OrdinalIgnoreCase) || p.Contains("wet", StringComparison.OrdinalIgnoreCase));
+        return i >= 0 ? parts[i] : Path.GetFileName(source);
     }
 
     /// <summary>A change to the list asked for by a row (its delete button or menu), made once the list is drawn.</summary>
@@ -563,6 +584,11 @@ internal sealed partial class MainWindow
                           "Cuánto brillan las partes mojadas: 0,5 es el brillo del mod [SB] Wet Skin, 1 un espejo perfecto."));
                 Ui.Hint(T("White in the picture is fully wet, black leaves the skin as it was. Opacity sets how wet.",
                           "El blanco de la imagen es totalmente mojado; el negro deja la piel como estaba. La opacidad decide cuánto."));
+                if (Ws.Group(l.GroupKey)?.Mask is { } skinMask && WetSkin.FromWetMod(skinMask.Source))
+                    Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Your skin is already wet", "Tu piel ya está mojada"),
+                               TF("Its mask texture comes from a wet-skin mod ({0}), so it is already wet where that mod's pattern is, and this layer changes little there. Turn that mod off in Penumbra and read your body again to start from dry skin. (“Invert” wets the parts that were dry instead.)",
+                                  "Su textura de máscara viene de un mod de piel mojada ({0}), así que ya está mojada donde está el patrón de ese mod, y esta capa cambia poco ahí. Desactiva ese mod en Penumbra y vuelve a leer tu cuerpo para empezar con la piel seca. («Invertir» moja en cambio las partes que estaban secas.)",
+                                  ModFolderOf(skinMask.Source)));
             }
             else
             {

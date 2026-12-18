@@ -446,7 +446,6 @@
   "Material: values from {0}, used with permission.": "Material: Werte von {0}, mit Erlaubnis verwendet.",
   "Move up": "Nach oben",
   "Skin material": "Material der Haut",
-  "How strongly the fine detail shows on the skin (wet: the drops). The mod uses 0.5 for wet and 1 for oily.": "Wie stark das feine Detail auf der Haut zu sehen ist (nass: die Tropfen). Der Mod nutzt 0,5 für nass und 1 für ölig.",
   "Detail repeat": "Detail-Wiederholung",
   "How many times the detail repeats over the skin: higher gives smaller, denser drops. The mod uses 200 on the body and 20 on the face.": "Wie oft sich das Detail über die Haut wiederholt: höher ergibt kleinere, dichtere Tropfen. Der Mod nutzt 200 am Körper und 20 im Gesicht.",
   "Back to the mod's values": "Zurück zu den Werten des Mods",
@@ -567,5 +566,12 @@
   "Moves it to the same spot on the other side of the body (left ↔ right), mirrored.": "Verschiebt sie gespiegelt an dieselbe Stelle auf der anderen Körperseite (links ↔ rechts).",
   "Show": "Einblenden",
   "To the other side": "Auf die andere Seite",
-  "Mirror strokes (the other side too)": "Gespiegelte Striche (auch die andere Seite)"
+  "Mirror strokes (the other side too)": "Gespiegelte Striche (auch die andere Seite)",
+  "Your skin is already wet": "Deine Haut ist schon nass",
+  "Its mask texture comes from a wet-skin mod ({0}), so it is already wet where that mod's pattern is, and this layer changes little there. Turn that mod off in Penumbra and read your body again to start from dry skin. (“Invert” wets the parts that were dry instead.)": "Ihre Maskentextur stammt aus einem Mod für nasse Haut ({0}), daher ist sie dort, wo das Muster dieses Mods liegt, schon nass, und diese Ebene ändert dort wenig. Deaktiviere diesen Mod in Penumbra und lies deinen Körper neu ein, um mit trockener Haut zu beginnen. („Invertieren“ macht stattdessen die trockenen Stellen nass.)",
+  "How much of this finish replaces your skin's own material: 0 leaves your material as it is (the layer changes nothing), 1 is the finish as the mod makes it.": "Wie stark dieses Finish das eigene Material deiner Haut ersetzt: 0 lässt dein Material, wie es ist (die Ebene ändert nichts), 1 ist das Finish, wie der Mod es macht.",
+  "Detail": "Detail",
+  "How strongly the fine detail shows on the skin (wet: the drops). The detail is what keeps skin from looking polished: lower is glossier, 0 the glossiest. The mod uses 0.5 for wet and 1 for oily.": "Wie stark das feine Detail auf der Haut sichtbar ist (nass: die Tropfen). Das Detail verhindert, dass die Haut poliert wirkt: niedriger glänzt mehr, 0 am meisten. Der Mod nutzt 0,5 für nass und 1 für ölig.",
+  "Both sides share this texture": "Beide Seiten teilen sich diese Textur",
+  "The game draws this skin's texture on both halves (its texture holds only one half, as in every face), so whatever you paint shows on both sides, with or without mirror strokes. To change only one side you need a face mod with its own texture for each side.": "Das Spiel zeichnet die Textur dieser Haut auf beide Hälften (ihre Textur enthält nur eine Hälfte, wie bei jedem Gesicht), daher erscheint alles, was du malst, auf beiden Seiten, mit oder ohne gespiegelte Striche. Um nur eine Seite zu ändern, brauchst du einen Gesichts-Mod mit eigener Textur für jede Seite."
 }

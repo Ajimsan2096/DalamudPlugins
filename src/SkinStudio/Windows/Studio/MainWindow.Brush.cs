@@ -146,7 +146,11 @@ internal sealed partial class MainWindow
             Ui.Hint(l.Mode == PlacementMode.Uv
                 ? T("Paint over the layer on the texture or on the body.", "Pinta sobre la capa en la textura o en el cuerpo.")
                 : T("Paint over the layer on the body (3D view).", "Pinta sobre la capa en el cuerpo (vista 3D)."));
-            if (Cfg.BrushMirror)
+            if (SidesShared(l))
+                Ui.Callout(FontAwesomeIcon.InfoCircle, Ui.Accent, T("Both sides share this texture", "Los dos lados comparten esta textura"),
+                           T("The game draws this skin's texture on both halves (its texture holds only one half, as in every face), so whatever you paint shows on both sides, with or without mirror strokes. To change only one side you need a face mod with its own texture for each side.",
+                             "El juego dibuja la textura de esta piel en las dos mitades (su textura solo tiene una mitad, como en todas las caras), así que lo que pintes se ve en los dos lados, con o sin trazos en espejo. Para cambiar un solo lado hace falta un mod de cara con textura propia para cada lado."));
+            else if (Cfg.BrushMirror)
                 Ui.Hint(l.Mode == PlacementMode.Uv
                     ? T("Mirror strokes: the faint circle shows where the other side is painted. It only paints this layer, so the other side has to be on it too.",
                         "Trazos en espejo: el círculo tenue muestra dónde se pinta el otro lado. Solo pinta esta capa, así que el otro lado también tiene que estar en ella.")
