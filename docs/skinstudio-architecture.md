@@ -133,6 +133,14 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      Si la máscara de la piel ya viene de un mod de piel mojada (su ruta dice *drench* o *wet*,
      `WetSkin.FromWetMod`), la capa lo avisa: esa piel ya está mojada donde está el patrón de ese mod.
    - La malla UV de la vista de textura se oculta (G o «Malla»), se atenúa (clic derecho) o se oculta por partes.
+   - **Texturas nítidas** (`Cfg.SharpTextures`, por defecto, en *Ajustes → Calidad*; `Core/WorkSize.cs`): muchas
+     texturas de piel son pequeñas para un tatuaje (la cara suele tener color 1024×2048, normal 512×1024 y máscara
+     256×512; muchos normal maps del cuerpo son 2048²), y lo que se pinta en ellas se ve borroso en el juego. Cada
+     textura se pinta al doble de tamaño hasta que su lado mayor llega a 4096 (nunca más pequeña): la piel de debajo
+     se amplía una vez (bilineal, guardada mientras exista la textura) y las capas se pintan al nuevo tamaño. La vista
+     previa y el mod guardado usan ese tamaño; el juego acepta texturas de cualquier tamaño. Las capas de pintura nuevas
+     se crean a ese tamaño (hasta 4096, `PaintCanvas.MaxSide`), y el deshacer guarda como mucho 400 MB de copias de
+     pintura (`UndoStack.MaxPaintedBytes`).
    - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.
 4. **Vista previa en vivo** (`Services/Painting/Painter.cs`, `Services/Preview/LivePreview.cs`). Tras cada cambio
    (con 300 ms de espera) se vuelve a hornear en segundo plano, se escriben las texturas sin comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que

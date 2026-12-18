@@ -16,6 +16,8 @@ public sealed class BakeOptions
     /// be the other way; layers are converted either way.
     /// </summary>
     public bool GameNormalGreenDown { get; init; } = true;
+    /// <summary>Paint small textures enlarged (see <see cref="WorkSize"/>), so layers come out sharp in game.</summary>
+    public bool Sharp { get; init; }
     /// <summary>Texels this far outside the triangles (in texels) are painted too, so seams and mipmaps show no gaps.</summary>
     public float RimTexels { get; init; } = 1.5f;
 }

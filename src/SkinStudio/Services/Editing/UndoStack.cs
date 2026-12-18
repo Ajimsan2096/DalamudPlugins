@@ -61,8 +61,8 @@ internal sealed class UndoStack
             undo.Add(pending);
             if (undo.Count > Limit)
                 undo.RemoveAt(0);
-            // Each stroke on a painted picture keeps a whole copy of it (16 MB at 2048²): only the latest few are kept.
-            while (undo.Count > 1 && PaintedCopies(undo) > MaxPaintedCopies)
+            // Each stroke on a painted picture keeps a whole copy of it (64 MB at 4096²): only the latest few are kept.
+            while (undo.Count > 1 && (PaintedCopies(undo) > MaxPaintedCopies || PaintedBytes(undo) > MaxPaintedBytes))
                 undo.RemoveAt(0);
             redo.Clear();
         }
@@ -81,6 +81,13 @@ internal sealed class UndoStack
 
     /// <summary>Most copies of painted pictures the undo steps keep (older steps are forgotten).</summary>
     public const int MaxPaintedCopies = 12;
+
+    /// <summary>Most memory the copies of painted pictures in the undo steps may take (older steps are forgotten).</summary>
+    public const long MaxPaintedBytes = 400L * 1024 * 1024;
+
+    private static long PaintedBytes(List<List<Layer>> steps) =>
+        steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null).Select(l => l.Image!).Distinct(ReferenceEqualityComparer.Instance)
+             .Sum(i => (long)((DalamudPlugins.Shared.Textures.RgbaImage)i!).Pixels.Length);
 
     private static int PaintedCopies(List<List<Layer>> steps) =>
         steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null).Select(l => l.Image!).Distinct(ReferenceEqualityComparer.Instance).Count();
