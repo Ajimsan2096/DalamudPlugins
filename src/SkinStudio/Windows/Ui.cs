@@ -243,7 +243,14 @@ internal static class Ui
         for (var i = 0; i < items.Length; i++)
         {
             if (i > 0)
+            {
                 ImGui.SameLine();
+                // Wraps to a new row when the next one doesn't fit.
+                var need = ImGui.CalcTextSize(items[i].Label).X + ImGui.GetStyle().FramePadding.X * 2 +
+                           (items[i].Icon is { } ic ? IconWidth(ic) + ImGui.GetStyle().ItemInnerSpacing.X : 0);
+                if (ImGui.GetContentRegionAvail().X < need)
+                    ImGui.NewLine();
+            }
             var on = i == selected;
             bool clicked;
             using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }, on)

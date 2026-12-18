@@ -43,7 +43,7 @@ internal sealed partial class MainWindow
     private const float ScarHardness = 0.3f;
 
     private BrushSettings BrushNow() =>
-        new(Cfg.BrushTip, 1f - Cfg.BrushSoftness, Cfg.BrushStrength, Math.Clamp(Cfg.BrushFlow, 0.02f, 1f), Environment.TickCount);
+        new(Cfg.BrushTip, 1f - Cfg.BrushSoftness, Cfg.BrushStrength, Math.Clamp(Cfg.BrushFlow, 0.02f, 1f), Environment.TickCount, CurrentStamp);
 
     private static string TipName(BrushTip t) => t switch
     {
@@ -51,6 +51,7 @@ internal sealed partial class MainWindow
         BrushTip.Pencil => T("Pencil", "Lápiz"),
         BrushTip.Spray => T("Spray", "Spray"),
         BrushTip.Chalk => T("Chalk", "Tiza"),
+        BrushTip.Image => T("Picture", "Imagen"),
         _ => T("Round", "Redondo"),
     };
 
@@ -62,6 +63,8 @@ internal sealed partial class MainWindow
         BrushTip.Spray => T("Scattered speckles: freckles, pores, stubble, grime.", "Motitas dispersas: pecas, poros, barba incipiente, mugre."),
         BrushTip.Chalk => T("Grainy and broken, like a dry brush on rough skin: scuffs, worn ink, texture.",
                             "Granulado y roto, como un pincel seco sobre piel rugosa: rozaduras, tinta gastada, textura."),
+        BrushTip.Image => T("A picture stamped along the stroke, like Photoshop or Procreate brushes: import your own (.abr, .brushset, .sut, pictures).",
+                            "Una imagen estampada a lo largo del trazo, como los pinceles de Photoshop o Procreate: importa los tuyos (.abr, .brushset, .sut, imágenes)."),
         _ => T("Round with the softness you choose: the all-purpose brush.", "Redondo con la suavidad que elijas: el pincel para todo."),
     };
 
@@ -115,6 +118,9 @@ internal sealed partial class MainWindow
                 Cfg.BrushTip = (BrushTip)tip;
                 plugin.SaveConfig();
             }
+            if (Cfg.BrushTip == BrushTip.Image)
+                DrawStampPicker();
+            DrawStrokePreview(ImGui.GetContentRegionAvail().X);
             var size = Cfg.BrushSize;
             ImGui.SetNextItemWidth(w);
             if (ImGui.SliderFloat(T("Brush size", "Tamaño del pincel"), ref size, MinBrushSize, 300f, size < 10 ? "%.1f px" : "%.0f px", ImGuiSliderFlags.Logarithmic))
@@ -143,6 +149,8 @@ internal sealed partial class MainWindow
                 Tooltip(T("How much each pass adds: low builds up slowly as you go over the same spot.",
                           "Cuánto añade cada pasada: bajo se acumula poco a poco al pasar por el mismo sitio."));
             }
+            if (CurrentStamp is { } stampNow)
+                DrawStampSettings(stampNow, w);
             var strength = Cfg.BrushStrength;
             ImGui.SetNextItemWidth(w);
             if (ImGui.SliderFloat(T("Strength", "Fuerza"), ref strength, 0.05f, 1f, "%.2f"))
@@ -373,16 +381,39 @@ internal sealed partial class MainWindow
         return true;
     }
 
-    /// <summary>The brush's outline under the mouse.</summary>
+    /// <summary>
+    /// The brush under the mouse: its outline (a picture tip shows its picture), and around a brush too small to
+    /// see, a crosshair whose gap is the brush, so the spot it paints is always clear.
+    /// </summary>
     private void DrawBrushCursor(ImDrawListPtr dl, Vector2 mouse)
     {
         var col = tool == Tool.Erase ? 0xFF7F7FFFu : 0xFF7FFF9Fu;
         if (tool == Tool.Brush && Ed.Selected is { Painted: true, Kind: LayerKind.Color })
             col = ImGui.ColorConvertFloat4ToU32(Cfg.BrushColor with { W = 1 });
-        dl.AddCircle(mouse, BrushPixels, 0xA0000000, 48, S(3));
-        dl.AddCircle(mouse, BrushPixels, col, 48, S(1.5f));
+        var r = BrushPixels;
+        if (CurrentStamp is { Loaded: true } stamp && Ws.Brushes.Thumb(stamp) is { } wrap && r >= S(6))
+        {
+            // The thumbnail fits the tip in a square whose side is the brush's diameter, turned by the tip's angle.
+            var (sin, cos) = MathF.SinCos(stamp.Angle * MathF.PI / 180f);
+            Vector2 Corner(float x, float y) => mouse + new Vector2(x * cos - y * sin, x * sin + y * cos) * r;
+            dl.AddImageQuad(wrap.Handle, Corner(-1, -1), Corner(1, -1), Corner(1, 1), Corner(-1, 1),
+                            new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), (col & 0x00FFFFFF) | 0x70000000);
+        }
+        dl.AddCircle(mouse, MathF.Max(r, S(1)), 0xA0000000, 48, S(3));
+        dl.AddCircle(mouse, MathF.Max(r, S(1)), col, 48, S(1.5f));
         if (Cfg.BrushTip is BrushTip.Round or BrushTip.Chalk && Cfg.BrushSoftness > 0.05f)
-            dl.AddCircle(mouse, BrushPixels * (1f - Cfg.BrushSoftness), col & 0x80FFFFFF, 48, S(1));
+            dl.AddCircle(mouse, r * (1f - Cfg.BrushSoftness), col & 0x80FFFFFF, 48, S(1));
+        if (r < S(6))
+        {
+            var gap = r + S(3);
+            var arm = S(9);
+            foreach (var d in new[] { Vector2.UnitX, -Vector2.UnitX, Vector2.UnitY, -Vector2.UnitY })
+            {
+                dl.AddLine(mouse + d * gap, mouse + d * (gap + arm), 0xC0000000, S(3));
+                dl.AddLine(mouse + d * gap, mouse + d * (gap + arm), col, S(1.2f));
+            }
+            dl.AddCircleFilled(mouse, MathF.Max(r, S(0.8f)), col, 12);
+        }
         ImGui.SetMouseCursor(ImGuiMouseCursor.None);
     }
 

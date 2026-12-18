@@ -182,6 +182,27 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    pinta todas las visibles de la misma piel con el mismo id, cada una con su pintura (`PaintedWith`); el relieve se
    pinta siempre redondeado (dureza ≤ 0,3), porque un borde duro levanta un escalón que se ve como un contorno. Una
    copia (`Layer.Clone`) no hereda el enlace.
+   **Pinceles de imagen** (`BrushTip.Image`, `Core/BrushStamp.cs`): una imagen (lo que pinta cada píxel, 0–255,
+   hasta 1024 px de lado) estampada a lo largo del trazo como en Photoshop o Procreate, con espaciado (fracción del
+   tamaño), ángulo, seguir el trazo, volteo, variación de ángulo, tamaño y opacidad, dispersión y cantidad por paso
+   (`BrushStamp.Step`); su lado más largo mide el diámetro del pincel. `Dabs.Along` les pasa la dirección del trazo y
+   solo estampa cuando el trazo ha cubierto el espaciado. Pintura y máscara comparten la lógica del píxel (`Cover`).
+   **Importar** (`Core/BrushImport.cs`, sin Dalamud, con pruebas): imágenes (transparente: el alfa; opaca: lo oscuro
+   sobre claro o lo claro sobre oscuro, según el borde), Photoshop `.abr` v1/2 y v6–10 (las puntas muestreadas de
+   `8BIMsamp`, en bruto o PackBits; los pinceles calculados no llevan imagen), Procreate `.brushset`/`.brush` (zip:
+   `Shape.png` y los ajustes de `Brush.archive`, un NSKeyedArchiver leído por `Formats/BinaryPlist.cs`; las formas
+   propias de Procreate no van en el archivo), Clip Studio `.sut` (una base SQLite: cada punta es un tar en un blob
+   con su `thumbnail/thumbnail.png`, ~300 px; se sigue por las páginas de desbordamiento sin librería SQLite) y zips
+   de todo eso (también sin extensión). RAR y 7z no. Lo que se deja fuera vuelve como `BrushProblem` y la ventana lo
+   redacta. `Services/Storage/BrushLibrary.cs` guarda lo importado en `brushes/` (ajustes en `index.json`, cada
+   imagen en `{id}.tip` comprimida) con miniaturas; `Cfg.BrushStampId` es la punta en uso. Los paquetes de pinceles
+   de terceros **no** van en el repositorio (son obra de sus autores): cada usuario importa los suyos.
+   `MainWindow.Brushes.cs`: selector con miniaturas agrupadas por archivo (duplicar, borrar), ajustes de la punta y
+   una vista previa (un trazo en S pintado con `PaintStroke` tal como está el pincel, para todas las puntas). El
+   cursor muestra la imagen de la punta y, si el pincel es tan pequeño que no se ve, una cruz cuyo hueco es el pincel.
+   **Preparadas** (menú *Pintar*): brillo mojado (Drenched), lustroso (brillo sin oscurecer), satinado (0,5), mate
+   (sube el verde, la rugosidad), resplandor (color claro en trama con el aerógrafo: la piel no emite luz en el juego)
+   y cicatriz.
    **Trazos en espejo** (`Cfg.BrushMirror`, botón ↔ o M): cada trazo tiene una segunda línea en el mismo sitio del
    otro lado del cuerpo (`MirrorMap` en una capa plana; el reflejo exacto en una calcomanía, siempre activo en una
    calcomanía en ambos lados). Las dos líneas comparten el trazo (`MaskStroke`/`PaintStroke` con `path` 0 y 1), así
@@ -224,10 +245,12 @@ clase, cada una con una sola responsabilidad:
 | `Painting/Painter`, `TextureJob` | Horneado en segundo plano (el más nuevo cancela al anterior), copias para el lienzo, capas fuera del cuerpo y capas que sobran. |
 | `Preview/LivePreview` | Escribe las texturas pequeñas y las pone en tu personaje como mod temporal. |
 | `Storage/WetLibrary` | Descarga los patrones de piel mojada la primera vez, a tamaño completo, y comprueba su hash. |
+| `Storage/BrushLibrary` | Los pinceles de imagen importados por el usuario: ajustes, imágenes y miniaturas. |
 | `Body/BodyReader`, `GameFiles` | Lee el cuerpo de tu personaje (lista en el hilo del juego, carga en segundo plano). `Body/SkinRemap` deja cada capa plana en la piel correcta tras releer o abrir un proyecto. |
 
 La ventana principal es una clase parcial repartida por responsabilidad en `Windows/Studio/` (`MainWindow.cs` estado
-y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Canvas`, `Body3D`). Las partes leen las
+y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Brushes`, `Canvas`, `Body3D`). La lista de
+capas se agrupa por piel (`LayerSections`: la piel en uso primero, las calcomanías 3D aparte; cada grupo se pliega). Las partes leen las
 capas de `Ed.Layers` y las cambian solo con `Ed.*`; la geometría que se puede probar vive en `Core/`.
 
 ```

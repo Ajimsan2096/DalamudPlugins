@@ -169,6 +169,56 @@ internal static class BrushTests
         problems.Clear();
         var all = await BrushImport.FromFile("pack.zip", zip, Fake, problems);
         Check(all.Count == 3 && problems.Count(p => p.Kind == BrushProblemKind.ClipStudio) == 1, $"brush import: a zip of pictures and brush files ({all.Count} tips, {problems.Count} problems)");
+
+        // ---- Clip Studio: the tip's picture in a tar entry, spread over overflow pages that are out of order
+        var leaf = Builders.Solid(48, 48, 255, 255, 255);
+        var noise = new Random(3);
+        for (var y = 4; y < 40; y++)
+            for (var x = 6; x < 30; x++)
+                leaf.Pixels[(y * 48 + x) * 4] = leaf.Pixels[(y * 48 + x) * 4 + 1] = leaf.Pixels[(y * 48 + x) * 4 + 2] = (byte)noise.Next(0, 90);
+        var leafPng = MiniPng.Encode(leaf);
+        var sut = Sut(leafPng);
+        problems.Clear();
+        var csp = await BrushImport.FromFile("leaf.sut", sut, Fake, problems);
+        Check(sut.Length > 4 * 512 && csp.Count == 1 && csp[0].Width == 26 && csp[0].Height == 38 && problems.Count == 0,
+              $"brush import: a Clip Studio brush's tip is read across its database pages ({csp.Count} tips, {problems.Count} problems)");
+    }
+
+    /// <summary>
+    /// A minimal Clip Studio brush file: an SQLite header (512-byte pages) and a tar entry "thumbnail/thumbnail.png"
+    /// holding <paramref name="png"/>, kept in overflow pages (a 4-byte link to the next page, then data) in the order
+    /// 2, 5, 3, 4, … so that reading it has to follow the links.
+    /// </summary>
+    private static byte[] Sut(byte[] png)
+    {
+        const int page = 512;
+        var header = new byte[512];
+        var name = System.Text.Encoding.ASCII.GetBytes("thumbnail/thumbnail.png");
+        Buffer.BlockCopy(name, 0, header, 0, name.Length);
+        var size = System.Text.Encoding.ASCII.GetBytes(Convert.ToString(png.Length, 8).PadLeft(11, '0') + "\0");
+        Buffer.BlockCopy(size, 0, header, 124, size.Length);
+        var payload = header.Concat(png).ToArray();
+        var chunks = (payload.Length + page - 5) / (page - 4);
+        // Page numbers (1-based) in chain order: 2, then the rest with the last two swapped.
+        var order = Enumerable.Range(2, chunks).ToList();
+        if (chunks >= 3)
+            (order[1], order[^1]) = (order[^1], order[1]);
+        var file = new byte[(chunks + 1) * page];
+        System.Text.Encoding.ASCII.GetBytes("SQLite format 3\0").CopyTo(file, 0);
+        file[16] = page >> 8;
+        file[17] = page & 0xFF;
+        for (var i = 0; i < chunks; i++)
+        {
+            var at = (order[i] - 1) * page;
+            var next = i + 1 < chunks ? order[i + 1] : 0;
+            file[at] = (byte)(next >> 24);
+            file[at + 1] = (byte)(next >> 16);
+            file[at + 2] = (byte)(next >> 8);
+            file[at + 3] = (byte)next;
+            var take = Math.Min(page - 4, payload.Length - i * (page - 4));
+            Buffer.BlockCopy(payload, i * (page - 4), file, at + 4, take);
+        }
+        return file;
     }
 
     /// <summary>A Photoshop brush file (version 6.2) of solid tips: (width, height, PackBits).</summary>
