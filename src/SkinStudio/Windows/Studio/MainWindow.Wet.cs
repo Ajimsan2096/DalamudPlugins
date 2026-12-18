@@ -22,7 +22,7 @@ internal sealed partial class MainWindow
     private const string WetPopup = "##wetSkin";
     private string wetShine = "v1";
     /// <summary>The drips' relief: empty for none, or a <see cref="WetSkin.PatternKind.Drops"/> pattern's id.</summary>
-    private string wetDrops = string.Empty;
+    private string wetDrops = "drops1";
     /// <summary>Repeat the patterns over the body in 3D (any body) instead of painting them as made for TBSE or Bibo+.</summary>
     private bool wetRepeat;
     /// <summary>The material finish added with the patterns: none, or wet / oily (<see cref="FinishKind"/>).</summary>
@@ -88,6 +88,8 @@ internal sealed partial class MainWindow
         var names = new[] { T("None", "Ninguno") }.Concat(shines.Select(PatternName)).ToArray();
         if (ImGui.Combo(T("Pattern", "Patrón"), ref shineIndex, names, names.Length))
             wetShine = shineIndex == 0 ? string.Empty : shines[shineIndex - 1].Id;
+        Ui.Hint(T("Separate drops show best with V6 (only drops); in the other patterns they sit among the streaks. Drops you can see in relief come from “Drips in relief”.",
+                  "Las gotas sueltas se ven mejor con V6 (solo gotas); en los otros patrones quedan entre los regueros. Las gotas que se ven en relieve vienen de «Gotas en relieve»."));
         var dropIndex = Array.FindIndex(drops, p => p.Id == wetDrops) + 1;
         var dropNames = new[] { T("None", "Ninguno") }.Concat(drops.Select(PatternName)).ToArray();
         ImGui.SetNextItemWidth(S(240));
