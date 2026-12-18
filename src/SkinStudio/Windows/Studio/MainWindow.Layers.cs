@@ -580,8 +580,11 @@ internal sealed partial class MainWindow
             if (l.Paint == MaskPaint.Wet)
             {
                 SliderEdit(T("Gloss", "Brillo de espejo"), l.WetGloss, 0f, 1f, "%.2f", v => l.WetGloss = Math.Clamp(v, 0f, 1f));
-                Tooltip(T("How glossy the wet parts are: 0.5 is the gloss of the mod [SB] Wet Skin, 1 a perfect mirror.",
-                          "Cuánto brillan las partes mojadas: 0,5 es el brillo del mod [SB] Wet Skin, 1 un espejo perfecto."));
+                Tooltip(T("How glossy the wet parts are: 0.5 is the gloss of the mod [SB] Wet Skin, 1 that of Drenched (a mirror).",
+                          "Cuánto brillan las partes mojadas: 0,5 es el brillo del mod [SB] Wet Skin, 1 el de Drenched (un espejo)."));
+                SliderEdit(T("Darken", "Oscurecer"), l.WetDarken, 0f, 1f, "%.2f", v => l.WetDarken = Math.Clamp(v, 0f, 1f));
+                Tooltip(T("How much darker the wet parts get, as wet skin looks: 1 is what Drenched does, 0 leaves the colour as it was. On TBSE this is most of what makes skin look wet; over the whole body it can look too dark.",
+                          "Cuánto se oscurecen las partes mojadas, como se ve la piel mojada: 1 es lo que hace Drenched y 0 deja el color como estaba. En TBSE es casi todo lo que hace que la piel se vea mojada; en todo el cuerpo puede quedar demasiado oscuro."));
                 Ui.Hint(T("White in the picture is fully wet, black leaves the skin as it was. Opacity sets how wet.",
                           "El blanco de la imagen es totalmente mojado; el negro deja la piel como estaba. La opacidad decide cuánto."));
                 if (Ws.Group(l.GroupKey)?.Mask is { } skinMask && WetSkin.FromWetMod(skinMask.Source))
