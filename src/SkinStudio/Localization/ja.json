@@ -579,5 +579,5 @@
   "Quality": "品質",
   "Sharp textures (paint small ones enlarged, up to 4096)": "くっきりしたテクスチャ（小さいものを拡大して描く、最大4096）",
   "Many skin textures are small for a tattoo (a face's is often 1024×2048, its normal map 512×1024): what is painted on them looks soft in game. With this on, each texture is painted at double size until it reaches 4096, so layers come out sharp; the skin itself looks as before. Bigger files and slower painting; new paint layers are made at that size too.": "肌のテクスチャの多くはタトゥーには小さく（顔は1024×2048、そのノーマルマップは512×1024が多い）、そこに描いたものはゲーム内でぼやけます。オンにすると各テクスチャを4096に達するまで2倍のサイズで描くので、レイヤーがくっきりします。肌そのものの見た目は変わりません。ファイルが大きくなり描画も遅くなります。新しいペイントレイヤーもそのサイズで作られます。",
-  "Separate drops show best with V6 (only drops); in the other patterns they sit among the streaks. Drops you can see in relief come from “Drips in relief”.": "粒だけの水滴は V6（水滴のみ）が一番よく見えます。他のパターンでは筋の中に紛れます。立体的に見える水滴は「立体的な水滴」から付きます。"
+  "Exactly like the mod Drenched: a pattern alone, with no drips in relief and no material (those two are extras). V6 is only drops; in the other patterns the drops sit among the streaks.": "Drenched MODとまったく同じにするには：パターンだけを使い、立体的な水滴とマテリアルはなしにします（この2つは追加機能です）。V6 は水滴のみで、他のパターンでは水滴が筋の中に紛れます。"
 }
