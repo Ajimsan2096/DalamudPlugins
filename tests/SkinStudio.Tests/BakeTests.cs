@@ -45,6 +45,28 @@ public static class BakeTests
         var px = Builders.Px(Baker.Bake(gray, LayerKind.Color, quad, new[] { tinted }), 10, 10);
         Check(px[0] == 50 && px[2] == 178, $"colour: tint and opacity ({px[0]},{px[2]})");
 
+        // One colour: the tint replaces the picture's own colours (dark ink turns pure red), its shape is kept.
+        var ink = Builders.Solid(4, 4, 30, 25, 25);
+        var multiplied = Uv(ink, new Vector2(0.5f), new Vector2(1f));
+        multiplied.Tint = new Vector4(1, 0, 0, 1);
+        var mpx = Builders.Px(Baker.Bake(gray, LayerKind.Color, quad, new[] { multiplied }), 10, 10);
+        var recoloured = Uv(ink, new Vector2(0.5f), new Vector2(1f));
+        recoloured.Tint = new Vector4(1, 0, 0, 1);
+        recoloured.TintMode = TintMode.Replace;
+        var rpx = Builders.Px(Baker.Bake(gray, LayerKind.Color, quad, new[] { recoloured }), 10, 10);
+        Check(mpx[0] == 30 && rpx[0] == 255 && rpx[1] == 0 && rpx[2] == 0, $"colour: a red tint barely shows on dark ink, “one colour” paints it pure red ({mpx[0]} → {rpx[0]},{rpx[1]},{rpx[2]})");
+        recoloured.Tint = new Vector4(0, 0, 0, 1);
+        Check(Builders.Px(Baker.Bake(gray, LayerKind.Color, quad, new[] { recoloured }), 10, 10)[0] == 0, "colour: “one colour” black is pure black");
+
+        // Solidity: a faint stroke becomes nearly solid; clear stays clear.
+        var faint = Builders.Solid(4, 4, 0, 0, 0, 64);
+        var solid = Uv(faint, new Vector2(0.5f), new Vector2(1f));
+        var before = Builders.Px(Baker.Bake(gray, LayerKind.Color, quad, new[] { solid }), 10, 10)[0];
+        solid.Solidity = 6f;
+        var after = Builders.Px(Baker.Bake(gray, LayerKind.Color, quad, new[] { solid }), 10, 10)[0];
+        Check(before > 70 && after < 25 && Math.Abs(Layer.Solidify(0f, 8f)) < 1e-6f && Math.Abs(Layer.Solidify(1f, 8f) - 1f) < 1e-6f,
+              $"colour: solidity turns a faint stroke solid ({before} → {after}), clear stays clear");
+
         // Hidden and other-kind layers do nothing.
         var hidden = Uv(red, new Vector2(0.5f), new Vector2(1f));
         hidden.Visible = false;

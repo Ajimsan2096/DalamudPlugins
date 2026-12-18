@@ -11,6 +11,8 @@
     <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(HOME)/.xlcore/dalamud/Hooks/dev/</DalamudLibPath>
   </PropertyGroup>
   <ItemGroup>
+    <!-- RAR and 7z (and zip) brush packs, read in memory (MIT licence). -->
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
     <Compile Include="../../src/SkinStudio/Formats/*.cs" Link="Plugin/Formats/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Core/*.cs" Link="Plugin/Core/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Body/*.cs" Link="Plugin/Body/%(Filename)%(Extension)" />

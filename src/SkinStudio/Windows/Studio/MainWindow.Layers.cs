@@ -634,12 +634,40 @@ internal sealed partial class MainWindow
             if (ImGui.ColorEdit4(T("Tint", "Tinte"), ref tint, ImGuiColorEditFlags.AlphaPreviewHalf))
                 l.Tint = tint;
             TrackEdit();
-            if (l.Tint != Vector4.One)
+            Tooltip(l.TintMode == TintMode.Replace
+                ? T("The colour the whole layer is painted in.", "El color con el que se pinta toda la capa.")
+                : T("Multiplies the layer's colours: it colours white and light parts; dark parts stay dark. For any colour (black too), choose “One colour”.",
+                    "Multiplica los colores de la capa: colorea lo blanco y lo claro; lo oscuro sigue oscuro. Para cualquier color (también negro), elige “Un color”."));
+            if (l.Tint != Vector4.One || l.TintMode != TintMode.Multiply)
             {
                 ImGui.SameLine();
                 if (Ui.GhostButton("tintReset", FontAwesomeIcon.Times, T("No tint", "Sin tinte")))
-                    Edit(() => l.Tint = Vector4.One);
+                    Edit(() =>
+                    {
+                        l.Tint = Vector4.One;
+                        l.TintMode = TintMode.Multiply;
+                    });
             }
+            var mode = (int)l.TintMode;
+            if (Ui.Segmented("tintMode", new (FontAwesomeIcon?, string, string?)[]
+                {
+                    (null, T("Its colours × tint", "Sus colores × tinte"),
+                     T("As it was: the tint multiplies the layer's own colours (white takes it fully, black doesn't change).",
+                       "Como antes: el tinte multiplica los colores propios de la capa (el blanco lo toma entero, el negro no cambia).")),
+                    (null, T("One colour", "Un color"),
+                     T("Recolours the whole layer with the tint, keeping only its shape: pure black, pure red, any colour, whatever it was painted or drawn in.",
+                       "Recolorea toda la capa con el tinte y solo conserva su forma: negro puro, rojo puro, cualquier color, lo hayas pintado o dibujado como sea.")),
+                }, ref mode, true))
+                Edit(() =>
+                {
+                    l.TintMode = (TintMode)mode;
+                    // One colour from a white tint would paint white: start from the brush's colour instead.
+                    if (l.TintMode == TintMode.Replace && l.Tint == Vector4.One)
+                        l.Tint = Cfg.BrushColor with { W = 1f };
+                });
+            SliderEdit(T("Solidity", "Solidez"), l.Solidity, 1f, 8f, "%.1f", v => l.Solidity = v);
+            Tooltip(T("Makes faint and soft parts solid: 1 as painted, higher turns a see-through stroke into full colour (what is clear stays clear).",
+                      "Vuelve sólidas las partes tenues y suaves: 1 como se pintó, más alto convierte un trazo transparente en color pleno (lo transparente sigue transparente)."));
             DrawInkRelief(l);
         }
         else if (l.Kind == LayerKind.Normal)

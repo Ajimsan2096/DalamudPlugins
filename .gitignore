@@ -427,3 +427,6 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 .dalamud/
+
+# Skin Studio: brushes sorted by tools/SkinStudio/SortBrushes (third-party work, never committed)
+tools/SkinStudio/Brushes/
