@@ -208,6 +208,17 @@ public static class WetTests
         var full = Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { Wet(Builders.Solid(4, 4, 255, 255, 255), false) });
         var px = Builders.Px(full, 30, 30);
         Check(px.Take(3).SequenceEqual(target) && px[3] == 77, $"wet: fully wet is shine up, roughness down, blue and alpha kept (no black skin) ({string.Join(",", px)})");
+        var darkLayer = Wet(Builders.Solid(4, 4, 255, 255, 255), false);
+        darkLayer.WetGloss = WetSkin.DrenchedGloss;
+        darkLayer.WetDarken = 1f;
+        px = Builders.Px(Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { darkLayer }), 30, 30);
+        Check(px.SequenceEqual(new byte[] { 255, 0, 246, 77 }), $"wet: darkened at Drenched's gloss is Drenched's colour (255, 0, 246), alpha kept ({string.Join(",", px)})");
+        darkLayer.WetDarken = 0.5f;
+        px = Builders.Px(Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { darkLayer }), 30, 30);
+        Check(Math.Abs(px[2] - (153 + 246) / 2f) <= 1, $"wet: half darkening is half way to Drenched's blue ({px[2]})");
+        Check(WetSkin.DarkenFor(WetSkin.Find("v4")!) == 1f && WetSkin.DarkenFor(WetSkin.Find("uniform")!) == 0f && new Layer().WetDarken == 0f,
+              "wet: Drenched's patterns darken as the mod does, even wetting and older layers do not");
+        Check(SoftRenderer.Darkening(153) == 1f && SoftRenderer.Darkening(246) < 0.75f, "wet: the 3D view darkens skin painted towards Drenched's blue");
         var half = Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { Wet(Builders.Solid(4, 4, 128, 128, 128), false) });
         px = Builders.Px(half, 30, 30);
         var k = 128 / 255f;

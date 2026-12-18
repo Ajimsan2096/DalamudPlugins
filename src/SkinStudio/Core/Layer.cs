@@ -136,6 +136,11 @@ public sealed class Layer
     /// Wet layers: how glossy the wet parts get (0.5 = "[SB] Wet Skin"'s roughness; 1 = none at all, a mirror).
     /// </summary>
     public float WetGloss { get; set; } = WetSkin.DefaultGloss;
+    /// <summary>
+    /// Wet layers: how much the wet parts darken (mask blue towards <see cref="WetSkin.DarkBlue"/>, as Drenched does);
+    /// 0 leaves blue as it was (layers made before this setting existed).
+    /// </summary>
+    public float WetDarken { get; set; }
 
     // ---- material layers (opacity is how strong the finish is)
     /// <summary>Material layers: wet or oily.</summary>

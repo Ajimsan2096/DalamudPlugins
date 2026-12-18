@@ -234,6 +234,8 @@ internal sealed partial class MainWindow
         Size = Vector2.One,
         Tiled = repeat,
         PatternId = p.Id,
+        WetGloss = WetSkin.DrenchedGloss,
+        WetDarken = WetSkin.DarkenFor(p),
     };
 
     /// <summary>The placement of a layer covering its whole skin: how big one repeat is, or where it came from.</summary>

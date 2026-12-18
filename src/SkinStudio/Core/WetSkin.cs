@@ -25,6 +25,20 @@ public static class WetSkin
     /// <summary>The gloss of wet layers: roughness 38 of 255, the value of "[SB] Wet Skin".</summary>
     public const float DefaultGloss = 0.5f;
 
+    /// <summary>The gloss of the wet layers made from Drenched's patterns: its roughness, none at all.</summary>
+    public const float DrenchedGloss = 1f;
+
+    /// <summary>
+    /// The blue Drenched paints where the skin is wet (246 of 255). Blue is how much the skin takes your character's
+    /// skin colour, so raising it darkens the wet parts, as wet skin looks: on TBSE that darkening is most of what
+    /// makes the skin look wet. All over (or on a very dark skin colour) it can look much too dark, so it is an amount
+    /// (<see cref="Layer.WetDarken"/>).
+    /// </summary>
+    public const float DarkBlue = 246f / 255f;
+
+    /// <summary>How much a new wet layer made from a pattern darkens: Drenched's, except "even all over".</summary>
+    public static float DarkenFor(Pattern p) => p.Id == "uniform" ? 0f : 1f;
+
     /// <summary>What a wet layer paints on the mask's red and green at <paramref name="gloss"/>.</summary>
     public static (float Shine, float Roughness) TargetFor(float gloss) => (Shine, (1 - Math.Clamp(gloss, 0f, 1f)) * MaxRoughness);
 

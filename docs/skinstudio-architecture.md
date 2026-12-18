@@ -125,10 +125,16 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      materiales de cada piel (`SkinGroup.Materials`); `Services/Painting/MaterialJob.cs` aplica la capa de material
      visible más alta de cada piel, y la vista previa y el mod guardado escriben esos `.mtrl`. No se ve en las vistas
      de la ventana, solo en el personaje.
-   - Piel mojada: Drenched también sube el azul de la máscara (a 246), y eso oscurece la piel: gotas negras o, por
-     todo el cuerpo, un cuerpo negro. *[SB] Wet Skin* moja todo el cuerpo con rojo 254 y verde 38 sin tocar el azul y
-     se ve bien, así que el azul se deja como está. `Layer.WetGloss` (0,5 = la rugosidad de SB, 38; 1 = ninguna)
-     regula el brillo.
+   - Piel mojada: Drenched también sube el azul de la máscara (a 246). El azul es cuánto toma la piel el color de piel
+     del personaje, así que oscurece lo mojado; en TBSE (material de tipo Hrothgar) es casi todo lo que hace que la
+     piel se vea mojada: solo con rojo y verde apenas cambia. Por todo el cuerpo puede quedar demasiado oscuro, así que
+     es una cantidad, `Layer.WetDarken` (0 = el azul como estaba, 1 = el de Drenched); las capas nuevas de los patrones
+     de Drenched empiezan en 1 con su brillo (`WetGloss` 1, verde 0), la de "uniforme" en 0, y las capas anteriores
+     (sin el ajuste) quedan en 0. *[SB] Wet Skin* moja todo el cuerpo con rojo 254 y verde 38 sin tocar el azul.
+     `Layer.WetGloss` (0,5 = la rugosidad de SB, 38; 1 = ninguna) regula el brillo. La vista 3D oscurece un poco la
+     piel con el azul alto (`SoftRenderer.Darkening`).
+     En TBSE el detalle del material (tile 63, gotas) va enmascarado por el alfa de la máscara, que en TBSE es 0: por
+     eso una capa de material apenas se nota ahí.
      Volver a añadir piel mojada a una piel sustituye lo que se añadió antes (apilado, el brillo se acumula).
      Si la máscara de la piel ya viene de un mod de piel mojada (su ruta dice *drench* o *wet*,
      `WetSkin.FromWetMod`), la capa lo avisa: esa piel ya está mojada donde está el patrón de ese mod.

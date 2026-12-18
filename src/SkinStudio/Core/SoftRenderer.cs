@@ -231,7 +231,13 @@ public static class SoftRenderer
                 }
                 var diffuse = MathF.Max(0f, Vector3.Dot(shade, light));
                 var k = 0.32f + 0.78f * diffuse;
-                var spec = smap != null ? Highlight(Fetch(smap, uv), shade, half) * 255f : 0f;
+                var spec = 0f;
+                if (smap != null)
+                {
+                    var m = Fetch(smap, uv);
+                    spec = Highlight(m, shade, half) * 255f;
+                    k *= Darkening(m.Z);
+                }
                 var o4 = o * 4;
                 f.Rgba[o4] = (byte)MathF.Min(255f, col.X * k + spec);
                 f.Rgba[o4 + 1] = (byte)MathF.Min(255f, col.Y * k + spec);
@@ -259,6 +265,17 @@ public static class SoftRenderer
             return 0f;
         var exponent = 8f + 120f * smooth * smooth;
         return strength * MathF.Pow(MathF.Max(0f, Vector3.Dot(normal, half)), exponent);
+    }
+
+    /// <summary>
+    /// How much a mask's blue darkens the skin (1 = not at all): blue is how much the skin takes your skin colour, so
+    /// wet skin painted towards <see cref="WetSkin.DarkBlue"/> looks darker in game. Usual skin (blue about 153) is
+    /// left as it is; an approximation, enough to see it.
+    /// </summary>
+    public static float Darkening(float blue)
+    {
+        var over = Math.Clamp((blue / 255f - 0.62f) / (WetSkin.DarkBlue - 0.62f), 0f, 1f);
+        return 1f - 0.3f * over;
     }
 
     /// <summary>Bilinear read of an opaque texture (0–255 per channel), wrapping.</summary>
