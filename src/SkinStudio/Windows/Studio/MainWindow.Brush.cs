@@ -111,8 +111,11 @@ internal sealed partial class MainWindow
             if (tool == Tool.Brush && l.Painted)
                 DrawPaintValue(l, w);
             if (l.Painted && l.LinkId.Length > 0 && PaintedWith(l).Count > 1)
+            {
                 Ui.Hint(T("A scar: each stroke paints its relief, colour and shine at once (hide one of them to leave it out). Thin lines: a small, soft brush, zoomed in.",
                           "Una cicatriz: cada trazo pinta a la vez su relieve, su color y su brillo (oculta uno para dejarlo fuera). Líneas finas: pincel pequeño y suave, con zoom."));
+                DrawScarBrushes(l);
+            }
             var tip = (int)Cfg.BrushTip;
             var tips = Enum.GetValues<BrushTip>();
             if (Ui.Segmented("tip", tips.Select(t => ((FontAwesomeIcon?)null, TipName(t), (string?)TipHelp(t))).ToArray(), ref tip, true))
@@ -293,6 +296,69 @@ internal sealed partial class MainWindow
     }
 
     // ------------------------------------------------------------------ strokes
+
+    /// <summary>A ready-made brush for scars: its size, edge, taper and strength, the scar's colour and raised or sunk.</summary>
+    private sealed record ScarBrush(string Label, string Tip, float Size, float Softness, float Taper, float Strength, Vector4 Colour, bool Raises);
+
+    /// <summary>The scar brushes, the first one the default a new scar starts with.</summary>
+    private static ScarBrush[] ScarBrushes =>
+    [
+        new(T("Fine scar", "Cicatriz fina"),
+            T("Thin, pale lines that end in a point, like healed cuts or claw marks.", "Líneas finas y claras que acaban en punta, como cortes o arañazos curados."),
+            1.5f, 0.4f, 0.45f, 1f, ScarColour with { W = 0.4f }, true),
+        new(T("Wide scar", "Cicatriz ancha"),
+            T("A wider, raised and pinker scar, like an old wound or a surgery scar.", "Una cicatriz más ancha, levantada y rosada, como una herida antigua o una operación."),
+            4f, 0.55f, 0.3f, 1f, new Vector4(0.88f, 0.58f, 0.56f, 0.55f), true),
+        new(T("Fresh cut", "Corte reciente"),
+            T("A sunk, dark red line with pointed ends: a recent cut.", "Una línea hundida de rojo oscuro con las puntas finas: un corte reciente."),
+            1.8f, 0.3f, 0.45f, 1f, new Vector4(0.55f, 0.12f, 0.11f, 0.75f), false),
+    ];
+
+    /// <summary>The scar brush the current settings and the scar's colour match, or -1.</summary>
+    private int ScarBrushNow(Layer l)
+    {
+        var colour = ScarColourLayer(l)?.PaintValue;
+        var all = ScarBrushes;
+        for (var i = 0; i < all.Length; i++)
+        {
+            var b = all[i];
+            if (Cfg.BrushTip == BrushTip.Round && MathF.Abs(Cfg.BrushSize - b.Size) < 0.01f && MathF.Abs(Cfg.BrushSoftness - b.Softness) < 0.01f &&
+                MathF.Abs(Cfg.BrushTaper - b.Taper) < 0.005f && MathF.Abs(Cfg.BrushStrength - b.Strength) < 0.01f && Cfg.BrushRaises == b.Raises &&
+                (colour is not { } c || Vector4.Distance(c, b.Colour) < 0.01f))
+                return i;
+        }
+        return -1;
+    }
+
+    /// <summary>The colour layer of the scar <paramref name="l"/> belongs to (shown or hidden).</summary>
+    private Layer? ScarColourLayer(Layer l) =>
+        l.LinkId.Length == 0 ? null : Layers.FirstOrDefault(o => o.Painted && o.Kind == LayerKind.Color && o.LinkId == l.LinkId && o.GroupKey == l.GroupKey);
+
+    /// <summary>Takes a scar brush: the brush's settings, and the colour the scar's colour layer paints from now on.</summary>
+    private void ApplyScarBrush(ScarBrush b, Layer? colourLayer)
+    {
+        Cfg.BrushTip = BrushTip.Round;
+        Cfg.BrushSize = b.Size;
+        Cfg.BrushSoftness = b.Softness;
+        Cfg.BrushTaper = b.Taper;
+        Cfg.BrushStrength = b.Strength;
+        Cfg.BrushRaises = b.Raises;
+        if (colourLayer != null)
+            colourLayer.PaintValue = b.Colour;
+        plugin.SaveConfig();
+    }
+
+    private void DrawScarBrushes(Layer l)
+    {
+        ImGui.TextColored(Muted, T("Scar brush", "Pincel de cicatriz"));
+        var all = ScarBrushes;
+        var now = ScarBrushNow(l);
+        if (Ui.Segmented("scarBrush", all.Select(b => ((FontAwesomeIcon?)null, b.Label, (string?)(b.Tip + "\n\n" +
+                T("Sets the brush and the scar's colour; what is already painted stays. Change any setting below afterwards.",
+                  "Ajusta el pincel y el color de la cicatriz; lo ya pintado se queda como está. Después puedes cambiar cualquier ajuste de abajo.")))).ToArray(),
+                         ref now, true))
+            ApplyScarBrush(all[now], ScarColourLayer(l));
+    }
 
     /// <summary>
     /// The painted layers a stroke on <paramref name="l"/> paints: itself, and the visible painted layers of the same

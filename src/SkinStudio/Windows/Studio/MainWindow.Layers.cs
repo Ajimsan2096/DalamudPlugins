@@ -1299,7 +1299,8 @@ internal sealed partial class MainWindow
         foreach (var l in added)
             l.LinkId = link;
         Ed.Add(added);
-        Cfg.BrushRaises = true;
+        // A new scar starts with the fine scar brush, ready to paint (another one is chosen in the brush panel).
+        ApplyScarBrush(ScarBrushes[0], added.FirstOrDefault(a => a.Kind == LayerKind.Color));
         tool = Tool.Brush;
         viewKind = LayerKind.Normal;
     }
