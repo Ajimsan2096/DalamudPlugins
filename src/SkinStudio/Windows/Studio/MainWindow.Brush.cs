@@ -158,7 +158,8 @@ internal sealed partial class MainWindow
             }
             if (CurrentStamp is { } stampNow)
                 DrawStampSettings(stampNow, w);
-            if (l.Painted)
+            // A picture tip keeps its own shape: no taper.
+            if (l.Painted && !(Cfg.BrushTip == BrushTip.Image && CurrentStamp is { Loaded: true }))
             {
                 var taper = Cfg.BrushTaper * 100f;
                 ImGui.SetNextItemWidth(w);

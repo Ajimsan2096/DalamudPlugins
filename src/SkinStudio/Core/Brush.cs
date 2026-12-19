@@ -206,19 +206,30 @@ public sealed class PaintStroke
     /// </summary>
     public bool Finish()
     {
-        var taper = Math.Clamp(brush.Taper, 0f, 0.5f);
+        // A picture tip keeps its own shape (its ends are in the picture), so it is never tapered.
+        var taper = brush.Stamped ? 0f : Math.Clamp(brush.Taper, 0f, 0.5f);
         if (taper <= 0 || points.Count == 0)
             return false;
         var size = new Vector2(canvas.Width, canvas.Height);
-        // Each line's length (in pixels of the canvas), lifted parts left out.
+        // Each line's length (in pixels of the canvas), lifted parts left out, and its widest dab.
         var total = new float[Dabs.Paths];
+        var widest = new float[Dabs.Paths];
         var prev = new Vector2?[Dabs.Paths];
-        foreach (var (p, st, _) in points)
+        foreach (var (p, st, radius) in points)
         {
             if (st is { } a && prev[p] is { } b)
                 total[p] += Vector2.Distance(a * size, b * size);
+            if (st != null)
+                widest[p] = MathF.Max(widest[p], MathF.Max(radius.X * size.X, radius.Y * size.Y));
             prev[p] = st;
         }
+        // A click, or a line shorter than the brush is wide, is a dot: painted whole, as it was.
+        var tapered = false;
+        for (var p = 0; p < Dabs.Paths; p++)
+            if (total[p] > widest[p] * 2)
+                tapered = true;
+        if (!tapered)
+            return false;
         Buffer.BlockCopy(start, 0, canvas.Pixels, 0, start.Length);
         Array.Clear(cover);
         random = (uint)(brush.Seed * 2654435761u) | 1u;
@@ -228,6 +239,8 @@ public sealed class PaintStroke
         var lastRadius = new Vector2[Dabs.Paths];
         float Scale(int p, float d)
         {
+            if (total[p] <= widest[p] * 2)
+                return 1f;
             var reach = MathF.Max(taper * total[p], 1e-3f);
             return Math.Clamp(MathF.Min(d, total[p] - d) / reach, 0.02f, 1f);
         }

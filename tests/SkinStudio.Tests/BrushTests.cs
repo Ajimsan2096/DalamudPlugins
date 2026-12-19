@@ -180,6 +180,17 @@ internal static class BrushTests
         Check(Width(tapered, 100) == Width(flat, 100), $"taper: the middle keeps its width ({Width(tapered, 100)})");
         Check(Width(tapered, 20) < Width(tapered, 60) && Width(tapered, 60) < Width(tapered, 100) && Width(tapered, 180) < Width(tapered, 140),
               $"taper: narrows towards both ends ({Width(tapered, 20)} < {Width(tapered, 60)} < {Width(tapered, 100)} > {Width(tapered, 140)} > {Width(tapered, 180)})");
+        // A click (no drag) paints the brush whole, tapered or not, with a round tip or a picture.
+        foreach (var picture in new[] { false, true })
+        {
+            var tip = picture ? new BrushStamp { Width = 8, Height = 2, Alpha = Enumerable.Repeat((byte)255, 16).ToArray(), Spacing = 3f } : null;
+            var c = PaintCanvas.Blank(LayerKind.Color, 64, 64);
+            var click = new PaintStroke(c, new BrushSettings(picture ? BrushTip.Image : BrushTip.Round, 1, 1, Stamp: tip, Taper: 0.45f), Vector4.One, false);
+            click.To(new Vector2(0.5f), new Vector2(8f / 64));
+            click.Finish();
+            var centre = c.Pixels[(32 * 64 + 32) * 4 + 3];
+            Check(centre == 255, $"taper: a click with a {(picture ? "picture" : "round")} brush paints it whole ({centre})");
+        }
         var both = Line(0.4f, true);
         int Upper(int x) => Enumerable.Range(0, 13).Count(y => both.Pixels[(y * 200 + x) * 4 + 3] > 127);
         Check(Upper(100) >= 5 && Upper(20) < Upper(100) && Upper(180) < Upper(100),
