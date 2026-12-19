@@ -178,14 +178,14 @@ internal sealed class Workspace : IProjectHost, IDisposable
             Painter.Reset();
             if (Scan.Groups.Count == 0)
                 ScanError = Text.T("No skin was found on your character.", "No se encontró piel en tu personaje.");
-            if (SkinRemap.Apply(old?.Groups, Scan.Groups, Layers))
+            if (SkinRemap.Apply(old?.Skins, Scan.Skins, Layers))
                 plugin.SaveConfig();
             if (old != null && Preview.Collection is { } c && c != Scan.Collection)
                 Preview.Stop();
         }), TaskScheduler.Default);
     }
 
-    public SkinGroup? Group(string key) => Scan?.Groups.FirstOrDefault(g => g.Key == key);
+    public SkinGroup? Group(string key) => Scan?.Skins.FirstOrDefault(g => g.Key == key);
 
     /// <summary>Paints every texture at full size for saving.</summary>
     public Task<List<(TextureJob Job, DalamudPlugins.Shared.Textures.RgbaImage Image)>> PaintForSave() =>

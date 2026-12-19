@@ -17,12 +17,25 @@ public static class SkinRemap
         if (now.Count == 0)
             return false;
         var moved = false;
+        var skins = now.Where(g => !g.Key.StartsWith(FacePaintSkin.KeyPrefix, System.StringComparison.Ordinal)).ToList();
         foreach (var l in layers.Where(l => l.Mode == PlacementMode.Uv && now.All(g => g.Key != l.GroupKey)))
         {
+            // Face paint layers go to the face paint worn now (another number), or wait for one: never onto a skin.
+            if (l.GroupKey.StartsWith(FacePaintSkin.KeyPrefix, System.StringComparison.Ordinal))
+            {
+                if (now.FirstOrDefault(g => g.Key.StartsWith(FacePaintSkin.KeyPrefix, System.StringComparison.Ordinal)) is { } paint)
+                {
+                    l.GroupKey = paint.Key;
+                    moved = true;
+                }
+                continue;
+            }
+            if (skins.Count == 0)
+                continue;
             var old = before?.FirstOrDefault(g => g.Key == l.GroupKey);
             var target = old == null ? null
-                : now.OrderByDescending(g => g.Slots.Intersect(old.Slots).Count()).FirstOrDefault(g => g.Slots.Intersect(old.Slots).Any());
-            l.GroupKey = (target ?? now[0]).Key;
+                : skins.OrderByDescending(g => g.Slots.Intersect(old.Slots).Count()).FirstOrDefault(g => g.Slots.Intersect(old.Slots).Any());
+            l.GroupKey = (target ?? skins[0]).Key;
             moved = true;
         }
         return moved;

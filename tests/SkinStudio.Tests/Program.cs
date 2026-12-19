@@ -29,6 +29,7 @@ Run("The paint brush and its tips", FeatureTests097.RunPaint);
 Run("Left and right: mirror strokes, the other side, deleting layers", MirrorTests.Run);
 Run("Sharp textures", QualityTests.Run);
 Run("Brushes: picture tips and imported brushes", BrushTests.Run);
+Run("One side of the face: the face paint", FacePaintTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

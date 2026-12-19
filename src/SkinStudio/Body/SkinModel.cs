@@ -14,6 +14,8 @@ public sealed class SkinTexture
     public required string Source { get; init; }
     public required TextureRole Role { get; init; }
     public required RgbaImage Image { get; init; }
+    /// <summary>Its alpha is what shows (the face paint): layers paint it too, and views show it over the skin.</summary>
+    public bool Overlay { get; init; }
 
     public string FileName => System.IO.Path.GetFileName(GamePath);
 }
@@ -47,6 +49,8 @@ public enum BodySlot
     Feet,
     Other,
     Face,
+    /// <summary>The face paint, on the face's second texture coordinates: each side its own (<see cref="FacePaintSkin"/>).</summary>
+    FacePaint,
 }
 
 /// <summary>
@@ -129,6 +133,13 @@ public sealed class BodyScan
     public string? MainFaceKey { get; init; }
     /// <summary>Your character's face paint, when it has one.</summary>
     public RgbaImage? FacePaint { get; init; }
+    /// <summary>
+    /// The face paint as a skin to paint on, each side of the face on its own (<see cref="FacePaintSkin"/>), when
+    /// your character wears a face paint. Not in <see cref="Groups"/>: it is not drawn or picked, only painted.
+    /// </summary>
+    public SkinGroup? FacePaintSkin { get; init; }
+    /// <summary>The skins layers can be placed on: <see cref="Groups"/> and the face paint.</summary>
+    public List<SkinGroup> Skins => FacePaintSkin == null ? Groups : Groups.Append(FacePaintSkin).ToList();
     /// <summary>Customize+ was loaded when the body was read.</summary>
     public bool CustomizePlus { get; init; }
     /// <summary>The face was read with Customize+ asked for (the setting at the time).</summary>

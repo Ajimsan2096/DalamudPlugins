@@ -19,7 +19,7 @@ internal static class BodyReader
     public static async Task<BodyScan> Read(PenumbraIpc penumbra, LivePreview preview, BodyScan? before, bool faceWithCustomizePlus)
     {
         var sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var g in before?.Groups ?? new())
+        foreach (var g in before?.Skins ?? new())
             foreach (var t in new[] { g.Diffuse, g.Normal, g.Mask })
                 if (t != null)
                     sources.TryAdd(t.GamePath.ToLowerInvariant(), t.Source);
@@ -45,13 +45,17 @@ internal static class BodyReader
             var look = new List<LookPart>();
             var groups = BodyLoader.Load(files, notes, details, pose, look);
             details.AddRange(look.Select(l => $"Look {l.Source} {l.MaterialGamePath} ({l.Material.Shader}{(l.Side != Core.EyeSide.Both ? $", {l.Side}" : "")}): {l.Surfaces.Sum(s => s.Indices.Length / 3)} triangles"));
-            var facePaint = ReadFacePaint(files, paintFile, details);
+            // The face paint by its game path, as your collection resolves it without the live preview (which may
+            // have replaced it with a painted one); else the file the game named.
+            var paintGame = FacePaintSkin.GamePath(paintFile, files.Loaded, colors?.FacePaintId);
+            var facePaint = ReadFacePaint(files, paintGame != null ? files.Resolve(paintGame) : paintFile, details, out var paintRaw, out var paintSource);
             var faceKey = MainFace(groups)?.Key;
             colors = CheckLips(groups, colors, details);
+            var paintSkin = FacePaintSkinOf(MainFace(groups), paintGame, paintRaw, paintSource, colors, details);
             details.AddRange(groups.Select(g => $"Skin {g.Key}: {string.Join(", ", g.Parts.Select(p => $"{p.Slot} {p.ModelGamePath}"))}"));
             return new BodyScan { Groups = groups, Notes = notes, Details = details, Collection = collection.Item1, CollectionName = collection.Item2,
                                  CustomizePlus = cplus, FaceWithCustomizePlus = faceWithCustomizePlus, Look = look, Colors = colors, FacePaint = facePaint,
-                                 MainFaceKey = faceKey };
+                                 MainFaceKey = faceKey, FacePaintSkin = paintSkin };
         });
     }
 
@@ -81,20 +85,30 @@ internal static class BodyReader
     }
 
     /// <summary>The face paint texture, from the file the game loaded (a mod's file is named "|…|disk path").</summary>
-    private static DalamudPlugins.Shared.Textures.RgbaImage? ReadFacePaint(IGameFiles files, string? file, List<string> details)
+    private static DalamudPlugins.Shared.Textures.RgbaImage? ReadFacePaint(IGameFiles files, string? file, List<string> details,
+                                                                         out DalamudPlugins.Shared.Textures.RgbaImage? raw, out string? source)
     {
+        raw = null;
+        source = null;
         if (string.IsNullOrEmpty(file))
             return null;
         try
         {
             var path = file.StartsWith('|') && file.IndexOf('|', 1) is var end and > 0 ? file[(end + 1)..] : file;
-            var bytes = files.Read(path) ?? files.Read(files.Resolve(path));
+            var bytes = files.Read(path);
+            source = path;
+            if (bytes == null)
+            {
+                source = files.Resolve(path);
+                bytes = files.Read(source);
+            }
             if (bytes == null)
             {
                 details.Add($"Face paint {file}: no file");
                 return null;
             }
-            var (paint, fromRed) = Core.CharacterLook.FacePaintShape(DalamudPlugins.Shared.Textures.TexReader.Read(bytes));
+            raw = DalamudPlugins.Shared.Textures.TexReader.Read(bytes);
+            var (paint, fromRed) = Core.CharacterLook.FacePaintShape(raw);
             details.Add($"Face paint {file}: {paint.Width}×{paint.Height}, shape in its {(fromRed ? "red channel (no alpha)" : "alpha")}");
             return paint;
         }
@@ -103,5 +117,22 @@ internal static class BodyReader
             details.Add($"Face paint {file}: {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>The face paint as a skin to paint one side of the face on (<see cref="FacePaintSkin"/>), when there is one.</summary>
+    private static SkinGroup? FacePaintSkinOf(SkinGroup? face, string? game, DalamudPlugins.Shared.Textures.RgbaImage? paint, string? source,
+                                              Core.CharacterColors? colors, List<string> details)
+    {
+        if (paint == null || face == null)
+            return null;
+        if (game == null)
+        {
+            details.Add("Face paint skin: no game path for the face paint");
+            return null;
+        }
+        var skin = FacePaintSkin.Build(face, game, source ?? game, paint, colors);
+        details.Add(skin == null ? "Face paint skin: the face has no second texture coordinates"
+                                 : $"Face paint skin: {game} ({paint.Width}×{paint.Height}), {skin.Surfaces.Sum(s => s.Indices.Length / 3)} triangles");
+        return skin;
     }
 }

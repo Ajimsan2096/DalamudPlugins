@@ -11,6 +11,8 @@ namespace SkinStudio.Core;
 /// </summary>
 public sealed record CharacterColors
 {
+    /// <summary>The face paint chosen in the character's looks (0: none), whatever file it loads.</summary>
+    public int FacePaintId { get; init; }
     public Vector3 Skin { get; init; } = new(1f);
     public Vector3 Lips { get; init; } = new(1f);
     /// <summary>How much of <see cref="Lips"/> covers the lips (lipstick).</summary>

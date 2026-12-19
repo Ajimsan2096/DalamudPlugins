@@ -108,14 +108,14 @@ internal sealed class Painter
         {
             if (ct.IsCancellationRequested)
                 return;
-            var jobs = TextureJob.Plan(scan.Groups, layers);
+            var jobs = TextureJob.Plan(scan.Skins, layers);
             var result = new Dictionary<string, RgbaImage>(StringComparer.OrdinalIgnoreCase);
             var display = new Dictionary<string, RgbaImage>(StringComparer.OrdinalIgnoreCase);
             var reached = new HashSet<Guid>();
             foreach (var job in jobs)
             {
                 result[job.Texture.GamePath] = job.Bake(options, ct, reached);
-                display[job.Texture.GamePath] = ForDisplay(result[job.Texture.GamePath]);
+                display[job.Texture.GamePath] = ForDisplay(result[job.Texture.GamePath], job.Texture.Overlay);
             }
             var problems = new List<string>();
             var materials = MaterialJob.Plan(scan.Groups, layers, problems);
@@ -161,12 +161,13 @@ internal sealed class Painter
         if (bakedDisplay.TryGetValue(tex.GamePath, out var img))
             return img;
         if (!originalDisplay.TryGetValue(tex.GamePath, out img) || img.Pixels.Length == 0)
-            originalDisplay[tex.GamePath] = img = ForDisplay(tex.Image);
+            originalDisplay[tex.GamePath] = img = ForDisplay(tex.Image, tex.Overlay);
         return img;
     }
 
     /// <summary>Halved until it fits <see cref="DisplaySize"/>, and opaque (the alpha of skin textures is data).</summary>
-    public static RgbaImage ForDisplay(RgbaImage src)
+    /// <param name="overlay">Its alpha is what shows (the face paint): shown over a neutral skin tone instead.</param>
+    public static RgbaImage ForDisplay(RgbaImage src, bool overlay = false)
     {
         var px = src.Pixels;
         int w = src.Width, h = src.Height;
@@ -174,6 +175,14 @@ internal sealed class Painter
             (px, w, h) = TexWriter.Downsample(px, w, h);
         if (ReferenceEquals(px, src.Pixels))
             px = (byte[])px.Clone();
+        if (overlay)
+            for (var i = 0; i < px.Length; i += 4)
+            {
+                var a = px[i + 3] / 255f;
+                px[i] = (byte)(px[i] * a + 178 * (1 - a));
+                px[i + 1] = (byte)(px[i + 1] * a + 140 * (1 - a));
+                px[i + 2] = (byte)(px[i + 2] * a + 120 * (1 - a));
+            }
         for (var i = 3; i < px.Length; i += 4)
             px[i] = 255;
         return new RgbaImage { Width = w, Height = h, Pixels = px };
@@ -194,6 +203,6 @@ internal sealed class Painter
     {
         var copy = layers.Select(l => l.Snapshot()).ToList();
         var options = Options();
-        return Task.Run(() => TextureJob.Plan(scan.Groups, copy).Select(j => (j, j.Bake(options, CancellationToken.None))).ToList());
+        return Task.Run(() => TextureJob.Plan(scan.Skins, copy).Select(j => (j, j.Bake(options, CancellationToken.None))).ToList());
     }
 }

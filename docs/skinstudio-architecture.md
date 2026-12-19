@@ -67,7 +67,15 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      mapa UV) y saca de ahí centro, tamaño, giro y volteo. `MirrorMap.SidesShareTexture` reconoce una piel cuyos dos
      lados usan la misma parte de la textura (las caras del juego: la textura tiene media cara y el modelo la dibuja
      en las dos mitades); el panel del pincel avisa de que ahí todo lo que se pinta sale en los dos lados.
-   - `Core/UvBox.cs` tiene la geometría de las asas planas (esquinas y bordes, escala anclada, libre o desde el
+   - **Un solo lado de la cara** (`Body/FacePaintSkin.cs`): la pintura facial se dibuja con las segundas coordenadas
+     UV de la cara, donde cada lado tiene su sitio. `BodyScan.FacePaintSkin` es una piel más (fuera de `Groups`: no se
+     dibuja ni se elige en 3D; `BodyScan.Skins` la incluye para planificar, guardar y la lista de pieles) con las
+     superficies de la cara en esas coordenadas (con la inversión del juego) y la textura de la pintura facial que se
+     lleva (`SkinTexture.Overlay`: las capas de color pintan también el alfa, `BakeOptions.PaintAlpha`). Su ruta de
+     juego sale del archivo cargado o del número elegido (`CharacterColors.FacePaintId`), y se lee siempre como la
+     resuelve la colección (no la de la vista previa). Una calcomanía con `Layer.OneSide` pinta solo ahí. Solo color;
+     el juego la tiñe con el color de pintura facial (blanco para verla tal cual), y la vista 3D la pone sobre la cara.
+ de las asas planas (esquinas y bordes, escala anclada, libre o desde el
      centro, y el ajuste del borde que se mueve), sin ImGui y con pruebas.
 3. **Horneado** (`Core/Baker.cs`). Cada triángulo se rasteriza en el espacio de la textura. Para cada texel cubierto
    (más un borde de 1,5 texels alrededor de las islas, para que no se vean costuras ni huecos con los mipmaps) se sabe su

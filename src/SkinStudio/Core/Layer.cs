@@ -259,6 +259,12 @@ public sealed class Layer
     public SkinReach Reach { get; set; } = SkinReach.Auto;
 
     /// <summary>
+    /// 3D placement on the face: painted on one side only, into the face paint (where each side has its own place)
+    /// instead of the face's texture, which holds half the face drawn on both halves. Colour only.
+    /// </summary>
+    public bool OneSide { get; set; }
+
+    /// <summary>
     /// 3D placement: also painted mirrored on the other side of the body (left ↔ right), sharing its picture, settings
     /// and mask. See <see cref="Symmetry"/>.
     /// </summary>

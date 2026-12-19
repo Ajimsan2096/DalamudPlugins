@@ -103,7 +103,7 @@ internal static unsafe class PoseCapture
                 Skin = Rgb(c.SkinColor), Lips = Rgb(c.LipColor), LipOpacity = human->Customize.Lipstick ? c.LipColor.W : 0f,
                 Hair = c.MainColor, Highlight = c.MeshColor, Highlights = human->Customize.Highlights,
                 LeftEye = Rgb(c.LeftColor), RightEye = Rgb(c.RightColor), Feature = c.OptionColor,
-                FacePaint = paint, FacePaintScaleU = c.LeftColor.W != 0 ? c.LeftColor.W : 1f, FacePaintOffsetU = c.RightColor.W,
+                FacePaint = paint, FacePaintId = human->Customize.FacePaint & 0x7F, FacePaintScaleU = c.LeftColor.W != 0 ? c.LeftColor.W : 1f, FacePaintOffsetU = c.RightColor.W,
             };
             details?.Add($"Colours: {colors}; face paint file {decal ?? "none"}");
             return (colors, decal);

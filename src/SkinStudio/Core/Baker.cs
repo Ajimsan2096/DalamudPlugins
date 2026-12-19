@@ -20,6 +20,14 @@ public sealed class BakeOptions
     public bool Sharp { get; init; }
     /// <summary>Texels this far outside the triangles (in texels) are painted too, so seams and mipmaps show no gaps.</summary>
     public float RimTexels { get; init; } = 1.5f;
+    /// <summary>
+    /// Colour layers also paint the alpha ("over", as on a transparent picture): for a texture whose alpha is what shows,
+    /// such as the face paint (<see cref="SkinStudio.Body.FacePaintSkin"/>). Otherwise the alpha is the game's data and stays.
+    /// </summary>
+    public bool PaintAlpha { get; init; }
+
+    public BakeOptions With(bool paintAlpha) =>
+        new() { GameNormalGreenDown = GameNormalGreenDown, Sharp = Sharp, RimTexels = RimTexels, PaintAlpha = paintAlpha };
 }
 
 /// <summary>
@@ -283,7 +291,7 @@ public static class Baker
                 var uv = new Vector2((wx + 0.5f) / w, (wy + 0.5f) / h);
                 var o4 = (wy * w + wx) * 4;
                 if (kind == LayerKind.Color)
-                    ShadeColor(uv, pos, nrm, tri.Layers, layers, hits, src, dst, o4);
+                    ShadeColor(uv, pos, nrm, tri.Layers, layers, hits, src, dst, o4, o.PaintAlpha);
                 else if (kind == LayerKind.Normal)
                     ShadeNormal(uv, pos, nrm, tri, layers, hits, o, src, dst, o4);
                 else
@@ -296,9 +304,11 @@ public static class Baker
 
     // ------------------------------------------------------------------ colour
 
-    private static void ShadeColor(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] src, byte[] dst, int o4)
+    private static void ShadeColor(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] src, byte[] dst, int o4,
+                                   bool paintAlpha = false)
     {
         var col = new Vector3(src[o4], src[o4 + 1], src[o4 + 2]) / 255f;
+        var cover = src[o4 + 3] / 255f;
         var changed = false;
         for (var i = 0; i < layers.Length; i++)
         {
@@ -323,7 +333,17 @@ public static class Baker
                 BlendMode.Overlay => new Vector3(Overlay(col.X, s.X), Overlay(col.Y, s.Y), Overlay(col.Z, s.Z)),
                 _ => s,
             };
-            col = Vector3.Lerp(col, Vector3.Clamp(blended, Vector3.Zero, Vector3.One), Math.Min(1f, alpha));
+            var k = Math.Min(1f, alpha);
+            if (paintAlpha)
+            {
+                // Over a picture that may be transparent here: the colour weighed by how much of each is there.
+                var a = cover + k * (1 - cover);
+                if (a > 1e-5f)
+                    col = (col * cover * (1 - k) + Vector3.Clamp(blended, Vector3.Zero, Vector3.One) * k) / a;
+                cover = a;
+            }
+            else
+                col = Vector3.Lerp(col, Vector3.Clamp(blended, Vector3.Zero, Vector3.One), k);
             changed = true;
         }
         if (!changed)
@@ -331,6 +351,8 @@ public static class Baker
         dst[o4] = ToByte(col.X);
         dst[o4 + 1] = ToByte(col.Y);
         dst[o4 + 2] = ToByte(col.Z);
+        if (paintAlpha)
+            dst[o4 + 3] = ToByte(cover);
     }
 
     private static float Overlay(float b, float s) => b < 0.5f ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s);

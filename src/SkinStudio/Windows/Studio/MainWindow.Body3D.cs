@@ -36,7 +36,7 @@ internal sealed partial class MainWindow
     private List<LookPart> sceneLook = new();
     // Used by the render task only (one at a time).
     private readonly Dictionary<(LookMaterial, EyeSide, bool), RgbaImage> lookCache = new();
-    private readonly Dictionary<int, (RgbaImage Color, RgbaImage? Normal, CharacterColors Tones, RgbaImage Result)> tintCache = new();
+    private readonly Dictionary<int, (RgbaImage Color, RgbaImage? Normal, CharacterColors Tones, RgbaImage? Paint, RgbaImage Result)> tintCache = new();
     private OrbitCamera cam;
     private RenderFrame? frame;
     private Task<RenderFrame>? renderTask;
@@ -367,13 +367,24 @@ internal sealed partial class MainWindow
     /// <summary>A skin's colour as the game shows it (your skin tone, lips and face paint); kept while its texture stays the same.</summary>
     private RgbaImage? Tinted(BodyScan scan, int index, RgbaImage? color, RgbaImage? normal, CharacterColors? tones)
     {
-        if (color == null || tones == null)
+        if (color == null)
             return color;
-        if (tintCache.TryGetValue(index, out var known) && ReferenceEquals(known.Color, color) && ReferenceEquals(known.Normal, normal) && ReferenceEquals(known.Tones, tones))
-            return known.Result;
         var group = scan.Groups[index];
-        var tinted = CharacterLook.Skin(color, normal, tones, group.Key == scan.MainFaceKey, scan.FacePaint, group.Surfaces);
-        tintCache[index] = (color, normal, tones, tinted);
+        // The face paint as painted now (one side of the face, FacePaintSkin), else as worn.
+        var paint = scan.FacePaintSkin?.Diffuse is { } paintTex && Ws.Painter.Baked.TryGetValue(paintTex.GamePath, out var painted) ? painted : scan.FacePaint;
+        if (tones == null)
+        {
+            // Without the character's colours, only what was painted on one side of the face is laid on, untinted.
+            if (group.Key != scan.MainFaceKey || ReferenceEquals(paint, scan.FacePaint) || paint == null)
+                return color;
+            tones = new CharacterColors { Skin = Vector3.One, LipOpacity = 0, FacePaint = Vector4.One,
+                                          FacePaintScaleU = scan.Colors?.FacePaintScaleU ?? 1f, FacePaintOffsetU = scan.Colors?.FacePaintOffsetU ?? 0f };
+        }
+        if (tintCache.TryGetValue(index, out var known) && ReferenceEquals(known.Color, color) && ReferenceEquals(known.Normal, normal) &&
+            known.Tones == tones && ReferenceEquals(known.Paint, paint))
+            return known.Result;
+        var tinted = CharacterLook.Skin(color, normal, tones, group.Key == scan.MainFaceKey, paint, group.Surfaces);
+        tintCache[index] = (color, normal, tones, paint, tinted);
         return tinted;
     }
 

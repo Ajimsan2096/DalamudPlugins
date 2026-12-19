@@ -43,12 +43,14 @@ public sealed class TextureJob
             }
         var expanded = WithInkRelief(Symmetry.Expand(layers)).Where(l => l.Visible && l.Image != null).ToList();
         var hasFace = all.Any(g => g.IsFace);
+        // The face paint is not a place on the body: stickers find their skin among the others.
+        var bodySkins = all.Where(g => !IsFacePaint(g)).ToList();
         // Where an automatic sticker lands (face or body), worked out once per layer (its mirror copy is apart).
         var onFace = new Dictionary<Layer, bool>(ReferenceEqualityComparer.Instance);
         foreach (var (path, job) in jobs)
             job.Layers.AddRange(expanded.Where(l => l.Kind == job.Kind &&
                                                    (l.Mode == PlacementMode.Projected
-                                                       ? groupsOf[path].Any(g => Reaches(l, g, hasFace, all, onFace))
+                                                       ? groupsOf[path].Any(g => Reaches(l, g, hasFace, bodySkins, onFace))
                                                        : groupsOf[path].Any(g => g.Key == l.GroupKey))));
         return jobs.Values.Where(j => j.Layers.Count > 0).ToList();
     }
@@ -56,6 +58,11 @@ public sealed class TextureJob
     /// <summary>True when a layer placed on the body paints <paramref name="g"/> (see <see cref="Layer.Reach"/>).</summary>
     private static bool Reaches(Layer l, SkinGroup g, bool hasFace, List<SkinGroup> all, Dictionary<Layer, bool> onFace)
     {
+        // One side of the face: only the face paint, where each side has its own place; the face's texture is shared.
+        if (IsFacePaint(g))
+            return l.OneSide;
+        if (l.OneSide && g.IsFace)
+            return false;
         if (!hasFace)
             return true;
         var face = l.Reach switch
@@ -116,9 +123,11 @@ public sealed class TextureJob
         }
     }
 
+    private static bool IsFacePaint(SkinGroup g) => g.Parts.Count > 0 && g.Parts.All(p => p.Slot == BodySlot.FacePaint);
+
     /// <summary>Layers past <see cref="Baker.MaxLayers"/> that are left out of this texture.</summary>
     public int Dropped => Baker.Dropped(Layers, Kind);
 
     public RgbaImage Bake(BakeOptions options, CancellationToken ct, ISet<Guid>? reached = null) =>
-        Baker.Bake(WorkSize.Base(Texture.Image, options.Sharp), Kind, Surfaces, Layers, reached, options, ct);
+        Baker.Bake(WorkSize.Base(Texture.Image, options.Sharp), Kind, Surfaces, Layers, reached, Texture.Overlay ? options.With(true) : options, ct);
 }

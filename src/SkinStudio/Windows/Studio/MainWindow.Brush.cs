@@ -110,7 +110,9 @@ internal sealed partial class MainWindow
             var w = FieldWidth;
             if (tool == Tool.Brush && l.Painted)
                 DrawPaintValue(l, w);
-            if (l.Painted && l.LinkId.Length > 0 && PaintedWith(l).Count > 1)
+            if (l.Painted && l.LinkId.Length > 0 && l.Kind == LayerKind.Color && Ws.Group(l.GroupKey) is { Diffuse.Overlay: true })
+                DrawScarBrushes(l);
+            else if (l.Painted && l.LinkId.Length > 0 && PaintedWith(l).Count > 1)
             {
                 Ui.Hint(T("A scar: each stroke paints its relief, colour and shine at once (hide one of them to leave it out). Thin lines: a small, soft brush, zoomed in.",
                           "Una cicatriz: cada trazo pinta a la vez su relieve, su color y su brillo (oculta uno para dejarlo fuera). Líneas finas: pincel pequeño y suave, con zoom."));
@@ -185,6 +187,9 @@ internal sealed partial class MainWindow
                 Ui.Callout(FontAwesomeIcon.InfoCircle, Ui.Accent, T("Both sides share this texture", "Los dos lados comparten esta textura"),
                            T("The game draws this skin's texture on both halves (its texture holds only one half, as in every face), so whatever you paint shows on both sides, with or without mirror strokes. To change only one side you need a face mod with its own texture for each side.",
                              "El juego dibuja la textura de esta piel en las dos mitades (su textura solo tiene una mitad, como en todas las caras), así que lo que pintes se ve en los dos lados, con o sin trazos en espejo. Para cambiar un solo lado hace falta un mod de cara con textura propia para cada lado."));
+            if (SidesShared(l) && Ws.Scan?.FacePaintSkin != null && l.Kind == LayerKind.Color)
+                Ui.Hint(T("For colour on one side only, choose the skin “Face paint · one side” and paint there.",
+                          "Para color en un solo lado, elige la piel “Pintura facial · un lado” y pinta ahí."));
             else if (Cfg.BrushMirror)
                 Ui.Hint(l.Mode == PlacementMode.Uv
                     ? T("Mirror strokes: the faint circle shows where the other side is painted. It only paints this layer, so the other side has to be on it too.",
@@ -589,6 +594,8 @@ internal sealed partial class MainWindow
             var world = framePixels * depth / frame.Camera.Focal(frame.Height);
             return new BrushHit(st, mirror, new Vector2(world / MathF.Max(l.WorldSize.X, 1e-6f), world / MathF.Max(l.WorldSize.Y, 1e-6f)), mirrorWorld);
         }
+        if (Ws.Scan is { } paintScan && Ws.Group(l.GroupKey) is { Diffuse.Overlay: true })
+            return FacePaintOnBody(l, projection, paintScan, x, y, framePixels, mirror, mirrorWorld);
         // A flat layer: only on its own skin, through the texture position under the mouse.
         if (Ws.Scan is not { } scan || scan.Groups.FindIndex(g => g.Key == l.GroupKey) != frame.Skin[o])
             return default;
@@ -612,5 +619,35 @@ internal sealed partial class MainWindow
             perPixel = 1f / 2048;
         var r = framePixels * perPixel;
         return new BrushHit(stFlat, mirror, new Vector2(r / MathF.Max(l.Size.X, 1e-6f), r / MathF.Max(l.Size.Y, 1e-6f)), mirrorWorld);
+    }
+
+    /// <summary>
+    /// The brush on the face paint (<see cref="FacePaintSkin"/>) from the 3D view: the face under the mouse, found on the
+    /// face paint's own coordinates by its body point (the face's texture position is the same on both sides).
+    /// </summary>
+    private BrushHit FacePaintOnBody(Layer l, Projection projection, SkinStudio.Body.BodyScan scan, int x, int y, float framePixels, Vector2? mirror, Vector3? mirrorWorld)
+    {
+        var o = y * frame!.Width + x;
+        if (scan.Groups.FindIndex(g => g.Key == scan.MainFaceKey) != frame.Skin[o] || MirrorOf(l.GroupKey) is not { } map ||
+            !map.Nearest(frame.Position[o], 0.01f, out _, out _, out var uv))
+            return default;
+        projection.Map(uv, default, default, out var st, out _);
+        var perPixel = 0f;
+        foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+        {
+            int nx = x + dx, ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= frame.Width || ny >= frame.Height)
+                continue;
+            var n = ny * frame.Width + nx;
+            if (!frame.Hit[n] || frame.Skin[n] != frame.Skin[o] || !map.Nearest(frame.Position[n], 0.01f, out _, out _, out var nuv))
+                continue;
+            var d = Vector2.Distance(nuv, uv);
+            if (d < 0.02f)
+                perPixel = MathF.Max(perPixel, d);
+        }
+        if (perPixel <= 0)
+            perPixel = 1f / 1024;
+        var r = framePixels * perPixel;
+        return new BrushHit(st, mirror, new Vector2(r / MathF.Max(l.Size.X, 1e-6f), r / MathF.Max(l.Size.Y, 1e-6f)), mirrorWorld);
     }
 }

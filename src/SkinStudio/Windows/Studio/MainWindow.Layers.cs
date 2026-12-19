@@ -54,6 +54,7 @@ internal sealed partial class MainWindow
         BodySlot.Legs => T("Legs", "Piernas"),
         BodySlot.Feet => T("Feet", "Pies"),
         BodySlot.Face => T("Face", "Cara"),
+        BodySlot.FacePaint => T("Face paint · one side", "Pintura facial · un lado"),
         _ => T("Other", "Otro"),
     };
 
@@ -73,7 +74,7 @@ internal sealed partial class MainWindow
             var scan = Ws.Scan;
             if (scan == null || scan.Groups.Count == 0)
                 return null;
-            var g = selectedGroup != null ? scan.Groups.FirstOrDefault(x => x.Key == selectedGroup) : null;
+            var g = selectedGroup != null ? scan.Skins.FirstOrDefault(x => x.Key == selectedGroup) : null;
             g ??= scan.Groups[0];
             selectedGroup = g.Key;
             return g;
@@ -90,8 +91,10 @@ internal sealed partial class MainWindow
         var current = CurrentGroup;
         if (Ws.Scan is { } scan)
         {
-            foreach (var g in scan.Groups)
+            foreach (var g in scan.Skins)
                 DrawSkinRow(g, g == current);
+            if (current?.Diffuse is { Overlay: true })
+                DrawFacePaintSkinNote(scan);
             DrawFaceShape(scan);
             var fromGear = scan.Groups.SelectMany(g => g.Parts).Where(p => p.FromGear).Select(p => SlotName(p.Slot)).Distinct().ToList();
             if (fromGear.Count > 0)
@@ -243,7 +246,7 @@ internal sealed partial class MainWindow
     {
         var top = Layers.Reverse().ToList();
         var result = new List<LayerSection>();
-        var groups = Ws.Scan?.Groups ?? new List<SkinGroup>();
+        var groups = Ws.Scan?.Skins ?? new List<SkinGroup>();
         foreach (var g in groups.OrderBy(g => g == current ? 0 : 1))
         {
             var mine = top.Where(l => l.Mode == PlacementMode.Uv && l.GroupKey == g.Key).ToList();
@@ -321,7 +324,11 @@ internal sealed partial class MainWindow
         var start = ImGui.GetCursorPos();
         if (ImGui.Selectable("##skin", selected, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetFrameHeight())))
             selectedGroup = g.Key;
-        Tooltip((g.Diffuse != null ? T("Colour: ", "Color: ") + g.Diffuse.GamePath + "\n" : string.Empty) +
+        Tooltip((g.Diffuse is { Overlay: true }
+                    ? T("Your face paint, where each side of the face has its own place: what you paint here shows on one side only (colour only). ",
+                        "Tu pintura facial, donde cada lado de la cara tiene su sitio: lo que pintes aquí sale solo en un lado (solo color). ")
+                    : string.Empty) +
+                (g.Diffuse != null ? T("Colour: ", "Color: ") + g.Diffuse.GamePath + "\n" : string.Empty) +
                 (g.Normal != null ? T("Normal map: ", "Normal map: ") + g.Normal.GamePath + "\n" : string.Empty) +
                 string.Join("\n", g.Parts.Select(p => SlotName(p.Slot) + ": " + p.ModelSource)));
         var end = ImGui.GetCursorPos();
@@ -861,13 +868,14 @@ internal sealed partial class MainWindow
             return;
         }
 
-        if (Ws.Scan is { } scan && scan.Groups.Count > 1)
+        // The face paint takes colour only.
+        if (Ws.Scan is { } scan && (l.Kind == LayerKind.Color ? scan.Skins : scan.Groups) is { Count: > 1 } skins)
         {
-            var gi = Math.Max(0, scan.Groups.FindIndex(g => g.Key == l.GroupKey));
-            var labels = scan.Groups.Select(GroupLabel).ToArray();
+            var gi = Math.Max(0, skins.FindIndex(g => g.Key == l.GroupKey));
+            var labels = skins.Select(GroupLabel).ToArray();
             ImGui.SetNextItemWidth(w);
             if (ImGui.Combo(T("Skin", "Piel"), ref gi, labels, labels.Length))
-                Edit(() => l.GroupKey = scan.Groups[gi].Key);
+                Edit(() => l.GroupKey = skins[gi].Key);
         }
         Ui.Hint(T("Drag it on the texture · corners: size · circle: turn · arrows: nudge",
                   "Arrástrala sobre la textura · esquinas: tamaño · círculo: giro · flechas: mover un poco"));
@@ -1201,7 +1209,7 @@ internal sealed partial class MainWindow
                 AddGlow(group);
         Tooltip(T("A soft light colour that brightens the skin with the airbrush (screen blend). Skin can't truly give off light in game, so a glow is painted as light colour.",
                   "Un color claro y suave que ilumina la piel con el aerógrafo (fusión trama). La piel no puede emitir luz de verdad en el juego, así que el resplandor se pinta como color claro."));
-        using (ImRaii.Disabled(group.TextureFor(LayerKind.Normal) == null))
+        using (ImRaii.Disabled(group.TextureFor(LayerKind.Normal) == null && group.Diffuse is not { Overlay: true }))
             if (ImGui.Selectable(T("Scar", "Cicatriz") + "##paintScar"))
                 AddScar(group);
         Tooltip(T("Three layers painted together by one brush: a raised ridge on the relief, a paler or pinker colour and a slight sheen. Paint the line once and all three follow it.",
@@ -1292,17 +1300,21 @@ internal sealed partial class MainWindow
             colour.PaintValue = ScarColour;
             added.Add(colour);
         }
-        if (PaintLayer(group, LayerKind.Normal) is not { } relief)
+        // The face paint has colour only: a scar there is its colour.
+        if (PaintLayer(group, LayerKind.Normal) is { } relief)
+        {
+            relief.Name = T("Scar · relief", "Cicatriz · relieve");
+            added.Add(relief);
+        }
+        if (added.Count == 0)
             return;
-        relief.Name = T("Scar · relief", "Cicatriz · relieve");
-        added.Add(relief);
         foreach (var l in added)
             l.LinkId = link;
         Ed.Add(added);
         // A new scar starts with the fine scar brush, ready to paint (another one is chosen in the brush panel).
         ApplyScarBrush(ScarBrushes[0], added.FirstOrDefault(a => a.Kind == LayerKind.Color));
         tool = Tool.Brush;
-        viewKind = LayerKind.Normal;
+        viewKind = added.Any(a => a.Kind == LayerKind.Normal) ? LayerKind.Normal : LayerKind.Color;
     }
 
     /// <summary>A blank painted layer over the whole skin, or null when the skin has no texture of that kind.</summary>
@@ -1375,6 +1387,37 @@ internal sealed partial class MainWindow
             ImGui.SameLine();
             ImGui.TextColored(Muted, auto);
         }
+        DrawOneSide(l, scan, l.Reach != SkinReach.Body && (l.Reach != SkinReach.Auto || reachOnFace));
+    }
+
+    /// <summary>
+    /// A colour sticker on the face: painted on one side only, into the face paint (the face's texture holds half the
+    /// face, drawn on both halves).
+    /// </summary>
+    private void DrawOneSide(Layer l, BodyScan scan, bool onFace)
+    {
+        if (l.Kind != LayerKind.Color || (!onFace && !l.OneSide))
+            return;
+        var one = l.OneSide;
+        using (ImRaii.Disabled(scan.FacePaintSkin == null && !one))
+            if (ImGui.Checkbox(T("Only this side of the face", "Solo este lado de la cara"), ref one))
+                Edit(() => l.OneSide = one);
+        Tooltip(T("The face's texture holds half the face and the game draws it on both halves, so whatever is painted on it shows on both sides. On: this layer goes into your face paint instead, where each side has its own place. Colour only (no relief); it needs a face paint chosen in your character's looks.",
+                  "La textura de la cara tiene media cara y el juego la dibuja en las dos mitades, así que lo que se pinta en ella sale en los dos lados. Activado: esta capa va a tu pintura facial, donde cada lado tiene su sitio. Solo color (sin relieve); hace falta tener una pintura facial elegida en el aspecto de tu personaje."));
+        if (scan.FacePaintSkin == null)
+            Ui.Hint(T("Choose any face paint for your character (Glamourer or the aesthetician) and read your body again: Body Studio paints over it.",
+                      "Elige cualquier pintura facial para tu personaje (Glamourer o el esteticista) y vuelve a leer tu cuerpo: Body Studio pinta encima."));
+        else if (one)
+            DrawFacePaintColourNote(scan);
+    }
+
+    /// <summary>The game tints the face paint with its colour: painted colours show as they are only with it white.</summary>
+    private void DrawFacePaintColourNote(BodyScan scan)
+    {
+        if (scan.Colors is { } c && !FacePaintSkin.ColourIsWhite(c.FacePaint))
+            Ui.Callout(FontAwesomeIcon.Palette, Ui.Warning, T("Face paint colour", "Color de la pintura facial"),
+                       T("The game tints the face paint with your face paint colour. Set it to white in Glamourer to see these colours as painted (and read your body again).",
+                         "El juego tiñe la pintura facial con tu color de pintura facial. Ponlo en blanco en Glamourer para ver estos colores tal como los pintas (y vuelve a leer tu cuerpo)."));
     }
 
     /// <summary>
@@ -1418,5 +1461,13 @@ internal sealed partial class MainWindow
                    ImGuiSliderFlags.Logarithmic);
         Tooltip(T("Low: barely felt, like a healed tattoo. High: deep and sharply embossed. See it in the Normal map view.",
                   "Bajo: apenas se nota, como un tatuaje curado. Alto: profundo y muy marcado. Míralo en la vista Normal map."));
+    }
+
+    /// <summary>What the face paint skin is, and what it needs, under the skins when it is the one in hand.</summary>
+    private void DrawFacePaintSkinNote(BodyScan scan)
+    {
+        Ui.Hint(T("Face paint: paint or place pictures on one side of the face only. It goes into your face paint's texture (what it had stays under it) and every character wearing this face paint in this collection shows it too. Flipping the face paint in game swaps the sides.",
+                  "Pintura facial: pinta o pon imágenes en un solo lado de la cara. Va a la textura de tu pintura facial (lo que tenía se queda debajo), y cualquier personaje con esta pintura facial en esta colección también lo verá. Invertir la pintura facial en el juego cambia los lados."));
+        DrawFacePaintColourNote(scan);
     }
 }
