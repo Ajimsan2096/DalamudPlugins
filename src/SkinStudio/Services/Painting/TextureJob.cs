@@ -41,7 +41,8 @@ public sealed class TextureJob
                 job.Surfaces.AddRange(g.Surfaces);
                 groupsOf[tex.GamePath].Add(g);
             }
-        var expanded = WithInkRelief(Symmetry.Expand(layers)).Where(l => l.Visible && l.Image != null).ToList();
+        // Guides are only drawn in the window (and the relief of their ink with them).
+        var expanded = WithInkRelief(Symmetry.Expand(layers.Where(l => !l.IsGuide))).Where(l => l.Visible && l.Image != null).ToList();
         var hasFace = all.Any(g => g.IsFace);
         // The face paint is not a place on the body: stickers find their skin among the others.
         var bodySkins = all.Where(g => !IsFacePaint(g)).ToList();

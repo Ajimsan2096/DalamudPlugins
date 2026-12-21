@@ -172,6 +172,22 @@ public sealed class Layer
     /// scar's relief, colour and shine). Empty: painted alone.
     /// </summary>
     public string LinkId { get; set; } = string.Empty;
+    /// <summary>
+    /// The name of the group of layers sharing <see cref="LinkId"/> (a scar's relief, colour and shine), shown as one
+    /// row in the list; the same on every member. Empty: taken from the members' names (see <see cref="LayerGroups.NameOf"/>).
+    /// </summary>
+    public string LinkName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Colour layers placed flat on the texture: only a guide to trace over (a photo of a wound, a sketch). It is drawn
+    /// over the texture in every view of the window (colour, relief, shine) but never painted on the skin nor saved
+    /// in the mod's textures. See <see cref="IsGuide"/>.
+    /// </summary>
+    public bool Guide { get; set; }
+
+    /// <summary>The layer is a guide (<see cref="Guide"/>) where a guide can be: a colour picture flat on the texture.</summary>
+    [JsonIgnore]
+    public bool IsGuide => Guide && Kind == LayerKind.Color && Mode == PlacementMode.Uv && !Tiled && PatternId.Length == 0;
 
     // ---- material layers (opacity is how strong the finish is)
     /// <summary>Material layers: wet or oily.</summary>
@@ -308,6 +324,7 @@ public sealed class Layer
         var c = (Layer)MemberwiseClone();
         c.Id = Guid.NewGuid();
         c.LinkId = string.Empty; // a copy is painted on its own
+        c.LinkName = string.Empty;
         return c;
     }
 

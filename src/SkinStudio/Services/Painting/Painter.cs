@@ -156,14 +156,19 @@ internal sealed class Painter
     }
 
     /// <summary>What the canvas shows for a texture: the painted copy, or the texture as it is.</summary>
-    public RgbaImage Display(SkinTexture tex)
+    public RgbaImage Display(SkinTexture tex) =>
+        bakedDisplay.TryGetValue(tex.GamePath, out var img) ? img : Original(tex);
+
+    /// <summary>The canvas copy of a texture as it is, before any layer.</summary>
+    public RgbaImage Original(SkinTexture tex)
     {
-        if (bakedDisplay.TryGetValue(tex.GamePath, out var img))
-            return img;
-        if (!originalDisplay.TryGetValue(tex.GamePath, out img) || img.Pixels.Length == 0)
+        if (!originalDisplay.TryGetValue(tex.GamePath, out var img) || img.Pixels.Length == 0)
             originalDisplay[tex.GamePath] = img = ForDisplay(tex.Image, tex.Overlay);
         return img;
     }
+
+    /// <summary>The canvas copy of a texture with the layers painted on it, or null when no layer reaches it.</summary>
+    public RgbaImage? PaintedDisplay(SkinTexture tex) => bakedDisplay.GetValueOrDefault(tex.GamePath);
 
     /// <summary>Halved until it fits <see cref="DisplaySize"/>, and opaque (the alpha of skin textures is data).</summary>
     /// <param name="overlay">Its alpha is what shows (the face paint): shown over a neutral skin tone instead.</param>

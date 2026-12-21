@@ -1,0 +1,174 @@
+using DalamudPlugins.Shared.Textures;
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using SkinStudio.Body;
+using SkinStudio.Core;
+using SkinStudio.Formats;
+using SkinStudio.Services;
+using static SkinStudio.Tests.Assert;
+
+namespace SkinStudio.Tests;
+
+/// <summary>Groups of layers (a scar), copying layers, saving a layer as PNG, colour over relief, guide layers.</summary>
+public static class GroupTests
+{
+    public static void Run()
+    {
+        RunGroups();
+        RunCopy();
+        RunPng();
+        RunExport();
+        RunOverlayAndGuides();
+    }
+
+    private static Layer[] Scar(string link, string name = "")
+    {
+        Layer L(string n, LayerKind k) => new() { Name = n, Kind = k, LinkId = link, LinkName = name, Painted = true };
+        return new[] { L("Scar · shine", LayerKind.Mask), L("Scar · colour", LayerKind.Color), L("Scar · relief", LayerKind.Normal) };
+    }
+
+    private static void RunGroups()
+    {
+        var a = Scar("a");
+        var b = Scar("b", "Old wound");
+        var lone = new Layer { Name = "tattoo" };
+        var single = new Layer { Name = "half", LinkId = "c" };
+        var list = new[] { a[2], lone, a[0], a[1], b[0], single, b[1], b[2] };
+        var rows = LayerGroups.Rows(list);
+        Check(rows.Count == 4, "groups: each scar is one row, the others one row each");
+        Check(rows[0].IsGroup && rows[0].Layers.Count == 3 && rows[0].Layers[0] == a[2], "groups: a group takes the place of its first layer, with all its layers");
+        Check(!rows[1].IsGroup && rows[1].Layers[0] == lone, "groups: a layer alone keeps its place");
+        Check(!rows[3].IsGroup && rows[3].Layers[0] == single, "groups: a link with one layer left is a plain row");
+        Check(LayerGroups.NameOf(a) == "Scar", "groups: without a name, the name the layers share before ' · '");
+        Check(LayerGroups.NameOf(b) == "Old wound", "groups: its own name");
+        Check(LayerGroups.NextName(list, "Scar") == "Scar 1", "groups: a new scar is numbered");
+        LayerGroups.Rename(a, "Scar 1");
+        Check(a.All(l => l.LinkName == "Scar 1") && LayerGroups.NextName(list, "Scar") == "Scar 2", "groups: renaming names every layer; the next number is free");
+        LayerGroups.Ungroup(b);
+        Check(b.All(l => l.LinkId.Length == 0 && l.LinkName.Length == 0) && LayerGroups.Rows(list).Count(r => r.IsGroup) == 1,
+              "groups: ungrouped layers are rows of their own");
+    }
+
+    private static void RunCopy()
+    {
+        var a = Scar("a", "Scar 1");
+        a[2].Image = Builders.Solid(4, 4, 128, 128, 128);
+        var copies = LayerGroups.Copy(a);
+        Check(copies.Count == 3 && copies.All(c => a.All(o => o.Id != c.Id)), "copy: new layers with new ids");
+        Check(copies.Select(c => c.LinkId).Distinct().Count() == 1 && copies[0].LinkId != "a", "copy: a copied group is a new group, painted apart from the original");
+        Check(copies.All(c => c.LinkName == "Scar 1") && copies[2].Image == a[2].Image && copies.All(c => c.Painted),
+              "copy: the group's name and the painted pictures come along");
+        var two = LayerGroups.Copy(a.Concat(Scar("b")));
+        Check(two.Select(c => c.LinkId).Distinct().Count() == 2, "copy: two groups stay two groups");
+        var plain = LayerGroups.Copy(new[] { new Layer { Name = "x" } });
+        Check(plain[0].LinkId.Length == 0, "copy: a layer alone stays alone");
+    }
+
+    private static void RunPng()
+    {
+        var img = new RgbaImage { Width = 3, Height = 2, Pixels = Enumerable.Range(0, 24).Select(i => (byte)(i * 10)).ToArray() };
+        var png = PngWriter.Encode(img);
+        Check(png.Take(8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }), "png: signature");
+        // Read it back by hand: IHDR, the IDAT data inflated and un-filtered ("up").
+        int at = 8;
+        byte[]? idat = null;
+        bool crcOk = true;
+        int w = 0, h = 0;
+        while (at < png.Length)
+        {
+            var len = (png[at] << 24) | (png[at + 1] << 16) | (png[at + 2] << 8) | png[at + 3];
+            var type = System.Text.Encoding.ASCII.GetString(png, at + 4, 4);
+            var data = png.Skip(at + 8).Take(len).ToArray();
+            var crc = (uint)((png[at + 8 + len] << 24) | (png[at + 9 + len] << 16) | (png[at + 10 + len] << 8) | png[at + 11 + len]);
+            crcOk &= (PngWriter.Crc(PngWriter.Crc(0xFFFFFFFFu, System.Text.Encoding.ASCII.GetBytes(type)), data) ^ 0xFFFFFFFFu) == crc;
+            if (type == "IHDR")
+            {
+                w = (data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
+                h = (data[4] << 24) | (data[5] << 16) | (data[6] << 8) | data[7];
+            }
+            if (type == "IDAT")
+                idat = data;
+            at += 12 + len;
+        }
+        Check(crcOk && w == 3 && h == 2 && idat != null, "png: chunks with their CRC, the size");
+        using var z = new ZLibStream(new MemoryStream(idat!), CompressionMode.Decompress);
+        using var raw = new MemoryStream();
+        z.CopyTo(raw);
+        var bytes = raw.ToArray();
+        var back = new byte[24];
+        var prev = new byte[12];
+        for (var y = 0; y < 2; y++)
+            for (var i = 0; i < 12; i++)
+            {
+                var v = (byte)(bytes[y * 13 + 1 + i] + prev[i]);
+                back[y * 12 + i] = v;
+                prev[i] = v;
+            }
+        Check(bytes.Length == 26 && back.SequenceEqual(img.Pixels), "png: the pixels come back exactly");
+        // Known CRC of "IEND".
+        Check((PngWriter.Crc(0xFFFFFFFFu, System.Text.Encoding.ASCII.GetBytes("IEND")) ^ 0xFFFFFFFFu) == 0xAE426082u, "png: CRC-32 as PNG's");
+    }
+
+    private static void RunExport()
+    {
+        // A painted relief: flat grey with a raised line in the middle.
+        var height = Builders.Solid(64, 64, PaintCanvas.FlatHeight, PaintCanvas.FlatHeight, PaintCanvas.FlatHeight);
+        for (var y = 10; y < 54; y++)
+            for (var x = 30; x < 34; x++)
+            {
+                var o = (y * 64 + x) * 4;
+                height.Pixels[o] = height.Pixels[o + 1] = height.Pixels[o + 2] = 200;
+            }
+        var relief = new Layer { Kind = LayerKind.Normal, Painted = true, FromHeight = true, Image = height };
+        var png = LayerExport.Picture(relief)!;
+        Check(png.Width == 64 && png.Height == 64, "export: the relief at its size");
+        var far = Builders.Px(png, 5, 5);
+        Check(far[3] == 0 && far[0] == 128 && far[1] == 128 && far[2] == 255, "export: the flat background is transparent (and flat blue)");
+        var edge = Builders.Px(png, 29, 30);
+        Check(edge[3] > 200 && edge[0] != 128, "export: the scar's edge is kept, as a normal map");
+
+        // A colour picture in one colour, with half of it erased.
+        var colour = new Layer { Kind = LayerKind.Color, Image = Builders.Solid(8, 8, 255, 255, 255), Tint = new System.Numerics.Vector4(1, 0, 0, 1), TintMode = TintMode.Replace };
+        var mask = LayerMask.For(8, 8);
+        for (var y = 0; y < mask.Height; y++)
+            for (var x = 0; x < mask.Width / 2; x++)
+                mask.Alpha[y * mask.Width + x] = 0;
+        mask.Revision++;
+        colour.Mask = mask;
+        var c = LayerExport.Picture(colour)!;
+        var left = Builders.Px(c, 0, 4);
+        var right = Builders.Px(c, 7, 4);
+        Check(left[3] == 0 && right[3] == 255 && right[0] == 255 && right[1] == 0, "export: tinted, and what the eraser hid is transparent");
+        Check(LayerExport.Picture(new Layer { Kind = LayerKind.Material }) == null, "export: a material layer has no picture");
+    }
+
+    private static void RunOverlayAndGuides()
+    {
+        var before = Builders.Solid(4, 4, 200, 160, 140);
+        var after = Builders.Solid(8, 8, 200, 160, 140);
+        var o = (3 * 8 + 3) * 4;
+        after.Pixels[o] = 40;
+        after.Pixels[o + 1] = 20;
+        after.Pixels[o + 2] = 20;
+        var over = ColourOverlay.Changes(before, after);
+        Check(over.Width == 8 && Builders.Px(over, 0, 0)[3] == 0, "colour on top: unchanged skin is transparent (a smaller original is read at the same place)");
+        var ink = Builders.Px(over, 3, 3);
+        Check(ink[3] == 255 && ink[0] == 40, "colour on top: painted ink shows in its colour");
+
+        var group = new SkinGroup
+        {
+            Key = "g|",
+            Diffuse = new SkinTexture { GamePath = "a.tex", Source = "a.tex", Role = TextureRole.Diffuse, Image = Builders.Solid(8, 8, 0, 0, 0) },
+            Parts = new() { new SkinPart { Slot = BodySlot.Body, ModelGamePath = "", ModelSource = "", Surfaces = new() { Builders.Quad() } } },
+        };
+        var img = Builders.Solid(4, 4, 255, 0, 0);
+        var guide = new Layer { Image = img, GroupKey = "g|", Guide = true, InkRelief = 1f };
+        var normal = new Layer { Image = img, GroupKey = "g|" };
+        Check(guide.IsGuide && TextureJob.Plan(new[] { group }, new[] { guide }).Count == 0, "guides: a guide (and its ink relief) is never painted");
+        Check(TextureJob.Plan(new[] { group }, new[] { guide, normal }).Single().Layers.Single() == normal, "guides: other layers are painted as before");
+        guide.Mode = PlacementMode.Projected;
+        Check(!guide.IsGuide, "guides: only flat on the texture (a sticker on the body is painted)");
+    }
+}

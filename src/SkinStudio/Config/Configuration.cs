@@ -33,6 +33,13 @@ public sealed class Configuration : IPluginConfiguration
     public float WireOpacity { get; set; } = 1f;
     /// <summary>Parts whose UV layout is hidden on the texture view (clicked off in its legend).</summary>
     public List<Body.BodySlot> HiddenWireSlots { get; set; } = new();
+    /// <summary>
+    /// On the relief and shine views, what the colour layers painted is drawn over the texture (to trace a tattoo, a
+    /// photo of a wound or a scar's colour while painting its relief).
+    /// </summary>
+    public bool ColourOnTop { get; set; } = true;
+    /// <summary>How strongly the colour shows over the relief and shine views (0.1–1).</summary>
+    public float ColourOnTopOpacity { get; set; } = 0.6f;
 
     /// <summary>Shape the face like your character's with Customize+ (read from the skeleton when the body is read).</summary>
     public bool FaceWithCustomizePlus { get; set; } = true;

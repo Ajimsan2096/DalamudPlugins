@@ -30,6 +30,7 @@ Run("Left and right: mirror strokes, the other side, deleting layers", MirrorTes
 Run("Sharp textures", QualityTests.Run);
 Run("Brushes: picture tips and imported brushes", BrushTests.Run);
 Run("One side of the face: the face paint", FacePaintTests.Run);
+Run("Groups, copy and paste, PNG, colour over relief, guides", GroupTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

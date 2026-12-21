@@ -166,8 +166,15 @@ internal sealed partial class MainWindow
                     "Una capa en blanco sobre toda esta piel para pintar con el pincel, en la textura o en el cuerpo en 3D: color, relieve o brillo."));
             DrawNewPaintPopup(current);
         }
-        var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 4 + ImGui.GetStyle().ItemSpacing.X * 3;
+        var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 5 + ImGui.GetStyle().ItemSpacing.X * 4;
         Ui.AlignRight(w3);
+        using (ImRaii.Disabled(!CanPaste))
+            if (Ui.GhostButton("paste", FontAwesomeIcon.Paste, clipboard is { Count: > 0 }
+                                   ? TF("Paste the {0} copied layer(s) (Ctrl+V)", "Pegar las {0} capas copiadas (Ctrl+V)", clipboard.Count)
+                                   : T("Paste layers: copy a layer or a group first (Ctrl+C or its right-click menu), here or in another project.",
+                                       "Pegar capas: primero copia una capa o un grupo (Ctrl+C o su menú del clic derecho), aquí o en otro proyecto.")))
+                PasteLayers();
+        ImGui.SameLine();
         using (ImRaii.Disabled(!Ed.CanUndo))
             if (Ui.GhostButton("undo", FontAwesomeIcon.Undo, T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)")))
                 Undo();
@@ -191,7 +198,7 @@ internal sealed partial class MainWindow
 
         var sections = LayerSections(current);
         var rowH = ImGui.GetFrameHeightWithSpacing();
-        var rows = sections.Sum(x => 1 + (collapsedSections.Contains(x.Key) ? 0 : x.Layers.Count));
+        var rows = sections.Sum(x => 1 + (collapsedSections.Contains(x.Key) ? 0 : RowCount(x)));
         var listHeight = Math.Clamp(rows, 2, 11) * rowH + ImGui.GetStyle().WindowPadding.Y * 2;
         using (ImRaii.PushColor(ImGuiCol.ChildBg, ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg] with { W = 0.55f }))
         using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(5)))
@@ -211,8 +218,7 @@ internal sealed partial class MainWindow
                 foreach (var section in sections)
                 {
                     if (DrawSectionHeader(section))
-                        foreach (var row in section.Layers)
-                            DrawLayerRow(row);
+                        DrawSectionRows(section);
                 }
                 if (afterLayerList is { } act)
                 {
@@ -226,7 +232,9 @@ internal sealed partial class MainWindow
             Ui.Hint(T("Drag a layer to change its order: the top one is painted over the others. Right-click a layer for more (delete, duplicate, other side).",
                       "Arrastra una capa para cambiar su orden: la de arriba se pinta encima de las demás. Clic derecho en una capa para más (borrar, duplicar, otro lado)."));
 
-        if (Ed.Selected is { } sel)
+        if (SelectedGroupMembers() is { } group)
+            DrawGroupProperties(group);
+        else if (Ed.Selected is { } sel)
             DrawProperties(sel);
     }
 
@@ -380,9 +388,10 @@ internal sealed partial class MainWindow
         var iconsW = Ui.IconWidth(FontAwesomeIcon.Image) + Ui.IconWidth(placementIcon) + S(14) + statusW + trashW;
         using (ImRaii.PushColor(ImGuiCol.Text, Muted, onOther || !l.Visible))
         {
-            if (ImGui.Selectable("##row", selected, ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, ImGui.GetFrameHeight())))
+            if (ImGui.Selectable("##row", selected && (selectedLink == null || l.LinkId != selectedLink), ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, ImGui.GetFrameHeight())))
             {
                 Ed.SelectedId = l.Id;
+                selectedLink = null;
                 if (onOther && Ws.Group(l.GroupKey) != null)
                     selectedGroup = l.GroupKey;
             }
@@ -442,6 +451,9 @@ internal sealed partial class MainWindow
         if (l.Kind == LayerKind.Material && Ws.Group(l.GroupKey) is { Materials.Count: 0 })
             return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("No material of this skin could be read: this layer changes nothing.",
                                                                        "No se pudo leer ningún material de esta piel: esta capa no cambia nada."));
+        if (l.IsGuide)
+            return (FontAwesomeIcon.PencilRuler, Ui.Ink, T("Guide: shown over the texture in this window to trace over, never painted on your skin.",
+                                                          "Guía: se ve sobre la textura en esta ventana para calcar encima, nunca se pinta en tu piel."));
         if (onOther && Ws.Group(l.GroupKey) is { } g)
             return (FontAwesomeIcon.InfoCircle, Muted, TF("On another skin: {0}", "En otra piel: {0}", GroupLabel(g)));
         return null;
@@ -483,8 +495,15 @@ internal sealed partial class MainWindow
         if (!ImGui.BeginPopupContextItem("##rowMenu"))
             return;
         Ed.SelectedId = l.Id;
+        selectedLink = null;
         if (ImGui.MenuItem(l.Visible ? T("Hide", "Ocultar") : T("Show", "Mostrar")))
             afterLayerList = () => Edit(() => l.Visible = !l.Visible);
+        if (ImGui.MenuItem(T("Copy", "Copiar"), "Ctrl+C"))
+            CopyLayers(new[] { l });
+        if (CanPaste && ImGui.MenuItem(T("Paste", "Pegar"), "Ctrl+V"))
+            afterLayerList = PasteLayers;
+        if (l.NeedsPicture && l.Image != null && ImGui.MenuItem(T("Save as PNG…", "Guardar como PNG…")))
+            ExportLayers(new[] { l }, l.Name.Length > 0 ? l.Name : Path.GetFileNameWithoutExtension(l.ImagePath));
         if (l.Kind != LayerKind.Material && ImGui.MenuItem(T("Duplicate", "Duplicar"), "Ctrl+D"))
             afterLayerList = () => DuplicateLayer(l);
         if (!l.Fixed)
@@ -676,6 +695,7 @@ internal sealed partial class MainWindow
             Tooltip(T("Makes faint and soft parts solid: 1 as painted, higher turns a see-through stroke into full colour (what is clear stays clear).",
                       "Vuelve sólidas las partes tenues y suaves: 1 como se pintó, más alto convierte un trazo transparente en color pleno (lo transparente sigue transparente)."));
             DrawInkRelief(l);
+            DrawGuideOption(l);
         }
         else if (l.Kind == LayerKind.Normal)
         {
@@ -770,6 +790,21 @@ internal sealed partial class MainWindow
             }
         }
         Spot("left.placement", placementStart);
+    }
+
+    /// <summary>A colour layer flat on the texture can be only a guide to trace over (see <see cref="Layer.Guide"/>).</summary>
+    private void DrawGuideOption(Layer l)
+    {
+        if (l.Tiled || l.PatternId.Length > 0)
+            return;
+        var guide = l.Guide;
+        using (ImRaii.Disabled(l.Mode != PlacementMode.Uv))
+            if (ImGui.Checkbox(T("Only a guide to trace over", "Solo una guía para calcar"), ref guide))
+                Edit(() => l.Guide = guide);
+        Tooltip(l.Mode != PlacementMode.Uv
+            ? T("Only for layers flat on the texture: put it on the texture first.", "Solo para capas planas sobre la textura: ponla antes sobre la textura.")
+            : T("Shown over the texture in every view of this window (colour, relief, shine) to trace over it with the brush, for example a photo of a wound while you paint a scar's relief. It is never painted on your skin, in the preview or in the saved mod.",
+                "Se ve sobre la textura en todas las vistas de esta ventana (color, relieve, brillo) para calcar encima con el pincel, por ejemplo la foto de una herida mientras pintas el relieve de una cicatriz. Nunca se pinta en tu piel, ni en la vista previa ni en el mod guardado."));
     }
 
     private void DrawPlacement(Layer l, float w)
@@ -1308,9 +1343,15 @@ internal sealed partial class MainWindow
         }
         if (added.Count == 0)
             return;
+        var groupName = LayerGroups.NextName(Layers, T("Scar", "Cicatriz"));
         foreach (var l in added)
+        {
             l.LinkId = link;
+            l.LinkName = groupName;
+        }
         Ed.Add(added);
+        if (added.Count >= 2)
+            SelectGroup(link, added);
         // A new scar starts with the fine scar brush, ready to paint (another one is chosen in the brush panel).
         ApplyScarBrush(ScarBrushes[0], added.FirstOrDefault(a => a.Kind == LayerKind.Color));
         tool = Tool.Brush;

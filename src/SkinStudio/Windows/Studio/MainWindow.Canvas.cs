@@ -57,6 +57,7 @@ internal sealed partial class MainWindow
     {
         display?.Dispose();
         wire?.Dispose();
+        colourTop?.Dispose();
         foreach (var p in pictures.Values)
             p.Wrap.Dispose();
         pictures.Clear();
@@ -98,6 +99,10 @@ internal sealed partial class MainWindow
         var p1 = ToScreen(Vector2.One);
         if (display != null)
             dl.AddImage(display.Handle, p0, p1);
+        // Relief and shine: the colour painted on this skin over them, to trace it; guides in every view.
+        if (viewKind != LayerKind.Color && Cfg.ColourOnTop && ColourOverlayFor(group) is { } colourOnTop)
+            dl.AddImage(colourOnTop.Handle, p0, p1, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.ColourOnTopOpacity, 0.1f, 1f))));
+        DrawGuides(dl, group);
         if (Cfg.ShowWireframe && wire != null)
             dl.AddImage(wire.Handle, p0, p1, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.WireOpacity, 0.1f, 1f))));
         dl.AddRect(p0, p1, 0x60FFFFFF);
@@ -192,6 +197,29 @@ internal sealed partial class MainWindow
                 if (ImGui.IsItemDeactivatedAfterEdit())
                     plugin.SaveConfig();
             }
+        if (viewKind != LayerKind.Color && group.Diffuse != null)
+        {
+            ImGui.SameLine(0, S(4));
+            if (Ui.ChipToggle("colourTop", T("Colour on top", "Color encima"), Ui.Ink, Cfg.ColourOnTop,
+                              T("Show what the colour layers paint on this skin over its relief or shine, to trace it (a tattoo, a photo of a wound, a scar's colour). Only in this window. Right-click: how strong it shows.",
+                                "Muestra lo que pintan las capas de color en esta piel encima de su relieve o brillo, para calcarlo (un tatuaje, la foto de una herida, el color de una cicatriz). Solo en esta ventana. Clic derecho: con qué intensidad se ve.")))
+            {
+                Cfg.ColourOnTop = !Cfg.ColourOnTop;
+                plugin.SaveConfig();
+            }
+            if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
+                ImGui.OpenPopup("colourTopOpacity");
+            using var popup = ImRaii.Popup("colourTopOpacity");
+            if (popup)
+            {
+                var opacity = Cfg.ColourOnTopOpacity;
+                ImGui.SetNextItemWidth(S(160));
+                if (ImGui.SliderFloat(T("Colour strength", "Intensidad del color"), ref opacity, 0.1f, 1f, "%.2f"))
+                    Cfg.ColourOnTopOpacity = opacity;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                    plugin.SaveConfig();
+            }
+        }
         if (!on)
             return;
         foreach (var slot in group.Slots)
@@ -207,6 +235,58 @@ internal sealed partial class MainWindow
                     Cfg.HiddenWireSlots.Remove(slot);
                 plugin.SaveConfig();
             }
+        }
+    }
+
+    // The colour painted on the skin in hand, drawn over its relief or shine (see ColourOverlay): made in the
+    // background each time the painted colour changes; the last one stays shown meanwhile.
+    private IDalamudTextureWrap? colourTop;
+    private object? colourTopKey;
+    private System.Threading.Tasks.Task<RgbaImage>? colourTopTask;
+    private object? colourTopTaskKey;
+
+    private IDalamudTextureWrap? ColourOverlayFor(SkinGroup group)
+    {
+        if (group.Diffuse is not { } diffuse || Ws.Painter.PaintedDisplay(diffuse) is not { } painted)
+            return null;
+        if (ReferenceEquals(colourTopKey, painted))
+            return colourTop;
+        if (colourTopTask is { IsCompleted: true } done)
+        {
+            if (done.IsCompletedSuccessfully)
+            {
+                var img = done.Result;
+                colourTop?.Dispose();
+                colourTop = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio colour on top");
+                colourTopKey = colourTopTaskKey;
+            }
+            colourTopTask = null;
+            if (ReferenceEquals(colourTopKey, painted))
+                return colourTop;
+        }
+        if (colourTopTask == null)
+        {
+            var before = Ws.Painter.Original(diffuse);
+            colourTopTaskKey = painted;
+            colourTopTask = System.Threading.Tasks.Task.Run(() => ColourOverlay.Changes(before, painted));
+        }
+        // Still the overlay of another skin: nothing until this one is ready.
+        return colourTopKey is RgbaImage shown && shown.Width == painted.Width && shown.Height == painted.Height ? colourTop : null;
+    }
+
+    /// <summary>Guide layers (<see cref="Layer.Guide"/>) on this skin: drawn over the texture only, never painted.</summary>
+    private void DrawGuides(ImDrawListPtr dl, SkinGroup group)
+    {
+        foreach (var l in Layers.Where(l => l.Visible && l.IsGuide && l.GroupKey == group.Key && l.Size != Vector2.Zero))
+        {
+            if (Picture(l) is not { } wrap)
+                continue;
+            var c = Projection.UvCorners(l).Select(ToScreen).ToArray();
+            var col = ImGui.GetColorU32(l.Tint with { W = Math.Clamp(l.Opacity * l.Tint.W, 0.05f, 1f) });
+            if (l.Mirror)
+                dl.AddImageQuad(wrap.Handle, c[0], c[1], c[2], c[3], new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), col);
+            else
+                dl.AddImageQuad(wrap.Handle, c[0], c[1], c[2], c[3], new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), col);
         }
     }
 

@@ -190,6 +190,25 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    pinta todas las visibles de la misma piel con el mismo id, cada una con su pintura (`PaintedWith`); el relieve se
    pinta siempre redondeado (dureza ≤ 0,3), porque un borde duro levanta un escalón que se ve como un contorno. Una
    copia (`Layer.Clone`) no hereda el enlace.
+   **Grupos** (`Core/LayerGroups.cs`, `Windows/Studio/MainWindow.Groups.cs`): las capas con el mismo `LinkId` (las
+   de una cicatriz) son una fila de la lista (`LayerGroups.Rows`: el grupo ocupa el sitio de su primera capa), plegada
+   por defecto, con su nombre (`Layer.LinkName`, igual en todas; las antiguas lo sacan de lo que comparten sus nombres
+   antes de « · »; las nuevas se numeran, `NextName`). Elegir la fila selecciona el relieve (así el pincel pinta todo
+   el grupo) y muestra el panel del grupo: color (*Un color* en la capa de color, y su `PaintValue` para lo que se
+   pinte después), intensidad del color, profundidad del relieve (`Strength`) y brillo (`Opacity`), más el pincel.
+   **Copiar y pegar** (Ctrl+C / Ctrl+V): el portapapeles guarda copias congeladas de las capas (`Snapshot`) y vive
+   mientras el plugin está cargado, así se pega en otro proyecto o tras leer otro cuerpo; `LayerGroups.Copy` da ids
+   nuevos y un enlace nuevo por grupo (la copia de una cicatriz se pinta aparte). Una capa plana vuelve a la piel de
+   la que se copió si el cuerpo leído la tiene (mismas rutas de textura: mismo mod de cuerpo) o va a la piel en uso,
+   y entonces se avisa: otro mapa UV la deja en otro sitio. **PNG** (`Core/LayerExport.cs`, `Formats/PngWriter.cs`,
+   zlib de .NET con el filtro «up»): la imagen de la capa con el tinte y lo borrado quitado; un relieve hecho desde un
+   mapa de alturas (el pintado) se guarda como normal map con lo plano transparente (inclinación menor que
+   `ReliefThreshold`, con un píxel de margen), un archivo por capa en un grupo (« - relieve (normal map).png »…).
+   **Color encima** (`Core/ColourOverlay.cs`, `Cfg.ColourOnTop`): en las vistas de relieve y brillo, el lienzo dibuja
+   encima lo que cambió en la textura de color pintada frente a la original (alfa = diferencia × 4), calculado en
+   segundo plano cada vez que cambia la pintura. **Guías** (`Layer.Guide`, `IsGuide`: capas de color planas, no
+   repetidas ni patrones): `TextureJob.Plan` las deja fuera (también su relieve de tinta) y el lienzo las dibuja en
+   todas las vistas con su opacidad; no salen en la vista 3D.
    **Pinceles de imagen** (`BrushTip.Image`, `Core/BrushStamp.cs`): una imagen (lo que pinta cada píxel, 0–255,
    hasta 1024 px de lado) estampada a lo largo del trazo como en Photoshop o Procreate, con espaciado (fracción del
    tamaño), ángulo, seguir el trazo, volteo, variación de ángulo, tamaño y opacidad, dispersión y cantidad por paso

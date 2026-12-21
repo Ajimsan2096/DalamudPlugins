@@ -203,6 +203,10 @@ internal sealed partial class MainWindow : Window, IDisposable
             if (!plugin.Exporter.Saving && Ws.Scan != null && Layers.Any(l => l.Visible))
                 ImGui.OpenPopup("##save");
         }
+        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.C, false))
+            CopySelection();
+        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.V, false))
+            PasteLayers();
         else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.D, false) && Ed.Selected is { } dup)
             DuplicateLayer(dup);
         else if (ImGui.IsKeyPressed(ImGuiKey.Delete) && Ed.Selected is { } l)
