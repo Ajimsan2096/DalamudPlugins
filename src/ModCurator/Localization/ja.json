@@ -1136,5 +1136,7 @@
  "Already automatic: your automation set “{0}” is on and puts it on when you log in.": "すでに自動です：オートメーションセット「{0}」が有効で、ログイン時に着用します。",
  "None of your character's automation sets is on, and none has this design. Turn one on in Glamourer › Automation, or create a set with this design.": "キャラクターのオートメーションセットはどれも有効ではなく、このデザインを持つものもありません。Glamourer › Automation で有効にするか、このデザインでセットを作成してください。",
  "Turns on your automation set “{0}”, which has this design, so you get it when you log in. Its folder's collection stays as your character's.": "このデザインを持つオートメーションセット「{0}」を有効にし、ログイン時に着用します。フォルダーのコレクションがキャラクターのコレクションとして残ります。",
- " Glamourer turns off “{0}”.": " Glamourer は「{0}」を無効にします。"
+ " Glamourer turns off “{0}”.": " Glamourer は「{0}」を無効にします。",
+  "What's new": "新機能",
+  "What changed in the latest versions (also /curator changelog).": "最近のバージョンの変更点（/curator changelog でも開けます）。"
 }

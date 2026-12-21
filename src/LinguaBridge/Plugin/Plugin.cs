@@ -54,6 +54,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly ConfigWindow configWindow;
     private readonly SetupWizard setupWizard;
     private readonly LanguagePrompt languagePrompt;
+    private readonly DalamudPlugins.Shared.Changelog.ChangelogWindow changelogWindow;
 
     private readonly TranslationHistory history;
     private readonly ConversationLog conversations = new();
@@ -62,7 +63,8 @@ public sealed partial class Plugin : IDalamudPlugin
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        var saved = PluginInterface.GetPluginConfig() as Configuration;
+        Configuration = saved ?? new Configuration();
         history = new TranslationHistory(() => Configuration.HistorySize);
         Loc.SetLanguage(string.IsNullOrEmpty(Configuration.UiLanguage) ? Loc.Detect(PluginInterface.UiLanguage) : Configuration.UiLanguage);
         Translator = new TranslationService(() => Configuration);
@@ -84,10 +86,20 @@ public sealed partial class Plugin : IDalamudPlugin
         windowSystem.AddWindow(configWindow);
         windowSystem.AddWindow(setupWizard);
         windowSystem.AddWindow(languagePrompt);
+        changelogWindow = new DalamudPlugins.Shared.Changelog.ChangelogWindow("LinguaBridge", typeof(Plugin).Assembly, "LinguaBridge.Changelog.json",
+                                                                              () => Loc.Current, () => mainWindow.IsOpen = true, Ui.Accent);
+        windowSystem.AddWindow(changelogWindow);
+        // After an update: what changed since the version last seen (all the skipped updates together). 1.16.0 was
+        // the last version without a changelog.
+        if (changelogWindow.ShowIfUpdated(Configuration.LastChangelogVersion, usedBefore: saved != null, before: "1.16.0") is { } seen)
+        {
+            Configuration.LastChangelogVersion = seen;
+            PluginInterface.SavePluginConfig(Configuration);
+        }
 
         var mainHelp = new CommandInfo(OnMainCommand)
         {
-            HelpMessage = L("Open the LinguaBridge window. Add: config | wizard | tour [settings] | tips on|off|reset | on | off | toggle | rp (roleplay mode)."),
+            HelpMessage = L("Open the LinguaBridge window. Add: config | wizard | changelog | tour [settings] | tips on|off|reset | on | off | toggle | rp (roleplay mode)."),
         };
         CommandManager.AddHandler(MainCommand, mainHelp);
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnMainCommand) { HelpMessage = L("Short for /linguabridge."), ShowInHelp = false });
@@ -146,6 +158,8 @@ public sealed partial class Plugin : IDalamudPlugin
     public void ToggleMainUi() => mainWindow.Toggle();
     public void ToggleConfigUi() => configWindow.Toggle();
     public void OpenWizard() => setupWizard.IsOpen = true;
+    /// <summary>What changed in the latest versions (Settings > Help, /lb changelog).</summary>
+    public void ShowChangelog() => changelogWindow.ShowRecent();
 
     /// <summary>Switches the plugin's interface language right away and remembers it.</summary>
     public void SetUiLanguage(string code)

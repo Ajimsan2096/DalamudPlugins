@@ -1136,5 +1136,7 @@
  "Already automatic: your automation set “{0}” is on and puts it on when you log in.": "Schon automatisch: Dein Automationsset „{0}“ ist aktiv und zieht es dir beim Einloggen an.",
  "None of your character's automation sets is on, and none has this design. Turn one on in Glamourer › Automation, or create a set with this design.": "Keines der Automationssets deines Charakters ist aktiv, und keines hat dieses Design. Aktiviere eins in Glamourer › Automation oder erstelle ein Set mit diesem Design.",
  "Turns on your automation set “{0}”, which has this design, so you get it when you log in. Its folder's collection stays as your character's.": "Aktiviert dein Automationsset „{0}“, das dieses Design hat, damit du es beim Einloggen trägst. Die Sammlung seines Ordners bleibt die deines Charakters.",
- " Glamourer turns off “{0}”.": " Glamourer deaktiviert „{0}“."
+ " Glamourer turns off “{0}”.": " Glamourer deaktiviert „{0}“.",
+  "What's new": "Neuigkeiten",
+  "What changed in the latest versions (also /curator changelog).": "Was sich in den letzten Versionen geändert hat (auch /curator changelog)."
 }

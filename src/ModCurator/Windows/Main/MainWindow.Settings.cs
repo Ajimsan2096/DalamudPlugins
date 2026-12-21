@@ -323,6 +323,9 @@ public sealed partial class MainWindow
             Hint(T("Bubbles that point at each part of the window and explain every button. Skip them at any moment.",
                    "Burbujas que señalan cada parte de la ventana y explican cada botón. Puedes saltarlas en cualquier momento."));
             DrawTourButtons();
+            if (IconTextButton(FontAwesomeIcon.Gift, T("What's new", "Novedades"), "changelog"))
+                plugin.ShowChangelog();
+            Tooltip(T("What changed in the latest versions (also /curator changelog).", "Qué ha cambiado en las últimas versiones (también /curator changelog)."));
             ImGui.Spacing();
             var tips = cfg.TipsEnabled;
             if (ImGui.Checkbox(T("Show tips and offer the tour of each section the first time", "Mostrar consejos y ofrecer la visita de cada sección la primera vez"), ref tips))

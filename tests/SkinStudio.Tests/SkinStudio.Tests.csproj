@@ -21,6 +21,7 @@
     <Compile Include="../../src/SkinStudio/Services/Editing/*.cs" Link="Plugin/Services/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ProjectFile.cs" Link="Plugin/Services/ProjectFile.cs" />
     <Compile Include="../../src/Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Shared/Changelog/Changelog.cs" Link="Shared/Changelog/Changelog.cs" />
     <Reference Include="Newtonsoft.Json" HintPath="$(DalamudLibPath)Newtonsoft.Json.dll" Private="true" />
   </ItemGroup>
 </Project>

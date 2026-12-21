@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 
-namespace SkinStudio.Core;
+namespace DalamudPlugins.Shared.Changelog;
 
 /// <summary>
-/// The changes of each version (<c>Changelog.json</c>, embedded in the plugin; <c>scripts/update_repo.py</c> also puts the
-/// newest one in repo.json for the plugin installer). After an update the window shows every version newer than the
-/// one last seen, together, newest first. No Dalamud, so it has tests.
+/// The changes of each version of a plugin (its <c>Changelog.json</c>, embedded in it; <c>scripts/update_repo.py</c> also
+/// puts the newest one in repo.json for the plugin installer). After an update <see cref="ChangelogWindow"/> shows every
+/// version newer than the one last seen, together, newest first. Shared by every plugin; no Dalamud, so it has tests.
 /// </summary>
 public static class Changelog
 {
@@ -24,12 +24,6 @@ public static class Changelog
             Changes.TryGetValue(language, out var list) && list.Count > 0 ? list
             : Changes.TryGetValue("en", out var en) ? en : (IReadOnlyList<string>)Array.Empty<string>();
     }
-
-    /// <summary>
-    /// The last version before the changelog existed. Someone who used the plugin then, and so has no version saved,
-    /// is shown everything after it.
-    /// </summary>
-    public const string Before = "0.12.1";
 
     /// <summary>The versions in a changelog file, newest first (unreadable versions left out).</summary>
     public static List<Entry> Parse(string json) =>
@@ -53,12 +47,12 @@ public static class Changelog
     }
 
     /// <summary>
-    /// The version to compare with when the plugin starts: the one saved, or <see cref="Before"/> for someone who
-    /// already used the plugin before the changelog existed, or null for a new install (nothing to show: the guided
-    /// tour welcomes them).
+    /// The version to compare with when the plugin starts: the one saved, or <paramref name="before"/> (the plugin's
+    /// last version without a changelog) for someone who already used it then, or null for a new install (nothing to
+    /// show: the plugin's own welcome greets them).
     /// </summary>
-    public static string? LastSeen(string saved, bool usedBefore) =>
-        saved.Length > 0 ? saved : usedBefore ? Before : null;
+    public static string? LastSeen(string saved, bool usedBefore, string before) =>
+        saved.Length > 0 ? saved : usedBefore ? before : null;
 
     /// <summary>A version as three numbers (major.minor.patch), so 0.10.0 comes after 0.9.16; null when unreadable.</summary>
     public static Version? TryVersion(string text)

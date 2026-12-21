@@ -5,6 +5,7 @@ using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using DalamudPlugins.Shared.Changelog;
 using SkinStudio.Ipc;
 using SkinStudio.Services;
 using SkinStudio.Tutorial;
@@ -52,10 +53,16 @@ public sealed class Plugin : IDalamudPlugin
         mainWindow = new MainWindow(this);
         windows.AddWindow(mainWindow);
         Tutorial = new TutorialService(this, mainWindow);
-        changelogWindow = new ChangelogWindow(this);
+        changelogWindow = new ChangelogWindow("Body Studio", typeof(Plugin).Assembly, "SkinStudio.Changelog.json",
+                                              () => Text.Code(Text.Language), mainWindow.OpenMain, Windows.Ui.Accent);
         windows.AddWindow(changelogWindow);
-        // After an update: what changed since the version last seen (all the skipped updates together).
-        changelogWindow.ShowIfUpdated(usedBefore: saved != null);
+        // After an update: what changed since the version last seen (all the skipped updates together). 0.12.1 was
+        // the last version without a changelog.
+        if (changelogWindow.ShowIfUpdated(Configuration.LastChangelogVersion, usedBefore: saved != null, before: "0.12.1") is { } seen)
+        {
+            Configuration.LastChangelogVersion = seen;
+            SaveConfig();
+        }
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
@@ -84,9 +91,6 @@ public sealed class Plugin : IDalamudPlugin
         mainWindow.Dispose();
         windows.RemoveAllWindows();
     }
-
-    /// <summary>Opens the main window (from the What's new window).</summary>
-    internal void OpenMain() => mainWindow.OpenMain();
 
     /// <summary>Shows the latest versions' changes (Settings › Help, /bodystudio changelog).</summary>
     internal void ShowChangelog() => changelogWindow.ShowRecent();

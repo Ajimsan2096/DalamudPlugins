@@ -287,7 +287,7 @@
  "Got it": "Verstanden",
  "Turn off tips": "Tipps ausschalten",
  "Tips turned off. Turn them back on in Settings > Help (or /lb tips on).": "Tipps ausgeschaltet. Schalte sie unter Einstellungen > Hilfe wieder ein (oder /lb tips on).",
- "Open the LinguaBridge window. Add: config | wizard | tour [settings] | tips on|off|reset | on | off | toggle | rp (roleplay mode).": "Öffnet das LinguaBridge-Fenster. Zusätze: config | wizard | tour [settings] | tips on|off|reset | on | off | toggle | rp (Rollenspielmodus).",
+ "Open the LinguaBridge window. Add: config | wizard | changelog | tour [settings] | tips on|off|reset | on | off | toggle | rp (roleplay mode).": "Öffnet das LinguaBridge-Fenster. Zusätze: config | wizard | changelog | tour [settings] | tips on|off|reset | on | off | toggle | rp (Rollenspielmodus).",
  "Short for /linguabridge.": "Kurzform von /linguabridge.",
  "Translate and send: /tr [:fr|:en|...] [/p|/fc|/t Name@World|...] message. Without a channel it goes to your current chat channel.": "Übersetzen und senden: /tr [:fr|:en|...] [/p|/fc|/t Name@Welt|...] Nachricht. Ohne Kanal geht sie in deinen aktuellen Chatkanal.",
  "Roleplay mode ON: emotes, *actions*, \"speech\" and ((OOC)) are handled for RP.": "Rollenspielmodus AN: Emotes, *Aktionen*, „Rede“ und ((OOC)) werden fürs RP behandelt.",
@@ -569,5 +569,7 @@
  "Formal (vous / Sie / usted)": "Förmlich (Sie / vous / usted)",
  "Debug": "Debug",
  "System messages": "Systemmeldungen",
- "Notice": "Hinweis"
+ "Notice": "Hinweis",
+  "What's new": "Neuigkeiten",
+  "What changed in the latest versions (also /lb changelog).": "Was sich in den letzten Versionen geändert hat (auch /lb changelog)."
 }

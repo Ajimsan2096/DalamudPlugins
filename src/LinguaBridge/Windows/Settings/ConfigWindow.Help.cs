@@ -23,6 +23,9 @@ public sealed partial class ConfigWindow
         Ui.Section(L("Getting started"), FontAwesomeIcon.Flag, first: true);
         if (Ui.Button(FontAwesomeIcon.Magic, L("Open setup wizard")))
             plugin.OpenWizard();
+        ImGui.SameLine();
+        if (Ui.Button(FontAwesomeIcon.Gift, L("What's new"), tooltip: L("What changed in the latest versions (also /lb changelog).")))
+            plugin.ShowChangelog();
         DrawTutorialOptions();
 
         Ui.Section(L("How it works"), FontAwesomeIcon.InfoCircle);

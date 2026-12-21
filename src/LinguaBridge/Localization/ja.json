@@ -287,7 +287,7 @@
  "Got it": "OK",
  "Turn off tips": "ヒントをオフにする",
  "Tips turned off. Turn them back on in Settings > Help (or /lb tips on).": "ヒントをオフにしました。設定 > ヘルプ（または /lb tips on）で再びオンにできます。",
- "Open the LinguaBridge window. Add: config | wizard | tour [settings] | tips on|off|reset | on | off | toggle | rp (roleplay mode).": "LinguaBridgeのウィンドウを開きます。追加の引数：config | wizard | tour [settings] | tips on|off|reset | on | off | toggle | rp（ロールプレイモード）。",
+ "Open the LinguaBridge window. Add: config | wizard | changelog | tour [settings] | tips on|off|reset | on | off | toggle | rp (roleplay mode).": "LinguaBridgeのウィンドウを開きます。追加の引数：config | wizard | changelog | tour [settings] | tips on|off|reset | on | off | toggle | rp（ロールプレイモード）。",
  "Short for /linguabridge.": "/linguabridge の短縮形。",
  "Translate and send: /tr [:fr|:en|...] [/p|/fc|/t Name@World|...] message. Without a channel it goes to your current chat channel.": "翻訳して送信：/tr [:fr|:en|...] [/p|/fc|/t Name@World|...] メッセージ。チャンネルを指定しないと現在のチャットチャンネルに送られます。",
  "Roleplay mode ON: emotes, *actions*, \"speech\" and ((OOC)) are handled for RP.": "ロールプレイモード オン：エモート、*動作*、「セリフ」、((OOC)) をRP向けに処理します。",
@@ -569,5 +569,7 @@
  "Formal (vous / Sie / usted)": "丁寧（敬語）",
  "Debug": "デバッグ",
  "System messages": "システムメッセージ",
- "Notice": "お知らせ"
+ "Notice": "お知らせ",
+  "What's new": "新機能",
+  "What changed in the latest versions (also /lb changelog).": "最近のバージョンの変更点（/lb changelog でも開けます）。"
 }

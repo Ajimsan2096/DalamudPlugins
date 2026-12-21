@@ -57,6 +57,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly MainWindow mainWindow;
     private readonly PreviewWindow previewWindow;
     private readonly StudioWindow studioWindow;
+    private readonly DalamudPlugins.Shared.Changelog.ChangelogWindow changelogWindow;
 
     /// <summary>Moves, renames and disables done by Mod Curator, saved so they can be undone even after a restart.</summary>
     public ChangeHistory History { get; }
@@ -86,6 +87,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     public Plugin()
     {
+        var usedBefore = PluginInterface.GetPluginConfig() is Configuration;
         if (PluginInterface.GetPluginConfig() is Configuration saved)
         {
             Configuration = saved;
@@ -121,10 +123,20 @@ public sealed partial class Plugin : IDalamudPlugin
         windows.AddWindow(previewWindow);
         studioWindow = new StudioWindow(this);
         windows.AddWindow(studioWindow);
+        changelogWindow = new DalamudPlugins.Shared.Changelog.ChangelogWindow("Mod Curator", typeof(Plugin).Assembly, "ModCurator.Changelog.json",
+                                                                              () => Text.Code(Text.Language), () => mainWindow.IsOpen = true, UiKit.Accent);
+        windows.AddWindow(changelogWindow);
+        // After an update: what changed since the version last seen (all the skipped updates together). 0.13.5 was
+        // the last version without a changelog.
+        if (changelogWindow.ShowIfUpdated(Configuration.LastChangelogVersion, usedBefore, before: "0.13.5") is { } seen)
+        {
+            Configuration.LastChangelogVersion = seen;
+            SaveConfig();
+        }
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Mod Curator (Penumbra & Glamourer organisation). Add: scan | settings | guide | studio | tour [mods|folders|wardrobe|designs|issues|collections|tools|settings] | tips on|off.",
+            HelpMessage = "Open Mod Curator (Penumbra & Glamourer organisation). Add: scan | settings | guide | studio | changelog | tour [mods|folders|wardrobe|designs|issues|collections|tools|settings] | tips on|off.",
         });
         CommandManager.AddHandler(LongCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         PluginInterface.UiBuilder.Draw += Thumbnails.Tick;
@@ -168,6 +180,9 @@ public sealed partial class Plugin : IDalamudPlugin
     }
 
     private void ToggleMain() => mainWindow.Toggle();
+
+    /// <summary>What changed in the latest versions (Settings, /curator changelog).</summary>
+    public void ShowChangelog() => changelogWindow.ShowRecent();
 
     /// <summary>The main window (the tutorial opens its sections).</summary>
     internal MainWindow MainWin => mainWindow;
@@ -216,6 +231,9 @@ public sealed partial class Plugin : IDalamudPlugin
                 break;
             case "studio":
                 studioWindow.IsOpen = true;
+                break;
+            case "changelog" or "news" or "whatsnew":
+                ShowChangelog();
                 break;
             case "guide":
                 mainWindow.Open(MainWindow.Tab.Guide);

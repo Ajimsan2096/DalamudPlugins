@@ -1,0 +1,28 @@
+[
+  {
+    "Version": "0.14.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "What's new: after an update, a window shows what changed. If you skipped several updates, it shows all their changes together. Open it again any time from Settings › Guided tours and tips › What's new or with /curator changelog.",
+        "Dalamud's plugin installer now also shows the changes of each new version."
+      ],
+      "es": [
+        "Novedades: después de una actualización, una ventana muestra lo que ha cambiado. Si te saltaste varias actualizaciones, muestra todos sus cambios juntos. Se vuelve a abrir cuando quieras desde Ajustes › Visitas guiadas y consejos › Novedades o con /curator changelog.",
+        "El instalador de plugins de Dalamud muestra ahora también los cambios de cada versión nueva."
+      ],
+      "de": [
+        "Neuigkeiten: Nach einem Update zeigt ein Fenster, was sich geändert hat. Hast du mehrere Updates übersprungen, zeigt es alle Änderungen zusammen. Jederzeit wieder über Einstellungen › Geführte Touren und Tipps › Neuigkeiten oder mit /curator changelog.",
+        "Der Plugin-Installer von Dalamud zeigt jetzt auch die Änderungen jeder neuen Version."
+      ],
+      "fr": [
+        "Nouveautés : après une mise à jour, une fenêtre montre ce qui a changé. Si vous avez sauté plusieurs mises à jour, elle montre tous leurs changements ensemble. Rouvrez-la quand vous voulez depuis Paramètres › Visites guidées et conseils › Nouveautés ou avec /curator changelog.",
+        "L'installateur de plugins de Dalamud affiche désormais aussi les changements de chaque nouvelle version."
+      ],
+      "ja": [
+        "新機能のお知らせ：アップデート後、変更点をウィンドウで表示します。複数のアップデートを飛ばした場合は、すべての変更点をまとめて表示します。設定 › ガイドツアーとヒント › 新機能、または /curator changelog でいつでも開けます。",
+        "Dalamudのプラグインインストーラーにも、新しいバージョンごとの変更点が表示されるようになりました。"
+      ]
+    }
+  }
+]

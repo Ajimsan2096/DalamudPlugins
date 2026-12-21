@@ -13,6 +13,12 @@ public sealed class Configuration : IPluginConfiguration
     public int Version { get; set; } = 1;
     public bool ShowedWizard { get; set; } = false;
 
+    /// <summary>
+    /// The plugin version whose changes were last shown in the What's new window (src/Shared/Changelog); empty for a
+    /// new install or someone who used the plugin before the changelog existed.
+    /// </summary>
+    public string LastChangelogVersion { get; set; } = string.Empty;
+
     // --- Interface language ---
     /// <summary>Language of the plugin's own menus and messages ("en", "ja", "de", "fr"). Empty = not chosen yet
     /// (follows Dalamud's language).</summary>

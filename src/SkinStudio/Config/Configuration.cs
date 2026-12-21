@@ -18,7 +18,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool ReduceMotion { get; set; }
 
     /// <summary>
-    /// The plugin version whose changes were last shown (see <see cref="Core.Changelog"/>); empty for a new install or
+    /// The plugin version whose changes were last shown (see <c>Shared/Changelog</c>); empty for a new install or
     /// someone who used the plugin before the changelog existed.
     /// </summary>
     public string LastChangelogVersion { get; set; } = string.Empty;

@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.15.1",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "The What's new window now looks the same in all the plugins of this repository (LinguaBridge and Mod Curator have it too)."
+      ],
+      "es": [
+        "La ventana de novedades es ahora la misma en todos los plugins de este repositorio (LinguaBridge y Mod Curator también la tienen)."
+      ],
+      "de": [
+        "Das Neuigkeiten-Fenster sieht jetzt in allen Plugins dieses Repositorys gleich aus (LinguaBridge und Mod Curator haben es auch)."
+      ],
+      "fr": [
+        "La fenêtre des nouveautés est désormais la même dans tous les plugins de ce dépôt (LinguaBridge et Mod Curator l'ont aussi)."
+      ],
+      "ja": [
+        "新機能のウィンドウが、このリポジトリのすべてのプラグインで同じになりました（LinguaBridge と Mod Curator にも追加）。"
+      ]
+    }
+  },
+  {
     "Version": "0.15.0",
     "Date": "2026-12-21",
     "Changes": {
@@ -13,7 +34,7 @@
         "Neuigkeiten: Nach einem Update zeigt ein Fenster, was sich geändert hat. Hast du mehrere Updates übersprungen, zeigt es alle Änderungen zusammen. Jederzeit wieder über Einstellungen › Hilfe oder mit /bodystudio changelog."
       ],
       "fr": [
-        "Nouveautés : après une mise à jour, une fenêtre montre ce qui a changé. Si vous avez sauté plusieurs mises à jour, elle montre tous leurs changements ensemble. Rouvrez-la quand vous voulez depuis Paramètres › Aide ou avec /bodystudio changelog."
+        "Nouveautés : après une mise à jour, une fenêtre montre ce qui a changé. Si vous avez sauté plusieurs mises à jour, elle montre tous leurs changements ensemble. Rouvrez-la quand vous voulez depuis Réglages › Aide ou avec /bodystudio changelog."
       ],
       "ja": [
         "新機能のお知らせ：アップデート後、変更点をウィンドウで表示します。複数のアップデートを飛ばした場合は、すべての変更点をまとめて表示します。設定 › ヘルプ、または /bodystudio changelog でいつでも開けます。"

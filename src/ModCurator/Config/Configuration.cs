@@ -14,6 +14,12 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Interface language code ("en", "es", "de", "fr", "ja"); empty in settings saved before it existed.</summary>
     public string Language { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The plugin version whose changes were last shown in the What's new window (src/Shared/Changelog); empty for a
+    /// new install or someone who used the plugin before the changelog existed.
+    /// </summary>
+    public string LastChangelogVersion { get; set; } = string.Empty;
+
     /// <summary>Sync plugins (Player Sync, Lightless): VRAM above this (MiB) in what you share is flagged as heavy.</summary>
     public int SyncVramLimitMb { get; set; } = 375;
 
