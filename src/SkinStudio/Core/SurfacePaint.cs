@@ -228,6 +228,111 @@ public sealed class SurfaceFootprint
     private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
 
     /// <summary>
+    /// The body point and skin normal of each pixel of a <paramref name="w"/>×<paramref name="h"/> picture inside the
+    /// skin's triangles for which <paramref name="wanted"/> is true (what is painted on a layer).
+    /// </summary>
+    public List<(Vector3 Point, Vector3 Normal)> Points(Matrix3x2 uvToPicture, int w, int h, Func<int, int, bool> wanted)
+    {
+        var found = new List<(Vector3, Vector3)>();
+        var size = new Vector2(w, h);
+        for (var t = 0; t < normals.Length; t++)
+        {
+            Vector3 A = positions[t * 3], B = positions[t * 3 + 1], C = positions[t * 3 + 2];
+            Vector2 a = Vector2.Transform(uvs[t * 3], uvToPicture) * size, b = Vector2.Transform(uvs[t * 3 + 1], uvToPicture) * size,
+                    c = Vector2.Transform(uvs[t * 3 + 2], uvToPicture) * size;
+            var area = Cross(b - a, c - a);
+            if (MathF.Abs(area) < 1e-6f)
+                continue;
+            var x0 = Math.Max(0, (int)MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X))));
+            var x1 = Math.Min(w - 1, (int)MathF.Ceiling(MathF.Max(a.X, MathF.Max(b.X, c.X))));
+            var y0 = Math.Max(0, (int)MathF.Floor(MathF.Min(a.Y, MathF.Min(b.Y, c.Y))));
+            var y1 = Math.Min(h - 1, (int)MathF.Ceiling(MathF.Max(a.Y, MathF.Max(b.Y, c.Y))));
+            for (var y = y0; y <= y1; y++)
+                for (var x = x0; x <= x1; x++)
+                {
+                    if (!wanted(x, y))
+                        continue;
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    var wa = Cross(b - p, c - p) / area;
+                    var wb = Cross(c - p, a - p) / area;
+                    var wc = 1f - wa - wb;
+                    if (wa < -1e-4f || wb < -1e-4f || wc < -1e-4f)
+                        continue;
+                    found.Add((A * wa + B * wb + C * wc, normals[t]));
+                }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// The skin within <paramref name="reach"/> (body units) of the plane of <paramref name="frame"/> laid flat on it,
+    /// in cells of <paramref name="cell"/>: the same skin a dab there reaches (<see cref="Each"/>), so what is read from
+    /// it and what is painted match.
+    /// </summary>
+    public PlaneMap Flatten(SurfaceDab frame, float reach, float cell)
+    {
+        cell = MathF.Max(cell, 2 * reach / 2048f);
+        var size = Math.Max(1, (int)MathF.Ceiling(2 * reach / cell));
+        var cells = new int[size * size];
+        var depths = new float[size * size];
+        Array.Fill(cells, -1);
+        Array.Fill(depths, float.MaxValue);
+        var depth = reach * 0.6f + frame.Radius * 0.1f;
+        var tris = Near(frame.Point, reach);
+        var local = new Vector2[tris.Count * 3];
+        var uv = new Vector2[tris.Count * 3];
+        for (var k = 0; k < tris.Count; k++)
+        {
+            var t = tris[k];
+            if (Vector3.Dot(normals[t], frame.Normal) < 0.15f)
+                continue;
+            var d = new float[3];
+            for (var v = 0; v < 3; v++)
+            {
+                var off = positions[t * 3 + v] - frame.Point;
+                local[k * 3 + v] = new Vector2(Vector3.Dot(off, frame.Right), Vector3.Dot(off, frame.Down));
+                d[v] = Vector3.Dot(off, frame.Normal);
+                uv[k * 3 + v] = uvs[t * 3 + v];
+            }
+            if (MathF.Abs(d[0]) > depth && MathF.Abs(d[1]) > depth && MathF.Abs(d[2]) > depth)
+                continue;
+            Vector2 a = local[k * 3], b = local[k * 3 + 1], c = local[k * 3 + 2];
+            var area = Cross(b - a, c - a);
+            if (MathF.Abs(area) < 1e-14f)
+                continue;
+            var x0 = Math.Max(0, (int)MathF.Floor((MathF.Min(a.X, MathF.Min(b.X, c.X)) + reach) / cell));
+            var x1 = Math.Min(size - 1, (int)MathF.Floor((MathF.Max(a.X, MathF.Max(b.X, c.X)) + reach) / cell));
+            var y0 = Math.Max(0, (int)MathF.Floor((MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) + reach) / cell));
+            var y1 = Math.Min(size - 1, (int)MathF.Floor((MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) + reach) / cell));
+            // Cells whose middle is inside (a little over the edges, so no cell between two triangles is left empty);
+            // where parts overlap on the plane, the one nearest to it.
+            var tol = cell * 0.75f;
+            float la = Vector2.Distance(b, c), lb = Vector2.Distance(c, a), lc = Vector2.Distance(a, b);
+            for (var gy = y0; gy <= y1; gy++)
+                for (var gx = x0; gx <= x1; gx++)
+                {
+                    var p = new Vector2((gx + 0.5f) * cell - reach, (gy + 0.5f) * cell - reach);
+                    var wa = Cross(b - p, c - p) / area;
+                    var wb = Cross(c - p, a - p) / area;
+                    var wc = 1f - wa - wb;
+                    var inside = MathF.Min(wa * MathF.Abs(area) / MathF.Max(la, 1e-9f),
+                                 MathF.Min(wb * MathF.Abs(area) / MathF.Max(lb, 1e-9f), wc * MathF.Abs(area) / MathF.Max(lc, 1e-9f)));
+                    if (inside < -tol)
+                        continue;
+                    var dz = MathF.Abs(d[0] * wa + d[1] * wb + d[2] * wc) + (inside < 0 ? -inside * 4 : 0);
+                    if (dz > depth)
+                        continue;
+                    var i = gy * size + gx;
+                    if (dz >= depths[i])
+                        continue;
+                    depths[i] = dz;
+                    cells[i] = k;
+                }
+        }
+        return new PlaneMap(cells, size, cell, reach, local, uv);
+    }
+
+    /// <summary>
     /// Gives <paramref name="apply"/> (x, y, place in the dab in radii: x right, y down) each pixel of a
     /// <paramref name="w"/>×<paramref name="h"/> picture whose body point is within <paramref name="reach"/> radii of
     /// the dab on its plane, once each; true when any call returned true. <paramref name="uvToPicture"/> takes a
@@ -292,6 +397,53 @@ public sealed class SurfaceFootprint
             changed |= apply(i % w, i / w, v.Local);
         return changed;
     }
+}
+
+/// <summary>
+/// The skin around a point laid flat on a plane (<see cref="SurfaceFootprint.Flatten"/>): for a point on the plane, the
+/// texture position of the skin there. Used to move, turn and resize what is painted on the body.
+/// </summary>
+public sealed class PlaneMap
+{
+    private readonly int[] cells;
+    private readonly int size;
+    private readonly float cell, reach;
+    private readonly Vector2[] local; // 3 per triangle: the corners on the plane
+    private readonly Vector2[] uvs;   // 3 per triangle
+
+    internal PlaneMap(int[] cells, int size, float cell, float reach, Vector2[] local, Vector2[] uvs)
+    {
+        this.cells = cells;
+        this.size = size;
+        this.cell = cell;
+        this.reach = reach;
+        this.local = local;
+        this.uvs = uvs;
+    }
+
+    /// <summary>The texture position of the skin at <paramref name="at"/> on the plane (body units, x right, y down); false where there is none.</summary>
+    public bool Uv(Vector2 at, out Vector2 uv)
+    {
+        uv = default;
+        var gx = (int)MathF.Floor((at.X + reach) / cell);
+        var gy = (int)MathF.Floor((at.Y + reach) / cell);
+        if (gx < 0 || gy < 0 || gx >= size || gy >= size)
+            return false;
+        var t = cells[gy * size + gx];
+        if (t < 0)
+            return false;
+        Vector2 a = local[t * 3], b = local[t * 3 + 1], c = local[t * 3 + 2];
+        var area = Cross(b - a, c - a);
+        if (MathF.Abs(area) < 1e-14f)
+            return false;
+        var wa = Cross(b - at, c - at) / area;
+        var wb = Cross(c - at, a - at) / area;
+        var wc = 1f - wa - wb;
+        uv = uvs[t * 3] * wa + uvs[t * 3 + 1] * wb + uvs[t * 3 + 2] * wc;
+        return true;
+    }
+
+    private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
 }
 
 /// <summary>

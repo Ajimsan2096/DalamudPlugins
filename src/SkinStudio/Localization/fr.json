@@ -767,6 +767,10 @@
   "Smaller": "Plus petit",
   "Back to the picture's own proportions": "Revenir aux proportions de l'image",
   "Bigger": "Plus grand",
-  "Layers painted with the brush (scar, glow, shine, paint) can't be moved or turned yet.": "Les calques peints au pinceau (cicatrice, lueur, brillance, peinture) ne peuvent pas encore être déplacés ni tournés.",
-  "This layer covers the whole skin: it can't be moved or turned.": "Ce calque couvre toute la peau : il ne peut pas être déplacé ni tourné."
+  "This layer covers the whole skin: it can't be moved or turned.": "Ce calque couvre toute la peau : il ne peut pas être déplacé ni tourné.",
+  "Straighten: back to its first turn": "Redresser : revenir à sa rotation de départ",
+  "This painted layer can't be moved here (it is repeated over the body, or on the face paint).": "Ce calque peint ne peut pas être déplacé ici (il se répète sur le corps, ou il est sur la peinture faciale).",
+  "Moves what is painted on the body, with the layers painted with it (a scar's colour, relief and shine).": "Déplace ce qui est peint sur le corps, avec les calques peints avec lui (la couleur, le relief et la brillance d'une cicatrice).",
+  "What is painted on this layer is spread over too much of the body (or all round a part) to move it as one piece. Paint each scar on its own layer to move it.": "Ce qui est peint sur ce calque est réparti sur une trop grande partie du corps (ou fait le tour d'une partie) pour le déplacer d'un seul tenant. Peignez chaque cicatrice sur son propre calque pour pouvoir la déplacer.",
+  "Nothing is painted on this layer yet.": "Rien n'est encore peint sur ce calque."
 }

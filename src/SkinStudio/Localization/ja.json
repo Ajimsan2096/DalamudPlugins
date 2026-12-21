@@ -767,6 +767,10 @@
   "Smaller": "小さく",
   "Back to the picture's own proportions": "画像本来の縦横比に戻す",
   "Bigger": "大きく",
-  "Layers painted with the brush (scar, glow, shine, paint) can't be moved or turned yet.": "ブラシで描いたレイヤー（傷跡、グロー、ツヤ、ペイント）は、まだ移動や回転ができません。",
-  "This layer covers the whole skin: it can't be moved or turned.": "このレイヤーは肌全体を覆っているため、移動や回転はできません。"
+  "This layer covers the whole skin: it can't be moved or turned.": "このレイヤーは肌全体を覆っているため、移動や回転はできません。",
+  "Straighten: back to its first turn": "まっすぐに：最初の向きに戻す",
+  "This painted layer can't be moved here (it is repeated over the body, or on the face paint).": "このペイントレイヤーはここでは移動できません（体全体に繰り返されているか、フェイスペイント上にあります）。",
+  "Moves what is painted on the body, with the layers painted with it (a scar's colour, relief and shine).": "体に描いたものを、一緒に描いたレイヤー（傷跡の色・凹凸・ツヤ）とまとめて動かします。",
+  "What is painted on this layer is spread over too much of the body (or all round a part) to move it as one piece. Paint each scar on its own layer to move it.": "このレイヤーに描いたものは体の広い範囲に（または部位をぐるりと）広がっているため、ひとまとまりで動かせません。動かしたい傷跡はそれぞれ別のレイヤーに描いてください。",
+  "Nothing is painted on this layer yet.": "このレイヤーにはまだ何も描かれていません。"
 }

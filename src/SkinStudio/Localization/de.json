@@ -767,6 +767,10 @@
   "Smaller": "Kleiner",
   "Back to the picture's own proportions": "Zurück zu den Proportionen des Bildes",
   "Bigger": "Größer",
-  "Layers painted with the brush (scar, glow, shine, paint) can't be moved or turned yet.": "Mit dem Pinsel gemalte Ebenen (Narbe, Leuchten, Glanz, Farbe) lassen sich noch nicht verschieben oder drehen.",
-  "This layer covers the whole skin: it can't be moved or turned.": "Diese Ebene bedeckt die ganze Haut: Sie lässt sich nicht verschieben oder drehen."
+  "This layer covers the whole skin: it can't be moved or turned.": "Diese Ebene bedeckt die ganze Haut: Sie lässt sich nicht verschieben oder drehen.",
+  "Straighten: back to its first turn": "Gerade ausrichten: zurück zur anfänglichen Drehung",
+  "This painted layer can't be moved here (it is repeated over the body, or on the face paint).": "Diese gemalte Ebene lässt sich hier nicht verschieben (sie wiederholt sich über den Körper oder liegt auf der Gesichtsbemalung).",
+  "Moves what is painted on the body, with the layers painted with it (a scar's colour, relief and shine).": "Verschiebt das Gemalte auf dem Körper, zusammen mit den mit ihr gemalten Ebenen (Farbe, Relief und Glanz einer Narbe).",
+  "What is painted on this layer is spread over too much of the body (or all round a part) to move it as one piece. Paint each scar on its own layer to move it.": "Das Gemalte auf dieser Ebene ist über zu viel vom Körper verteilt (oder läuft rund um ein Körperteil), um es als ein Stück zu verschieben. Male jede Narbe auf eine eigene Ebene, um sie zu verschieben.",
+  "Nothing is painted on this layer yet.": "Auf dieser Ebene ist noch nichts gemalt."
 }

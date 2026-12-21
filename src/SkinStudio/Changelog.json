@@ -1,5 +1,31 @@
 [
   {
+    "Version": "0.18.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Painted layers can now be transformed too: with a scar, glow, shine or paint layer selected, the transform buttons move, turn, flip and resize what is painted on it, on the body, so it crosses the texture's seams without cuts. A scar's colour, relief and shine move together, each step is worked out again from the painting as it was (it doesn't blur), and Ctrl+Z undoes it. For paint spread all over the body, paint each scar on its own layer to move it.",
+        "Flipping a turned layer now flips it as seen on screen."
+      ],
+      "es": [
+        "Ahora también se transforman las capas pintadas: con una capa de cicatriz, resplandor, brillo o pintura seleccionada, los botones de transformar mueven, giran, voltean y cambian el tamaño de lo pintado en ella, sobre el cuerpo, así pasa por las uniones de la textura sin cortes. El color, el relieve y el brillo de una cicatriz se mueven juntos, cada paso se calcula de nuevo desde la pintura como era (no se emborrona) y Ctrl+Z lo deshace. Si lo pintado está repartido por todo el cuerpo, pinta cada cicatriz en su propia capa para poder moverla.",
+        "Voltear una capa girada la voltea ahora tal como se ve en la pantalla."
+      ],
+      "de": [
+        "Gemalte Ebenen lassen sich jetzt auch transformieren: Ist eine Narben-, Leucht-, Glanz- oder Malebene ausgewählt, verschieben, drehen, spiegeln und skalieren die Transformieren-Schaltflächen das darauf Gemalte auf dem Körper, sodass es ohne Schnitte über die Nähte der Textur geht. Farbe, Relief und Glanz einer Narbe bewegen sich zusammen, jeder Schritt wird neu aus der ursprünglichen Malerei berechnet (sie verschwimmt nicht), und Strg+Z macht ihn rückgängig. Ist das Gemalte über den ganzen Körper verteilt, male jede Narbe auf eine eigene Ebene, um sie zu verschieben.",
+        "Das Spiegeln einer gedrehten Ebene spiegelt sie jetzt so, wie sie auf dem Bildschirm zu sehen ist."
+      ],
+      "fr": [
+        "Les calques peints se transforment aussi désormais : avec un calque de cicatrice, de lueur, de brillance ou de peinture sélectionné, les boutons de transformation déplacent, tournent, retournent et redimensionnent ce qui y est peint, sur le corps, pour qu'il passe les jointures de la texture sans coupure. La couleur, le relief et la brillance d'une cicatrice bougent ensemble, chaque pas est recalculé depuis la peinture d'origine (elle ne devient pas floue) et Ctrl+Z l'annule. Si la peinture est répartie sur tout le corps, peignez chaque cicatrice sur son propre calque pour pouvoir la déplacer.",
+        "Retourner un calque tourné le retourne désormais tel qu'il apparaît à l'écran."
+      ],
+      "ja": [
+        "ペイントレイヤーも変形できるようになりました：傷跡・グロー・ツヤ・ペイントのレイヤーを選択すると、変形ボタンで描いた内容を体の上で移動・回転・反転・サイズ変更でき、テクスチャの継ぎ目をまたいでも途切れません。傷跡の色・凹凸・ツヤは一緒に動き、各ステップは元の絵から計算し直すのでぼやけず、Ctrl+Z で元に戻せます。体中に描いている場合は、動かしたい傷跡をそれぞれ別のレイヤーに描いてください。",
+        "回転したレイヤーの反転が、画面で見たとおりに反転するようになりました。"
+      ]
+    }
+  },
+  {
     "Version": "0.17.1",
     "Date": "2026-12-21",
     "Changes": {

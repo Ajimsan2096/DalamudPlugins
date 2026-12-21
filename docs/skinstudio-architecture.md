@@ -196,6 +196,14 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    enderezar, tamaño (±5 %) y proporciones. Mayús da pasos finos, mantenidos se repiten (`ToolButton`) y los pasos
    seguidos son un solo deshacer (`Ed.Burst`). Se dibuja antes de la entrada de la vista (los botones se quedan el
    ratón) y su fondo también (`Backdrop`); se oculta con la flecha (`Cfg.TransformBarOpen`).
+   Con una **capa pintada** (`PaintedMovable`) la barra mueve lo pintado sobre el cuerpo (`Core/PaintedTransform.cs`):
+   `Start` busca los puntos del cuerpo de lo pintado (`SurfaceFootprint.Points`), su centro y su normal, y aplana la
+   piel de alrededor en ese plano (`Flatten` → `PlaneMap`: para cada punto del plano, la posición de la textura);
+   `Apply` recorre con `Each` cada píxel que lo pintado cubre antes o después, deshace el desplazamiento, giro, escala y
+   volteo en el plano y lee la pintura del principio allí (bilineal; color con alfa premultiplicado, relieve plano donde
+   no hay nada). Cada paso se calcula desde las imágenes del principio (`paintedShown` detecta si se pintó o deshizo
+   entre medias y empieza de nuevo), y mueve juntas las capas enlazadas (`PaintedTogether`). Se niega, con aviso, si lo
+   pintado pasa de 40 cm o da la vuelta a una parte (`Problem.Spread`).
    **Pintar en 3D sin cortes** (`Core/SurfacePaint.cs`): en la vista 3D, el pincel y el borrador sobre una capa
    plana (`SurfacePaints`: ni repetida, ni la pintura facial, ni una cara con los dos lados en la misma textura)
    pintan en el cuerpo, no en el punto de la textura bajo el ratón. Cada pincelada es un `SurfaceDab` (punto, normal,

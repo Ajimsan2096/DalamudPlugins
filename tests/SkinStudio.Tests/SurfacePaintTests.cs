@@ -142,5 +142,87 @@ internal static class SurfacePaintTests
         var line = Painted(c7, 25, 75, 100);
         Check(line >= 40 && Enumerable.Range(25, 50).All(x => A(c7, x, 100) < 255),
               $"painting in 3D: a hairline brush leaves a fainter line one pixel wide ({line} pixels)");
+
+        RunTransform(skin);
+    }
+
+    /// <summary>A disc of paint of <paramref name="radius"/> (body units) on the chest at (x, y).</summary>
+    private static void Disc(RgbaImage canvas, SurfaceFootprint skin, float x, float y, float radius, bool opaque = false)
+    {
+        var s = new PaintStroke(canvas, new BrushSettings(BrushTip.Round, 1f, 1f), opaque ? Vector4.One : new Vector4(1, 0, 0, 1), false, opaque);
+        s.OnSurface(skin, Matrix3x2.Identity, DabAt(x, y, radius));
+    }
+
+    /// <summary>Moving, turning, resizing and flipping what is painted (<see cref="PaintedTransform"/>), on the body.</summary>
+    private static void RunTransform(SurfaceFootprint skin)
+    {
+        var none = PaintCanvas.Blank(LayerKind.Color, Size, Size);
+        Check(PaintedTransform.Start(skin, Matrix3x2.Identity, new[] { (none, false) }, Vector3.UnitY, out var p0) == null && p0 == PaintedTransform.Problem.Empty,
+              "transform painted: nothing painted, nothing to move");
+
+        // A dot on the left half moved 6 cm right: across the middle of the chest onto the other half of the texture.
+        var colour = PaintCanvas.Blank(LayerKind.Color, Size, Size);
+        Disc(colour, skin, -0.03f, 0.05f, 0.01f);
+        var relief = PaintCanvas.Blank(LayerKind.Normal, Size, Size);
+        Disc(relief, skin, -0.03f, 0.05f, 0.01f, opaque: true);
+        var t = PaintedTransform.Start(skin, Matrix3x2.Identity, new[] { (colour, false), (relief, true) }, Vector3.UnitY, out var p1);
+        Check(t != null && p1 == PaintedTransform.Problem.None && MathF.Abs(t.Frame.Point.X + 0.03f) < 0.002f && MathF.Abs(t.Frame.Point.Y - 0.05f) < 0.002f,
+              $"transform painted: its middle is found on the body ({t?.Frame.Point})");
+        t!.Offset = new Vector2(0.06f, 0);
+        var moved = t.Apply();
+        // Before: body x −0.03 → pixel 78 (left half), y 0.05 → v 0.4 → row 80. After: body x 0.03 → right half,
+        // u 0.95 − 0.03 × 2 = 0.89 → pixel 178.
+        Check(A(moved[0], 78, 80) == 0 && A(moved[0], 178, 80) > 200, "transform painted: moved across the seam onto the other half of the texture");
+        Check(A(colour, 78, 80) > 200, "transform painted: the pictures at the start stay as they were (undo keeps them)");
+        var rl = moved[1].Pixels;
+        int R(int x, int y) => rl[(y * Size + x) * 4];
+        Check(R(78, 80) == PaintCanvas.FlatHeight && R(178, 80) > 200 && rl[(78 * Size + 80) * 4 + 3] == 255,
+              "transform painted: the relief moves with it and is flat (not transparent) where it was");
+
+        // A bar 6 cm wide and 1 cm tall turned 90°: now tall.
+        var bar = PaintCanvas.Blank(LayerKind.Color, Size, Size);
+        var bs = new PaintStroke(bar, new BrushSettings(BrushTip.Round, 1f, 1f), new Vector4(1, 0, 0, 1), false);
+        for (var i = 0; i <= 20; i++)
+            bs.OnSurface(skin, Matrix3x2.Identity, DabAt(-0.13f + 0.06f * i / 20f, 0, 0.005f));
+        var tb = PaintedTransform.Start(skin, Matrix3x2.Identity, new[] { (bar, false) }, Vector3.UnitY, out _)!;
+        int Wide(RgbaImage img) => Enumerable.Range(0, Size).Count(x => A(img, x, 100) > 0);
+        int Tall(RgbaImage img) => Enumerable.Range(0, Size).Count(y => A(img, 50, y) > 0);
+        tb.Angle = MathF.PI / 2;
+        var turned = tb.Apply()[0];
+        Check(Wide(bar) > 20 && Tall(bar) < 8 && Tall(turned) > 20 && Wide(turned) < 8,
+              $"transform painted: turned 90° (wide {Wide(bar)}→{Wide(turned)} px, tall {Tall(bar)}→{Tall(turned)} px)");
+        tb.Angle = 0;
+        tb.Scale = 0.5f;
+        var smaller = tb.Apply()[0];
+        Check(Math.Abs(Wide(smaller) - Wide(bar) / 2) <= 3, $"transform painted: half the size ({Wide(bar)} → {Wide(smaller)} px)");
+
+        // Flipped: a dot left of the middle goes to the right of it.
+        var two = PaintCanvas.Blank(LayerKind.Color, Size, Size);
+        Disc(two, skin, -0.14f, 0, 0.01f);
+        Disc(two, skin, -0.10f, 0, 0.004f);
+        var tf = PaintedTransform.Start(skin, Matrix3x2.Identity, new[] { (two, false) }, Vector3.UnitY, out _)!;
+        tf.Flip = true;
+        var flipped = tf.Apply()[0];
+        // The middle is near x −0.134 (mostly the big dot): the small dot at −0.10 (pixel 50) goes to about −0.169
+        // (pixel 22), on the other side of the big one.
+        Check(A(two, 50, 100) > 0 && A(two, 22, 100) == 0 && A(flipped, 22, 100) > 0 && A(flipped, 50, 100) == 0,
+              "transform painted: flipped left to right around its middle");
+
+        // Paint on both sides of a thin part (front and back) can't be laid on one plane.
+        var back = new BakeSurface
+        {
+            Positions = new[] { new Vector3(-0.2f, 0.2f, -0.01f), new Vector3(0.2f, 0.2f, -0.01f), new Vector3(0.2f, -0.2f, -0.01f), new Vector3(-0.2f, -0.2f, -0.01f) },
+            Normals = Enumerable.Repeat(-Vector3.UnitZ, 4).ToArray(),
+            Uvs = new[] { new Vector2(0f, 0.92f), new Vector2(1f, 0.92f), new Vector2(1f, 1f), new Vector2(0f, 1f) },
+            Indices = new[] { 0, 1, 2, 0, 2, 3 },
+        };
+        var both = SurfaceFootprint.Build(Chest().Append(back));
+        var round = PaintCanvas.Blank(LayerKind.Color, Size, Size);
+        Disc(round, both, -0.1f, 0, 0.02f);
+        for (var x = 20; x < 180; x++)
+            for (var y = 186; y < 198; y++)
+                round.Pixels[(y * Size + x) * 4 + 3] = 255;
+        Check(PaintedTransform.Start(both, Matrix3x2.Identity, new[] { (round, false) }, Vector3.UnitY, out var p2) == null && p2 == PaintedTransform.Problem.Spread,
+              "transform painted: paint all round a part is refused, with why");
     }
 }
