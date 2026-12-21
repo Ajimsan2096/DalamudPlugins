@@ -165,6 +165,14 @@ internal sealed partial class MainWindow
                 : T("A blank layer over this whole skin to paint on with the brush, on the texture or on the body in 3D: colour, relief or shine.",
                     "Una capa en blanco sobre toda esta piel para pintar con el pincel, en la textura o en el cuerpo en 3D: color, relieve o brillo."));
             DrawNewPaintPopup(current);
+            SameLineIfFits(FontAwesomeIcon.Cross, T("Sigils", "Sigilos"));
+            if (Ui.Button(FontAwesomeIcon.Cross, T("Sigils", "Sigilos"), tint: Ui.Ink))
+                ImGui.OpenPopup(SigilPopup);
+            Tooltip(current == null
+                ? T("Read your body first.", "Primero lee tu cuerpo.")
+                : TF("{0} ready-made cybersigilism designs (sharp, thorny linework), as a tattoo or as a raised scar.",
+                     "{0} diseños de cybersigilism ya hechos (líneas afiladas y espinosas), como tatuaje o como cicatriz levantada.", Sigils.Count));
+            DrawSigilPopup(current);
         }
         var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 5 + ImGui.GetStyle().ItemSpacing.X * 4;
         Ui.AlignRight(w3);

@@ -772,5 +772,17 @@
   "This painted layer can't be moved here (it is repeated over the body, or on the face paint).": "Diese gemalte Ebene lässt sich hier nicht verschieben (sie wiederholt sich über den Körper oder liegt auf der Gesichtsbemalung).",
   "Moves what is painted on the body, with the layers painted with it (a scar's colour, relief and shine).": "Verschiebt das Gemalte auf dem Körper, zusammen mit den mit ihr gemalten Ebenen (Farbe, Relief und Glanz einer Narbe).",
   "What is painted on this layer is spread over too much of the body (or all round a part) to move it as one piece. Paint each scar on its own layer to move it.": "Das Gemalte auf dieser Ebene ist über zu viel vom Körper verteilt (oder läuft rund um ein Körperteil), um es als ein Stück zu verschieben. Male jede Narbe auf eine eigene Ebene, um sie zu verschieben.",
-  "Nothing is painted on this layer yet.": "Auf dieser Ebene ist noch nichts gemalt."
+  "Nothing is painted on this layer yet.": "Auf dieser Ebene ist noch nichts gemalt.",
+  "Black ink. Change its colour with the layer's tint.": "Schwarze Tinte. Ändere ihre Farbe mit der Tönung der Ebene.",
+  "Couldn't save the design's picture in the plugin's folder.": "Das Bild des Designs konnte nicht im Plugin-Ordner gespeichert werden.",
+  "Cybersigilism · {0} designs": "Cybersigilism · {0} Designs",
+  "Design {0}": "Design {0}",
+  "Pale pink and raised on the skin's relief, like a healed cut. Its colour and height can be changed in the layer.": "Blassrosa und auf dem Relief der Haut erhaben, wie ein verheilter Schnitt. Farbe und Höhe lassen sich in der Ebene ändern.",
+  "Pale pink. This skin has no relief texture, so it can't be raised.": "Blassrosa. Diese Haut hat keine Relief-Textur, daher kann es nicht erhaben sein.",
+  "Tattoo": "Tattoo",
+  "Scar · sigil {0}": "Narbe · Sigil {0}",
+  "Sigil {0}": "Sigil {0}",
+  "Sigils": "Sigille",
+  "{0} ready-made cybersigilism designs (sharp, thorny linework), as a tattoo or as a raised scar.": "{0} fertige Cybersigilism-Designs (scharfe, dornige Linien), als Tattoo oder als erhabene Narbe.",
+  "Sharp, thorny linework: spines, gothic crosses, wings, bands, crescents and curls. Click one to add it as a layer, then move, turn and scale it like any picture.": "Scharfe, dornige Linien: Wirbelsäulen, gotische Kreuze, Flügel, Bänder, Sicheln und Spiralen. Klicke eines an, um es als Ebene hinzuzufügen, und verschiebe, drehe und skaliere es dann wie jedes Bild."
 }

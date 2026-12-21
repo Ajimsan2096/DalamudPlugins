@@ -30,6 +30,7 @@ Run("Left and right: mirror strokes, the other side, deleting layers", MirrorTes
 Run("Sharp textures", QualityTests.Run);
 Run("Brushes: picture tips and imported brushes", BrushTests.Run);
 Run("Painting in 3D over the texture's seams", SurfacePaintTests.Run);
+Run("Cybersigilism designs", SigilTests.Run);
 Run("One side of the face: the face paint", FacePaintTests.Run);
 Run("Groups, copy and paste, PNG, colour over relief, guides", GroupTests.Run);
 Run("What's new after an update", ChangelogTests.Run);

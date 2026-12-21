@@ -204,6 +204,16 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    no hay nada). Cada paso se calcula desde las imágenes del principio (`paintedShown` detecta si se pintó o deshizo
    entre medias y empieza de nuevo), y mueve juntas las capas enlazadas (`PaintedTogether`). Se niega, con aviso, si lo
    pintado pasa de 40 cm o da la vuelta a una parte (`Problem.Spread`).
+   **Sigilos** (`Core/Sigils.cs`, `MainWindow.Sigils.cs`): 200 diseños de cybersigilism dibujados desde su número
+   (no hay archivos de imagen en el plugin). Ocho tipos (`Sigils.Kind`: columna, cruz gótica, alas, brazalete, media
+   luna, estrella, flujo, enredadera) con su proporción (`Aspect`) se componen de motivos (curvas que se afinan hasta
+   una punta, espinas, hojas, destellos de cuatro puntas, espirales, cadenas, orbes), casi siempre simétricos; un
+   generador aleatorio con el número como semilla hace que el mismo número dé siempre el mismo dibujo. Se dibujan
+   con supermuestreo 2× en tinta negra (alfa = cobertura) y un 30 % se vacían por dentro (`Hollow`). La ventana enseña
+   miniaturas (unas pocas por fotograma, liberadas en `DisposeSigils`); al elegir uno se escribe como PNG en
+   `sigils/cybersigil_NNN.png` de la carpeta del plugin y se añade como una capa de imagen normal. Como *cicatriz* la
+   capa reemplaza su color por el de cicatriz (`TintMode.Replace`, 60 %) y levanta las líneas en el relieve
+   (`InkRelief` 1,2 desde `Detail`).
    **Pintar en 3D sin cortes** (`Core/SurfacePaint.cs`): en la vista 3D, el pincel y el borrador sobre una capa
    plana (`SurfacePaints`: ni repetida, ni la pintura facial, ni una cara con los dos lados en la misma textura)
    pintan en el cuerpo, no en el punto de la textura bajo el ratón. Cada pincelada es un `SurfaceDab` (punto, normal,

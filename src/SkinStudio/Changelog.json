@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.19.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Cybersigilism: 200 ready-made designs of sharp, thorny linework (spines, gothic crosses, wings, bands, crescents, curls, sparkles and chains) under the new Sigils button. Click one to add it as a black-ink tattoo, or as a scar: pale pink and raised on the skin's relief. It is a normal picture layer, so it can be moved, turned, scaled and tinted like any other."
+      ],
+      "es": [
+        "Cybersigilism: 200 diseños ya hechos de líneas afiladas y espinosas (columnas, cruces góticas, alas, brazaletes, medias lunas, espirales, destellos y cadenas) en el nuevo botón Sigilos. Haz clic en uno para añadirlo como tatuaje en tinta negra o como cicatriz: rosa pálido y levantada en el relieve de la piel. Es una capa de imagen normal, así que se mueve, gira, escala y tiñe como cualquier otra."
+      ],
+      "de": [
+        "Cybersigilism: 200 fertige Designs aus scharfen, dornigen Linien (Wirbelsäulen, gotische Kreuze, Flügel, Bänder, Sicheln, Spiralen, Funkeln und Ketten) unter der neuen Schaltfläche Sigille. Klicke eines an, um es als Tattoo in schwarzer Tinte hinzuzufügen oder als Narbe: blassrosa und auf dem Relief der Haut erhaben. Es ist eine normale Bildebene und lässt sich wie jede andere verschieben, drehen, skalieren und tönen."
+      ],
+      "fr": [
+        "Cybersigilism : 200 motifs prêts à l'emploi aux lignes acérées et épineuses (colonnes, croix gothiques, ailes, bracelets, croissants, volutes, éclats et chaînes) sous le nouveau bouton Sigils. Clique sur un motif pour l'ajouter en tatouage à l'encre noire ou en cicatrice : rose pâle et en relief sur la peau. C'est un calque d'image normal, qui se déplace, tourne, se redimensionne et se teinte comme les autres."
+      ],
+      "ja": [
+        "サイバーシジリズム：鋭くトゲのある線画の既製デザイン200種類（背骨、ゴシック十字、翼、バンド、三日月、渦巻き、きらめき、チェーン）を新しい「シジル」ボタンに追加しました。クリックすると黒インクのタトゥーとして、または淡いピンクで肌の凹凸に盛り上がった傷跡として追加されます。通常の画像レイヤーなので、ほかと同じように移動・回転・拡大縮小・色付けができます。"
+      ]
+    }
+  },
+  {
     "Version": "0.18.0",
     "Date": "2026-12-21",
     "Changes": {

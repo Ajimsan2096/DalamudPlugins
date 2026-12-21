@@ -772,5 +772,17 @@
   "This painted layer can't be moved here (it is repeated over the body, or on the face paint).": "このペイントレイヤーはここでは移動できません（体全体に繰り返されているか、フェイスペイント上にあります）。",
   "Moves what is painted on the body, with the layers painted with it (a scar's colour, relief and shine).": "体に描いたものを、一緒に描いたレイヤー（傷跡の色・凹凸・ツヤ）とまとめて動かします。",
   "What is painted on this layer is spread over too much of the body (or all round a part) to move it as one piece. Paint each scar on its own layer to move it.": "このレイヤーに描いたものは体の広い範囲に（または部位をぐるりと）広がっているため、ひとまとまりで動かせません。動かしたい傷跡はそれぞれ別のレイヤーに描いてください。",
-  "Nothing is painted on this layer yet.": "このレイヤーにはまだ何も描かれていません。"
+  "Nothing is painted on this layer yet.": "このレイヤーにはまだ何も描かれていません。",
+  "Black ink. Change its colour with the layer's tint.": "黒インク。色はレイヤーの色合いで変えられます。",
+  "Couldn't save the design's picture in the plugin's folder.": "デザインの画像をプラグインのフォルダーに保存できませんでした。",
+  "Cybersigilism · {0} designs": "サイバーシジリズム · {0} デザイン",
+  "Design {0}": "デザイン {0}",
+  "Pale pink and raised on the skin's relief, like a healed cut. Its colour and height can be changed in the layer.": "淡いピンクで、治った切り傷のように肌の凹凸に盛り上がります。色と高さはレイヤーで変えられます。",
+  "Pale pink. This skin has no relief texture, so it can't be raised.": "淡いピンク。この肌には凹凸のテクスチャーがないため、盛り上げられません。",
+  "Tattoo": "タトゥー",
+  "Scar · sigil {0}": "傷跡 · シジル {0}",
+  "Sigil {0}": "シジル {0}",
+  "Sigils": "シジル",
+  "{0} ready-made cybersigilism designs (sharp, thorny linework), as a tattoo or as a raised scar.": "{0} 種類の既製サイバーシジリズムデザイン（鋭くトゲのある線画）。タトゥーとしても、盛り上がった傷跡としても使えます。",
+  "Sharp, thorny linework: spines, gothic crosses, wings, bands, crescents and curls. Click one to add it as a layer, then move, turn and scale it like any picture.": "鋭くトゲのある線画：背骨、ゴシック十字、翼、バンド、三日月、渦巻き。クリックするとレイヤーとして追加され、ほかの画像と同じように移動・回転・拡大縮小できます。"
 }
