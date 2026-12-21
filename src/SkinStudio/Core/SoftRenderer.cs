@@ -42,6 +42,19 @@ public sealed class RenderScene
     public required List<RenderMesh> Meshes { get; init; }
     public Vector3 Min { get; init; }
     public Vector3 Max { get; init; }
+    private (bool GreenDown, Vector3[]?[] Even)? seams;
+
+    /// <summary>What evens out the light where pieces of skin meet (<see cref="SeamShading"/>), worked out once per scene.</summary>
+    /// <param name="normals">Normal texture of each skin before painting.</param>
+    public Vector3[]?[] Seams(IReadOnlyList<RgbaImage?> normals, bool greenDown)
+    {
+        lock (Meshes)
+        {
+            if (seams is not { } known || known.GreenDown != greenDown)
+                seams = known = (greenDown, SeamShading.Compute(Meshes, normals, greenDown));
+            return known.Even;
+        }
+    }
 
     /// <param name="skins">The skin you paint, with the index of its textures.</param>
     /// <param name="around">What is drawn around it (eyes, hair…), with the index of its textures; not picked, and left out of the bounds.</param>
@@ -115,8 +128,10 @@ public static class SoftRenderer
     /// <param name="color">Colour texture of each skin (null: plain grey).</param>
     /// <param name="normal">Normal texture of each skin (null: smooth).</param>
     /// <param name="mask">Mask texture of each skin (red: shine, green: roughness; null or missing: no highlight).</param>
+    /// <param name="seams">What evens out the light where pieces of skin meet (<see cref="RenderScene.Seams"/>; null: as the models are).</param>
     public static RenderFrame Render(RenderScene scene, IReadOnlyList<RgbaImage?> color, IReadOnlyList<RgbaImage?> normal, bool greenDown,
-                                     OrbitCamera cam, int width, int height, CancellationToken ct = default, IReadOnlyList<RgbaImage?>? mask = null)
+                                     OrbitCamera cam, int width, int height, CancellationToken ct = default, IReadOnlyList<RgbaImage?>? mask = null,
+                                     IReadOnlyList<Vector3[]?>? seams = null)
     {
         mask ??= Array.Empty<RgbaImage?>();
         var rgba = new byte[width * height * 4];
@@ -167,7 +182,7 @@ public static class SoftRenderer
             int y0 = band * BandRows, y1 = Math.Min(height, y0 + BandRows);
             foreach (var tri in bands[band])
                 Raster(scene.Meshes[tri.Mesh], screens[tri.Mesh], tri, Math.Max(y0, tri.MinY), Math.Min(y1 - 1, tri.MaxY),
-                       width, color, normal, mask, greenDown, light, view, depth, frame);
+                       width, color, normal, mask, seams?[tri.Mesh], greenDown, light, view, depth, frame);
         });
         return frame;
     }
@@ -175,7 +190,7 @@ public static class SoftRenderer
     private static float Edge(Vector2 a, Vector2 b, Vector2 p) => (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X);
 
     private static void Raster(RenderMesh mesh, Vector3[] sc, in Tri tri, int yFrom, int yTo, int width, IReadOnlyList<RgbaImage?> colors,
-                               IReadOnlyList<RgbaImage?> normals, IReadOnlyList<RgbaImage?> masks, bool greenDown, Vector3 light, Vector3 view,
+                               IReadOnlyList<RgbaImage?> normals, IReadOnlyList<RgbaImage?> masks, Vector3[]? seam, bool greenDown, Vector3 light, Vector3 view,
                                float[] depth, RenderFrame f)
     {
         var s = mesh.Surface;
@@ -217,17 +232,15 @@ public static class SoftRenderer
                 var position = s.Positions[i0] * z0 + s.Positions[i1] * z1 + s.Positions[i2] * z2;
                 var n = s.Normals[i0] * z0 + s.Normals[i1] * z1 + s.Normals[i2] * z2;
                 n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.Normalize(Vector3.Cross(tan, bit));
-                if (Vector3.Dot(n, view) < 0)
+                var inside = Vector3.Dot(n, view) < 0;
+                if (inside)
                     n = -n; // seen from inside (an open edge): light it like the outside
-                var shade = n;
-                if (nmap != null)
+                var shade = Shade(nmap, uv, greenDown, tan, bit, n);
+                if (seam != null && !inside)
                 {
-                    var t = Fetch(nmap, uv);
-                    var ts = NormalMath.Decode((byte)t.X, (byte)t.Y, !greenDown);
-                    var (to, bo, no) = NormalMath.Orthonormal(tan, bit, n);
-                    var mapped = to * ts.X + bo * ts.Y + no * ts.Z;
-                    if (mapped.LengthSquared() > 1e-12f)
-                        shade = Vector3.Normalize(mapped);
+                    var even = shade + seam[i0] * z0 + seam[i1] * z1 + seam[i2] * z2;
+                    if (even.LengthSquared() > 1e-12f)
+                        shade = Vector3.Normalize(even);
                 }
                 var diffuse = MathF.Max(0f, Vector3.Dot(shade, light));
                 var k = 0.32f + 0.78f * diffuse;
@@ -249,6 +262,18 @@ public static class SoftRenderer
                 f.Uv[o] = uv;
                 f.Skin[o] = mesh.Skin;
             }
+    }
+
+    /// <summary>The normal the light sees at a point: the model's, turned by the normal map.</summary>
+    internal static Vector3 Shade(RgbaImage? map, Vector2 uv, bool greenDown, Vector3 tan, Vector3 bit, Vector3 n)
+    {
+        if (map == null)
+            return n;
+        var t = Fetch(map, uv);
+        var ts = NormalMath.Decode((byte)t.X, (byte)t.Y, !greenDown);
+        var (to, bo, no) = NormalMath.Orthonormal(tan, bit, n);
+        var mapped = to * ts.X + bo * ts.Y + no * ts.Z;
+        return mapped.LengthSquared() > 1e-12f ? Vector3.Normalize(mapped) : n;
     }
 
     /// <summary>

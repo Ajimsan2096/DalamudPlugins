@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.19.1",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "3D view: the line at the wrists, and at the other places where two pieces of skin meet, is smoothed out, so it no longer cuts through your design. Only the light of the view changes: your layers and saved mods stay the same."
+      ],
+      "es": [
+        "Vista 3D: la línea de las muñecas, y de las demás zonas donde se unen dos piezas de piel, se suaviza y ya no corta tu diseño. Solo cambia la luz de la vista: tus capas y los mods guardados siguen igual."
+      ],
+      "de": [
+        "3D-Ansicht: Die Linie an den Handgelenken und an anderen Stellen, an denen zwei Hautteile zusammentreffen, wird geglättet und schneidet nicht mehr durch dein Design. Nur das Licht der Ansicht ändert sich: Deine Ebenen und gespeicherten Mods bleiben gleich."
+      ],
+      "fr": [
+        "Vue 3D : la ligne aux poignets, et aux autres endroits où deux morceaux de peau se rejoignent, est adoucie et ne coupe plus ton motif. Seule la lumière de la vue change : tes calques et tes mods enregistrés restent identiques."
+      ],
+      "ja": [
+        "3Dビュー：手首など、肌のパーツ同士がつながる部分に見えていた線をなめらかにし、デザインが途切れて見えないようにしました。変わるのはビューの光の当たり方だけで、レイヤーや保存済みのModはそのままです。"
+      ]
+    }
+  },
+  {
     "Version": "0.19.0",
     "Date": "2026-12-21",
     "Changes": {

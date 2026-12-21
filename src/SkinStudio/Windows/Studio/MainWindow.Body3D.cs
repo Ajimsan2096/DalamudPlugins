@@ -342,6 +342,7 @@ internal sealed partial class MainWindow
             return;
         var colors = scan.Groups.Select(g => g.Diffuse != null ? Ws.Painter.Display(g.Diffuse) : null).ToArray();
         var normals = scan.Groups.Select(g => g.Normal != null ? Ws.Painter.Display(g.Normal) : null).ToArray();
+        var plainNormals = scan.Groups.Select(g => g.Normal?.Image).ToArray();
         var masks = scan.Groups.Select(g => g.Mask != null ? Ws.Painter.Display(g.Mask) : null).ToArray();
         var s = scene!;
         var c = cam;
@@ -362,7 +363,7 @@ internal sealed partial class MainWindow
                 allColors.Add(LookColor(l, tones));
                 allNormals.Add(l.Material.Normal);
             }
-            return SoftRenderer.Render(s, allColors, allNormals, green, c, w, h, cts.Token, masks);
+            return SoftRenderer.Render(s, allColors, allNormals, green, c, w, h, cts.Token, masks, s.Seams(plainNormals, green));
         }, cts.Token);
     }
 
