@@ -190,6 +190,17 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    pinta todas las visibles de la misma piel con el mismo id, cada una con su pintura (`PaintedWith`); el relieve se
    pinta siempre redondeado (dureza ≤ 0,3), porque un borde duro levanta un escalón que se ve como un contorno. Una
    copia (`Layer.Clone`) no hereda el enlace.
+   **Pintar en 3D sin cortes** (`Core/SurfacePaint.cs`): en la vista 3D, el pincel y el borrador sobre una capa
+   plana (`SurfacePaints`: ni repetida, ni la pintura facial, ni una cara con los dos lados en la misma textura)
+   pintan en el cuerpo, no en el punto de la textura bajo el ratón. Cada pincelada es un `SurfaceDab` (punto, normal,
+   derecha y abajo de la pantalla sobre la piel, radio en unidades del cuerpo) y `SurfaceFootprint` (los triángulos
+   de la piel en una rejilla 3D) da cada píxel del lienzo cuyo punto del cuerpo cae bajo ella, en cualquier pieza de
+   la textura, con su sitio en la pincelada; deja fuera los triángulos que miran al otro lado y los puntos lejos del
+   plano de la pincelada, y pinta un borde de 1,5 píxeles alrededor de cada pieza (como el horneado). Las mismas
+   puntas (`SurfaceDabs.Dab`: redondo, aerógrafo, tiza, spray y pinceles de imagen con `BrushStamp.Poses`/`At`), el
+   mismo espaciado y las mismas puntas afinadas (`PaintStroke.Finish` repite los `SurfaceDab`). El trazo se sigue
+   en la pantalla (`SurfaceStrokeAlong`, pasos de un tercio del pincel) y se levanta donde sale de la piel o salta a
+   otra parte; el espejo es la pincelada reflejada (`SurfaceDab.Reflected`) en el punto de `MirrorMap.Other`.
    **Grupos** (`Core/LayerGroups.cs`, `Windows/Studio/MainWindow.Groups.cs`): cada efecto es una fila de la lista
    (`LayerGroups.Rows`: el grupo ocupa el sitio de su primera capa), plegada por defecto. Dos cosas distintas: la
    **carpeta** (`Layer.GroupId`), que solo agrupa, y el **enlace** (`LinkId`), que hace que un trazo pinte todas las

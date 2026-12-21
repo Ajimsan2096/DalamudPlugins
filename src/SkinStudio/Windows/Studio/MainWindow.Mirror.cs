@@ -43,9 +43,14 @@ internal sealed partial class MainWindow
     /// same for the brush's mirror image on the other side, the dab's radius on the picture, and where that mirror
     /// image is on the body (for its outline in the 3D view).
     /// </summary>
-    private readonly record struct BrushHit(Vector2? St, Vector2? Mirror, Vector2 Radius, Vector3? MirrorWorld = null)
+    /// <remarks>
+    /// On a flat layer in the 3D view the stroke paints on the body instead (<see cref="Dab"/> and
+    /// <see cref="MirrorDab"/>, see <see cref="SurfacePaints"/>): over the texture's seams, without cuts.
+    /// </remarks>
+    private readonly record struct BrushHit(Vector2? St, Vector2? Mirror, Vector2 Radius, Vector3? MirrorWorld = null,
+                                            SurfaceDab? Dab = null, SurfaceDab? MirrorDab = null)
     {
-        public bool Any => St != null || Mirror != null;
+        public bool Any => St != null || Mirror != null || Dab != null || MirrorDab != null;
     }
 
     /// <summary>The second line of a stroke on a flat layer, from the texture position under the brush.</summary>
@@ -83,6 +88,7 @@ internal sealed partial class MainWindow
     }
 
     private Vector2? lastStrokeSt, lastMirrorSt;
+    private SurfaceDab? lastStrokeDab, lastMirrorDab;
 
     /// <summary>
     /// Paints both lines of a stroke. The brush's line goes on where it comes back onto the layer, as before; the
@@ -91,6 +97,11 @@ internal sealed partial class MainWindow
     /// </summary>
     private void StrokeAt(BrushHit hit)
     {
+        if (hit.Dab != null || hit.MirrorDab != null)
+        {
+            SurfaceStrokeAt(hit);
+            return;
+        }
         if (hit.Mirror is { } m)
         {
             var moved = hit.St is { } s0 && lastStrokeSt is { } p0 ? Vector2.Distance(s0, p0) : 0f;
@@ -107,6 +118,27 @@ internal sealed partial class MainWindow
         else
             LiftStroke(1);
         lastMirrorSt = hit.Mirror;
+    }
+
+    /// <summary>Both lines of a stroke on the body (<see cref="BrushHit.Dab"/>): the mirror's lifted where it jumps.</summary>
+    private void SurfaceStrokeAt(BrushHit hit)
+    {
+        if (hit.MirrorDab is { } m)
+        {
+            var moved = hit.Dab is { } d0 && lastStrokeDab is { } p0 ? Vector3.Distance(d0.Point, p0.Point) : 0f;
+            if (lastMirrorDab is { } m0 && Vector3.Distance(m.Point, m0.Point) > moved * 4 + m.Radius * 4)
+                LiftStroke(1);
+        }
+        if (hit.Dab is { } dab)
+        {
+            SurfaceStrokeTo(dab);
+            lastStrokeDab = dab;
+        }
+        if (hit.MirrorDab is { } mirror)
+            SurfaceStrokeTo(mirror, 1);
+        else
+            LiftStroke(1);
+        lastMirrorDab = hit.MirrorDab;
     }
 
     private void LiftStroke(int path)

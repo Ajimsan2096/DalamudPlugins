@@ -121,6 +121,7 @@ public sealed class MaskStroke
     private readonly bool erase;
     private readonly BrushSettings brush;
     private readonly Vector2?[] last = new Vector2?[Dabs.Paths];
+    private readonly SurfaceDab?[] lastDab = new SurfaceDab?[Dabs.Paths];
     private uint random;
     private float thin = 1f;
 
@@ -162,8 +163,28 @@ public sealed class MaskStroke
         return changed;
     }
 
+    /// <summary>
+    /// Paints from the last dab to <paramref name="dab"/> on the body (the 3D view), on every piece of the texture
+    /// the dab covers there (see <see cref="PaintStroke.OnSurface"/>). True when anything changed.
+    /// </summary>
+    public bool OnSurface(SurfaceFootprint skin, Matrix3x2 uvToPicture, SurfaceDab dab, int path = 0)
+    {
+        int w = mask.Width, h = mask.Height;
+        dab = SurfaceDabs.AtLeast(skin, uvToPicture, w, h, dab, 0.5f, out thin);
+        var changed = SurfaceDabs.Along(lastDab[path], dab, brush, (d, direction) =>
+            SurfaceDabs.Dab(skin, uvToPicture, w, h, d, direction, brush, ref random, (x, y, f, flow) => Cover(y * w + x, f, flow)));
+        lastDab[path] = SurfaceDabs.Advance(lastDab[path], dab, brush);
+        if (changed)
+            mask.Revision++;
+        return changed;
+    }
+
     /// <summary>The line <paramref name="path"/> stops here (its mirror left the skin): the next point starts afresh.</summary>
-    public void Lift(int path) => last[path] = null;
+    public void Lift(int path)
+    {
+        last[path] = null;
+        lastDab[path] = null;
+    }
 
     private bool Dab(Vector2 c, Vector2 direction, Vector2 r)
     {

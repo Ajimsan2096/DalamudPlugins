@@ -7,6 +7,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Components;
 using Dalamud.Interface.Utility.Raii;
 using DalamudPlugins.Shared.Textures;
+using SkinStudio.Body;
 using SkinStudio.Core;
 using static SkinStudio.Text;
 
@@ -395,6 +396,8 @@ internal sealed partial class MainWindow
         strokeProjection = projection;
         lastBrushMouse = new Vector2(float.NaN);
         lastStrokeSt = lastMirrorSt = null;
+        lastStrokeDab = lastMirrorDab = null;
+        lastSurfacePoint = null;
         if (l.Painted)
         {
             // A new copy for the stroke: the picture before it stays with the undo step. Layers painted together
@@ -419,14 +422,26 @@ internal sealed partial class MainWindow
         stroke = new MaskStroke(mask, tool == Tool.Erase, BrushNow());
     }
 
-    private void StrokeTo(Vector2 st, Vector2 radius, int path = 0)
+    private void StrokeTo(Vector2 st, Vector2 radius, int path = 0) =>
+        StrokeWith(ps => ps.To(st, radius, path), ms => ms.To(st, radius, path));
+
+    /// <summary>A dab of the stroke on the body: on the stroke layer's skin, through its texture → picture map.</summary>
+    private void SurfaceStrokeTo(SurfaceDab dab, int path = 0)
+    {
+        if (strokeLayer == null || FootprintOf(strokeLayer.GroupKey) is not { } skin)
+            return;
+        var map = UvToPicture(strokeProjection);
+        StrokeWith(ps => ps.OnSurface(skin, map, dab, path), ms => ms.OnSurface(skin, map, dab, path));
+    }
+
+    private void StrokeWith(Func<PaintStroke, bool> paint, Func<MaskStroke, bool> mask)
     {
         if (paintStrokes.Count > 0)
         {
             var any = false;
             foreach (var (l, ps) in paintStrokes)
             {
-                if (!ps.To(st, radius, path))
+                if (!paint(ps))
                     continue;
                 any = true;
                 // A relief is worked out from the picture once per copy: a new copy (same pixels) for each change.
@@ -437,7 +452,7 @@ internal sealed partial class MainWindow
                 Ws.Painter.MarkChanged();
             return;
         }
-        if (stroke != null && stroke.To(st, radius, path))
+        if (stroke != null && mask(stroke))
             Ws.Painter.MarkChanged();
     }
 
@@ -619,7 +634,91 @@ internal sealed partial class MainWindow
         if (perPixel <= 0)
             perPixel = 1f / 2048;
         var r = framePixels * perPixel;
-        return new BrushHit(stFlat, mirror, new Vector2(r / MathF.Max(l.Size.X, 1e-6f), r / MathF.Max(l.Size.Y, 1e-6f)), mirrorWorld);
+        var radius = new Vector2(r / MathF.Max(l.Size.X, 1e-6f), r / MathF.Max(l.Size.Y, 1e-6f));
+        if (!SurfacePaints(l))
+            return new BrushHit(stFlat, mirror, radius, mirrorWorld);
+        // On the body: the dab is as wide on the skin as the brush on the screen, turned like the screen.
+        var depthOn = MathF.Max(0.01f, Vector3.Dot(p - frame.Camera.Position, frame.Camera.Forward));
+        var worldRadius = framePixels * depthOn / frame.Camera.Focal(frame.Height);
+        var dab = SurfaceDab.At(p, frame.Normal[o], frame.Camera.Right, -frame.Camera.Up, worldRadius);
+        var mirrorDab = dab is { } onSkin && mirrorWorld is { } mw ? onSkin.Reflected(mw) : (SurfaceDab?)null;
+        return new BrushHit(stFlat, mirror, radius, mirrorWorld, dab, mirrorDab);
+    }
+
+    // ------------------------------------------------------------------ painting on the body over the seams
+
+    /// <summary>The triangles of each skin of the body read last, by where they are (built the first time a stroke needs them).</summary>
+    private readonly Dictionary<string, SurfaceFootprint?> footprints = new();
+    private BodyScan? footprintScan;
+
+    private SurfaceFootprint? FootprintOf(string groupKey)
+    {
+        if (!ReferenceEquals(footprintScan, Ws.Scan))
+        {
+            footprints.Clear();
+            footprintScan = Ws.Scan;
+        }
+        if (footprints.TryGetValue(groupKey, out var skin))
+            return skin;
+        skin = Ws.Group(groupKey) is { } g ? SurfaceFootprint.Build(g.Surfaces) : null;
+        if (skin is { Triangles: 0 })
+            skin = null;
+        footprints[groupKey] = skin;
+        return skin;
+    }
+
+    /// <summary>
+    /// The brush and the eraser on a flat layer in the 3D view paint on the body: each dab reaches every piece of the
+    /// texture it covers there, so a stroke over a seam of the texture (the middle of the chest, torso to waist) is
+    /// not cut. Not for a layer repeated over the body, the face paint, or a face whose two sides share the texture.
+    /// </summary>
+    private bool SurfacePaints(Layer l) =>
+        l.Mode == PlacementMode.Uv && !l.Tiled && l.PatternId.Length == 0 && !SidesShared(l) &&
+        Ws.Group(l.GroupKey) is { } g && g.Diffuse is not { Overlay: true } && FootprintOf(l.GroupKey) != null;
+
+    /// <summary>A flat layer's texture → picture map (an affine map: three points give it).</summary>
+    private static Matrix3x2 UvToPicture(Projection projection)
+    {
+        projection.Map(Vector2.Zero, default, default, out var o, out _);
+        projection.Map(Vector2.UnitX, default, default, out var u, out _);
+        projection.Map(Vector2.UnitY, default, default, out var v, out _);
+        return new Matrix3x2(u.X - o.X, u.Y - o.Y, v.X - o.X, v.Y - o.Y, o.X, o.Y);
+    }
+
+    /// <summary>The last body point of a stroke in 3D: a jump from it (to another part in front) starts the line afresh.</summary>
+    private Vector3? lastSurfacePoint;
+
+    /// <summary>
+    /// The stroke in the 3D view from <paramref name="from"/> to <paramref name="to"/> (screen), on the body under
+    /// each step: so a fast stroke follows the skin instead of a straight line through the body, and is lifted where
+    /// it leaves the skin or jumps to another part.
+    /// </summary>
+    private void SurfaceStrokeAlong(Layer l, Vector2 from, Vector2 to, Vector2 origin, Vector2 avail)
+    {
+        var stepPixels = MathF.Max(1f, BrushPixels * 0.35f);
+        var n = Math.Clamp((int)MathF.Ceiling(Vector2.Distance(from, to) / stepPixels), 1, 200);
+        for (var i = 1; i <= n; i++)
+        {
+            var hit = BrushOnBody(l, strokeProjection, Vector2.Lerp(from, to, i / (float)n), origin, avail);
+            if (hit.Dab is not { } dab)
+            {
+                LiftStroke(0);
+                LiftStroke(1);
+                lastSurfacePoint = null;
+                lastMirrorDab = null;
+                continue;
+            }
+            // A step much longer than the brush is wide (in body units) went over an edge to something else.
+            var perPixel = dab.Radius / MathF.Max(BrushPixels, 1e-3f);
+            if (lastSurfacePoint is { } lp && Vector3.Distance(lp, dab.Point) > MathF.Max(dab.Radius * 3f, perPixel * stepPixels * 4f))
+            {
+                LiftStroke(0);
+                LiftStroke(1);
+                lastMirrorDab = null;
+            }
+            StrokeAt(hit);
+            lastSurfacePoint = dab.Point;
+        }
     }
 
     /// <summary>

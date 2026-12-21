@@ -118,26 +118,57 @@ public sealed class BrushStamp
         return changed;
     }
 
+    /// <summary>One stamp of a step: its offset from the dab's centre and size (in radii), angle (radians), flip and strength.</summary>
+    public readonly record struct Pose(Vector2 Offset, float Scale, float Angle, bool Flip, float Amount);
+
     /// <summary>
-    /// The stamps of one step of a stroke on a picture of <paramref name="w"/>×<paramref name="h"/>: the tip's
-    /// dynamics (scatter, size, angle, strength, flip) drawn from <paramref name="random"/>, each given to
-    /// <paramref name="apply"/>. <paramref name="direction"/> is the stroke's, in picture pixels.
+    /// The stamps of one step of a stroke: the tip's dynamics (scatter, size, angle, strength, flip) drawn from
+    /// <paramref name="random"/>. <paramref name="direction"/> is the stroke's (x right, y down).
     /// </summary>
-    public bool Step(int w, int h, Vector2 centre, Vector2 direction, float radius, ref uint random, Func<int, int, float, bool> apply)
+    public Pose[] Poses(Vector2 direction, ref uint random)
     {
         var dir = direction.LengthSquared() > 1e-12f ? Vector2.Normalize(direction) : Vector2.UnitX;
         var across = new Vector2(-dir.Y, dir.X);
-        var changed = false;
-        for (var i = 0; i < Math.Clamp(Count, 1, 16); i++)
+        var poses = new Pose[Math.Clamp(Count, 1, 16)];
+        for (var i = 0; i < poses.Length; i++)
         {
-            var r = radius * (1f - Math.Clamp(SizeJitter, 0f, 1f) * Dabs.Next(ref random));
+            var scale = 1f - Math.Clamp(SizeJitter, 0f, 1f) * Dabs.Next(ref random);
             var angle = Angle * MathF.PI / 180f + (FollowStroke ? MathF.Atan2(dir.Y, dir.X) : 0f) +
                         (Dabs.Next(ref random) * 2 - 1) * MathF.PI * Math.Clamp(AngleJitter, 0f, 1f);
-            var offset = across * ((Dabs.Next(ref random) * 2 - 1) * Math.Clamp(Scatter, 0f, 2f) * 2 * radius);
+            var offset = across * ((Dabs.Next(ref random) * 2 - 1) * Math.Clamp(Scatter, 0f, 2f) * 2);
             var amount = 1f - Math.Clamp(OpacityJitter, 0f, 1f) * Dabs.Next(ref random);
             var flip = FlipJitter && Dabs.Next(ref random) < 0.5f;
-            changed |= Footprint(w, h, centre + offset, r, angle, flip, amount, apply);
+            poses[i] = new Pose(offset, scale, angle, flip, amount);
         }
+        return poses;
+    }
+
+    /// <summary>How much one stamp covers a point <paramref name="local"/> radii from the dab's centre (x right, y down); 0–1.</summary>
+    public float At(Vector2 local, Pose pose)
+    {
+        if (!Loaded || pose.Scale <= 0 || pose.Amount <= 0)
+            return 0f;
+        var d = local - pose.Offset;
+        float cos = MathF.Cos(-pose.Angle), sin = MathF.Sin(-pose.Angle);
+        var lx = d.X * cos - d.Y * sin;
+        var ly = d.X * sin + d.Y * cos;
+        if (pose.Flip)
+            lx = -lx;
+        // Tip pixels per radius: its longer side spans the dab's diameter.
+        var k = Math.Max(Width, Height) / (2f * pose.Scale);
+        return Sample(Width / 2f + lx * k, Height / 2f + ly * k) * pose.Amount;
+    }
+
+    /// <summary>
+    /// The stamps of one step of a stroke on a picture of <paramref name="w"/>×<paramref name="h"/> (see
+    /// <see cref="Poses"/>), each given to <paramref name="apply"/>. <paramref name="direction"/> is the stroke's, in
+    /// picture pixels.
+    /// </summary>
+    public bool Step(int w, int h, Vector2 centre, Vector2 direction, float radius, ref uint random, Func<int, int, float, bool> apply)
+    {
+        var changed = false;
+        foreach (var p in Poses(direction, ref random))
+            changed |= Footprint(w, h, centre + p.Offset * radius, radius * p.Scale, p.Angle, p.Flip, p.Amount, apply);
         return changed;
     }
 }

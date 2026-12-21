@@ -157,7 +157,11 @@ public sealed class PaintStroke
     private readonly Vector4 color;
     private readonly bool erase, opaque;
     private readonly Vector2?[] last = new Vector2?[Dabs.Paths];
+    private readonly SurfaceDab?[] lastDab = new SurfaceDab?[Dabs.Paths];
     private uint random;
+    /// <summary>The skin a stroke in 3D paints through (<see cref="OnSurface"/>), and its texture → picture map.</summary>
+    private SurfaceFootprint? skin;
+    private Matrix3x2 uvToPicture = Matrix3x2.Identity;
 
     /// <summary>The thinnest dab, in pixels of the canvas.</summary>
     public const float MinRadius = 0.75f;
@@ -188,17 +192,47 @@ public sealed class PaintStroke
         random = (uint)(brush.Seed * 2654435761u) | 1u;
     }
 
-    /// <summary>The points of the stroke so far (a null point: the line lifted), to paint it again with its ends tapered.</summary>
-    private readonly System.Collections.Generic.List<(int Path, Vector2? St, Vector2 Radius)> points = new();
+    /// <summary>
+    /// The points of the stroke so far, on the picture (St) or on the body (Dab); neither: the line lifted. To paint
+    /// it again with its ends tapered.
+    /// </summary>
+    private readonly System.Collections.Generic.List<(int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab)> points = new();
 
     /// <summary>Paints from the last point to <paramref name="st"/> (0–1 on the picture) with a dab of <paramref name="radius"/>.</summary>
     /// <param name="path">Which line of the stroke: 0 the brush, 1 its mirror image (see <see cref="MaskStroke.To"/>).</param>
     public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
         if (brush.Taper > 0)
-            points.Add((path, st, radius));
+            points.Add((path, st, radius, null));
         return Paint(st, radius, path);
     }
+
+    /// <summary>
+    /// Paints from the last dab to <paramref name="dab"/> on the body (the 3D view): every piece of the texture the
+    /// dab covers on the body is painted, so the stroke crosses the texture's seams (<see cref="SurfaceFootprint"/>).
+    /// <paramref name="uvToPicture"/> takes a texture position to the picture (0–1).
+    /// </summary>
+    public bool OnSurface(SurfaceFootprint skin, Matrix3x2 uvToPicture, SurfaceDab dab, int path = 0)
+    {
+        this.skin = skin;
+        this.uvToPicture = uvToPicture;
+        if (brush.Taper > 0)
+            points.Add((path, null, Vector2.Zero, dab));
+        return PaintSurface(dab, path);
+    }
+
+    private bool PaintSurface(SurfaceDab dab, int path)
+    {
+        int w = canvas.Width, h = canvas.Height;
+        dab = SurfaceDabs.AtLeast(skin!, uvToPicture, w, h, dab, MinRadius, out thin);
+        var changed = SurfaceDabs.Along(lastDab[path], dab, brush, (d, direction) =>
+            SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, direction, brush, ref random,
+                            (x, y, f, flow) => Cover(y * w + x, f, flow, Strength)));
+        lastDab[path] = SurfaceDabs.Advance(lastDab[path], dab, brush);
+        return changed;
+    }
+
+    private float Strength => Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f) * thin;
 
     /// <summary>
     /// Ends the stroke. With <see cref="BrushSettings.Taper"/> it is painted again from the picture before it, each
@@ -211,17 +245,25 @@ public sealed class PaintStroke
         if (taper <= 0 || points.Count == 0)
             return false;
         var size = new Vector2(canvas.Width, canvas.Height);
-        // Each line's length (in pixels of the canvas), lifted parts left out, and its widest dab.
+        // Lengths and widths in pixels of the canvas on the picture, in body units on the body (one stroke is one or
+        // the other).
+        float Distance((int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab) a, (int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab) b) =>
+            a.Dab is { } da && b.Dab is { } db ? Vector3.Distance(da.Point, db.Point)
+            : a.St is { } sa && b.St is { } sb ? Vector2.Distance(sa * size, sb * size) : 0f;
+        float Width((int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab) a) =>
+            a.Dab is { } d ? d.Radius : MathF.Max(a.Radius.X * size.X, a.Radius.Y * size.Y);
+        // Each line's length, lifted parts left out, and its widest dab.
         var total = new float[Dabs.Paths];
         var widest = new float[Dabs.Paths];
-        var prev = new Vector2?[Dabs.Paths];
-        foreach (var (p, st, radius) in points)
+        var prevPoint = new (int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab)?[Dabs.Paths];
+        foreach (var pt in points)
         {
-            if (st is { } a && prev[p] is { } b)
-                total[p] += Vector2.Distance(a * size, b * size);
-            if (st != null)
-                widest[p] = MathF.Max(widest[p], MathF.Max(radius.X * size.X, radius.Y * size.Y));
-            prev[p] = st;
+            var lifted = pt.St == null && pt.Dab == null;
+            if (!lifted && prevPoint[pt.Path] is { } pp)
+                total[pt.Path] += Distance(pt, pp);
+            if (!lifted)
+                widest[pt.Path] = MathF.Max(widest[pt.Path], Width(pt));
+            prevPoint[pt.Path] = lifted ? null : pt;
         }
         // A click, or a line shorter than the brush is wide, is a dot: painted whole, as it was.
         var tapered = false;
@@ -234,44 +276,60 @@ public sealed class PaintStroke
         Array.Clear(cover);
         random = (uint)(brush.Seed * 2654435761u) | 1u;
         Array.Clear(last);
-        Array.Clear(prev);
+        Array.Clear(lastDab);
+        Array.Clear(prevPoint);
         var done = new float[Dabs.Paths];
-        var lastRadius = new Vector2[Dabs.Paths];
         float Scale(int p, float d)
         {
             if (total[p] <= widest[p] * 2)
                 return 1f;
-            var reach = MathF.Max(taper * total[p], 1e-3f);
+            var reach = MathF.Max(taper * total[p], 1e-6f);
             return Math.Clamp(MathF.Min(d, total[p] - d) / reach, 0.02f, 1f);
         }
-        foreach (var (p, st, radius) in points)
+        foreach (var pt in points)
         {
-            if (st is not { } to)
+            var p = pt.Path;
+            if (pt.St == null && pt.Dab == null)
             {
                 last[p] = null;
-                prev[p] = null;
+                lastDab[p] = null;
+                prevPoint[p] = null;
                 continue;
             }
-            if (prev[p] is not { } from)
+            if (prevPoint[p] is not { } from)
             {
-                Paint(to, radius * Scale(p, done[p]), p);
-                prev[p] = to;
-                lastRadius[p] = radius;
+                if (pt.Dab is { } d0)
+                    PaintSurface(d0 with { Radius = d0.Radius * Scale(p, done[p]) }, p);
+                else
+                    Paint(pt.St!.Value, pt.Radius * Scale(p, done[p]), p);
+                prevPoint[p] = pt;
                 continue;
             }
             // Small steps, so the width changes smoothly between the points the mouse gave.
-            var len = Vector2.Distance(from * size, to * size);
-            var px = MathF.Min(radius.X * size.X, radius.Y * size.Y);
-            var steps = Math.Clamp((int)MathF.Ceiling(len / MathF.Max(0.5f, px * 0.25f)), 1, 4000);
-            for (var i = 1; i <= steps; i++)
+            var len = Distance(pt, from);
+            if (pt.Dab is { } to && from.Dab is { } a)
             {
-                var t = i / (float)steps;
-                var r = Vector2.Lerp(lastRadius[p], radius, t);
-                Paint(Vector2.Lerp(from, to, t), r * Scale(p, done[p] + len * t), p);
+                var steps = Math.Clamp((int)MathF.Ceiling(len / MathF.Max(1e-6f, MathF.Min(a.Radius, to.Radius) * 0.25f)), 1, 4000);
+                for (var i = 1; i <= steps; i++)
+                {
+                    var t = i / (float)steps;
+                    var d = SurfaceDab.Lerp(a, to, t);
+                    PaintSurface(d with { Radius = d.Radius * Scale(p, done[p] + len * t) }, p);
+                }
+            }
+            else if (pt.St is { } toSt && from.St is { } fromSt)
+            {
+                var px = MathF.Min(pt.Radius.X * size.X, pt.Radius.Y * size.Y);
+                var steps = Math.Clamp((int)MathF.Ceiling(len / MathF.Max(0.5f, px * 0.25f)), 1, 4000);
+                for (var i = 1; i <= steps; i++)
+                {
+                    var t = i / (float)steps;
+                    var r = Vector2.Lerp(from.Radius, pt.Radius, t);
+                    Paint(Vector2.Lerp(fromSt, toSt, t), r * Scale(p, done[p] + len * t), p);
+                }
             }
             done[p] += len;
-            prev[p] = to;
-            lastRadius[p] = radius;
+            prevPoint[p] = pt;
         }
         return true;
     }
@@ -291,8 +349,9 @@ public sealed class PaintStroke
     public void Lift(int path)
     {
         last[path] = null;
+        lastDab[path] = null;
         if (brush.Taper > 0)
-            points.Add((path, null, Vector2.Zero));
+            points.Add((path, null, Vector2.Zero, null));
     }
 
     private bool Dab(Vector2 c, Vector2 direction, Vector2 r)

@@ -604,6 +604,7 @@ internal sealed partial class MainWindow
                 {
                     BeginStroke(brush, projection);
                     StrokeAt(hit0);
+                    lastSurfacePoint = hit0.Dab?.Point;
                     lastMouse3D = mouse;
                     drag3D = Drag3D.Paint;
                 }
@@ -620,7 +621,10 @@ internal sealed partial class MainWindow
                 }
                 else if (mouse != lastMouse3D)
                 {
-                    StrokeAt(hit);
+                    if (hit.Dab != null || SurfacePaints(brush))
+                        SurfaceStrokeAlong(brush, lastMouse3D, mouse, origin, avail);
+                    else
+                        StrokeAt(hit);
                     lastMouse3D = mouse;
                 }
                 DrawBrushCursor(dl, mouse);

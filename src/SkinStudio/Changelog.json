@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.16.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Brush and eraser in 3D without cuts: on a layer flat on the texture (a scar, a painted layer, a tattoo's eraser), each stroke in the 3D view now paints the skin under the brush, on every piece of the texture it touches. A scar across the middle of the chest, or from the torso down to the waist, is no longer cut at the seam, and picture tips stamped on the seam come out whole."
+      ],
+      "es": [
+        "Pincel y borrador en 3D sin cortes: en una capa plana sobre la textura (una cicatriz, una capa pintada, el borrador de un tatuaje), cada trazo en la vista 3D pinta ahora la piel que hay bajo el pincel, en todas las piezas de la textura que toca. Una cicatriz que cruza el centro del pecho, o que baja del torso a la cintura, ya no se corta en la unión, y las puntas de imagen estampadas sobre la unión salen enteras."
+      ],
+      "de": [
+        "Pinsel und Radierer in 3D ohne Schnitte: Auf einer flachen Ebene auf der Textur (eine Narbe, eine gemalte Ebene, der Radierer eines Tattoos) malt jeder Strich in der 3D-Ansicht jetzt die Haut unter dem Pinsel, auf jedem Teil der Textur, den er berührt. Eine Narbe quer über die Brustmitte oder vom Oberkörper bis zur Taille wird an der Naht nicht mehr abgeschnitten, und auf die Naht gestempelte Bildspitzen bleiben ganz."
+      ],
+      "fr": [
+        "Pinceau et gomme en 3D sans coupure : sur un calque à plat sur la texture (une cicatrice, un calque peint, la gomme d'un tatouage), chaque trait dans la vue 3D peint désormais la peau sous le pinceau, sur chaque morceau de la texture qu'il touche. Une cicatrice qui traverse le milieu du torse, ou qui descend du torse à la taille, n'est plus coupée à la jointure, et les pointes d'image tamponnées sur la jointure restent entières."
+      ],
+      "ja": [
+        "3D でのブラシと消しゴムが途切れなくなりました：テクスチャ上の平面レイヤー（傷跡、ペイントしたレイヤー、タトゥーの消しゴム）では、3D ビューでのストロークがブラシの下の肌を、触れているテクスチャのすべてのパーツに描きます。胸の中央を横切る傷跡や、胴からウエストへ続く傷跡が継ぎ目で切れなくなり、継ぎ目の上に押した画像ブラシも欠けずに描かれます。"
+      ]
+    }
+  },
+  {
     "Version": "0.15.1",
     "Date": "2026-12-21",
     "Changes": {
