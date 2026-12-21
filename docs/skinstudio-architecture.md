@@ -190,6 +190,12 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    pinta todas las visibles de la misma piel con el mismo id, cada una con su pintura (`PaintedWith`); el relieve se
    pinta siempre redondeado (dureza ≤ 0,3), porque un borde duro levanta un escalón que se ve como un contorno. Una
    copia (`Layer.Clone`) no hereda el enlace.
+   **Botones de transformar** (`Windows/Studio/MainWindow.Transform.cs`): una barra sobre el borde derecho de la
+   vista (textura y 3D) para la capa seleccionada que se puede mover (`!Fixed`): mover (plana: `Center`, 8 téxeles;
+   en el cuerpo: `Nudge3D` 1 cm), girar 15°/90°/ángulo, voltear (`Mirror`; de arriba abajo = espejo + 180°),
+   enderezar, tamaño (±5 %) y proporciones. Mayús da pasos finos, mantenidos se repiten (`ToolButton`) y los pasos
+   seguidos son un solo deshacer (`Ed.Burst`). Se dibuja antes de la entrada de la vista (los botones se quedan el
+   ratón) y su fondo también (`Backdrop`); se oculta con la flecha (`Cfg.TransformBarOpen`).
    **Pintar en 3D sin cortes** (`Core/SurfacePaint.cs`): en la vista 3D, el pincel y el borrador sobre una capa
    plana (`SurfacePaints`: ni repetida, ni la pintura facial, ni una cara con los dos lados en la misma textura)
    pintan en el cuerpo, no en el punto de la textura bajo el ratón. Cada pincelada es un `SurfaceDab` (punto, normal,

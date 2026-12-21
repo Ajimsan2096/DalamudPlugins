@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.17.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Transform buttons over the view, on the texture and in 3D: move, turn (15°, 90° or a typed angle), flip left to right or upside down, straighten, resize and back to the picture's proportions, for the selected layer. Held buttons repeat and Shift takes fine steps. Hide them with the arrow at their top."
+      ],
+      "es": [
+        "Botones de transformar sobre la vista, en la textura y en 3D: mover, girar (15°, 90° o un ángulo escrito), voltear de izquierda a derecha o de arriba abajo, enderezar, cambiar el tamaño y volver a las proporciones de la imagen, para la capa seleccionada. Mantenidos se repiten y con Mayús los pasos son finos. Se ocultan con la flecha de arriba."
+      ],
+      "de": [
+        "Transformieren-Schaltflächen über der Ansicht, auf der Textur und in 3D: verschieben, drehen (15°, 90° oder ein eingegebener Winkel), links–rechts oder auf den Kopf spiegeln, gerade ausrichten, Größe ändern und zurück zu den Proportionen des Bildes, für die ausgewählte Ebene. Gedrückt gehalten wiederholen sie sich, mit Umschalt in feinen Schritten. Mit dem Pfeil oben ausblenden."
+      ],
+      "fr": [
+        "Boutons de transformation sur la vue, sur la texture et en 3D : déplacer, tourner (15°, 90° ou un angle saisi), retourner de gauche à droite ou de haut en bas, redresser, redimensionner et revenir aux proportions de l'image, pour le calque sélectionné. Maintenus, ils se répètent ; avec Maj, les pas sont fins. Masquez-les avec la flèche du haut."
+      ],
+      "ja": [
+        "ビューの上に変形ボタンを追加（テクスチャと 3D の両方）：選択中のレイヤーを移動、回転（15°、90°、または角度を入力）、左右・上下反転、まっすぐに、サイズ変更、画像の縦横比に戻す。長押しで繰り返し、Shift で細かく動きます。上の矢印で隠せます。"
+      ]
+    }
+  },
+  {
     "Version": "0.16.0",
     "Date": "2026-12-21",
     "Changes": {

@@ -299,6 +299,8 @@ internal sealed partial class MainWindow
         }
         ImGui.PopClipRect();
 
+        // Before the view's input, so its buttons keep the mouse over them.
+        DrawTransformBar(origin, avail);
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##body3d", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
         HandleInput3D(origin, avail, scale, w, h);

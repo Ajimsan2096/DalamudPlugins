@@ -162,6 +162,7 @@ internal sealed partial class MainWindow
         DrawWireControls(group);
         ImGui.NewLine();
         DrawZoomControls(origin, avail);
+        DrawTransformBar(origin, avail);
 
         // Input: after the controls drawn over the canvas, so they (submitted first) keep the mouse over them.
         ImGui.SetCursorScreenPos(origin);

@@ -749,5 +749,22 @@
   "Open this layer alone: all its settings, and the brush paints on it.": "このレイヤーだけを開く：すべての設定が表示され、ブラシはこのレイヤーに描きます。",
   "How raised (or sunk) the relief is: 0 flat, 1 as painted, 2 twice as deep.": "凹凸の高さ（深さ）：0で平ら、1で描いたまま、2で2倍。",
   "What's new": "新機能",
-  "What changed in the latest versions (also /bodystudio changelog).": "最近のバージョンの変更点（/bodystudio changelog でも開けます）。"
+  "What changed in the latest versions (also /bodystudio changelog).": "最近のバージョンの変更点（/bodystudio changelog でも開けます）。",
+  "Transform the selected layer: move, turn, flip and size it with buttons.": "選択中のレイヤーを変形：ボタンで移動・回転・反転・サイズ変更します。",
+  "Hide the transform buttons": "変形ボタンを隠す",
+  " 1 cm (Shift: 1 mm). Held: keeps moving.": " 1 cm（Shift：1 mm）。長押しで移動し続けます。",
+  " 8 texels (Shift: 1). Held: keeps moving.": " 8 テクセル（Shift：1）。長押しで移動し続けます。",
+  "Move left": "左へ移動",
+  "Move right": "右へ移動",
+  " 15° (Shift: 1°). Held: keeps turning.": " 15°（Shift：1°）。長押しで回転し続けます。",
+  "Turn 90° to the right": "右に 90° 回転",
+  "Angle: drag, or double-click to type it.": "角度：ドラッグするか、ダブルクリックして入力します。",
+  "Flip left to right (mirror)": "左右反転（ミラー）",
+  "Flip upside down": "上下反転",
+  "Straighten: no rotation, upright": "まっすぐに：回転なし、直立",
+  "Straighten: no rotation": "まっすぐに：回転なし",
+  " 5% (Shift: 1%). Held: keeps changing.": " 5%（Shift：1%）。長押しで変わり続けます。",
+  "Smaller": "小さく",
+  "Back to the picture's own proportions": "画像本来の縦横比に戻す",
+  "Bigger": "大きく"
 }

@@ -749,5 +749,22 @@
   "Open this layer alone: all its settings, and the brush paints on it.": "Ouvrir ce calque seul : tous ses réglages, et le pinceau peint dessus.",
   "How raised (or sunk) the relief is: 0 flat, 1 as painted, 2 twice as deep.": "À quel point le relief ressort (ou se creuse) : 0 plat, 1 tel que peint, 2 deux fois plus profond.",
   "What's new": "Nouveautés",
-  "What changed in the latest versions (also /bodystudio changelog).": "Ce qui a changé dans les dernières versions (aussi /bodystudio changelog)."
+  "What changed in the latest versions (also /bodystudio changelog).": "Ce qui a changé dans les dernières versions (aussi /bodystudio changelog).",
+  "Transform the selected layer: move, turn, flip and size it with buttons.": "Transformer le calque sélectionné : le déplacer, le tourner, le retourner et le redimensionner avec des boutons.",
+  "Hide the transform buttons": "Masquer les boutons de transformation",
+  " 1 cm (Shift: 1 mm). Held: keeps moving.": " 1 cm (Maj : 1 mm). Maintenu : continue de bouger.",
+  " 8 texels (Shift: 1). Held: keeps moving.": " 8 texels (Maj : 1). Maintenu : continue de bouger.",
+  "Move left": "Déplacer à gauche",
+  "Move right": "Déplacer à droite",
+  " 15° (Shift: 1°). Held: keeps turning.": " 15° (Maj : 1°). Maintenu : continue de tourner.",
+  "Turn 90° to the right": "Tourner de 90° vers la droite",
+  "Angle: drag, or double-click to type it.": "Angle : faites glisser, ou double-cliquez pour le saisir.",
+  "Flip left to right (mirror)": "Retourner de gauche à droite (miroir)",
+  "Flip upside down": "Retourner de haut en bas",
+  "Straighten: no rotation, upright": "Redresser : sans rotation, à la verticale",
+  "Straighten: no rotation": "Redresser : sans rotation",
+  " 5% (Shift: 1%). Held: keeps changing.": " 5 % (Maj : 1 %). Maintenu : continue de changer.",
+  "Smaller": "Plus petit",
+  "Back to the picture's own proportions": "Revenir aux proportions de l'image",
+  "Bigger": "Plus grand"
 }
