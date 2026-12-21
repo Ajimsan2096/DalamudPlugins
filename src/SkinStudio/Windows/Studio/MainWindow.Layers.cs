@@ -388,7 +388,7 @@ internal sealed partial class MainWindow
         var iconsW = Ui.IconWidth(FontAwesomeIcon.Image) + Ui.IconWidth(placementIcon) + S(14) + statusW + trashW;
         using (ImRaii.PushColor(ImGuiCol.Text, Muted, onOther || !l.Visible))
         {
-            if (ImGui.Selectable("##row", selected && (selectedLink == null || l.LinkId != selectedLink), ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, ImGui.GetFrameHeight())))
+            if (ImGui.Selectable("##row", selected && (selectedLink == null || LayerGroups.KeyOf(l) != selectedLink), ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, ImGui.GetFrameHeight())))
             {
                 Ed.SelectedId = l.Id;
                 selectedLink = null;
@@ -502,6 +502,7 @@ internal sealed partial class MainWindow
             CopyLayers(new[] { l });
         if (CanPaste && ImGui.MenuItem(T("Paste", "Pegar"), "Ctrl+V"))
             afterLayerList = PasteLayers;
+        LayerGroupMenuItems(l);
         if (l.NeedsPicture && l.Image != null && ImGui.MenuItem(T("Save as PNG…", "Guardar como PNG…")))
             ExportLayers(new[] { l }, l.Name.Length > 0 ? l.Name : Path.GetFileNameWithoutExtension(l.ImagePath));
         if (l.Kind != LayerKind.Material && ImGui.MenuItem(T("Duplicate", "Duplicar"), "Ctrl+D"))
@@ -1271,6 +1272,9 @@ internal sealed partial class MainWindow
         l.WetGloss = gloss;
         l.WetDarken = darken;
         l.PaintValue = Vector4.One;
+        // Each effect is a group of its own: more layers can be put in it, and it stays one row.
+        openGroups.Add(LayerGroups.NewGroup(Layers, new[] { l }, name));
+        selectedLink = null; // the new layer itself is in hand, ready to paint
         Ed.Add(l);
         tool = Tool.Brush;
         viewKind = LayerKind.Mask;
@@ -1285,6 +1289,9 @@ internal sealed partial class MainWindow
         l.Paint = MaskPaint.Channel;
         l.Channel = MaskChannel.Green;
         l.PaintValue = Vector4.One;
+        // Each effect is a group of its own: more layers can be put in it, and it stays one row.
+        openGroups.Add(LayerGroups.NewGroup(Layers, new[] { l }, T("Matte", "Mate")));
+        selectedLink = null; // the new layer itself is in hand, ready to paint
         Ed.Add(l);
         tool = Tool.Brush;
         viewKind = LayerKind.Mask;
@@ -1301,6 +1308,9 @@ internal sealed partial class MainWindow
         l.Name = T("Glow", "Resplandor");
         l.Blend = BlendMode.Screen;
         l.PaintValue = GlowColour;
+        // Each effect is a group of its own: more layers can be put in it, and it stays one row.
+        openGroups.Add(LayerGroups.NewGroup(Layers, new[] { l }, T("Glow", "Resplandor")));
+        selectedLink = null; // the new layer itself is in hand, ready to paint
         Ed.Add(l);
         Cfg.BrushTip = BrushTip.Airbrush;
         tool = Tool.Brush;

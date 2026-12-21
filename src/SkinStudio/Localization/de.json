@@ -736,5 +736,16 @@
   "Only for layers flat on the texture: put it on the texture first.": "Nur für flach auf der Textur liegende Ebenen: Lege sie zuerst auf die Textur.",
   "Shown over the texture in every view of this window (colour, relief, shine) to trace over it with the brush, for example a photo of a wound while you paint a scar's relief. It is never painted on your skin, in the preview or in the saved mod.": "Wird in allen Ansichten dieses Fensters (Farbe, Relief, Glanz) über der Textur gezeigt, um sie mit dem Pinsel nachzuzeichnen, zum Beispiel das Foto einer Wunde, während du das Relief einer Narbe malst. Sie wird nie auf deine Haut gemalt, weder in der Vorschau noch im gespeicherten Mod.",
   "Colour on top": "Farbe darüber",
-  "Show what the colour layers paint on this skin over its relief or shine, to trace it (a tattoo, a photo of a wound, a scar's colour). Only in this window. Right-click: how strong it shows.": "Zeigt, was die Farbebenen auf diese Haut malen, über ihrem Relief oder Glanz, zum Nachzeichnen (ein Tattoo, das Foto einer Wunde, die Farbe einer Narbe). Nur in diesem Fenster. Rechtsklick: wie stark es sichtbar ist."
+  "Show what the colour layers paint on this skin over its relief or shine, to trace it (a tattoo, a photo of a wound, a scar's colour). Only in this window. Right-click: how strong it shows.": "Zeigt, was die Farbebenen auf diese Haut malen, über ihrem Relief oder Glanz, zum Nachzeichnen (ein Tattoo, das Foto einer Wunde, die Farbe einer Narbe). Nur in diesem Fenster. Rechtsklick: wie stark es sichtbar ist.",
+  "A group: its layers are kept together and each can be changed on its own. Click to see them all in one panel; double-click or the arrow to open it. Drag a layer onto this row to put it in.": "Eine Gruppe: Ihre Ebenen bleiben zusammen und jede lässt sich einzeln ändern. Klicken, um alle in einem Feld zu sehen; Doppelklick oder der Pfeil öffnet sie. Ziehe eine Ebene auf diese Zeile, um sie hineinzulegen.",
+  "Take out of the group": "Aus der Gruppe nehmen",
+  "Put in a group": "In eine Gruppe legen",
+  "New group": "Neue Gruppe",
+  "Group": "Gruppe",
+  "Its layers": "Ihre Ebenen",
+  "One brush stroke paints every visible layer of the group. Open a layer (its sliders button) to change everything about it.": "Ein Pinselstrich malt alle sichtbaren Ebenen der Gruppe. Öffne eine Ebene (ihr Regler-Knopf), um alles an ihr zu ändern.",
+  "Each layer is painted on its own: choose one (its sliders button) to paint on it or change everything about it. Drag layers onto the group's row to add them.": "Jede Ebene wird einzeln gemalt: Wähle eine (ihr Regler-Knopf), um auf ihr zu malen oder alles an ihr zu ändern. Ziehe Ebenen auf die Zeile der Gruppe, um sie hinzuzufügen.",
+  "Show or hide this layer.": "Diese Ebene ein- oder ausblenden.",
+  "Open this layer alone: all its settings, and the brush paints on it.": "Diese Ebene allein öffnen: alle ihre Einstellungen, und der Pinsel malt auf ihr.",
+  "How raised (or sunk) the relief is: 0 flat, 1 as painted, 2 twice as deep.": "Wie stark das Relief erhaben (oder vertieft) ist: 0 flach, 1 wie gemalt, 2 doppelt so tief."
 }

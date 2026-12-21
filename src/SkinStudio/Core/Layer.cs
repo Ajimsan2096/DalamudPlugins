@@ -177,6 +177,12 @@ public sealed class Layer
     /// row in the list; the same on every member. Empty: taken from the members' names (see <see cref="LayerGroups.NameOf"/>).
     /// </summary>
     public string LinkName { get; set; } = string.Empty;
+    /// <summary>
+    /// The group (folder) of the list this layer is in, chosen by you or made by a ready-made effect (glow, shine, wet
+    /// skin…): shown and handled with the others of its group, but painted on its own (only <see cref="LinkId"/>
+    /// paints layers together). Empty: in the group of its <see cref="LinkId"/>, if any. See <see cref="LayerGroups"/>.
+    /// </summary>
+    public string GroupId { get; set; } = string.Empty;
 
     /// <summary>
     /// Colour layers placed flat on the texture: only a guide to trace over (a photo of a wound, a sketch). It is drawn
@@ -325,6 +331,7 @@ public sealed class Layer
         c.Id = Guid.NewGuid();
         c.LinkId = string.Empty; // a copy is painted on its own
         c.LinkName = string.Empty;
+        c.GroupId = string.Empty;
         return c;
     }
 

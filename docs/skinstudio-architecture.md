@@ -190,12 +190,18 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    pinta todas las visibles de la misma piel con el mismo id, cada una con su pintura (`PaintedWith`); el relieve se
    pinta siempre redondeado (dureza ≤ 0,3), porque un borde duro levanta un escalón que se ve como un contorno. Una
    copia (`Layer.Clone`) no hereda el enlace.
-   **Grupos** (`Core/LayerGroups.cs`, `Windows/Studio/MainWindow.Groups.cs`): las capas con el mismo `LinkId` (las
-   de una cicatriz) son una fila de la lista (`LayerGroups.Rows`: el grupo ocupa el sitio de su primera capa), plegada
-   por defecto, con su nombre (`Layer.LinkName`, igual en todas; las antiguas lo sacan de lo que comparten sus nombres
-   antes de « · »; las nuevas se numeran, `NextName`). Elegir la fila selecciona el relieve (así el pincel pinta todo
-   el grupo) y muestra el panel del grupo: color (*Un color* en la capa de color, y su `PaintValue` para lo que se
-   pinte después), intensidad del color, profundidad del relieve (`Strength`) y brillo (`Opacity`), más el pincel.
+   **Grupos** (`Core/LayerGroups.cs`, `Windows/Studio/MainWindow.Groups.cs`): cada efecto es una fila de la lista
+   (`LayerGroups.Rows`: el grupo ocupa el sitio de su primera capa), plegada por defecto. Dos cosas distintas: la
+   **carpeta** (`Layer.GroupId`), que solo agrupa, y el **enlace** (`LinkId`), que hace que un trazo pinte todas las
+   capas (las de una cicatriz). La clave del grupo es la carpeta o, si no hay, el enlace (`KeyOf`); una carpeta es un
+   grupo aunque tenga una sola capa. Los efectos preparados (resplandor, brillos, mate, piel mojada) crean su carpeta
+   numerada (`NewGroup`, `NextName`); el nombre (`Layer.LinkName`) es igual en todas sus capas (las antiguas lo sacan
+   de lo que comparten sus nombres antes de « · »). Una capa entra en un grupo arrastrándola a su fila o desde el clic
+   derecho (`Join`: con un `MoveOnto` que la pone junto a las del grupo, en un solo paso de deshacer; no se enlaza para
+   pintar) y sale con `Leave`. Elegir la fila selecciona el relieve de una cicatriz (así el pincel pinta todo el grupo)
+   o la capa de arriba, y muestra el panel del grupo: nombre, el color de una cicatriz (*Un color* en la capa de color,
+   y su `PaintValue` para lo que se pinte después) y cada capa con su ojo, su deslizador principal (opacidad,
+   `Strength` del relieve, `FinishStrength` de un material) y un botón para abrirla sola, más el pincel.
    **Copiar y pegar** (Ctrl+C / Ctrl+V): el portapapeles guarda copias congeladas de las capas (`Snapshot`) y vive
    mientras el plugin está cargado, así se pega en otro proyecto o tras leer otro cuerpo; `LayerGroups.Copy` da ids
    nuevos y un enlace nuevo por grupo (la copia de una cicatriz se pinta aparte). Una capa plana vuelve a la piel de

@@ -17,6 +17,7 @@ public static class GroupTests
     public static void Run()
     {
         RunGroups();
+        RunFolders();
         RunCopy();
         RunPng();
         RunExport();
@@ -49,6 +50,33 @@ public static class GroupTests
         LayerGroups.Ungroup(b);
         Check(b.All(l => l.LinkId.Length == 0 && l.LinkName.Length == 0) && LayerGroups.Rows(list).Count(r => r.IsGroup) == 1,
               "groups: ungrouped layers are rows of their own");
+    }
+
+    private static void RunFolders()
+    {
+        var glow = new Layer { Name = "Glow" };
+        var tattoo = new Layer { Name = "tattoo" };
+        var scar = Scar("s", "Scar 1");
+        var list = new[] { glow, tattoo }.Concat(scar).ToList();
+        var key = LayerGroups.NewGroup(list, new[] { glow }, "Glow");
+        Check(glow.GroupId == key && glow.LinkName == "Glow 1", "folders: a ready-made effect is a numbered group of its own");
+        var rows = LayerGroups.Rows(list);
+        Check(rows.Count == 3 && rows[0].IsGroup && rows[0].Layers.Single() == glow, "folders: a group with one layer is still a group");
+        LayerGroups.Join(tattoo, LayerGroups.Members(list, key));
+        Check(LayerGroups.KeyOf(tattoo) == key && tattoo.LinkName == "Glow 1" && tattoo.LinkId.Length == 0 && LayerGroups.Rows(list).Count == 2,
+              "folders: a layer put in a group joins it (painted on its own)");
+        Check(!LayerGroups.PaintedTogether(LayerGroups.Members(list, key)) && LayerGroups.PaintedTogether(scar), "folders: only a scar's layers are painted together");
+        var picture = new Layer { Name = "photo" };
+        list.Add(picture);
+        LayerGroups.Join(picture, scar);
+        Check(LayerGroups.Members(list, "s").Count == 4 && picture.LinkId.Length == 0 && LayerGroups.PaintedTogether(LayerGroups.Members(list, "s")),
+              "folders: a picture put in a scar's group sits there, the scar's layers still paint together");
+        LayerGroups.Leave(scar[0]);
+        Check(LayerGroups.KeyOf(scar[0]).Length == 0 && LayerGroups.Members(list, "s").Count == 3, "folders: a layer taken out is on its own");
+        var copies = LayerGroups.Copy(new[] { glow, tattoo });
+        Check(copies.All(c => c.GroupId.Length > 0 && c.GroupId != key) && copies[0].GroupId == copies[1].GroupId && copies[0].LinkName == "Glow 1",
+              "folders: a copied group is a new group with the same name");
+        Check(LayerGroups.NextName(list, "Glow") == "Glow 2", "folders: the next effect gets the next number");
     }
 
     private static void RunCopy()

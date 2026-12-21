@@ -190,14 +190,21 @@ internal sealed class ProjectEditor
     }
 
     /// <summary>Puts <paramref name="moving"/> where <paramref name="target"/> is (dropped on it in the list).</summary>
-    public void MoveOnto(Layer moving, Layer target)
+    /// <param name="also">Another change made in the same undo step (putting it in a group).</param>
+    public void MoveOnto(Layer moving, Layer target, Action? also = null)
     {
-        if (moving == target || !layers.Contains(moving) || !layers.Contains(target))
+        if (!layers.Contains(moving) || !layers.Contains(target))
+            return;
+        if (moving == target && also == null)
             return;
         Begin();
-        var to = layers.IndexOf(target);
-        layers.Remove(moving);
-        layers.Insert(Math.Clamp(to, 0, layers.Count), moving);
+        if (moving != target)
+        {
+            var to = layers.IndexOf(target);
+            layers.Remove(moving);
+            layers.Insert(Math.Clamp(to, 0, layers.Count), moving);
+        }
+        also?.Invoke();
         SelectedId = moving.Id;
         End();
     }

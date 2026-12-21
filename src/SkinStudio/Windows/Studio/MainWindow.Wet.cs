@@ -207,7 +207,11 @@ internal sealed partial class MainWindow
                     added.Add(WetLayer(group, dr.P, dropsPath, dr.Repeat));
                 // Adding again replaces what wet skin added before on this skin: stacked, the shine piles up into
                 // mirror-like patches. Undo brings them back.
-                Ed.Swap(WetLayersOn(group, added), added);
+                var replaced = WetLayersOn(group, added);
+                // Wet skin is one group: its material, shine and drops together, each changed on its own.
+                if (added.Count > 0)
+                    selectedLink = LayerGroups.NewGroup(Layers.Except(replaced), added, T("Wet skin", "Piel mojada"));
+                Ed.Swap(replaced, added);
                 foreach (var layer in added.Where(l => l.ImagePath.Length > 0))
                     _ = Ws.Pictures.Load(layer);
                 tool = Tool.Move;
