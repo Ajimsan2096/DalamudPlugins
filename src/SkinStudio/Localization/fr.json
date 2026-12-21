@@ -747,5 +747,13 @@
   "Each layer is painted on its own: choose one (its sliders button) to paint on it or change everything about it. Drag layers onto the group's row to add them.": "Chaque calque est peint séparément : choisissez-en un (son bouton de réglages) pour peindre dessus ou tout modifier. Faites glisser des calques sur la ligne du groupe pour les ajouter.",
   "Show or hide this layer.": "Afficher ou masquer ce calque.",
   "Open this layer alone: all its settings, and the brush paints on it.": "Ouvrir ce calque seul : tous ses réglages, et le pinceau peint dessus.",
-  "How raised (or sunk) the relief is: 0 flat, 1 as painted, 2 twice as deep.": "À quel point le relief ressort (ou se creuse) : 0 plat, 1 tel que peint, 2 deux fois plus profond."
+  "How raised (or sunk) the relief is: 0 flat, 1 as painted, 2 twice as deep.": "À quel point le relief ressort (ou se creuse) : 0 plat, 1 tel que peint, 2 deux fois plus profond.",
+  "Body Studio was updated to {0}": "Body Studio a été mis à jour en {0}",
+  "What's new in Body Studio": "Nouveautés de Body Studio",
+  "Everything that changed since you last used it ({0} updates):": "Tout ce qui a changé depuis votre dernière utilisation ({0} mises à jour) :",
+  "No changes to show.": "Aucun changement à afficher.",
+  "Got it": "Compris",
+  "Open Body Studio": "Ouvrir Body Studio",
+  "What's new": "Nouveautés",
+  "What changed in the latest versions (also /bodystudio changelog).": "Ce qui a changé dans les dernières versions (aussi /bodystudio changelog)."
 }

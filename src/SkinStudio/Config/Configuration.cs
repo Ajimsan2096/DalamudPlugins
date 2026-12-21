@@ -17,6 +17,12 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>No spinning or pulsing: busy signs and the tour's highlight stay still.</summary>
     public bool ReduceMotion { get; set; }
 
+    /// <summary>
+    /// The plugin version whose changes were last shown (see <see cref="Core.Changelog"/>); empty for a new install or
+    /// someone who used the plugin before the changelog existed.
+    /// </summary>
+    public string LastChangelogVersion { get; set; } = string.Empty;
+
     public List<Layer> Layers { get; set; } = new();
 
     public const float DefaultLeftPanelWidth = 360f;

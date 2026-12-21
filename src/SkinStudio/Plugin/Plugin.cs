@@ -38,10 +38,12 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly WindowSystem windows = new("SkinStudio");
     private readonly MainWindow mainWindow;
+    private readonly ChangelogWindow changelogWindow;
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        var saved = PluginInterface.GetPluginConfig() as Configuration;
+        Configuration = saved ?? new Configuration();
         ApplyLanguage();
         Penumbra = new PenumbraIpc(PluginInterface);
         Glamourer = new GlamourerIpc(PluginInterface);
@@ -50,10 +52,14 @@ public sealed class Plugin : IDalamudPlugin
         mainWindow = new MainWindow(this);
         windows.AddWindow(mainWindow);
         Tutorial = new TutorialService(this, mainWindow);
+        changelogWindow = new ChangelogWindow(this);
+        windows.AddWindow(changelogWindow);
+        // After an update: what changed since the version last seen (all the skipped updates together).
+        changelogWindow.ShowIfUpdated(usedBefore: saved != null);
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Body Studio: tattoos and normal maps on your character's skin. /bodystudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings · report: copy a report for problems.",
+            HelpMessage = "Open Body Studio: tattoos and normal maps on your character's skin. /bodystudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings · changelog: what's new · report: copy a report for problems.",
         });
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         foreach (var old in OldCommands)
@@ -78,6 +84,12 @@ public sealed class Plugin : IDalamudPlugin
         mainWindow.Dispose();
         windows.RemoveAllWindows();
     }
+
+    /// <summary>Opens the main window (from the What's new window).</summary>
+    internal void OpenMain() => mainWindow.OpenMain();
+
+    /// <summary>Shows the latest versions' changes (Settings › Help, /bodystudio changelog).</summary>
+    internal void ShowChangelog() => changelogWindow.ShowRecent();
 
     public void SaveConfig()
     {
@@ -121,6 +133,11 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "report":
                 Windows.MainWindow.CopyReport(this);
+                break;
+            case "changelog":
+            case "news":
+            case "whatsnew":
+                ShowChangelog();
                 break;
             case "settings":
             case "config":

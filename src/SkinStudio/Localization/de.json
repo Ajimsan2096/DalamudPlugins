@@ -747,5 +747,13 @@
   "Each layer is painted on its own: choose one (its sliders button) to paint on it or change everything about it. Drag layers onto the group's row to add them.": "Jede Ebene wird einzeln gemalt: Wähle eine (ihr Regler-Knopf), um auf ihr zu malen oder alles an ihr zu ändern. Ziehe Ebenen auf die Zeile der Gruppe, um sie hinzuzufügen.",
   "Show or hide this layer.": "Diese Ebene ein- oder ausblenden.",
   "Open this layer alone: all its settings, and the brush paints on it.": "Diese Ebene allein öffnen: alle ihre Einstellungen, und der Pinsel malt auf ihr.",
-  "How raised (or sunk) the relief is: 0 flat, 1 as painted, 2 twice as deep.": "Wie stark das Relief erhaben (oder vertieft) ist: 0 flach, 1 wie gemalt, 2 doppelt so tief."
+  "How raised (or sunk) the relief is: 0 flat, 1 as painted, 2 twice as deep.": "Wie stark das Relief erhaben (oder vertieft) ist: 0 flach, 1 wie gemalt, 2 doppelt so tief.",
+  "Body Studio was updated to {0}": "Body Studio wurde auf {0} aktualisiert",
+  "What's new in Body Studio": "Neu in Body Studio",
+  "Everything that changed since you last used it ({0} updates):": "Alles, was sich seit deiner letzten Nutzung geändert hat ({0} Updates):",
+  "No changes to show.": "Keine Änderungen anzuzeigen.",
+  "Got it": "Verstanden",
+  "Open Body Studio": "Body Studio öffnen",
+  "What's new": "Neuigkeiten",
+  "What changed in the latest versions (also /bodystudio changelog).": "Was sich in den letzten Versionen geändert hat (auch /bodystudio changelog)."
 }

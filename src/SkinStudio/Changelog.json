@@ -1,0 +1,122 @@
+[
+  {
+    "Version": "0.15.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "What's new: after an update, a window shows what changed. If you skipped several updates, it shows all their changes together. Open it again any time from Settings › Help or with /bodystudio changelog."
+      ],
+      "es": [
+        "Novedades: después de una actualización, una ventana muestra lo que ha cambiado. Si te saltaste varias actualizaciones, muestra todos sus cambios juntos. Se vuelve a abrir cuando quieras desde Ajustes › Ayuda o con /bodystudio changelog."
+      ],
+      "de": [
+        "Neuigkeiten: Nach einem Update zeigt ein Fenster, was sich geändert hat. Hast du mehrere Updates übersprungen, zeigt es alle Änderungen zusammen. Jederzeit wieder über Einstellungen › Hilfe oder mit /bodystudio changelog."
+      ],
+      "fr": [
+        "Nouveautés : après une mise à jour, une fenêtre montre ce qui a changé. Si vous avez sauté plusieurs mises à jour, elle montre tous leurs changements ensemble. Rouvrez-la quand vous voulez depuis Paramètres › Aide ou avec /bodystudio changelog."
+      ],
+      "ja": [
+        "新機能のお知らせ：アップデート後、変更点をウィンドウで表示します。複数のアップデートを飛ばした場合は、すべての変更点をまとめて表示します。設定 › ヘルプ、または /bodystudio changelog でいつでも開けます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.14.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Every effect is now its own group in the layer list: scars, glows, shines, matte and wet skin each get a folded row with a numbered name (Glow 1, Wet skin 1…) that you can rename.",
+        "The group panel shows each of its layers with its own eye, its own slider (colour strength, relief depth, shine or material strength) and a button to open that layer alone with all its settings.",
+        "Make your own groups: drag any layer onto a group's row, or right-click a layer › Put in a group › a group or New group. Take out of the group removes it again.",
+        "Grouping only keeps layers together: just a scar's own layers are painted by the same brush stroke. Anything else you put in its group is still painted on its own."
+      ],
+      "es": [
+        "Cada efecto es ahora su propio grupo en la lista de capas: cicatrices, resplandores, brillos, mate y piel mojada tienen cada uno una fila plegada con un nombre numerado (Resplandor 1, Piel mojada 1…) que puedes cambiar.",
+        "El panel del grupo muestra cada una de sus capas con su propio ojo, su propio deslizador (intensidad del color, profundidad del relieve, brillo o intensidad del material) y un botón para abrir esa capa sola con todos sus ajustes.",
+        "Haz tus propios grupos: arrastra cualquier capa a la fila de un grupo, o clic derecho en una capa › Meter en un grupo › un grupo o Grupo nuevo. Sacar del grupo la vuelve a sacar.",
+        "Agrupar solo mantiene las capas juntas: únicamente las capas de una cicatriz se pintan con el mismo trazo. Lo demás que metas en su grupo se sigue pintando por separado."
+      ],
+      "de": [
+        "Jeder Effekt ist jetzt eine eigene Gruppe in der Ebenenliste: Narben, Leuchten, Glanz, Matt und nasse Haut bekommen je eine eingeklappte Zeile mit nummeriertem Namen (Leuchten 1, Nasse Haut 1…), den du umbenennen kannst.",
+        "Das Gruppenfeld zeigt jede ihrer Ebenen mit eigenem Auge, eigenem Regler (Farbstärke, Relieftiefe, Glanz oder Materialstärke) und einem Knopf, um diese Ebene allein mit allen Einstellungen zu öffnen.",
+        "Eigene Gruppen: Ziehe eine beliebige Ebene auf die Zeile einer Gruppe, oder Rechtsklick auf eine Ebene › In eine Gruppe legen › eine Gruppe oder Neue Gruppe. Aus der Gruppe nehmen holt sie wieder heraus.",
+        "Gruppieren hält Ebenen nur zusammen: Nur die Ebenen einer Narbe werden mit demselben Pinselstrich gemalt. Alles andere in ihrer Gruppe wird weiterhin einzeln gemalt."
+      ],
+      "fr": [
+        "Chaque effet est désormais son propre groupe dans la liste des calques : cicatrices, lueurs, brillances, mat et peau mouillée ont chacun une ligne repliée avec un nom numéroté (Lueur 1, Peau mouillée 1…) que vous pouvez renommer.",
+        "Le panneau du groupe montre chacun de ses calques avec son œil, son curseur (intensité de la couleur, profondeur du relief, brillance ou intensité du matériau) et un bouton pour ouvrir ce calque seul avec tous ses réglages.",
+        "Créez vos propres groupes : faites glisser un calque sur la ligne d'un groupe, ou clic droit sur un calque › Mettre dans un groupe › un groupe ou Nouveau groupe. Sortir du groupe l'en retire.",
+        "Grouper garde seulement les calques ensemble : seuls les calques d'une cicatrice sont peints par le même coup de pinceau. Le reste que vous mettez dans son groupe est toujours peint séparément."
+      ],
+      "ja": [
+        "すべての効果がレイヤーリストでそれぞれのグループになりました。傷跡・グロー・ツヤ・マット・濡れ肌はそれぞれ番号付きの名前（グロー 1、濡れ肌 1…）の折りたたみ行になり、名前は変更できます。",
+        "グループのパネルには各レイヤーが表示され、それぞれに表示切り替え、スライダー（色の強さ・凹凸の深さ・ツヤ・素材の強さ）、そのレイヤーだけをすべての設定ごと開くボタンがあります。",
+        "自分でグループを作成：レイヤーをグループの行にドラッグするか、レイヤーを右クリック › グループに入れる › 既存のグループか新しいグループ。グループから出すで外せます。",
+        "グループはレイヤーをまとめるだけです。同じブラシのストロークで描かれるのは傷跡のレイヤー同士だけで、そのグループに入れた他のものは個別に描かれます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.13.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Scars are one row in the layer list: their relief, colour and shine are grouped and folded, with a numbered name (Scar 1, Scar 2…) and a swatch of their colour. Change the colour, colour strength, relief depth and shine of the whole scar from its panel.",
+        "Copy and paste layers and groups (Ctrl+C / Ctrl+V, the right-click menu or the paste button above the list): into another project, on another character or after reading another body. With the same body mod they land in exactly the same place.",
+        "Save as PNG: any layer or group can be saved as pictures with a transparent background. A painted relief is saved as a normal map with only the scar, no flat background, ready to use on another body or in another program.",
+        "Colour on top: the Normal map and Shine views now show what your colour layers paint over them, so you can trace a tattoo, a photo of a wound or a scar's colour while painting its relief. Right-click it to change how strongly it shows.",
+        "Guides: a colour picture can be set as Only a guide to trace over. It shows over the texture in every view of the window, but is never painted on your skin, in the live preview or in the saved mod."
+      ],
+      "es": [
+        "Las cicatrices son una sola fila en la lista de capas: su relieve, color y brillo van agrupados y plegados, con un nombre numerado (Cicatriz 1, Cicatriz 2…) y una muestra de su color. Desde su panel cambias el color, la intensidad del color, la profundidad del relieve y el brillo de toda la cicatriz.",
+        "Copiar y pegar capas y grupos (Ctrl+C / Ctrl+V, el menú del clic derecho o el botón de pegar sobre la lista): en otro proyecto, en otro personaje o tras leer otro cuerpo. Con el mismo mod de cuerpo quedan exactamente en el mismo sitio.",
+        "Guardar como PNG: cualquier capa o grupo se guarda como imágenes con el fondo transparente. Un relieve pintado se guarda como normal map solo con la cicatriz, sin el fondo plano, listo para otro cuerpo u otro programa.",
+        "Color encima: las vistas Normal map y Brillo muestran ahora encima lo que pintan tus capas de color, para calcar un tatuaje, la foto de una herida o el color de una cicatriz mientras pintas su relieve. Con el clic derecho cambias su intensidad.",
+        "Guías: una imagen de color puede ser Solo una guía para calcar. Se ve sobre la textura en todas las vistas de la ventana, pero nunca se pinta en tu piel, ni en la vista previa ni en el mod guardado."
+      ],
+      "de": [
+        "Narben sind eine Zeile in der Ebenenliste: Relief, Farbe und Glanz sind gruppiert und eingeklappt, mit nummeriertem Namen (Narbe 1, Narbe 2…) und einem Farbmuster. Farbe, Farbstärke, Relieftiefe und Glanz der ganzen Narbe änderst du in ihrem Feld.",
+        "Ebenen und Gruppen kopieren und einfügen (Strg+C / Strg+V, das Rechtsklickmenü oder der Einfügen-Knopf über der Liste): in ein anderes Projekt, bei einem anderen Charakter oder nach dem Einlesen eines anderen Körpers. Mit demselben Körpermod landen sie genau an derselben Stelle.",
+        "Als PNG speichern: Jede Ebene oder Gruppe lässt sich als Bilder mit transparentem Hintergrund speichern. Ein gemaltes Relief wird als Normal Map nur mit der Narbe gespeichert, ohne flachen Hintergrund, bereit für einen anderen Körper oder ein anderes Programm.",
+        "Farbe darüber: Die Ansichten Normal Map und Glanz zeigen jetzt darüber, was deine Farbebenen malen, damit du ein Tattoo, das Foto einer Wunde oder die Farbe einer Narbe beim Malen des Reliefs nachzeichnen kannst. Rechtsklick ändert die Stärke.",
+        "Vorlagen: Ein Farbbild kann Nur eine Vorlage zum Nachzeichnen sein. Es erscheint in allen Ansichten des Fensters über der Textur, wird aber nie auf deine Haut, in die Vorschau oder in den gespeicherten Mod gemalt."
+      ],
+      "fr": [
+        "Les cicatrices sont une seule ligne dans la liste des calques : leur relief, couleur et brillance sont groupés et repliés, avec un nom numéroté (Cicatrice 1, Cicatrice 2…) et un aperçu de leur couleur. Changez la couleur, l'intensité de la couleur, la profondeur du relief et la brillance de toute la cicatrice depuis son panneau.",
+        "Copier et coller des calques et des groupes (Ctrl+C / Ctrl+V, le menu du clic droit ou le bouton coller au-dessus de la liste) : dans un autre projet, sur un autre personnage ou après avoir lu un autre corps. Avec le même mod de corps, ils arrivent exactement au même endroit.",
+        "Enregistrer en PNG : tout calque ou groupe s'enregistre en images à fond transparent. Un relief peint est enregistré en normal map avec seulement la cicatrice, sans le fond plat, prêt pour un autre corps ou un autre programme.",
+        "Couleur par-dessus : les vues Normal map et Brillance montrent désormais ce que peignent vos calques de couleur, pour décalquer un tatouage, la photo d'une blessure ou la couleur d'une cicatrice en peignant son relief. Clic droit pour changer son intensité.",
+        "Guides : une image de couleur peut être Seulement un guide à décalquer. Elle apparaît sur la texture dans toutes les vues de la fenêtre, mais n'est jamais peinte sur votre peau, dans l'aperçu ou dans le mod enregistré."
+      ],
+      "ja": [
+        "傷跡はレイヤーリストで1行になりました。凹凸・色・ツヤがまとめて折りたたまれ、番号付きの名前（傷跡 1、傷跡 2…）と色の見本が付きます。パネルから傷跡全体の色・色の強さ・凹凸の深さ・ツヤを変更できます。",
+        "レイヤーとグループのコピー＆貼り付け（Ctrl+C / Ctrl+V、右クリックメニュー、リスト上の貼り付けボタン）：別のプロジェクト、別のキャラクター、別の体を読み込んだ後にも使えます。同じボディMODならまったく同じ場所に貼られます。",
+        "PNGとして保存：どのレイヤーやグループも背景が透明な画像として保存できます。描いた凹凸は傷跡だけのノーマルマップ（平らな背景なし）として保存され、別の体や別のソフトでそのまま使えます。",
+        "カラーを重ねる：ノーマルマップとツヤの表示で、カラーレイヤーが描いた内容が上に重なって表示されます。凹凸を描きながらタトゥー、傷の写真、傷跡の色をなぞれます。右クリックで強さを変更できます。",
+        "ガイド：カラー画像を「なぞるためのガイドのみ」にできます。ウィンドウのすべての表示でテクスチャの上に表示されますが、肌・プレビュー・保存したMODには描かれません。"
+      ]
+    }
+  },
+  {
+    "Version": "0.12.1",
+    "Date": "2026-12-20",
+    "Changes": {
+      "en": ["A single click paints a dot with the brush again when Taper is on."],
+      "es": ["Un solo clic vuelve a pintar un punto con el pincel cuando Afinar puntas está activado."],
+      "de": ["Ein einzelner Klick malt wieder einen Punkt mit dem Pinsel, wenn Spitzen aktiv ist."],
+      "fr": ["Un simple clic peint de nouveau un point au pinceau quand Pointes effilées est activé."],
+      "ja": ["「入り抜き」がオンでも、1クリックでまたブラシの点が描けるようになりました。"]
+    }
+  },
+  {
+    "Version": "0.12.0",
+    "Date": "2026-12-20",
+    "Changes": {
+      "en": ["Paint one side of the face: the Face paint · one side skin (and Only this side of the face for stickers on the face) paints into your face paint, where each side of the face has its own place. Colour only; you need a face paint chosen in the character's look."],
+      "es": ["Pinta un solo lado de la cara: la piel Pintura facial · un lado (y Solo este lado de la cara en las calcomanías sobre la cara) pinta en tu pintura facial, donde cada lado de la cara tiene su sitio. Solo color; hace falta tener una pintura facial elegida en el aspecto del personaje."],
+      "de": ["Eine Gesichtshälfte bemalen: Die Haut Gesichtsbemalung · eine Seite (und Nur diese Gesichtsseite bei Aufklebern im Gesicht) malt in deine Gesichtsbemalung, wo jede Gesichtshälfte ihren eigenen Platz hat. Nur Farbe; im Aussehen des Charakters muss eine Gesichtsbemalung gewählt sein."],
+      "fr": ["Peignez un seul côté du visage : la peau Peinture faciale · un côté (et Seulement ce côté du visage pour les décalcomanies sur le visage) peint dans votre peinture faciale, où chaque côté du visage a sa place. Couleur seulement ; il faut une peinture faciale choisie dans l'apparence du personnage."],
+      "ja": ["顔の片側だけに描けます：「フェイスペイント・片側」スキン（顔のステッカーでは「顔のこちら側だけ」）は、左右それぞれに場所があるフェイスペイントに描きます。色のみ。キャラクターの外見でフェイスペイントを選んでおく必要があります。"]
+    }
+  }
+]

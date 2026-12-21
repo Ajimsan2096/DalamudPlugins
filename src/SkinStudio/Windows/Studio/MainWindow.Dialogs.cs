@@ -195,6 +195,13 @@ internal sealed partial class MainWindow
             Tut.Start();
         }
         ImGui.SameLine();
+        if (Ui.Button(FontAwesomeIcon.Gift, T("What's new", "Novedades")))
+        {
+            ImGui.CloseCurrentPopup();
+            plugin.ShowChangelog();
+        }
+        Ui.Tooltip(T("What changed in the latest versions (also /bodystudio changelog).", "Qué ha cambiado en las últimas versiones (también /bodystudio changelog)."));
+        ImGui.SameLine();
         if (Ui.Button(FontAwesomeIcon.Keyboard, T("Shortcuts", "Atajos")))
             ImGui.OpenPopup("##keys");
         if (ImGui.BeginPopup("##keys"))

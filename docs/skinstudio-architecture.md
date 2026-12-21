@@ -264,6 +264,19 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    capas se cambiaron por otras) y por eso tiene pruebas. Antes de cada posible cambio se toma una copia de las capas;
    solo se convierte en un paso si cambiaron de verdad, así un clic no gasta pasos ni borra lo que se puede rehacer.
 
+### Novedades (changelog)
+
+`src/SkinStudio/Changelog.json` es la única fuente: una entrada por versión (`Version`, `Date`, `Changes` con una
+lista de frases por idioma: `en`, `es`, `de`, `fr`, `ja`), escritas para quien usa el plugin. Va dentro del plugin
+como recurso; `Core/Changelog.cs` (con pruebas) elige qué mostrar y `Windows/ChangelogWindow.cs` lo muestra. Al
+arrancar se compara la versión del plugin con `Configuration.LastChangelogVersion`: si es más nueva, la ventana
+muestra todas las versiones intermedias juntas (la más nueva arriba) y se guarda la versión actual, así sale una
+sola vez. Una instalación nueva no ve nada (la recibe la visita guiada); quien ya lo usaba antes de que existiera
+(configuración guardada sin versión) ve lo posterior a `Changelog.Before` (0.12.1). `scripts/update_repo.py` copia
+los cambios en inglés de la versión publicada al campo `Changelog` de repo.json, que muestra el instalador.
+**Al subir de versión** hay que añadir su entrada en los cinco idiomas: las pruebas (`ChangelogTests`) fallan si la
+versión del `.csproj` no está o le falta un idioma.
+
 ### Mantener la lectura al día
 
 La lectura del cuerpo es una foto de ese momento. `Ipc/PenumbraIpc.cs` se suscribe a `Penumbra.ModSettingChanged.V5`
