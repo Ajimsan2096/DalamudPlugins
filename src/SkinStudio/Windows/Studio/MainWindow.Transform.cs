@@ -11,7 +11,7 @@ namespace SkinStudio.Windows;
 /// <summary>
 /// Transform buttons over the view (texture and 3D), on its right edge, like a picture editor's transform tools: move,
 /// turn (15°, 90° or a typed angle), flip, straighten, size and proportions of the selected layer, flat on the texture
-/// or on the body. Held buttons repeat; Shift takes fine steps. Quick clicks are one undo step.
+/// or on the body (greyed out, with why, for a layer that can't be moved). Held buttons repeat; Shift takes fine steps. Quick clicks are one undo step.
 /// </summary>
 internal sealed partial class MainWindow
 {
@@ -23,8 +23,11 @@ internal sealed partial class MainWindow
     /// </summary>
     private void DrawTransformBar(Vector2 origin, Vector2 avail)
     {
-        if (Ed.Selected is not { Fixed: false } l || Painting || (l.Mode == PlacementMode.Uv ? l.Size == Vector2.Zero : l.WorldSize == Vector2.Zero))
+        // Shown for any selected layer, also with the brush in hand (the buttons don't paint). A layer that can't be
+        // moved (painted, repeated over the body, a material) shows it greyed out, with why.
+        if (Ed.Selected is not { } l)
             return;
+        var fixedLayer = l.Fixed || (l.Mode == PlacementMode.Uv ? l.Size == Vector2.Zero : l.WorldSize == Vector2.Zero);
         var dl = ImGui.GetWindowDrawList();
         var b = MathF.Round(ImGui.GetFrameHeight() * 1.1f);
         var gap = S(3);
@@ -60,6 +63,7 @@ internal sealed partial class MainWindow
         if (ToolButton("tfClose", FontAwesomeIcon.ChevronRight, T("Hide the transform buttons", "Ocultar los botones de transformar"), b))
             SetTransformBar(false);
 
+        var disabled = ImRaii.Disabled(fixedLayer);
         // Move: a cross of arrows.
         var moveTip = onBody
             ? T(" 1 cm (Shift: 1 mm). Held: keeps moving.", " 1 cm (Mayús: 1 mm). Mantenido: sigue moviéndose.")
@@ -121,14 +125,33 @@ internal sealed partial class MainWindow
         ImGui.SetCursorScreenPos(Cell(2, 6));
         if (ToolButton("tfBigger", FontAwesomeIcon.SearchPlus, T("Bigger", "Más grande") + sizeTip, b, repeat: true))
             Transform(l, TransformOp.Size, new Vector2(1, 0), fine);
-        Backdrop(pos, new Vector2(width, height) + new Vector2(pad * 2));
+        disabled.Dispose();
+        var backdrop = new Vector2(width, height) + new Vector2(pad * 2);
+        if (fixedLayer)
+        {
+            // Why it is greyed out, under the bar.
+            var note = l.Painted
+                ? T("Layers painted with the brush (scar, glow, shine, paint) can't be moved or turned yet.",
+                    "Las capas pintadas con el pincel (cicatriz, resplandor, brillo, pintura) aún no se pueden mover ni girar.")
+                : T("This layer covers the whole skin: it can't be moved or turned.",
+                    "Esta capa cubre toda la piel: no se puede mover ni girar.");
+            var noteWidth = MathF.Max(backdrop.X, S(170));
+            var noteAt = new Vector2(pos.X + backdrop.X - noteWidth, pos.Y + backdrop.Y + S(4));
+            var noteSize = ImGui.CalcTextSize(note, false, noteWidth - pad * 2);
+            dl.AddRectFilled(noteAt, noteAt + new Vector2(noteWidth, noteSize.Y + pad * 2), 0xB0101010, S(5));
+            ImGui.SetCursorScreenPos(noteAt + new Vector2(pad));
+            using (ImRaii.TextWrapPos(noteAt.X + noteWidth - pad - ImGui.GetWindowPos().X))
+                ImGui.TextColored(Muted, note);
+            Backdrop(noteAt, new Vector2(noteWidth, noteSize.Y + pad * 2), "##tfNoteBack");
+        }
+        Backdrop(pos, backdrop);
     }
 
     /// <summary>The bar's background takes the mouse too (after its buttons), so a click between them doesn't reach the view.</summary>
-    private static void Backdrop(Vector2 at, Vector2 size)
+    private static void Backdrop(Vector2 at, Vector2 size, string id = "##tfBackdrop")
     {
         ImGui.SetCursorScreenPos(at);
-        ImGui.InvisibleButton("##tfBackdrop", size);
+        ImGui.InvisibleButton(id, size);
     }
 
     private void SetTransformBar(bool open)

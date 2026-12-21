@@ -766,5 +766,7 @@
   " 5% (Shift: 1%). Held: keeps changing.": " 5 % (Umschalt: 1 %). Gedrückt halten: ändert weiter.",
   "Smaller": "Kleiner",
   "Back to the picture's own proportions": "Zurück zu den Proportionen des Bildes",
-  "Bigger": "Größer"
+  "Bigger": "Größer",
+  "Layers painted with the brush (scar, glow, shine, paint) can't be moved or turned yet.": "Mit dem Pinsel gemalte Ebenen (Narbe, Leuchten, Glanz, Farbe) lassen sich noch nicht verschieben oder drehen.",
+  "This layer covers the whole skin: it can't be moved or turned.": "Diese Ebene bedeckt die ganze Haut: Sie lässt sich nicht verschieben oder drehen."
 }

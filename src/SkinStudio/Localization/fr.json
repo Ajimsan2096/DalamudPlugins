@@ -766,5 +766,7 @@
   " 5% (Shift: 1%). Held: keeps changing.": " 5 % (Maj : 1 %). Maintenu : continue de changer.",
   "Smaller": "Plus petit",
   "Back to the picture's own proportions": "Revenir aux proportions de l'image",
-  "Bigger": "Plus grand"
+  "Bigger": "Plus grand",
+  "Layers painted with the brush (scar, glow, shine, paint) can't be moved or turned yet.": "Les calques peints au pinceau (cicatrice, lueur, brillance, peinture) ne peuvent pas encore être déplacés ni tournés.",
+  "This layer covers the whole skin: it can't be moved or turned.": "Ce calque couvre toute la peau : il ne peut pas être déplacé ni tourné."
 }

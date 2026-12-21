@@ -766,5 +766,7 @@
   " 5% (Shift: 1%). Held: keeps changing.": " 5%（Shift：1%）。長押しで変わり続けます。",
   "Smaller": "小さく",
   "Back to the picture's own proportions": "画像本来の縦横比に戻す",
-  "Bigger": "大きく"
+  "Bigger": "大きく",
+  "Layers painted with the brush (scar, glow, shine, paint) can't be moved or turned yet.": "ブラシで描いたレイヤー（傷跡、グロー、ツヤ、ペイント）は、まだ移動や回転ができません。",
+  "This layer covers the whole skin: it can't be moved or turned.": "このレイヤーは肌全体を覆っているため、移動や回転はできません。"
 }

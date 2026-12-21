@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.17.1",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "The transform buttons now show whenever a layer is selected, also with the brush or the eraser in hand. For a layer painted with the brush (scar, glow, shine), which can't be moved yet, they are greyed out with a note saying why."
+      ],
+      "es": [
+        "Los botones de transformar se ven ahora siempre que hay una capa seleccionada, también con el pincel o el borrador en la mano. En una capa pintada con el pincel (cicatriz, resplandor, brillo), que todavía no se puede mover, salen en gris con una nota que explica por qué."
+      ],
+      "de": [
+        "Die Transformieren-Schaltflächen erscheinen jetzt immer, wenn eine Ebene ausgewählt ist, auch mit Pinsel oder Radierer in der Hand. Bei einer mit dem Pinsel gemalten Ebene (Narbe, Leuchten, Glanz), die sich noch nicht verschieben lässt, sind sie ausgegraut, mit einem Hinweis, warum."
+      ],
+      "fr": [
+        "Les boutons de transformation s'affichent désormais dès qu'un calque est sélectionné, même avec le pinceau ou la gomme en main. Pour un calque peint au pinceau (cicatrice, lueur, brillance), qui ne peut pas encore être déplacé, ils sont grisés avec une note expliquant pourquoi."
+      ],
+      "ja": [
+        "変形ボタンは、ブラシや消しゴムを持っているときも含め、レイヤーを選択していれば常に表示されるようになりました。ブラシで描いたレイヤー（傷跡、グロー、ツヤ）はまだ移動できないため、理由の説明とともにグレー表示になります。"
+      ]
+    }
+  },
+  {
     "Version": "0.17.0",
     "Date": "2026-12-21",
     "Changes": {
