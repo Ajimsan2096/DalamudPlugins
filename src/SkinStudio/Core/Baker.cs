@@ -1,60 +1,39 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>Settings of a bake.</summary>
 public sealed class BakeOptions
 {
-    /// <summary>
-    /// The game's normal maps store green along +v (texture down, the DirectX convention). False if they turn out to
-    /// be the other way; layers are converted either way.
-    /// </summary>
     public bool GameNormalGreenDown { get; init; } = true;
-    /// <summary>Paint small textures enlarged (see <see cref="WorkSize"/>), so layers come out sharp in game.</summary>
     public bool Sharp { get; init; }
-    /// <summary>Texels this far outside the triangles (in texels) are painted too, so seams and mipmaps show no gaps.</summary>
     public float RimTexels { get; init; } = 1.5f;
-    /// <summary>
-    /// Colour layers also paint the alpha ("over", as on a transparent picture): for a texture whose alpha is what shows,
-    /// such as the face paint (<see cref="SkinStudio.Body.FacePaintSkin"/>). Otherwise the alpha is the game's data and stays.
-    /// </summary>
     public bool PaintAlpha { get; init; }
 
-    /// <summary>
-    /// The whole body, to find the limb a wrapped layer goes round (null: the surfaces painted): the same limb for
-    /// every skin, so a band over two of them (the neck: face and body) matches at their join.
-    /// </summary>
     public IReadOnlyList<BakeSurface>? Body { get; init; }
-
-    public BakeOptions With(bool paintAlpha) => With(paintAlpha, Body);
 
     public BakeOptions With(bool paintAlpha, IReadOnlyList<BakeSurface>? body) =>
         new() { Body = body, GameNormalGreenDown = GameNormalGreenDown, Sharp = Sharp, RimTexels = RimTexels, PaintAlpha = paintAlpha };
 }
 
-/// <summary>
-/// Paints layers onto a skin texture. Every triangle of the surfaces is rasterised in texture space; each covered texel
-/// (and a thin rim around the islands) is found on the body (position, normal, tangent frame), mapped into each layer's
-/// picture and blended once, in layer order. Works in horizontal bands in parallel; a texel is painted by one triangle
-/// only, so shared edges and rims are never blended twice.
-/// </summary>
 public static class Baker
 {
     private const int BandRows = 32;
 
+    public const int MaxLayers = 64;
+
     private readonly struct Tri
     {
         public readonly int Surface, I0, I1, I2;
-        public readonly Vector2 P0, P1, P2;        // texel space, unwrapped (shifted so the triangle starts in tile 0)
+        public readonly Vector2 P0, P1, P2;
         public readonly int MinY, MaxY, MinX, MaxX;
         public readonly ulong Layers;
-        public readonly Vector3 T, B;              // world tangent (+u) and bitangent (+v)
+        public readonly Vector3 T, B;
 
         public Tri(int surface, int i0, int i1, int i2, Vector2 p0, Vector2 p1, Vector2 p2, float rim, ulong layers, Vector3 t, Vector3 b)
         {
@@ -75,33 +54,19 @@ public static class Baker
         public float Radius;
         public LayerMask? Mask;
         public Adjust Adjust;
-        /// <summary>Normal layers: read the picture's green as OpenGL (green up).</summary>
         public bool OpenGl;
-        /// <summary>Repeated over the body in 3D (<see cref="Layer.Tiled"/>): how.</summary>
         public Triplanar? Tiles;
     }
-
-    /// <summary>Most layers painted on one texture; the ones above are left out (see <see cref="Dropped"/>).</summary>
-    public const int MaxLayers = 64;
 
     private static IEnumerable<Layer> Painted(IEnumerable<Layer> layers, LayerKind kind) =>
         layers.Where(l => l.Visible && l.Kind == kind && l.Image != null && l.Opacity > 0);
 
-    /// <summary>How many of <paramref name="layers"/> are left out of a texture for being past <see cref="MaxLayers"/>.</summary>
     public static int Dropped(IEnumerable<Layer> layers, LayerKind kind) => Math.Max(0, Painted(layers, kind).Count() - MaxLayers);
 
-    /// <summary>
-    /// The base texture with the layers of <paramref name="kind"/> painted on. Layers that are hidden, have no
-    /// picture or are of the other kind are skipped. At most <see cref="MaxLayers"/> layers per texture.
-    /// </summary>
     public static RgbaImage Bake(RgbaImage baseImage, LayerKind kind, IReadOnlyList<BakeSurface> surfaces, IReadOnlyList<Layer> layers,
                                  BakeOptions? options = null, CancellationToken ct = default) =>
         Bake(baseImage, kind, surfaces, layers, null, options, ct);
 
-    /// <summary>
-    /// As <see cref="Bake(RgbaImage, LayerKind, IReadOnlyList{BakeSurface}, IReadOnlyList{Layer}, BakeOptions?, CancellationToken)"/>;
-    /// <paramref name="reached"/> receives the ids of the layers that landed on at least one texel of the surfaces.
-    /// </summary>
     public static RgbaImage Bake(RgbaImage baseImage, LayerKind kind, IReadOnlyList<BakeSurface> surfaces, IReadOnlyList<Layer> layers,
                                  ISet<Guid>? reached, BakeOptions? options = null, CancellationToken ct = default)
     {
@@ -112,7 +77,6 @@ public static class Baker
         if (prepared.Length == 0 || surfaces.Count == 0)
             return output;
 
-        // ---- triangles that some layer can reach, bucketed by band
         var rim = Math.Max(0f, options.RimTexels);
         var bandCount = (h + BandRows - 1) / BandRows;
         var bands = new List<Tri>[bandCount];
@@ -135,7 +99,6 @@ public static class Baker
                 var (t, b) = TangentFrame(surf.Positions[i0], surf.Positions[i1], surf.Positions[i2], u0, u1, u2);
                 var size = new Vector2(w, h);
                 var tri = new Tri(s, i0, i1, i2, u0 * size, u1 * size, u2 * size, rim, mask, t, b);
-                // A triangle that crosses the bottom edge wraps to the top rows: list it in those bands too.
                 triId++;
                 for (var y = tri.MinY; y <= tri.MaxY + BandRows; y += BandRows)
                 {
@@ -156,7 +119,6 @@ public static class Baker
             var done = new bool[(y1 - y0) * w];
             var hits = new bool[prepared.Length];
             var tris = bands[band];
-            // Pass 1: texels inside a triangle. Pass 2: the rim around the islands.
             for (var pass = 0; pass < 2; pass++)
                 foreach (var tri in tris)
                 {
@@ -178,9 +140,6 @@ public static class Baker
     {
         var limb = l.Mode == PlacementMode.Projected && l.Wrap ? LimbFit.Fit(l.Origin, l.Direction, surfaces) : null;
         var mask = l.Mask is { } m && m.Alpha.Length == m.Width * m.Height ? m : null;
-        // A height map becomes a normal map once (cached per picture); it is made with green down, like the game's.
-        // The relief of a tattoo's ink (InkRelief) is made from its picture; its removed background colour is taken
-        // out there, so the adjustments then only fade it.
         var ink = l.Kind == LayerKind.Normal && l.FromInk;
         var height = l.Kind == LayerKind.Normal && l.FromHeight && !ink;
         var image = ink ? NormalMath.FromInk(l.Image!, l.RemoveColor ? l.KeyColor : null, l.KeyTolerance, l.ReliefFrom, l.ReliefSinks)
@@ -204,7 +163,6 @@ public static class Baker
             p.UvMax = c.Aggregate(Vector2.Max);
             if (l.Bender.Active)
             {
-                // The arc between two points of the outline goes a little past them.
                 var over = (p.UvMax - p.UvMin) * 0.01f;
                 p.UvMin -= over;
                 p.UvMax += over;
@@ -212,9 +170,8 @@ public static class Baker
         }
         else if (limb is { } f)
         {
-            // All the way around the limb, as far along it as the picture reaches.
             var across = 2 * f.Radius + f.Radius * 0.6f + 0.01f;
-            var along = l.Bender.Reach(l.WorldSize); // turned, its corners reach furthest
+            var along = l.Bender.Reach(l.WorldSize);
             p.Radius = MathF.Sqrt(across * across + along * along);
         }
         else
@@ -222,7 +179,6 @@ public static class Baker
         return p;
     }
 
-    /// <summary>Which layers can reach a triangle (bit i = layer i).</summary>
     private static ulong Reach(Prepared[] layers, BakeSurface s, int i0, int i1, int i2, Vector2 u0, Vector2 u1, Vector2 u2)
     {
         ulong mask = 0;
@@ -237,7 +193,6 @@ public static class Baker
             bool hit;
             if (l.Layer.Mode == PlacementMode.Uv)
             {
-                // The triangle may wrap (its texels are written modulo the texture size); test the tile it lands in.
                 var wrapMax = tmax - Vector2.One;
                 hit = Overlap(tmin, tmax, l.UvMin, l.UvMax) || (tmax.X > 1 || tmax.Y > 1) && Overlap(Vector2.Zero, Vector2.Max(wrapMax, Vector2.Zero), l.UvMin, l.UvMax);
             }
@@ -255,7 +210,6 @@ public static class Baker
     private static bool Overlap(Vector2 amin, Vector2 amax, Vector2 bmin, Vector2 bmax) =>
         amin.X <= bmax.X && amax.X >= bmin.X && amin.Y <= bmax.Y && amax.Y >= bmin.Y;
 
-    /// <summary>World directions of +u and +v on a triangle (from its positions and texture coordinates).</summary>
     public static (Vector3 T, Vector3 B) TangentFrame(Vector3 p0, Vector3 p1, Vector3 p2, Vector2 u0, Vector2 u1, Vector2 u2)
     {
         Vector3 e1 = p1 - p0, e2 = p2 - p0;
@@ -275,7 +229,6 @@ public static class Baker
         if (MathF.Abs(area) < 1e-8f)
             return;
         var sign = area > 0 ? 1f : -1f;
-        // Lengths of the edges opposite each vertex: turn edge functions into distances in texels.
         float lbc = Vector2.Distance(b, c), lca = Vector2.Distance(c, a), lab = Vector2.Distance(a, b);
         var invArea = 1f / area;
 
@@ -317,8 +270,6 @@ public static class Baker
 
     private static float Edge(Vector2 a, Vector2 b, Vector2 p) => (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X);
 
-    // ------------------------------------------------------------------ colour
-
     private static void ShadeColor(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] src, byte[] dst, int o4,
                                    bool paintAlpha = false)
     {
@@ -351,7 +302,6 @@ public static class Baker
             var k = Math.Min(1f, alpha);
             if (paintAlpha)
             {
-                // Over a picture that may be transparent here: the colour weighed by how much of each is there.
                 var a = cover + k * (1 - cover);
                 if (a > 1e-5f)
                     col = (col * cover * (1 - k) + Vector3.Clamp(blended, Vector3.Zero, Vector3.One) * k) / a;
@@ -373,8 +323,6 @@ public static class Baker
     private static float Overlay(float b, float s) => b < 0.5f ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s);
 
     private static byte ToByte(float v) => (byte)Math.Clamp((int)MathF.Round(v * 255f), 0, 255);
-
-    // ------------------------------------------------------------------ normal maps
 
     private static void ShadeNormal(Vector2 uv, Vector3 pos, Vector3 nrm, in Tri tri, Prepared[] layers, bool[] hits, BakeOptions o, byte[] src, byte[] dst, int o4)
     {
@@ -434,15 +382,6 @@ public static class Baker
         dst[o4 + 1] = g;
     }
 
-    // ------------------------------------------------------------------ mask texture (shine)
-
-    /// <summary>
-    /// One channel of the skin's mask texture, painted towards the picture's lightness (or its opposite), as much as
-    /// the picture covers; the other channels are kept. A wet layer (<see cref="MaskPaint.Wet"/>) instead takes red,
-    /// green towards wet skin (<see cref="WetSkin.TargetFor"/>) by the picture's lightness times its coverage, as
-    /// Drenched lays its patterns over the skin, and blue towards <see cref="WetSkin.DarkBlue"/> by
-    /// <see cref="Layer.WetDarken"/> (raising it darkens the skin, as Drenched does).
-    /// </summary>
     private static void ShadeMask(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] dst, int o4)
     {
         for (var i = 0; i < layers.Length; i++)

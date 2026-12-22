@@ -6,7 +6,6 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Tutorial;
 
-/// <summary>Which view of the canvas a step needs (it is switched to when the step starts).</summary>
 public enum TourView
 {
     Keep,
@@ -14,14 +13,6 @@ public enum TourView
     Body,
 }
 
-/// <summary>One bubble of the guided tour.</summary>
-/// <param name="Title">Bubble title.</param>
-/// <param name="Body">Explanation (wrapped).</param>
-/// <param name="Anchor">Part of the window to highlight, or null for a bubble beside the window.</param>
-/// <param name="View">View the step needs.</param>
-/// <param name="TryIt">Optional small task: shown with a check mark once <see cref="Done"/> is true.</param>
-/// <param name="Done">Condition for <see cref="TryIt"/>.</param>
-/// <param name="Missing">Shown when the highlighted part is not on screen (it needs something done first).</param>
 public sealed record TourStep(
     string Title,
     string Body,
@@ -31,7 +22,6 @@ public sealed record TourStep(
     Func<bool>? Done = null,
     string? Missing = null);
 
-/// <summary>The texts of the guided tour, in English and Spanish (built when the tour starts, in the current language).</summary>
 internal static class TourContent
 {
     public static IReadOnlyList<TourStep> Build(Plugin plugin, Windows.MainWindow win)

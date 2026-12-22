@@ -5,7 +5,6 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>The ready-made cybersigilism designs (<see cref="Sigils"/>): all there, all different, the same every time.</summary>
 internal static class SigilTests
 {
     public static void Run()

@@ -1,4 +1,3 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Text;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using SkinStudio.Formats;
@@ -14,14 +14,15 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>Each side of the face on its own: the split model, its materials and textures, painting one side, old layers.</summary>
 public static class FaceSplitTests
 {
     private const string Model = "chara/human/c0101/obj/face/f0001/model/c0101f0001_fac.mdl";
     private const string Folder = "chara/human/c0101/obj/face/f0001/";
     private const string Skin = Folder + "material/mt_c0101f0001_fac_a.mtrl", Teeth = Folder + "material/mt_c0101f0001_fac_b.mtrl";
     private const string Base = Folder + "texture/c0101f0001_fac_base.tex", Norm = Folder + "texture/c0101f0001_fac_norm.tex", Mask = Folder + "texture/c0101f0001_fac_mask.tex";
-    private const int Cols = 9, Rows = 9; // columns −4…4: the middle one is on x = 0, shared by both sides
+    private const int Cols = 9, Rows = 9;
+
+    private static readonly Vector3 Left = new(0.05f, 1.52f, 0.075f), Right = new(-0.05f, 1.52f, 0.075f);
 
     private sealed class Files : IGameFiles
     {
@@ -32,12 +33,6 @@ public static class FaceSplitTests
         public byte[]? Read(string source) => Data.GetValueOrDefault(source);
     }
 
-    /// <summary>
-    /// A face like the game's: three levels of detail, each with a skin mesh (half a face in the texture, drawn on
-    /// both sides, the middle vertices shared) and a teeth mesh; positions and weights in stream 0, normal, tangent and
-    /// both texture coordinates (Half4) in stream 1; one bone table; and a shape that moves four of the skin mesh's
-    /// indices (two on each side, one on the middle line) to other vertices.
-    /// </summary>
     private static byte[] Face(int version, bool middleAtOne = false, bool ownLayout = false)
     {
         var ms = new MemoryStream();
@@ -50,8 +45,8 @@ public static class FaceSplitTests
         for (var m = 0; m < 6; m++)
         {
             void El(byte stream, byte off, byte type, byte usage) { w.Write(stream); w.Write(off); w.Write(type); w.Write(usage); w.Write(new byte[4]); }
-            El(0, 0, 2, 0); El(0, 12, 8, 1); El(0, 16, 5, 2);            // position, weights, bones
-            El(1, 0, 14, 3); El(1, 8, 8, 6); El(1, 12, 14, 4);           // normal, tangent, both UVs
+            El(0, 0, 2, 0); El(0, 12, 8, 1); El(0, 16, 5, 2);
+            El(1, 0, 14, 3); El(1, 8, 8, 6); El(1, 12, 14, 4);
             El(0xFF, 0, 0, 0);
             w.Write(new byte[10 * 8]);
         }
@@ -60,33 +55,32 @@ public static class FaceSplitTests
         var str = Encoding.UTF8.GetBytes(names.PadRight((names.Length + 3) / 4 * 4, '\0'));
         w.Write((ushort)5); w.Write((ushort)0); w.Write((uint)str.Length); w.Write(str);
         w.Write(1f);
-        foreach (var n in new[] { 6, 1, 6, 2, 1, 1, 1, 3, 12 }) w.Write((ushort)n); // meshes … bone tables, shapes, shape meshes, values
+        foreach (var n in new[] { 6, 1, 6, 2, 1, 1, 1, 3, 12 }) w.Write((ushort)n);
         w.Write((byte)3); w.Write((byte)0); w.Write((ushort)0); w.Write((byte)0); w.Write((byte)0);
         w.Write(new byte[56 - 4 - 18 - 6]);
         var lods = ms.Position;
         for (var l = 0; l < 3; l++) { w.Write((ushort)(l * 2)); w.Write((ushort)2); w.Write(new byte[56]); }
         var meshAt = ms.Position;
         w.Write(new byte[6 * 36]);
-        w.Write(0u);                                                                        // attribute
-        for (var m = 0; m < 6; m++) w.Write(new byte[16]);                                   // submeshes
+        w.Write(0u);
+        for (var m = 0; m < 6; m++) w.Write(new byte[16]);
         w.Write(At("/mt_c0101f0001_fac_a")); w.Write(At("/mt_c0101f0001_fac_b")); w.Write(At("j_kao"));
         if (version == 5) { w.Write(new byte[128]); w.Write((byte)1); w.Write(new byte[3]); }
         else { w.Write((ushort)1); w.Write((ushort)1); w.Write((ushort)0); w.Write((ushort)0); }
         w.Write(At("shp_brw_a"));
         for (var l = 0; l < 3; l++) w.Write((ushort)l);
         for (var l = 0; l < 3; l++) w.Write((ushort)1);
-        for (var l = 0; l < 3; l++) { w.Write(0u); w.Write(4u); w.Write((uint)(l * 4)); }     // the skin mesh starts at index 0 of each level
+        for (var l = 0; l < 3; l++) { w.Write(0u); w.Write(4u); w.Write((uint)(l * 4)); }
         var cells = (Cols - 1) * 6;
         for (var l = 0; l < 3; l++)
         {
-            // Extra vertices after the grid: 0 used on both sides (left triangle 0 of the row, right one), 1 on the middle.
             var row = 2 * cells;
             foreach (var (index, extra) in new[] { (row + 0, 0), (row + 42, 0), (row + 18 + 1, 1), (row + 24, 1) })
             { w.Write((ushort)index); w.Write((ushort)(Cols * Rows + extra)); }
         }
-        w.Write(0u);                                                                        // submesh bone map
-        w.Write((byte)3); w.Write(new byte[3]);                                             // padding
-        w.Write(new byte[5 * 32]);                                                          // bounding boxes
+        w.Write(0u);
+        w.Write((byte)3); w.Write(new byte[3]);
+        w.Write(new byte[5 * 32]);
 
         for (var l = 0; l < 3; l++)
         {
@@ -172,7 +166,6 @@ public static class FaceSplitTests
         return f;
     }
 
-    /// <summary>A model through Lumina, the game data library Dalamud uses: a second opinion on the file we write.</summary>
     private static Lumina.Data.Files.MdlFile Lumin(byte[] data)
     {
         var file = new Lumina.Data.Files.MdlFile();
@@ -185,7 +178,6 @@ public static class FaceSplitTests
 
     private sealed record Corner(Vector3 Position, byte[] Rest, Vector2 Uv, Vector2 Uv2);
 
-    /// <summary>Every triangle corner of a level of detail as Lumina finds it, with the shape on or off.</summary>
     private static List<List<Corner>> Corners(byte[] data, int lod, bool shape)
     {
         var f = Lumin(data);
@@ -253,7 +245,6 @@ public static class FaceSplitTests
         }
         var one = Face(5);
         var two = MdlSideSplitter.Split(one, new HashSet<int> { 0 });
-        // Rows of the middle line (9) and the shape's two vertices (both used on both sides), at each level.
         Check(Lumin(two).Meshes[0].VertexCount == Lumin(one).Meshes[0].VertexCount + Rows + 2, "split face: only the vertices both sides use are copied");
         Check(two.Length == one.Length + 3 * (Rows + 2) * 40 && Lumin(two).ModelBoundingBoxes.Max.Length == 4, "split face: nothing else is added");
 
@@ -268,14 +259,13 @@ public static class FaceSplitTests
         var split = FaceSplit.Prepare(files, null, out var problem);
         Check(split == null && problem == null, "a face that already has its own texture for each side is left alone");
 
-        // A shape pointing nowhere: refused with a reason, never written half done.
         var broken = Face(6);
         var good = MdlSideSplitter.Split(broken, new HashSet<int> { 0 }).Length > broken.Length;
         var names = Encoding.UTF8.GetString(broken).IndexOf("shp_brw_a", StringComparison.Ordinal);
         for (var i = names + 12; i + 4 < broken.Length; i++)
             if (BitConverter.ToUInt32(broken, i) == 4u && BitConverter.ToUInt32(broken, i + 4) == 4u && BitConverter.ToUInt32(broken, i - 4) == 0u)
             {
-                broken[i + 1] = 0x7F; // far more values than the model has
+                broken[i + 1] = 0x7F;
                 break;
             }
         split = FaceSplit.Prepare(Character(broken), null, out problem);
@@ -299,14 +289,11 @@ public static class FaceSplitTests
 
     private static List<SkinGroup> Load(Files files, FaceSplit? split) => BodyLoader.Load(split?.Over(files) ?? files, new List<string>());
 
-    /// <summary>What a texture shows at a point of the face.</summary>
     private static byte[] At(SkinGroup face, RgbaImage img, Vector3 p)
     {
         MirrorMap.Build(face.Surfaces)!.Nearest(p, 0.02f, out _, out _, out var uv);
         return Builders.Px(img, Math.Clamp((int)(uv.X * img.Width), 0, img.Width - 1), Math.Clamp((int)(uv.Y * img.Height), 0, img.Height - 1));
     }
-
-    private static readonly Vector3 Left = new(0.05f, 1.52f, 0.075f), Right = new(-0.05f, 1.52f, 0.075f);
 
     private static void RunPaint()
     {
@@ -323,7 +310,6 @@ public static class FaceSplitTests
 
         foreach (var kind in new[] { LayerKind.Color, LayerKind.Normal, LayerKind.Mask })
         {
-            // One stroke of the brush in 3D on the left cheek.
             var tex = face.TextureFor(kind)!.Image;
             var layer = new Layer { Kind = kind, GroupKey = face.Key, Painted = true, FromHeight = kind == LayerKind.Normal, Center = new(0.5f), Size = Vector2.One, Image = PaintCanvas.Blank(kind, 512, 512) };
             var stroke = new PaintStroke(layer.Image, new BrushSettings(BrushTip.Round, 1f, 1f), new Vector4(1, 1, 1, 1), false, kind == LayerKind.Normal);
@@ -331,7 +317,6 @@ public static class FaceSplitTests
             stroke.OnSurface(SurfaceFootprint.Build(face.Surfaces)!, Matrix3x2.Identity, new SurfaceDab(Left, toView, Vector3.UnitX, -Vector3.UnitY, 0.015f));
             var job = TextureJob.Plan(groups, new[] { layer }).Single();
             var baked = job.Bake(new BakeOptions(), default);
-            // Relief shows on the slopes around the dab: look for any change near the point.
             bool Changed(Vector3 p)
             {
                 for (var dx = -0.02f; dx <= 0.021f; dx += 0.0025f)
@@ -355,7 +340,6 @@ public static class FaceSplitTests
         Check(scale[0] == 40 && scale[1] == 20 && MtrlReader.Read(wet[Skin]).Textures[0].GamePath == face.Diffuse!.GamePath && split.Complete(Array.Empty<string>(), wet.Keys)!.Materials.Count == 0,
               "split face: wet skin keeps the size of its drops and the new textures");
 
-        // Saved and enabled: the character now loads our files.
         var saved = Character(split.Model);
         saved.Data[Skin] = split.Materials[Skin].Data;
         foreach (var (path, img) in split.Textures)
@@ -378,7 +362,6 @@ public static class FaceSplitTests
         var old = shared.First(g => g.Key == split.SharedKey);
         var face = own.First(g => g.Key == split.Key);
 
-        // An old project: a painted layer, a turned picture and one across the middle line.
         var paint = new Layer { Name = "paint", GroupKey = old.Key, Painted = true, Center = new(0.5f), Size = Vector2.One, Image = PaintCanvas.Blank(LayerKind.Color, 128, 256) };
         new PaintStroke(paint.Image!, new BrushSettings(BrushTip.Round, 1f, 1f), new Vector4(1, 0, 0, 1), false).To(new Vector2(0.6f, 0.3f), new Vector2(0.1f, 0.05f));
         var picture = new Layer { Name = "picture", GroupKey = old.Key, Center = new(0.5f, 0.7f), Size = new(0.3f, 0.1f), Rotation = 0.4f, Image = Builders.Solid(16, 16, 0, 0, 255) };
@@ -404,13 +387,11 @@ public static class FaceSplitTests
                 }
         Check(off < seen * 0.03, $"an old project looks the same on the split face, both sides ({off} of {seen} texels differ, at the edges)");
 
-        // Deleting the copy of one side leaves the other.
         var alone = project.Where(l => l.Name != "picture" || l.Center.X > 0.5f).ToList();
         var single = TextureJob.Plan(own, alone).Single().Bake(new BakeOptions(), default);
         int px = before.Width / 2, py = (int)(before.Height * 0.7f);
         Check(Builders.Px(single, px + before.Width, py)[2] > 200 && Builders.Px(single, px, py)[2] < 120, "one side's picture can be deleted");
 
-        // Turned off again: back on the game's face.
         Check(FaceSides.Convert(project, shared, old.Key, null) && project.All(l => l.GroupKey == old.Key), "turned off, the layers go back to the game's face");
         var back = TextureJob.Plan(shared, project).Single().Bake(new BakeOptions(), default);
         off = Enumerable.Range(0, before.Width * before.Height).Count(i => Enumerable.Range(0, 3).Any(c => Math.Abs(before.Pixels[i * 4 + c] - back.Pixels[i * 4 + c]) > 40));

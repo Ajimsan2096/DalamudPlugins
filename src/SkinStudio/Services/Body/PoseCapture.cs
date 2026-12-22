@@ -3,26 +3,19 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
-using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using SkinStudio.Core;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// Reads your character's skeleton as it is this frame (framework thread only): each part's bones, their rest pose,
-/// the animation's pose and the pose after plugins such as Customize+ changed it. Nothing is written.
-/// </summary>
 internal static unsafe class PoseCapture
 {
     public const string CustomizePlusName = "CustomizePlus";
 
-    /// <summary>Customize+ is installed and loaded.</summary>
     public static bool CustomizePlusLoaded() =>
         Plugin.PluginInterface.InstalledPlugins.Any(p => string.Equals(p.InternalName, CustomizePlusName, StringComparison.OrdinalIgnoreCase) && p.IsLoaded);
 
-    /// <summary>Your character's skeleton now; null when it can't be read (not drawn, loading…).</summary>
     public static CharacterPose? Capture(List<string>? details)
     {
         try
@@ -47,7 +40,6 @@ internal static unsafe class PoseCapture
                 var count = hk->Bones.Length;
                 if (count <= 0 || hk->ParentIndices.Length < count || hk->ReferencePose.Length < count || pose->LocalPose.Length < count)
                     continue;
-                // The pose in the character's space is only up to date when the game says so.
                 var model = pose->ModelInSync != 0 && pose->ModelPose.Length >= count;
                 var bones = new List<PoseBone>(count);
                 for (var b = 0; b < count; b++)
@@ -66,10 +58,6 @@ internal static unsafe class PoseCapture
         }
     }
 
-    /// <summary>
-    /// Your character's colours as the game gives them to its shaders now, and the file of its face paint (null when
-    /// none or not loaded). Framework thread only.
-    /// </summary>
     public static (CharacterColors? Colors, string? FacePaint) CaptureLook(List<string>? details)
     {
         try

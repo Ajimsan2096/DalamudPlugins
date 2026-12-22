@@ -8,7 +8,6 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace SkinStudio.Windows;
 
-/// <summary>Kind of a status line: picks its icon and colour (never colour alone).</summary>
 public enum StatusKind
 {
     Info,
@@ -18,32 +17,18 @@ public enum StatusKind
     Error,
 }
 
-/// <summary>
-/// Body Studio's look, the same family as Mod Curator's and LinguaBridge's: colour tokens, sizes that follow the
-/// Dalamud font scale and a few pieces (section titles, icon buttons that always explain themselves, segmented
-/// controls, chips, callouts, status lines with a spinner). Rules: one primary button per area; colour is never the
-/// only signal (always with an icon or a word); every icon button has a tooltip.
-/// </summary>
 internal static class Ui
 {
-    // ---------------------------------------------------------------- colour tokens (contrast ≥ 4.5:1 on dark themes)
-
     public static readonly Vector4 Accent = new(0.55f, 0.66f, 1f, 1f);
     public static readonly Vector4 Success = new(0.45f, 0.90f, 0.55f, 1f);
     public static readonly Vector4 Warning = new(1f, 0.72f, 0.35f, 1f);
     public static readonly Vector4 Danger = new(1f, 0.47f, 0.47f, 1f);
-    /// <summary>Colour (picture) layers.</summary>
     public static readonly Vector4 Ink = new(1f, 0.58f, 0.78f, 1f);
-    /// <summary>Relief (normal map) layers.</summary>
     public static readonly Vector4 Relief = new(0.40f, 0.85f, 0.85f, 1f);
-    /// <summary>Shine (mask texture) layers.</summary>
     public static readonly Vector4 Shine = new(1f, 0.84f, 0.40f, 1f);
-    /// <summary>The selected layer's outline and handles on the canvas.</summary>
     public const uint HandleColor = 0xFFFFD27F;
-    /// <summary>A layer that is not on the body (orange, ABGR).</summary>
     public const uint OffBodyColor = 0xFF3FA0FF;
 
-    /// <summary>Secondary text: dimmer than normal text, brighter than TextDisabled.</summary>
     public static Vector4 Muted
     {
         get
@@ -53,15 +38,11 @@ internal static class Ui
         }
     }
 
-    // ---------------------------------------------------------------- sizes
-
     public static float S(float px) => px * ImGuiHelpers.GlobalScale;
 
     public static Vector2 S(float x, float y) => new Vector2(x, y) * ImGuiHelpers.GlobalScale;
 
     public static float Rounding => S(6);
-
-    // ---------------------------------------------------------------- text
 
     public static void Icon(FontAwesomeIcon icon, Vector4? color = null)
     {
@@ -78,21 +59,20 @@ internal static class Ui
         return ImGui.CalcTextSize(icon.ToIconString()).X;
     }
 
-    /// <summary>Wrapped secondary text, for explanations.</summary>
     public static void Hint(string text)
     {
         using (ImRaii.PushColor(ImGuiCol.Text, Muted))
             ImGui.TextWrapped(text);
     }
 
-    /// <summary>Tooltip on the last item, also while it is disabled (so people learn why).</summary>
+    public static bool AnyPopupOpen => ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
+
     public static void Tooltip(string text)
     {
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             ImGui.SetTooltip(text);
     }
 
-    /// <summary>Section title: accent icon + label, a thin rule and breathing room. Optional text on the right.</summary>
     public static void Section(string title, FontAwesomeIcon icon, bool first = false, string? right = null)
     {
         if (!first)
@@ -118,8 +98,6 @@ internal static class Ui
         ImGui.Dummy(S(0, 4));
     }
 
-    // ---------------------------------------------------------------- status
-
     public static Vector4 KindColor(StatusKind kind) => kind switch
     {
         StatusKind.Success => Success,
@@ -137,7 +115,6 @@ internal static class Ui
         _ => FontAwesomeIcon.InfoCircle,
     };
 
-    /// <summary>Icon (or spinner) + coloured text on one line.</summary>
     public static void Status(string text, StatusKind kind, bool wrap = false)
     {
         var color = KindColor(kind);
@@ -155,10 +132,8 @@ internal static class Ui
         }
     }
 
-    /// <summary>No animation (setting): spinners and pulses stay still.</summary>
     public static bool ReduceMotion { get; set; }
 
-    /// <summary>A small rotating arc the size of a text line.</summary>
     public static void Spinner(Vector4 color)
     {
         var h = ImGui.GetTextLineHeight();
@@ -168,7 +143,6 @@ internal static class Ui
         var dl = ImGui.GetWindowDrawList();
         if (ReduceMotion)
         {
-            // Still: three dots instead of a turning arc.
             for (var i = -1; i <= 1; i++)
                 dl.AddCircleFilled(c + new Vector2(i * r * 0.95f, 0), Math.Max(1.2f, r * 0.28f), ImGui.GetColorU32(color));
         }
@@ -181,9 +155,6 @@ internal static class Ui
         ImGui.Dummy(new Vector2(h, h));
     }
 
-    // ---------------------------------------------------------------- buttons
-
-    /// <summary>Square icon button with its tooltip; <paramref name="active"/> shows it pressed (a tool in hand).</summary>
     public static bool IconButton(string id, FontAwesomeIcon icon, string tooltip, bool active = false, Vector4? color = null)
     {
         bool clicked;
@@ -196,7 +167,6 @@ internal static class Ui
         return clicked;
     }
 
-    /// <summary>Frameless icon button for row actions (framed only when hovered).</summary>
     public static bool GhostButton(string id, FontAwesomeIcon icon, string tooltip, Vector4? color = null)
     {
         var c = color ?? Accent;
@@ -213,7 +183,6 @@ internal static class Ui
 
     public static float IconButtonWidth(FontAwesomeIcon icon) => IconWidth(icon) + ImGui.GetStyle().FramePadding.X * 2;
 
-    /// <summary>Icon + label button; <paramref name="primary"/> uses the accent colour (one per area).</summary>
     public static bool Button(FontAwesomeIcon icon, string text, bool primary = false, string? tooltip = null, Vector4? tint = null)
     {
         var c = tint ?? Accent;
@@ -230,10 +199,6 @@ internal static class Ui
 
     public static float ButtonWidth(FontAwesomeIcon icon, string text) => ImGuiComponents.GetIconButtonWithTextWidth(icon, text);
 
-    /// <summary>
-    /// Segmented control: joined buttons, the selected one in the accent colour. Each may have an icon. True when the
-    /// choice changes.
-    /// </summary>
     public static bool Segmented(string id, (FontAwesomeIcon? Icon, string Label, string? Tip)[] items, ref int selected, bool small = false)
     {
         var changed = false;
@@ -245,7 +210,6 @@ internal static class Ui
             if (i > 0)
             {
                 ImGui.SameLine();
-                // Wraps to a new row when the next one doesn't fit.
                 var need = ImGui.CalcTextSize(items[i].Label).X + ImGui.GetStyle().FramePadding.X * 2 +
                            (items[i].Icon is { } ic ? IconWidth(ic) + ImGui.GetStyle().ItemInnerSpacing.X : 0);
                 if (ImGui.GetContentRegionAvail().X < need)
@@ -272,9 +236,6 @@ internal static class Ui
         return changed;
     }
 
-    // ---------------------------------------------------------------- small pieces
-
-    /// <summary>Small rounded pill with a tinted background and optional icon.</summary>
     public static void Chip(string text, Vector4 color, FontAwesomeIcon? icon = null, string? tooltip = null)
     {
         var pad = S(6, 1);
@@ -294,7 +255,6 @@ internal static class Ui
             Tooltip(tooltip);
     }
 
-    /// <summary>A chip that can be clicked on and off: dimmed with an empty box when off.</summary>
     public static bool ChipToggle(string id, string text, Vector4 color, bool on, string? tooltip = null)
     {
         var pad = S(6, 1);
@@ -315,7 +275,6 @@ internal static class Ui
         return clicked;
     }
 
-    /// <summary>Tinted box with a coloured left edge, for notes that matter. Not inside tables.</summary>
     public static void Callout(FontAwesomeIcon icon, Vector4 color, string? title, Action body)
     {
         var dl = ImGui.GetWindowDrawList();
@@ -352,7 +311,6 @@ internal static class Ui
     public static void Callout(FontAwesomeIcon icon, Vector4 color, string? title, string text) =>
         Callout(icon, color, title, () => ImGui.TextWrapped(text));
 
-    /// <summary>A rounded translucent box behind text drawn over the canvas, so hints stay readable on any texture.</summary>
     public static void OverlayText(ImDrawListPtr dl, Vector2 pos, string text, Vector4? color = null)
     {
         var size = ImGui.CalcTextSize(text);
@@ -361,11 +319,6 @@ internal static class Ui
         dl.AddText(pos, ImGui.GetColorU32(color ?? Muted with { W = 1f }), text);
     }
 
-    /// <summary>
-    /// Moves the cursor so that an item of <paramref name="width"/> ends at the right edge of the line. When the line
-    /// has no room left after the last item (narrow window, long translations), it goes right-aligned on the next line
-    /// instead of drawing over that item.
-    /// </summary>
     public static void AlignRight(float width)
     {
         var x = ImGui.GetWindowContentRegionMax().X - width;

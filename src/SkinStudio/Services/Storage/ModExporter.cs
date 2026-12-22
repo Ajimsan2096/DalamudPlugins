@@ -12,32 +12,22 @@ using SkinStudio.Ipc;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// Saves the painted textures as a Penumbra mod: a folder in Penumbra's mod directory (meta.json, default_mod.json
-/// and the textures, BC7 with mipmaps), loaded into Penumbra, enabled above your other mods in your collection, and
-/// optionally packed as a .pmp to share. The layers are saved in the mod too (skinstudio/project.json and the
-/// pictures), so the project can be opened again later.
-/// </summary>
 internal sealed class ModExporter
 {
-    public const string ProjectFolder = "skinstudio";
-
     private readonly Plugin plugin;
+
+    private string? status;
+    private DateTime statusAt;
 
     public ModExporter(Plugin plugin) => this.plugin = plugin;
 
     public bool Saving { get; private set; }
 
-    /// <summary>What saving is doing, or how the last save ended (shown for a while, longer for an error).</summary>
     public string? Status =>
         status != null && (Saving || DateTime.UtcNow - statusAt < (StatusIsError ? TimeSpan.FromMinutes(1) : TimeSpan.FromSeconds(12))) ? status : null;
 
     public bool StatusIsError { get; private set; }
-    /// <summary>0–1 while saving (painting counts as the first step), for a progress bar.</summary>
     public float Progress { get; private set; }
-
-    private string? status;
-    private DateTime statusAt;
 
     private void SetStatus(string text, bool error = false, float progress = -1)
     {
@@ -48,6 +38,12 @@ internal sealed class ModExporter
             Progress = progress;
     }
 
+    public string? Blocker =>
+        Saving ? Text.T("Saving…", "Guardando…")
+        : plugin.Workspace.Scan == null ? Text.T("Read your body first.", "Primero lee tu cuerpo.")
+        : !plugin.Workspace.Layers.Any(l => l.Visible) ? Text.T("Add a visible layer first.", "Primero añade una capa visible.")
+        : null;
+
     public async Task Save()
     {
         if (Saving)
@@ -57,14 +53,13 @@ internal sealed class ModExporter
         try
         {
             var cfg = plugin.Configuration;
-            var name = DisplayName(cfg.ModName);
+            var name = ModFolder.DisplayName(cfg.ModName);
             var results = await plugin.Workspace.PaintForSave();
             var materials = await Plugin.Framework.RunOnFrameworkThread(() => plugin.Workspace.MaterialsForSave());
             if (results.Count == 0 && materials.Count == 0)
                 throw new InvalidOperationException(Text.T("There is nothing to save: add a layer first.", "No hay nada que guardar: añade una capa primero."));
 
             var finish = materials.Count > 0;
-            // A painted face with its sides split needs its model, materials and every texture, painted or not.
             var split = plugin.Workspace.Scan?.FaceSplit;
             var face = split?.Complete(results.Select(r => r.Job.Texture.GamePath), materials.Keys);
             var textures = results.Select(r => (r.Job.Texture.GamePath, r.Image)).ToList();
@@ -80,16 +75,13 @@ internal sealed class ModExporter
             if (string.IsNullOrEmpty(modRoot) || !Directory.Exists(modRoot))
                 throw new InvalidOperationException(Text.T("Penumbra's mod folder was not found.", "No se encontró la carpeta de mods de Penumbra."));
 
-            var folderName = FolderName(modRoot, name, out var existing);
+            var folderName = ModFolder.For(modRoot, name, out var existing);
             DiagLog.Info($"Body Studio: saving '{name}' to '{folderName}' ({(existing ? "update" : "new")}): {results.Count} texture(s), {materials.Count} material(s)");
             var dir = Path.Combine(modRoot, folderName);
             Directory.CreateDirectory(dir);
-            // Saving again over a Body Studio mod: the textures of the last save go first, so a skin no layer reaches
-            // any more is not left behind (and not packed into the .pmp).
             if (existing)
                 RemoveOldTextures(dir);
 
-            // Textures: BC7 through Penumbra; an uncompressed texture if that fails.
             var files = new Dictionary<string, string>();
             var i = 0;
             foreach (var (gamePath, image) in textures)
@@ -102,7 +94,6 @@ internal sealed class ModExporter
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 try
                 {
-                    // Started on the framework thread (IPC), awaited here.
                     Task? conversion = null;
                     await Plugin.Framework.RunOnFrameworkThread(() =>
                     {
@@ -120,8 +111,7 @@ internal sealed class ModExporter
             }
 
             SetStatus(Text.T("Writing the mod…", "Escribiendo el mod…"), progress: 0.82f);
-            // Materials (wet or oily skin): your material with only its finish changed.
-            foreach (var (game, data) in materials)
+            void Copy(string game, byte[] data)
             {
                 var relative = game.Replace('/', Path.DirectorySeparatorChar);
                 var file = Path.Combine(dir, relative);
@@ -129,21 +119,17 @@ internal sealed class ModExporter
                 File.WriteAllBytes(file, data);
                 files[game] = relative.Replace('/', '\\');
             }
+            foreach (var (game, data) in materials)
+                Copy(game, data);
             if (face != null)
-            {
-                var relative = face.ModelGamePath.Replace('/', Path.DirectorySeparatorChar);
-                var file = Path.Combine(dir, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                File.WriteAllBytes(file, face.Model);
-                files[face.ModelGamePath] = relative.Replace('/', '\\');
-            }
+                Copy(face.ModelGamePath, face.Model);
             WriteJson(Path.Combine(dir, "meta.json"), new JObject
             {
                 ["FileVersion"] = 3,
                 ["Name"] = name,
                 ["Author"] = cfg.ModAuthor,
                 ["Description"] = Text.T("Made with Body Studio.", "Hecho con Body Studio.") +
-                                  (plugin.Configuration.Layers.Any(l => l.Visible && WetSkin.Find(l.PatternId) != null)
+                                  (cfg.Layers.Any(l => l.Visible && WetSkin.Find(l.PatternId) != null)
                                       ? "\n" + Text.TF("Wet skin patterns: {0}.", "Patrones de piel mojada: {0}.", WetSkin.Credit)
                                       : string.Empty) +
                                   (face != null
@@ -176,7 +162,6 @@ internal sealed class ModExporter
                                    "El mod se escribió, pero Penumbra respondió el error {0}: recarga los mods en Penumbra.", ec);
                 if (cfg.EnableAfterSave && collection != Guid.Empty)
                 {
-                    // Above every other mod; its own priority doesn't count, so saving again doesn't keep raising it.
                     var top = plugin.Penumbra.HighestPriority(collection, folderName);
                     plugin.Penumbra.SetEnabled(collection, folderName, true);
                     plugin.Penumbra.SetPriority(collection, folderName, top + 1);
@@ -214,36 +199,6 @@ internal sealed class ModExporter
         }
     }
 
-    /// <summary>The mod's name as saved: the one typed, or "Body Studio" when it is empty.</summary>
-    internal static string DisplayName(string typed) => string.IsNullOrWhiteSpace(typed) ? "Body Studio" : typed.Trim();
-
-    /// <summary>
-    /// A folder for the mod: the same folder again when it was made by Body Studio (saving again updates the mod),
-    /// otherwise a free name.
-    /// </summary>
-    internal static string FolderName(string root, string name, out bool existing)
-    {
-        var clean = new string(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
-        if (clean.Length == 0)
-            clean = "Body Studio";
-        for (var n = 1; ; n++)
-        {
-            var candidate = n == 1 ? clean : $"{clean} ({n})";
-            var dir = Path.Combine(root, candidate);
-            if (!Directory.Exists(dir))
-            {
-                existing = false;
-                return candidate;
-            }
-            if (File.Exists(Path.Combine(dir, ProjectFolder, "project.json")))
-            {
-                existing = true;
-                return candidate;
-            }
-        }
-    }
-
-    /// <summary>The game textures written by the last save of a Body Studio mod (its "chara" folder).</summary>
     private static void RemoveOldTextures(string dir)
     {
         try
@@ -260,18 +215,16 @@ internal sealed class ModExporter
 
     private static void WriteJson(string file, JObject obj) => File.WriteAllText(file, obj.ToString(Formatting.Indented));
 
-    /// <summary>The layers and copies of their pictures, inside the mod.</summary>
     private void SaveProject(string modDir)
     {
-        var dir = Path.Combine(modDir, ProjectFolder);
+        var dir = Path.Combine(modDir, ProjectFile.Folder);
         Directory.CreateDirectory(dir);
         var layers = plugin.Configuration.Layers.Select(l => l.Snapshot()).ToList();
-        // Pictures and masks of layers deleted since the last save go away.
         try
         {
             var ids = layers.Select(l => l.Id.ToString("N")).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var f in Directory.EnumerateFiles(dir))
-                if (!Path.GetFileName(f).Equals("project.json", StringComparison.OrdinalIgnoreCase) && !ids.Contains(Path.GetFileNameWithoutExtension(f)))
+                if (!Path.GetFileName(f).Equals(ProjectFile.File, StringComparison.OrdinalIgnoreCase) && !ids.Contains(Path.GetFileNameWithoutExtension(f)))
                     File.Delete(f);
         }
         catch (Exception ex)
@@ -280,7 +233,6 @@ internal sealed class ModExporter
         }
         foreach (var l in layers)
         {
-            // The eraser and brush: {id}.mask beside the picture.
             var maskFile = Path.Combine(dir, $"{l.Id:N}.mask");
             try
             {
@@ -308,6 +260,6 @@ internal sealed class ModExporter
                 DiagLog.Debug(ex, $"Body Studio: could not copy {l.ImagePath}");
             }
         }
-        File.WriteAllText(Path.Combine(dir, "project.json"), JsonConvert.SerializeObject(new { Version = 1, Layers = layers }, Formatting.Indented));
+        File.WriteAllText(Path.Combine(dir, ProjectFile.File), JsonConvert.SerializeObject(new { Version = 1, Layers = layers }, Formatting.Indented));
     }
 }

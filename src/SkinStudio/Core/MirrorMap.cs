@@ -4,18 +4,8 @@ using System.Numerics;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// The other side of a skin: for a point of the body (or of its texture) the matching point on the other side,
-/// left ↔ right (x → −x, see <see cref="Symmetry"/>), as a body point and as a texture position. Used to paint a
-/// stroke on both sides at once and to move or copy a flat layer to the other side of the body.
-/// <para>
-/// The reflected point is put back on the skin (the nearest point of its triangles), so a body that is not exactly
-/// symmetric still works; farther than <see cref="Tolerance"/> from any skin there is no other side.
-/// </para>
-/// </summary>
 public sealed class MirrorMap
 {
-    /// <summary>How far (metres) the reflection of a point may be from the skin and still count as its other side.</summary>
     public const float Tolerance = 0.04f;
 
     private const int UvCells = 128;
@@ -25,15 +15,15 @@ public sealed class MirrorMap
     private readonly Vector2[] uv;
     private readonly int count;
 
-    // 3D grid of triangles by their bounds.
     private readonly Vector3 min;
     private readonly float cell;
     private readonly int nx, ny, nz;
     private readonly List<int>[] grid;
-    // Texture grid of triangles by their texture bounds.
     private readonly List<int>[] uvGrid;
     private readonly int[] stamp;
     private int query;
+
+    private bool? shared;
 
     private MirrorMap(List<Vector3> p, List<Vector3> n, List<Vector2> t)
     {
@@ -78,7 +68,6 @@ public sealed class MirrorMap
         }
     }
 
-    /// <summary>The map of these surfaces (one skin, or several); null when they have no triangles.</summary>
     public static MirrorMap? Build(IEnumerable<BakeSurface> surfaces)
     {
         var p = new List<Vector3>();
@@ -92,7 +81,6 @@ public sealed class MirrorMap
                     i0 >= s.Uvs.Length || i1 >= s.Uvs.Length || i2 >= s.Uvs.Length)
                     continue;
                 Vector2 a = s.Uvs[i0], b = s.Uvs[i1], c = s.Uvs[i2];
-                // Like the baker: a triangle outside 0–1 paints where its texture repeats.
                 var shift = new Vector2(MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X))), MathF.Floor(MathF.Min(a.Y, MathF.Min(b.Y, c.Y))));
                 p.Add(s.Positions[i0]);
                 p.Add(s.Positions[i1]);
@@ -119,9 +107,6 @@ public sealed class MirrorMap
 
     private static int UvCell(float v) => Math.Clamp((int)(v * UvCells), 0, UvCells - 1);
 
-    // ------------------------------------------------------------------ queries
-
-    /// <summary>The body point at a texture position; false where no triangle covers it.</summary>
     public bool AtUv(Vector2 at, out Vector3 position, out Vector3 normal)
     {
         position = normal = default;
@@ -146,10 +131,6 @@ public sealed class MirrorMap
         return false;
     }
 
-    /// <summary>
-    /// The skin point nearest to <paramref name="p"/> within <paramref name="reach"/> metres: position, normal and
-    /// texture position. False when no skin is that close.
-    /// </summary>
     public bool Nearest(Vector3 p, float reach, out Vector3 position, out Vector3 normal, out Vector2 texture)
     {
         position = normal = default;
@@ -191,21 +172,15 @@ public sealed class MirrorMap
         return true;
     }
 
-    /// <summary>The other side of a body point: its reflection put back on the skin.</summary>
     public bool Other(Vector3 p, out Vector3 position, out Vector3 normal, out Vector2 texture) =>
         Nearest(Symmetry.Reflect(p), Tolerance, out position, out normal, out texture);
 
-    /// <summary>The other side of a texture position: where the reflection of its body point is on the texture.</summary>
     public bool OtherUv(Vector2 at, out Vector2 texture)
     {
         texture = default;
         return AtUv(at, out var p, out _) && Other(p, out _, out _, out texture);
     }
 
-    /// <summary>
-    /// True when both sides use the same part of the texture (the game's faces: the texture holds half the face and
-    /// the model draws it on both halves), so whatever is painted on the texture shows on both sides.
-    /// </summary>
     public bool SidesShareTexture
     {
         get
@@ -227,13 +202,6 @@ public sealed class MirrorMap
         }
     }
 
-    private bool? shared;
-
-    /// <summary>
-    /// A flat layer moved to the other side of the body: centre, size, rotation and flip such that it lands as the
-    /// reflection of where it is now. The texture of each side can be laid out differently (turned, flipped or
-    /// scaled), so the change is measured around the layer's centre. False when its centre has no other side.
-    /// </summary>
     public bool MirrorFlat(Layer layer, out Vector2 center, out Vector2 size, out float rotation, out bool mirror)
     {
         center = size = default;
@@ -242,13 +210,11 @@ public sealed class MirrorMap
         if (!OtherUv(layer.Center, out center))
             return false;
         float c = MathF.Cos(layer.Rotation), s = MathF.Sin(layer.Rotation);
-        // The picture's own right and down on the texture (its right runs the other way when it is flipped).
         var right = new Vector2(c, s) * (layer.Mirror ? -1f : 1f);
         var down = new Vector2(-s, c);
         var step = Math.Clamp(MathF.Min(layer.Size.X, layer.Size.Y) * 0.25f, 0.002f, 0.01f);
         if (!Derivative(layer.Center, center, right, step, out var r2) || !Derivative(layer.Center, center, down, step, out var d2))
             return false;
-        // Rotation from where the picture's down points now; flipped if its right ended up on the other hand.
         var dn = SafeNormalize(d2);
         rotation = MathF.Atan2(-dn.X, dn.Y);
         var uvRight = new Vector2(MathF.Cos(rotation), MathF.Sin(rotation));
@@ -259,13 +225,11 @@ public sealed class MirrorMap
         return true;
     }
 
-    /// <summary>How a small step along <paramref name="dir"/> from <paramref name="at"/> moves on the other side (per texture unit).</summary>
     private bool Derivative(Vector2 at, Vector2 other, Vector2 dir, float step, out Vector2 d)
     {
         d = default;
         var okPlus = OtherUv(at + dir * step, out var plus);
         var okMinus = OtherUv(at - dir * step, out var minus);
-        // Steps that jump across a seam (to another island of the texture) don't count.
         var limit = step * 8;
         okPlus &= Vector2.Distance(plus, other) < limit;
         okMinus &= Vector2.Distance(minus, other) < limit;
@@ -280,15 +244,12 @@ public sealed class MirrorMap
         return d.LengthSquared() > 1e-10f;
     }
 
-    // ------------------------------------------------------------------ geometry
-
     private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
 
     private static Vector3 SafeNormalize(Vector3 v) => v.LengthSquared() > 1e-12f ? Vector3.Normalize(v) : Vector3.UnitZ;
 
     private static Vector2 SafeNormalize(Vector2 v) => v.LengthSquared() > 1e-12f ? Vector2.Normalize(v) : Vector2.UnitY;
 
-    /// <summary>Barycentric weights of the point of triangle abc nearest to p (Ericson, Real-Time Collision Detection 5.1.5).</summary>
     private static Vector3 Closest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
     {
         var ab = b - a;

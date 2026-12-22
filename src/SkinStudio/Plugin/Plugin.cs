@@ -1,4 +1,3 @@
-using System;
 using Dalamud.Game.Command;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Windowing;
@@ -17,7 +16,6 @@ public sealed class Plugin : IDalamudPlugin
 {
     private const string Command = "/bodystudio";
     private const string ShortCommand = "/skin";
-    /// <summary>The command from when the plugin was called Skin Studio, still working.</summary>
     private static readonly string[] OldCommands = { "/skinstudio" };
 
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
@@ -56,8 +54,6 @@ public sealed class Plugin : IDalamudPlugin
         changelogWindow = new ChangelogWindow("Body Studio", typeof(Plugin).Assembly, "SkinStudio.Changelog.json",
                                               () => Text.Code(Text.Language), mainWindow.OpenMain, Windows.Ui.Accent);
         windows.AddWindow(changelogWindow);
-        // After an update: what changed since the version last seen (all the skipped updates together). 0.12.1 was
-        // the last version without a changelog.
         if (changelogWindow.ShowIfUpdated(Configuration.LastChangelogVersion, usedBefore: saved != null, before: "0.12.1") is { } seen)
         {
             Configuration.LastChangelogVersion = seen;
@@ -92,7 +88,6 @@ public sealed class Plugin : IDalamudPlugin
         windows.RemoveAllWindows();
     }
 
-    /// <summary>Shows the latest versions' changes (Settings › Help, /bodystudio changelog).</summary>
     internal void ShowChangelog() => changelogWindow.ShowRecent();
 
     public void SaveConfig()
@@ -130,8 +125,8 @@ public sealed class Plugin : IDalamudPlugin
                 Tutorial.Start();
                 break;
             case "save":
-                if (Workspace.Scan == null)
-                    Notify(Text.T("Read your body first: open /bodystudio.", "Primero lee tu cuerpo: abre /bodystudio."), true);
+                if (Exporter.Blocker is { } blocker)
+                    Notify(blocker, true);
                 else
                     _ = Exporter.Save();
                 break;
@@ -151,12 +146,7 @@ public sealed class Plugin : IDalamudPlugin
             case "preview on":
             case "preview off":
                 var arg = args.Trim().ToLowerInvariant();
-                Configuration.LivePreview = arg == "preview" ? !Configuration.LivePreview : arg == "preview on";
-                SaveConfig();
-                if (Configuration.LivePreview)
-                    Workspace.Painter.MarkDirty();
-                else
-                    Workspace.Preview.Stop();
+                Workspace.SetLivePreview(arg == "preview" ? !Configuration.LivePreview : arg == "preview on");
                 Notify(Configuration.LivePreview ? Text.T("Live preview on.", "Vista previa activada.") : Text.T("Live preview off.", "Vista previa desactivada."), false);
                 break;
             default:

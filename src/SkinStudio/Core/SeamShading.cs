@@ -1,38 +1,26 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// Hides the lines the 3D view would show where two pieces of skin meet (hand and arm, torso and legs, two islands of
-/// a texture): each piece brings its own normals and normal map, so the light jumps at the join. Here both sides are
-/// brought to the same light at the join, and the change fades out over <see cref="Reach"/>. Only for the 3D view's
-/// light: the model, the textures and what is painted stay as they are.
-/// </summary>
 public static class SeamShading
 {
-    /// <summary>How far (metres) from a join the light is evened out.</summary>
     public const float Reach = 0.03f;
-    /// <summary>Vertices this close (metres) are the same point of the join.</summary>
     private const float Same = 0.001f;
-    /// <summary>A border vertex with no twin takes the nearest border of another piece, up to this far (metres).</summary>
     private const float Gap = 0.004f;
-    /// <summary>Only skin facing about the same way is joined (not lips, fingers or hard edges).</summary>
     private const float Facing = 0.7f;
     private const int Rounds = 40;
 
     private readonly record struct Border(int Mesh, int Vertex, Vector3 Position, Vector3 Normal, Vector3 Light);
 
-    /// <summary>For each mesh, what to add to the lit normal at each vertex (null: nothing).</summary>
-    /// <param name="normals">Normal texture of each skin, as it was before painting, so strokes don't change the result.</param>
     public static Vector3[]?[] Compute(IReadOnlyList<RenderMesh> meshes, IReadOnlyList<RgbaImage?> normals, bool greenDown)
     {
         var result = new Vector3[]?[meshes.Count];
         var borders = new List<Border>();
-        var edges = new List<(int A, int B)>(); // open edges, as indices in borders
+        var edges = new List<(int A, int B)>();
         for (var m = 0; m < meshes.Count; m++)
             if (meshes[m].Pickable)
                 AddBorders(meshes[m], m, meshes[m].Skin < normals.Count ? normals[meshes[m].Skin] : null, greenDown, borders, edges);
@@ -40,7 +28,6 @@ public static class SeamShading
         var grid = new Dictionary<(int, int, int), List<int>>();
         for (var i = 0; i < borders.Count; i++)
             Put(grid, Cell(borders[i].Position), i);
-        // Edges by the cells they go through, for borders whose vertices don't match.
         var edgeGrid = new Dictionary<(int, int, int), List<int>>();
         for (var e = 0; e < edges.Count; e++)
         {
@@ -94,7 +81,6 @@ public static class SeamShading
         return result;
     }
 
-    /// <summary>The vertices and edges where a mesh (or an island of its texture) ends, with the light normal there.</summary>
     private static void AddBorders(RenderMesh mesh, int index, RgbaImage? map, bool greenDown, List<Border> borders, List<(int, int)> edges)
     {
         var s = mesh.Surface;
@@ -115,7 +101,6 @@ public static class SeamShading
                 var v = s.Indices[t + k];
                 if (!light.TryGetValue(v, out var sum))
                     continue;
-                // A little inside the triangle, at a few places: the map's fine detail evens out and its border isn't read.
                 int i0 = s.Indices[t], i1 = s.Indices[t + 1], i2 = s.Indices[t + 2];
                 var middle = (s.Uvs[i0] + s.Uvs[i1] + s.Uvs[i2]) / 3;
                 for (var q = 1; q <= 3; q++)
@@ -131,7 +116,6 @@ public static class SeamShading
         edges.AddRange(open.Select(e => (ids[e.Item1], ids[e.Item2])));
     }
 
-    /// <summary>Fades the change at the borders into the mesh, along its triangles, down to nothing at <see cref="Reach"/>.</summary>
     private static Vector3[] Spread(BakeSurface s, Dictionary<int, Vector3> known)
     {
         var distance = new Dictionary<int, float>();

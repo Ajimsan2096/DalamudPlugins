@@ -10,29 +10,22 @@ using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
 using DalamudPlugins.Shared.Textures;
+using Newtonsoft.Json;
 using SkinStudio.Core;
 using SkinStudio.Services;
 using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// Picture brushes, as in Photoshop or Procreate: tips imported from the user's own brush files (.abr, .brushset,
-/// .sut, pictures, zips of them), a picker with their pictures, each tip's settings (spacing, angle, jitter,
-/// scatter…) and a stroke preview that shows what the brush paints before painting.
-/// </summary>
 internal sealed partial class MainWindow
 {
     private const string BrushPickerPopup = "##brushPicker";
     private string brushFilter = string.Empty;
     private string? brushNotice;
     private bool brushNoticeBad;
-    /// <summary>The pack shown in the picker (null: all of them).</summary>
     private string? brushPack;
-    /// <summary>Tips ticked in the picker (to delete several at once).</summary>
     private readonly HashSet<string> brushTicked = new();
     private bool brushSelecting;
-    /// <summary>A delete button pressed once, waiting for the second press (what, and until when).</summary>
     private (string What, long Until)? brushArmed;
     private string? packRenaming;
     private string packNewName = string.Empty;
@@ -40,13 +33,11 @@ internal sealed partial class MainWindow
     private IDalamudTextureWrap? strokePreview;
     private string strokePreviewKey = string.Empty;
 
-    /// <summary>The picture tip in use, when the picture brush is chosen and the tip is in the library.</summary>
     private BrushStamp? CurrentStamp => Cfg.BrushTip == BrushTip.Image ? Ws.Brushes.Find(Cfg.BrushStampId) : null;
 
     private static string BrushFilter =>
         T("Brushes", "Pinceles") + "{" + string.Join(',', BrushImport.Extensions) + "}";
 
-    /// <summary>The picture tip row: the tip in use, the picker, import.</summary>
     private void DrawStampPicker()
     {
         var lib = Ws.Brushes;
@@ -92,7 +83,7 @@ internal sealed partial class MainWindow
                 if (!ok || files.Count == 0)
                     return;
                 Cfg.LastImageFolder = Path.GetDirectoryName(files[0]) ?? string.Empty;
-                _ = ImportBrushes(Ws.Brushes.Import(files));
+                _ = ImportBrushes(() => Ws.Brushes.Import(files));
             }, 64, StartFolder, true);
         Tooltip(T("Photoshop .abr, Procreate .brushset and .brush, Clip Studio .sut, pictures, and zip, RAR or 7z files of them (no need to extract). Each file becomes a pack.",
                   "Photoshop .abr, Procreate .brushset y .brush, Clip Studio .sut, imágenes, y archivos zip, RAR o 7z con ellos (sin extraer). Cada archivo es un paquete."));
@@ -103,17 +94,17 @@ internal sealed partial class MainWindow
                 if (!ok || string.IsNullOrEmpty(folder))
                     return;
                 Cfg.LastImageFolder = folder;
-                _ = ImportBrushes(Ws.Brushes.ImportFolder(folder));
+                _ = ImportBrushes(() => Ws.Brushes.ImportFolder(folder));
             }, StartFolder);
         Tooltip(T("Every brush file in a folder: each subfolder becomes a pack with its name (the folder the brush sorting tool makes, for example). Brushes already imported are skipped.",
                   "Todos los pinceles de una carpeta: cada subcarpeta es un paquete con su nombre (por ejemplo, la carpeta que crea la herramienta para ordenar pinceles). Los ya importados se saltan."));
     }
 
-    private async Task ImportBrushes(Task<BrushLibrary.ImportResult> import)
+    private async Task ImportBrushes(Func<Task<BrushLibrary.ImportResult>> import)
     {
         try
         {
-            var (added, already, problems) = await import;
+            var (added, already, problems) = await import();
             if (added.Count > 0)
             {
                 Cfg.BrushTip = BrushTip.Image;
@@ -137,7 +128,7 @@ internal sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "Body Studio: brush import failed");
+            DiagLog.Warning(ex, "Body Studio: brush import failed");
             brushNotice = T("The brushes could not be imported: ", "No se pudieron importar los pinceles: ") + ex.Message;
             brushNoticeBad = true;
         }
@@ -178,7 +169,8 @@ internal sealed partial class MainWindow
             dl.AddRect(pos, pos + new Vector2(side), ImGui.GetColorU32(Ui.Accent), S(4), ImDrawFlags.None, S(2));
     }
 
-    /// <summary>A delete button that asks for a second press within a few seconds. True on the second press.</summary>
+    private void ArmDelete(string what) => brushArmed = (what, Environment.TickCount64 + 4000);
+
     private bool ConfirmButton(string what, string label, string confirm, string tip)
     {
         var armed = brushArmed is { } a && a.What == what && a.Until > Environment.TickCount64;
@@ -189,16 +181,12 @@ internal sealed partial class MainWindow
                 brushArmed = null;
                 return true;
             }
-            brushArmed = (what, Environment.TickCount64 + 4000);
+            ArmDelete(what);
         }
         Tooltip(armed ? T("Press again to delete. Deleted brushes can be imported again from their files.", "Pulsa otra vez para borrar. Los pinceles borrados se pueden volver a importar de sus archivos.") : tip);
         return false;
     }
 
-    /// <summary>
-    /// The picker: packs on the left, their tips as pictures on the right; search, import (files or a folder),
-    /// and delete one tip, the ticked ones, a pack or everything.
-    /// </summary>
     private void DrawBrushPicker()
     {
         ImGui.SetNextWindowSizeConstraints(Ui.S(520, 300), Ui.S(900, 760));
@@ -217,7 +205,6 @@ internal sealed partial class MainWindow
         ImportBrushesButton();
         DrawBrushNotice();
 
-        // ---- packs
         var listH = S(400);
         using (var left = ImRaii.Child("##packs", new Vector2(S(190), listH), true))
         {
@@ -256,14 +243,16 @@ internal sealed partial class MainWindow
                             packNewName = pack;
                         }
                         if (ImGui.Selectable(TF("Delete this pack ({0} brushes)", "Borrar este paquete ({0} pinceles)", list.Count)))
-                            lib.Remove(list);
+                        {
+                            brushPack = pack;
+                            ArmDelete("pack" + pack);
+                        }
                     }
                 }
             }
         }
         ImGui.SameLine();
 
-        // ---- tips
         var shown = lib.Tips.Where(t => (brushPack == null || t.Pack == brushPack) &&
                                         (brushFilter.Length == 0 || t.Name.Contains(brushFilter, StringComparison.OrdinalIgnoreCase) ||
                                          t.Pack.Contains(brushFilter, StringComparison.OrdinalIgnoreCase) ||
@@ -277,12 +266,10 @@ internal sealed partial class MainWindow
             if (right)
             {
                 var perRow = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + gap) / (side + gap)));
-                BrushStamp? remove = null;
                 string? group = null;
                 var col = 0;
                 foreach (var t in shown)
                 {
-                    // With every pack shown, each starts with its name on a new row.
                     if (brushPack == null && t.Pack != group)
                     {
                         group = t.Pack;
@@ -337,20 +324,21 @@ internal sealed partial class MainWindow
                                     brushTicked.Add(t.Id);
                             }
                             if (ImGui.Selectable(T("Delete", "Borrar")))
-                                remove = t;
+                            {
+                                brushTicked.Clear();
+                                brushTicked.Add(t.Id);
+                                ArmDelete("ticked");
+                            }
                         }
                     }
                     col = (col + 1) % perRow;
                 }
-                if (remove != null)
-                    lib.Remove(remove);
                 if (shown.Count == 0)
                     Ui.Hint(lib.Tips.Count == 0 ? T("No brushes yet: import some above.", "Aún no hay pinceles: importa algunos arriba.")
                                                 : T("No brush matches.", "Ningún pincel coincide."));
             }
         }
 
-        // ---- ticking and deleting
         if (ImGui.Checkbox(T("Tick to delete", "Marcar para borrar"), ref brushSelecting) && !brushSelecting)
             brushTicked.Clear();
         Tooltip(T("While on, a click ticks a brush instead of using it (Ctrl+click always ticks).", "Mientras está activo, un clic marca un pincel en vez de usarlo (Ctrl+clic siempre marca)."));
@@ -376,7 +364,7 @@ internal sealed partial class MainWindow
         }
         if (brushPack != null && packs.FirstOrDefault(p => p.Pack == brushPack) is { Tips: { } packTips })
         {
-            if (ConfirmButton("pack", TF("Delete pack ({0})", "Borrar paquete ({0})", packTips.Count),
+            if (ConfirmButton("pack" + brushPack, TF("Delete pack ({0})", "Borrar paquete ({0})", packTips.Count),
                               TF("Sure? Delete {0}", "¿Seguro? Borrar {0}", packTips.Count),
                               T("Deletes every brush of this pack.", "Borra todos los pinceles de este paquete.")))
                 lib.Remove(packTips);
@@ -392,9 +380,6 @@ internal sealed partial class MainWindow
             }
     }
 
-    // ------------------------------------------------------------------ tip settings
-
-    /// <summary>The settings of the picture tip in use, like Photoshop's brush settings.</summary>
     private void DrawStampSettings(BrushStamp t, float w)
     {
         if (!ImGui.CollapsingHeader(T("Brush settings", "Ajustes del pincel") + "##stampSettings"))
@@ -455,14 +440,11 @@ internal sealed partial class MainWindow
             Ws.Brushes.Save();
     }
 
-    // ------------------------------------------------------------------ stroke preview
-
-    /// <summary>An S-shaped stroke painted with the brush as it is now set, like the preview of Photoshop's brush settings.</summary>
     private void DrawStrokePreview(float width)
     {
         var stamp = CurrentStamp;
         var brush = BrushNow() with { Seed = 7, Strength = 1f };
-        var key = $"{brush.Tip}|{brush.Hardness:0.00}|{brush.Flow:0.00}|{brush.Taper:0.00}|{(stamp == null ? "" : Newtonsoft.Json.JsonConvert.SerializeObject(stamp))}";
+        var key = $"{brush.Tip}|{brush.Hardness:0.00}|{brush.Flow:0.00}|{brush.Taper:0.00}|{(stamp == null ? "" : JsonConvert.SerializeObject(stamp))}";
         const int pw = 320, ph = 84;
         if (key != strokePreviewKey || strokePreview == null)
         {

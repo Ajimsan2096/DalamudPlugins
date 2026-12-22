@@ -1,18 +1,16 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Formats;
 
-/// <summary>
-/// Writes an RGBA picture as a PNG (8 bits per channel, with transparency), so a layer can be taken to another body
-/// or another program. Plain zlib from .NET, no image library.
-/// </summary>
 public static class PngWriter
 {
     private static readonly byte[] Signature = { 137, 80, 78, 71, 13, 10, 26, 10 };
+
+    private static readonly uint[] CrcTable = MakeTable();
 
     public static void Write(string path, RgbaImage img) => File.WriteAllBytes(path, Encode(img));
 
@@ -27,8 +25,8 @@ public static class PngWriter
         var header = new byte[13];
         WriteBigEndian(header, 0, (uint)w);
         WriteBigEndian(header, 4, (uint)h);
-        header[8] = 8; // bits per channel
-        header[9] = 6; // RGBA
+        header[8] = 8;
+        header[9] = 6;
         Chunk(output, "IHDR", header);
 
         using (var raw = new MemoryStream())
@@ -39,7 +37,6 @@ public static class PngWriter
                 var prev = new byte[w * 4];
                 for (var y = 0; y < h; y++)
                 {
-                    // "Up" filter: each byte minus the one above; skin textures compress much better this way.
                     row[0] = 2;
                     var o = y * w * 4;
                     for (var i = 0; i < w * 4; i++)
@@ -79,8 +76,6 @@ public static class PngWriter
         b[at + 3] = (byte)v;
     }
 
-    private static readonly uint[] CrcTable = MakeTable();
-
     private static uint[] MakeTable()
     {
         var table = new uint[256];
@@ -94,7 +89,6 @@ public static class PngWriter
         return table;
     }
 
-    /// <summary>The PNG (zlib) CRC-32 carried on from <paramref name="crc"/> over <paramref name="data"/>.</summary>
     public static uint Crc(uint crc, byte[] data)
     {
         foreach (var b in data)

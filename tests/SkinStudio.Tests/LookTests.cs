@@ -1,8 +1,8 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using SkinStudio.Formats;
@@ -10,7 +10,6 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>Your character's look in 3D: eyes, hair, piercings, skin tone, lips and face paint.</summary>
 public static class LookTests
 {
     private sealed class Files : IGameFiles
@@ -21,8 +20,6 @@ public static class LookTests
         public string Resolve(string gamePath) => gamePath;
         public byte[]? Read(string source) => Data.TryGetValue(source, out var b) ? b : null;
     }
-
-    private static bool Near(byte a, int b, int tol = 3) => Math.Abs(a - b) <= tol;
 
     private static RgbaImage Image(int w, int h, Func<int, int, (byte, byte, byte, byte)> f)
     {
@@ -53,7 +50,6 @@ public static class LookTests
                                       Feature = new Vector3(0, 0, 0.5f), Highlights = true };
         Check(CharacterLook.ToSrgb(CharacterLook.ToLinear(200)) == 200 && CharacterLook.ToSrgb(0.5f) == 188, "colours: sRGB and linear go both ways");
 
-        // Eyes: the diffuse (white) takes the eye colour where the mask's blue says (left half), stays white elsewhere.
         var iris = new LookMaterial
         {
             Shader = "iris.shpk", Diffuse = Builders.Solid(4, 4, 255, 255, 255),
@@ -64,7 +60,6 @@ public static class LookTests
         Check(Builders.Px(left, 0, 0) is [0, 0, 255, 255] && Builders.Px(left, 3, 0) is [255, 255, 255, 255], "eyes: the eye colour only inside the iris");
         Check(Builders.Px(right, 0, 0) is [255, 0, 0, 255], "eyes: each eye its own colour");
 
-        // Hair: hair colour, highlights where the normal's blue says, cut out where the normal's alpha is low.
         var hair = new LookMaterial
         {
             Shader = "hair.shpk", Normal = Image(4, 1, (x, _) => (128, 128, x == 1 ? (byte)255 : (byte)0, x == 3 ? (byte)0 : (byte)255)),
@@ -82,7 +77,6 @@ public static class LookTests
     {
         var c = new CharacterColors { Skin = new Vector3(1, 0.25f, 0.25f), Lips = new Vector3(0, 0, 1), LipOpacity = 1 };
         var color = Builders.Solid(2, 1, 255, 255, 255);
-        // Left texel: full skin influence, not lips; right: no influence, lips.
         var normal = Image(2, 1, (x, _) => (128, 128, x == 0 ? (byte)255 : (byte)0, x == 0 ? (byte)0 : (byte)255));
         var body = CharacterLook.Skin(color, normal, c, false);
         Check(Builders.Px(body, 0, 0) is [255, 137, 137, 255] && Builders.Px(body, 1, 0) is [255, 255, 255, 255],
@@ -96,7 +90,6 @@ public static class LookTests
 
     private static void RunFacePaint()
     {
-        // The face covers the whole texture; its second coordinates put the paint's left half on the face's right.
         var surface = Builders.Quad();
         var face = new BakeSurface
         {
@@ -109,17 +102,14 @@ public static class LookTests
         var painted = CharacterLook.Skin(color, null, c, true, paint, new[] { face });
         Check(Builders.Px(painted, 1, 4) is [255, 0, 0, 255] && Builders.Px(painted, 6, 4) is [255, 0, 0, 255],
               $"face paint: laid by the second coordinates, in its colour ({string.Join(",", Builders.Px(painted, 6, 4))})");
-        // Flipped paint (u × −1 + 1): the right half of the paint (transparent) now covers the face.
         var flipped = CharacterLook.Skin(color, null, c with { FacePaintScaleU = -1, FacePaintOffsetU = 1 }, true, paint, new[] { face });
         Check(Builders.Px(flipped, 4, 4) is [128, 128, 128, 255], "face paint: flipped by the game's offset and scale");
-        // A paint texture with no alpha (one channel): the shape is its red, not the whole face.
         var opaque = Image(8, 8, (x, _) => (x < 4 ? (byte)255 : (byte)0, x < 4 ? (byte)255 : (byte)0, x < 4 ? (byte)255 : (byte)0, 255));
         var (shape, fromRed) = CharacterLook.FacePaintShape(opaque);
         var fromShape = CharacterLook.Skin(color, null, c, true, shape, new[] { face });
         Check(fromRed && Builders.Px(fromShape, 1, 4) is [255, 0, 0, 255] && Builders.Px(CharacterLook.Skin(color, null, c with { FacePaintScaleU = -1, FacePaintOffsetU = 1 }, true, shape, new[] { face }), 4, 4) is [128, 128, 128, 255],
               "face paint: an opaque texture's shape is in its red channel");
         Check(!CharacterLook.FacePaintShape(paint).FromRed, "face paint: a texture with alpha keeps it as the shape");
-        // Lips: a mask over a small part of the face is lips; over most of it, it is not.
         var lipNormal = Image(8, 8, (x, y) => (128, 128, 255, x < 2 && y < 1 ? (byte)255 : (byte)0));
         var allNormal = Builders.Solid(8, 8, 128, 128, 255, 255);
         Check(CharacterLook.LipCoverage(lipNormal, new[] { face }) < CharacterLook.MaxLipCoverage && CharacterLook.LipCoverage(allNormal, new[] { face }) > 0.9f,
@@ -130,7 +120,6 @@ public static class LookTests
 
     private static void RunTable()
     {
-        // A Dawntrail colour table: row 2 red, row 3 blue; the index picks pair 1 and goes half way.
         var set = new byte[2048];
         void Row(int r, float red, float green, float blue)
         {
@@ -156,7 +145,6 @@ public static class LookTests
 
     private static void RunRender()
     {
-        // The skin square, and hair in front of half of it: the hair hides it but can't be picked.
         var skin = Builders.Quad();
         var hairQuad = Builders.Quad();
         var hair = new BakeSurface
@@ -176,7 +164,6 @@ public static class LookTests
         int Ho(Vector2 p) => ((int)p.Y * 64 + (int)p.X);
         Check(!f.Hit[Ho(hp)] && f.Rgba[Ho(hp) * 4 + 2] > f.Rgba[Ho(hp) * 4], "3D: the hair hides the skin and is not picked");
         Check(f.Hit[Ho(sp)], "3D: the skin beside it is picked");
-        // A cut-out hair texture: the skin shows (and is picked) through it.
         colors[1] = Builders.Solid(4, 4, 0, 0, 255, 0);
         var cut = SoftRenderer.Render(scene, colors, normals, false, cam, 64, 64);
         Check(cut.Hit[Ho(hp)], "3D: through the hair's cut-outs the skin shows and is picked");
@@ -187,7 +174,6 @@ public static class LookTests
         const string face = "chara/human/c1801/obj/face/f0001";
         const string hairDir = "chara/human/c1801/obj/hair/h0101";
         var f = new Files();
-        // A face model drawn only with the eye shader: both eyes, one on each side.
         var pos = new[] { new Vector3(0.03f, 0, 0), new Vector3(0.04f, 0, 0), new Vector3(0.03f, 0.01f, 0), new Vector3(-0.03f, 0, 0), new Vector3(-0.04f, 0, 0), new Vector3(-0.03f, 0.01f, 0) };
         var nrm = Enumerable.Repeat(Vector3.UnitZ, 6).ToArray();
         var uv = new[] { Vector2.Zero, Vector2.UnitX, Vector2.UnitY, Vector2.Zero, Vector2.UnitX, Vector2.UnitY };
@@ -197,7 +183,6 @@ public static class LookTests
             ($"{face}/texture/c1801f0001_iri_base.tex", MtrlReader.SamplerDiffuse, false), ($"{face}/texture/c1801f0001_iri_mask.tex", MtrlReader.SamplerMask, false));
         foreach (var t in new[] { "base", "mask" })
             f.Data[$"{face}/texture/c1801f0001_iri_{t}.tex"] = TexWriter.ToBytes(Builders.Solid(4, 4, 255, 255, 255));
-        // Hair, and its shadow material (left out).
         f.LoadedMap[$"{hairDir}/model/c1801h0101_hir.mdl"] = $"{hairDir}/model/c1801h0101_hir.mdl";
         f.Data[$"{hairDir}/model/c1801h0101_hir.mdl"] = Builders.Mdl(pos[..3], nrm[..3], uv[..3], new ushort[] { 0, 1, 2 }, $"{hairDir}/material/v0001/mt_c1801h0101_hir_a.mtrl");
         f.Data[$"{hairDir}/material/v0001/mt_c1801h0101_hir_a.mtrl"] = Builders.Mtrl("hair.shpk", ($"{hairDir}/texture/c1801h0101_hir_norm.tex", MtrlReader.SamplerNormal, false));

@@ -1,25 +1,19 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>One surface to draw, with the index of the skin (textures) it uses and its triangles' tangent frames.</summary>
 public sealed class RenderMesh
 {
     public required BakeSurface Surface { get; init; }
     public required int Skin { get; init; }
-    /// <summary>World +u and +v of each triangle.</summary>
     public required Vector3[] Tangents { get; init; }
     public required Vector3[] Bitangents { get; init; }
-    /// <summary>
-    /// Part of the skin you paint: clicking it picks a point of the body. Other meshes (eyes, hair…) are drawn and hide
-    /// what is behind them, but are not picked; their texels with little alpha are not drawn.
-    /// </summary>
     public bool Pickable { get; init; } = true;
 
     public static RenderMesh Of(BakeSurface s, int skin, bool pickable = true)
@@ -36,16 +30,14 @@ public sealed class RenderMesh
     }
 }
 
-/// <summary>The body to draw: its surfaces and bounds.</summary>
 public sealed class RenderScene
 {
+    private (bool GreenDown, Vector3[]?[] Even)? seams;
+
     public required List<RenderMesh> Meshes { get; init; }
     public Vector3 Min { get; init; }
     public Vector3 Max { get; init; }
-    private (bool GreenDown, Vector3[]?[] Even)? seams;
 
-    /// <summary>What evens out the light where pieces of skin meet (<see cref="SeamShading"/>), worked out once per scene.</summary>
-    /// <param name="normals">Normal texture of each skin before painting.</param>
     public Vector3[]?[] Seams(IReadOnlyList<RgbaImage?> normals, bool greenDown)
     {
         lock (Meshes)
@@ -56,8 +48,6 @@ public sealed class RenderScene
         }
     }
 
-    /// <param name="skins">The skin you paint, with the index of its textures.</param>
-    /// <param name="around">What is drawn around it (eyes, hair…), with the index of its textures; not picked, and left out of the bounds.</param>
     public static RenderScene Of(IEnumerable<(IEnumerable<BakeSurface> Surfaces, int Skin)> skins,
                                  IEnumerable<(IEnumerable<BakeSurface> Surfaces, int Skin)>? around = null)
     {
@@ -78,7 +68,6 @@ public sealed class RenderScene
     }
 }
 
-/// <summary>A drawn picture of the body, and for each pixel the point of the body it shows (to click on it).</summary>
 public sealed class RenderFrame
 {
     public required int Width { get; init; }
@@ -87,13 +76,10 @@ public sealed class RenderFrame
     public required Vector3[] Position { get; init; }
     public required Vector3[] Normal { get; init; }
     public required bool[] Hit { get; init; }
-    /// <summary>Texture position (0–1) of the skin under each pixel.</summary>
     public required Vector2[] Uv { get; init; }
-    /// <summary>The skin (index in the scene) under each pixel.</summary>
     public required int[] Skin { get; init; }
     public required OrbitCamera Camera { get; init; }
 
-    /// <summary>The body point under a pixel, if any.</summary>
     public bool Pick(int x, int y, out Vector3 position, out Vector3 normal)
     {
         if (x < 0 || y < 0 || x >= Width || y >= Height || !Hit[y * Width + x])
@@ -107,11 +93,6 @@ public sealed class RenderFrame
     }
 }
 
-/// <summary>
-/// Draws the body on the CPU: perspective, depth buffer, the skin's colour texture with its normal map lit by a light
-/// near the camera, and a highlight from its mask texture (shine and roughness, so wet or oiled skin shows). Nothing
-/// touches the game's renderer; the result is uploaded as an image.
-/// </summary>
 public static class SoftRenderer
 {
     private const int BandRows = 16;
@@ -125,10 +106,6 @@ public static class SoftRenderer
         }
     }
 
-    /// <param name="color">Colour texture of each skin (null: plain grey).</param>
-    /// <param name="normal">Normal texture of each skin (null: smooth).</param>
-    /// <param name="mask">Mask texture of each skin (red: shine, green: roughness; null or missing: no highlight).</param>
-    /// <param name="seams">What evens out the light where pieces of skin meet (<see cref="RenderScene.Seams"/>; null: as the models are).</param>
     public static RenderFrame Render(RenderScene scene, IReadOnlyList<RgbaImage?> color, IReadOnlyList<RgbaImage?> normal, bool greenDown,
                                      OrbitCamera cam, int width, int height, CancellationToken ct = default, IReadOnlyList<RgbaImage?>? mask = null,
                                      IReadOnlyList<Vector3[]?>? seams = null)
@@ -146,8 +123,7 @@ public static class SoftRenderer
             Uv = new Vector2[width * height], Skin = new int[width * height], Camera = cam,
         };
 
-        // Vertices to the screen once per mesh.
-        var screens = new Vector3[scene.Meshes.Count][]; // x, y, 1/depth (0 = behind the camera)
+        var screens = new Vector3[scene.Meshes.Count][];
         var bandCount = (height + BandRows - 1) / BandRows;
         var bands = new List<Tri>[bandCount];
         for (var i = 0; i < bandCount; i++)
@@ -162,7 +138,7 @@ public static class SoftRenderer
             {
                 Vector3 a = sc[s.Indices[t]], b = sc[s.Indices[t + 1]], c = sc[s.Indices[t + 2]];
                 if (a.Z <= 0 || b.Z <= 0 || c.Z <= 0)
-                    continue; // crosses the camera: skipped (the camera stays outside the body)
+                    continue;
                 var minX = Math.Max(0, (int)MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X))));
                 var maxX = Math.Min(width - 1, (int)MathF.Ceiling(MathF.Max(a.X, MathF.Max(b.X, c.X))));
                 var minY = Math.Max(0, (int)MathF.Floor(MathF.Min(a.Y, MathF.Min(b.Y, c.Y))));
@@ -215,7 +191,6 @@ public static class SoftRenderer
                 float w0 = Edge(b, c, p) * inv, w1 = Edge(c, a, p) * inv, w2 = 1 - w0 - w1;
                 if (w0 < 0 || w1 < 0 || w2 < 0)
                     continue;
-                // Perspective-correct weights.
                 float z0 = w0 * a3.Z, z1 = w1 * b3.Z, z2 = w2 * c3.Z;
                 var invDepth = z0 + z1 + z2;
                 var d = 1f / invDepth;
@@ -227,14 +202,14 @@ public static class SoftRenderer
                 uv -= new Vector2(MathF.Floor(uv.X), MathF.Floor(uv.Y));
                 var col = color != null ? Fetch(color, uv) : new Vector4(190, 190, 190, 255);
                 if (!mesh.Pickable && col.W < CharacterLook.AlphaCut)
-                    continue; // a cut-out (between hair strands, around lashes)
+                    continue;
                 depth[o] = d;
                 var position = s.Positions[i0] * z0 + s.Positions[i1] * z1 + s.Positions[i2] * z2;
                 var n = s.Normals[i0] * z0 + s.Normals[i1] * z1 + s.Normals[i2] * z2;
                 n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.Normalize(Vector3.Cross(tan, bit));
                 var inside = Vector3.Dot(n, view) < 0;
                 if (inside)
-                    n = -n; // seen from inside (an open edge): light it like the outside
+                    n = -n;
                 var shade = Shade(nmap, uv, greenDown, tan, bit, n);
                 if (seam != null && !inside)
                 {
@@ -264,7 +239,6 @@ public static class SoftRenderer
             }
     }
 
-    /// <summary>The normal the light sees at a point: the model's, turned by the normal map.</summary>
     internal static Vector3 Shade(RgbaImage? map, Vector2 uv, bool greenDown, Vector3 tan, Vector3 bit, Vector3 n)
     {
         if (map == null)
@@ -276,11 +250,6 @@ public static class SoftRenderer
         return mapped.LengthSquared() > 1e-12f ? Vector3.Normalize(mapped) : n;
     }
 
-    /// <summary>
-    /// The white highlight a skin's mask gives at a point (0–1): its red is how shiny, its green how rough (as wet skin
-    /// paints them). Plain skin gets a faint, broad sheen; wet skin a bright, tight one. An approximation of the game's
-    /// shader, enough to see where the skin is wet.
-    /// </summary>
     public static float Highlight(Vector4 maskTexel, Vector3 normal, Vector3 half)
     {
         var shine = maskTexel.X / 255f;
@@ -292,18 +261,12 @@ public static class SoftRenderer
         return strength * MathF.Pow(MathF.Max(0f, Vector3.Dot(normal, half)), exponent);
     }
 
-    /// <summary>
-    /// How much a mask's blue darkens the skin (1 = not at all): blue is how much the skin takes your skin colour, so
-    /// wet skin painted towards <see cref="WetSkin.DarkBlue"/> looks darker in game. Usual skin (blue about 153) is
-    /// left as it is; an approximation, enough to see it.
-    /// </summary>
     public static float Darkening(float blue)
     {
         var over = Math.Clamp((blue / 255f - 0.62f) / (WetSkin.DarkBlue - 0.62f), 0f, 1f);
         return 1f - 0.3f * over;
     }
 
-    /// <summary>Bilinear read of an opaque texture (0–255 per channel), wrapping.</summary>
     private static Vector4 Fetch(RgbaImage img, Vector2 uv)
     {
         int w = img.Width, h = img.Height;

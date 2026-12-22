@@ -7,7 +7,6 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>What's new after an update (shared by every plugin): which versions are shown, and each plugin's changelog file.</summary>
 public static class ChangelogTests
 {
     public static void Run()
@@ -33,7 +32,6 @@ public static class ChangelogTests
         Check(Changelog.LastSeen("", false, "0.9.16") == null && Changelog.LastSeen("", true, "0.9.16") == "0.9.16" && Changelog.LastSeen("0.10.0", true, "0.9.16") == "0.10.0",
               "changelog: a new install sees nothing; someone who used it before sees what came after");
 
-        // The real changelogs: readable, and with each plugin's version in every language it speaks.
         var root = AppContext.BaseDirectory;
         while (root != null && !File.Exists(Path.Combine(root, "src", "SkinStudio", "Changelog.json")))
             root = Path.GetDirectoryName(root);
@@ -43,7 +41,7 @@ public static class ChangelogTests
         var five = new[] { "en", "es", "de", "fr", "ja" };
         CheckFile(root, "SkinStudio", five);
         CheckFile(root, "ModCurator", five);
-        CheckFile(root, "LinguaBridge", new[] { "en", "de", "fr", "ja" }); // its interface has no Spanish
+        CheckFile(root, "LinguaBridge", new[] { "en", "de", "fr", "ja" });
     }
 
     private static void CheckFile(string root, string plugin, string[] languages)

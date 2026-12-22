@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using SkinStudio.Services;
@@ -8,7 +9,6 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>The project editor: every change is undoable and reported once; bursts merge; skins are kept on remap.</summary>
 public static class EditorTests
 {
     private sealed class Host : IProjectHost
@@ -49,7 +49,6 @@ public static class EditorTests
         Check(ed.Undo() && list.Count == 3 && host.Reloads >= 1, "editor: undo brings the deleted layer back (and reloads pictures)");
         Check(ed.Redo() && list.Count == 2, "editor: redo deletes it again");
 
-        // Bursts: many taps, one undo step, written once they stop.
         var saves = host.Saves;
         var target = list[0];
         var opacity = target.Opacity;
@@ -65,7 +64,8 @@ public static class EditorTests
         ed.Undo();
         Check(Near(list[0].Opacity, opacity), "editor: the whole burst is one undo step");
 
-        // Replace keeps the position and is undoable.
+        Bursts();
+
         var edited = list[0].Snapshot();
         edited.Opacity = 0.25f;
         ed.Replace(list[0], edited);
@@ -81,7 +81,6 @@ public static class EditorTests
         ed.SetAllVisible(false);
         Check(list.All(l => !l.Visible), "editor: hide all");
 
-        // Skins changed: the hands layer stays on the hands.
         static SkinGroup G(string key, params BodySlot[] slots) => new()
         {
             Key = key,
@@ -96,5 +95,41 @@ public static class EditorTests
         Check(moved && hand.GroupKey == "hands2", "remap: a layer follows its body part to the new skin");
         Check(lost.GroupKey == "body2" && kept.GroupKey == "body2", "remap: an unknown skin goes to the first one; a present one stays");
         Check(!SkinRemap.Apply(before, after, new[] { kept }), "remap: nothing to move reports no change");
+
+        var whole = new Layer { Painted = true, Center = new Vector2(0.5f) };
+        var flat = new Layer { Center = new Vector2(0.5f) };
+        ed.Add(new[] { whole, flat });
+        Check(ed.Duplicate(whole, "").Center == whole.Center, "editor: the copy of a layer over the whole skin stays in place");
+        Check(ed.Duplicate(flat, "").Center != flat.Center, "editor: the copy of a placed picture is moved aside");
+    }
+
+    private static void Bursts()
+    {
+        var a = new Layer { Name = "a", Strength = 1f };
+        var b = new Layer { Name = "b", Strength = 1f };
+        var list = new List<Layer> { a, b };
+        var now = new DateTime(2026, 1, 1);
+        var ed = new ProjectEditor(list, new Host(), () => now) { SelectedId = a.Id };
+
+        ed.Burst(() => list[0].Strength = 2f);
+        ed.Undo();
+        ed.Burst(() => list[0].Strength = 3f);
+        ed.Undo();
+        Check(Near(list[0].Strength, 1f), "editor: a tap right after an undo is a step of its own");
+
+        ed.Burst(() => list[0].Strength = 2f);
+        ed.Edit(() => list[0].Opacity = 0.5f);
+        ed.Burst(() => list[0].Strength = 3f);
+        ed.Undo();
+        Check(Near(list[0].Strength, 2f) && Near(list[0].Opacity, 0.5f), "editor: a tap right after another edit is a step of its own");
+        ed.Undo();
+        ed.Undo();
+
+        ed.SelectedId = a.Id;
+        ed.Burst(() => list[0].Strength = 2f);
+        ed.SelectedId = b.Id;
+        ed.Burst(() => list[1].Strength = 2f);
+        ed.Undo();
+        Check(Near(list[0].Strength, 2f) && Near(list[1].Strength, 1f), "editor: taps on two layers are two steps");
     }
 }

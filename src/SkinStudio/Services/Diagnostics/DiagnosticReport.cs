@@ -1,4 +1,3 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -7,6 +6,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Text;
+using DalamudPlugins.Shared.Textures;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SkinStudio.Body;
@@ -15,15 +15,10 @@ using SkinStudio.Formats;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// Everything worth knowing to understand a problem, as plain text to paste in a report: versions, plugins, the
-/// character, the reading step by step, each skin (models, materials with their shader keys and constants, textures
-/// with channel averages), the layers, the painting, preview and saving state, the settings and the latest log.
-/// Built on the framework thread when asked. The user's folder is replaced by %USERPROFILE%; the character's name is
-/// never included.
-/// </summary>
 internal static class DiagnosticReport
 {
+    private static readonly string Profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
     public static string Build(Plugin plugin)
     {
         var sb = new StringBuilder();
@@ -151,7 +146,7 @@ internal static class DiagnosticReport
             Line(json.ToString(Formatting.None));
         });
 
-        Section($"Recent log ({DiagLog.Count(DiagLog.Level.Warning)} warning(s) or error(s))");
+        Section($"Recent log ({DiagLog.Count(DiagLog.Level.Warning)} warning(s))");
         foreach (var e in DiagLog.Snapshot())
         {
             Line($"{e.Utc:HH:mm:ss.fff} {e.Level.ToString().ToUpperInvariant(),-7} {Redact(e.Message)}");
@@ -197,7 +192,6 @@ internal static class DiagnosticReport
         }
     }
 
-    /// <summary>The average of each channel (0–255), sampled, and how much of the picture has alpha below 250.</summary>
     private static string Means(RgbaImage img)
     {
         var px = img.Pixels;
@@ -225,9 +219,6 @@ internal static class DiagnosticReport
         catch { return false; }
     }
 
-    private static readonly string Profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
-    /// <summary>The user's own folder (with their Windows name in it) as %USERPROFILE%.</summary>
     public static string Redact(string? text)
     {
         if (string.IsNullOrEmpty(text))

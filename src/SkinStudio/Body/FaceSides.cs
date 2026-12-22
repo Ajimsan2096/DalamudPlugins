@@ -1,31 +1,19 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 
 namespace SkinStudio.Body;
 
-/// <summary>
-/// Flat layers between the two layouts of a face: both sides sharing a texture of half a face, or each side on its own
-/// half of a texture twice as wide (<see cref="FaceSplit"/>). A layer made on one looks the same on the other, so old
-/// projects open as they were and the choice can be changed at any time.
-/// </summary>
 public static class FaceSides
 {
-    /// <summary>True for a layer on a face skin (of either layout) that this face no longer has: <see cref="Convert"/> moves it.</summary>
     public static bool Waits(Layer l, IReadOnlyList<SkinGroup> skins, string? mainFace, string? sharedKey) =>
         mainFace != null && l.Mode == PlacementMode.Uv && l.GroupKey != mainFace && skins.All(g => g.Key != l.GroupKey) &&
         (l.GroupKey == sharedKey || FaceSplit.IsSplit(l.GroupKey) ||
          l.GroupKey.Contains("/obj/face/", StringComparison.OrdinalIgnoreCase) && !BodyLoader.IsMouth(l.GroupKey));
 
-    /// <summary>
-    /// Moves the layers that wait for the face (<see cref="Waits"/>) to it. From shared to split, a painting is on both
-    /// halves and a placed picture becomes two layers, one for each side, so either can be deleted or changed; from split
-    /// to shared, both sides' paint comes together. Layers whose picture is not open yet are left for later. True when a
-    /// layer changed.
-    /// </summary>
     public static bool Convert(List<Layer> layers, IReadOnlyList<SkinGroup> skins, string? mainFace, string? sharedKey)
     {
         var changed = false;
@@ -39,7 +27,6 @@ public static class FaceSides
             changed = true;
             if (was == now || l.Kind == LayerKind.Material)
                 continue;
-            // A face mod with its own layout, not the game's half face: nothing to put together.
             if (!now && skins.FirstOrDefault(g => g.Key == mainFace) is { } face && MirrorMap.Build(face.Surfaces) is not { SidesShareTexture: true })
                 continue;
             if (l.Fixed)
@@ -68,7 +55,6 @@ public static class FaceSides
         return changed;
     }
 
-    /// <summary>A placed picture on one half of the wide texture; what fell off its texture before is not shown on the other half.</summary>
     private static void Halve(Layer l, float at)
     {
         l.Center = new Vector2(l.Center.X / 2 + at, l.Center.Y);
@@ -86,7 +72,6 @@ public static class FaceSides
         mask.Revision++;
     }
 
-    /// <summary>The texture became <paramref name="k"/> times as wide for the layer: its size, and its turn if it has one.</summary>
     private static void Stretch(Layer l, float k)
     {
         float c = MathF.Cos(l.Rotation), s = MathF.Sin(l.Rotation);
@@ -95,7 +80,6 @@ public static class FaceSides
         l.Rotation = MathF.Atan2(-down.X, down.Y);
     }
 
-    /// <summary>A picture twice, side by side.</summary>
     public static RgbaImage TwiceSideBySide(RgbaImage src)
     {
         int row = src.Width * 4;
@@ -111,7 +95,6 @@ public static class FaceSides
 
     private static RgbaImage Fit(RgbaImage src, int width) => src.Width <= width ? src : WorkSize.Resize(src, width, src.Height);
 
-    /// <summary>Both halves of a painting on one: the stronger paint of the two at each point.</summary>
     private static RgbaImage Together(RgbaImage src, bool relief)
     {
         int w = Math.Max(1, src.Width / 2);

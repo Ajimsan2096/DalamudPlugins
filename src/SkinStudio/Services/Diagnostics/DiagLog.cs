@@ -4,28 +4,22 @@ using System.Linq;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// Body Studio's own log: every message goes to Dalamud's log as before, and the latest ones (with the time and,
-/// for errors, the exception) are also kept here so the diagnostic report can include what happened recently
-/// without asking people to dig through dalamud.log. Thread-safe.
-/// </summary>
 internal static class DiagLog
 {
     public const int Capacity = 300;
 
-    public enum Level { Debug, Info, Warning, Error }
-
-    public sealed record Entry(DateTime Utc, Level Level, string Message, string? Exception);
+    public enum Level { Debug, Info, Warning }
 
     private static readonly Queue<Entry> entries = new();
     private static readonly object gate = new();
+
+    public sealed record Entry(DateTime Utc, Level Level, string Message, string? Exception);
 
     public static void Debug(string message) => Add(Level.Debug, message, null);
     public static void Debug(Exception ex, string message) => Add(Level.Debug, message, ex);
     public static void Info(string message) => Add(Level.Info, message, null);
     public static void Warning(string message) => Add(Level.Warning, message, null);
     public static void Warning(Exception ex, string message) => Add(Level.Warning, message, ex);
-    public static void Error(Exception ex, string message) => Add(Level.Error, message, ex);
 
     private static void Add(Level level, string message, Exception? ex)
     {
@@ -42,18 +36,14 @@ internal static class DiagLog
                     case Level.Info:
                         log.Information(message);
                         break;
-                    case Level.Warning:
-                        if (ex != null) log.Warning(ex, message); else log.Warning(message);
-                        break;
                     default:
-                        if (ex != null) log.Error(ex, message); else log.Error(message);
+                        if (ex != null) log.Warning(ex, message); else log.Warning(message);
                         break;
                 }
             }
         }
         catch
         {
-            // outside Dalamud (tests): only kept here
         }
         var entry = new Entry(DateTime.UtcNow, level, message, ex == null ? null : Describe(ex));
         lock (gate)
@@ -64,7 +54,6 @@ internal static class DiagLog
         }
     }
 
-    /// <summary>The exception's type, message and the first lines of its stack, inner exceptions included.</summary>
     private static string Describe(Exception ex)
     {
         var parts = new List<string>();

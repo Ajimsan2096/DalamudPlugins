@@ -12,11 +12,8 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>Picture tips: stamping them along a stroke, and importing them from painting programs' brush files.</summary>
 internal static class BrushTests
 {
-    // A Procreate brush's settings (NSKeyedArchiver, made with Python's plistlib): name "Chain link", spacing 0.4,
-    // jitter 0.5, rotation jitter 1, follows the stroke, size jitter 0.3, 3 stamps, flip jitter.
     private const string ProcreateArchive =
         "YnBsaXN0MDDUAQIDBAUGIyZZJGFyY2hpdmVyWCRvYmplY3RzVCR0b3BYJHZlcnNpb25fEA9OU0tleWVkQXJjaGl2ZXKkBwgcHVUkbnVsbNoJCgsMDQ4PEBESExQVFhcYGRobG1YkY2xhc3NfEBJkeW5hbWljc0ppdHRlclNpemVUbmFtZVpwbG90Sml0dGVyW3Bsb3RTcGFjaW5nWnNoYXBlQ291bnRfEBBzaGFwZUZsaXBYSml0dGVyXXNoYXBlSW52ZXJ0ZWRdc2hhcGVSb3RhdGlvblxzaGFwZVNjYXR0ZXKAAyM/0zMzMzMzM4ACIz/gAAAAAAAAIz/ZmZmZmZmaI0AIAAAAAAAACQgjP/AAAAAAAABaQ2hhaW4gbGlua9IeHyAhWCRjbGFzc2VzWiRjbGFzc25hbWWiISJbU2lsaWNhQnJ1c2hYTlNPYmplY3TRJCVUcm9vdIABEgABhqAACAARABsAJAApADIARABJAE8AZABrAIAAhQCQAJwApwC6AMgA1gDjAOUA7gDwAPkBAgELAQwBDQEWASEBJgEvAToBPQFJAVIBVQFaAVwAAAAAAAACAQAAAAAAAAAnAAAAAAAAAAAAAAAAAAABYQ==";
 
@@ -29,7 +26,6 @@ internal static class BrushTests
         RunSamples().GetAwaiter().GetResult();
     }
 
-    /// <summary>A tip of <paramref name="w"/>×<paramref name="h"/> painting its left half only (to see turns and flips).</summary>
     private static BrushStamp HalfTip(int w, int h)
     {
         var a = new byte[w * h];
@@ -41,7 +37,6 @@ internal static class BrushTests
 
     private static void RunStamps()
     {
-        // Spacing: stamps a tip's size apart leave gaps between square dots.
         var dot = new BrushStamp { Width = 4, Height = 4, Alpha = Enumerable.Repeat((byte)255, 16).ToArray(), Spacing = 2f };
         var canvas = PaintCanvas.Blank(LayerKind.Color, 200, 20);
         var s = new PaintStroke(canvas, new BrushSettings(BrushTip.Image, 1, 1, Stamp: dot), Vector4.One, false);
@@ -52,11 +47,8 @@ internal static class BrushTests
         for (var x = 1; x < 200; x++)
             if (row[x] && !row[x - 1])
                 dots++;
-        // 2.5 px radius: 5 px across, a step of 2 × 5 = 10 px over 180 px.
         Check(dots is >= 15 and <= 20, $"picture tips: stamps are their spacing apart ({dots} dots over 180 px)");
 
-        // A tip painting its top half, following a stroke that goes down: turned 90°, its top is the stroke's right
-        // side (+x), so only that side is painted. (Its top half kept upright would cover both sides of the line.)
         var half = HalfTip(8, 8);
         half.Alpha = new byte[64];
         for (var i = 0; i < 32; i++)
@@ -91,18 +83,15 @@ internal static class BrushTests
         }
         Check(left > right * 3, $"picture tips: without following, the tip keeps its angle ({left} left, {right} right)");
 
-        // The eraser and the mask brush stamp the same way.
         var mask = LayerMask.For(64, 64);
         new MaskStroke(mask, true, new BrushSettings(BrushTip.Image, 1, 1, Stamp: still)).To(new Vector2(0.5f), new Vector2(8f / 64));
         Check(mask.Alpha[32 * 64 + 28] == 0 && mask.Alpha[32 * 64 + 36] == 255, "picture tips: the eraser hides the tip's shape");
 
-        // Relief: a tip raises its shape on a height canvas.
         var relief = PaintCanvas.Blank(LayerKind.Normal, 64, 64);
         new PaintStroke(relief, new BrushSettings(BrushTip.Image, 1, 1, Stamp: still), Vector4.One, false, true).To(new Vector2(0.5f), new Vector2(8f / 64));
         Check(relief.Pixels[(32 * 64 + 28) * 4] == 255 && relief.Pixels[(32 * 64 + 36) * 4] == PaintCanvas.FlatHeight,
               "picture tips: on a relief layer the tip raises its shape");
 
-        // Scatter and count: stamps land off the line.
         var spray = new BrushStamp { Width = 2, Height = 2, Alpha = new byte[] { 255, 255, 255, 255 }, Scatter = 2f, Count = 4, Spacing = 1f };
         var c3 = PaintCanvas.Blank(LayerKind.Color, 128, 128);
         var sp = new PaintStroke(c3, new BrushSettings(BrushTip.Image, 1, 1, Seed: 5, Stamp: spray), Vector4.One, false);
@@ -115,13 +104,11 @@ internal static class BrushTests
                     off++;
         Check(off > 20, $"picture tips: scatter throws stamps off the line ({off} px off it)");
 
-        // A round brush without a picture still works with the picture tip chosen.
         var c4 = PaintCanvas.Blank(LayerKind.Color, 32, 32);
         new PaintStroke(c4, new BrushSettings(BrushTip.Image, 1, 1), Vector4.One, false).To(new Vector2(0.5f), new Vector2(0.2f));
         Check(c4.Pixels[(16 * 32 + 16) * 4 + 3] == 255, "picture tips: with no picture the brush is round");
     }
 
-    /// <summary>Brushes thinner than a pixel (down to 0.1 in the panel): a one-pixel line, fainter the thinner the brush.</summary>
     private static void RunHairlines()
     {
         byte Line(float radiusPx, bool mask)
@@ -150,7 +137,6 @@ internal static class BrushTests
         }
     }
 
-    /// <summary>Taper: a stroke narrows to a point at both ends when it ends, and stays as wide in the middle.</summary>
     private static void RunTaper()
     {
         int Width(RgbaImage c, int x)
@@ -180,7 +166,6 @@ internal static class BrushTests
         Check(Width(tapered, 100) == Width(flat, 100), $"taper: the middle keeps its width ({Width(tapered, 100)})");
         Check(Width(tapered, 20) < Width(tapered, 60) && Width(tapered, 60) < Width(tapered, 100) && Width(tapered, 180) < Width(tapered, 140),
               $"taper: narrows towards both ends ({Width(tapered, 20)} < {Width(tapered, 60)} < {Width(tapered, 100)} > {Width(tapered, 140)} > {Width(tapered, 180)})");
-        // A click (no drag) paints the brush whole, tapered or not, with a round tip or a picture.
         foreach (var picture in new[] { false, true })
         {
             var tip = picture ? new BrushStamp { Width = 8, Height = 2, Alpha = Enumerable.Repeat((byte)255, 16).ToArray(), Spacing = 3f } : null;
@@ -201,7 +186,6 @@ internal static class BrushTests
 
     private static async Task RunImport()
     {
-        // ---- pictures: polarity and trimming
         var dark = Builders.Solid(20, 20, 255, 255, 255);
         for (var y = 5; y < 10; y++)
             for (var x = 5; x < 15; x++)
@@ -218,7 +202,6 @@ internal static class BrushTests
         Check(BrushImport.FromPicture(clear, "clear") is { Width: 3 } ct && ct.Alpha[4] == 200, "brush import: a transparent picture paints where it is opaque");
         Check(BrushImport.FromPicture(Builders.Solid(8, 8, 255, 255, 255), "blank") == null, "brush import: a blank picture is no brush");
 
-        // ---- Photoshop: a version 6 file with one raw and one PackBits tip
         var abr = Abr6(new[] { (3, 2, false), (4, 3, true) });
         var problems = new List<BrushProblem>();
         var tips = BrushImport.Abr(abr, "set", problems);
@@ -229,7 +212,6 @@ internal static class BrushTests
         BrushImport.Abr(new byte[] { 0, 6, 0, 2, (byte)'8', (byte)'B', (byte)'I', (byte)'M', (byte)'s', (byte)'a', (byte)'m', (byte)'p', 0, 0, 0, 0 }, "empty", problems);
         Check(problems.Count == 1 && problems[0].Kind == BrushProblemKind.AbrNoPictures, "brush import: a Photoshop file of computed brushes says so");
 
-        // ---- Procreate: its settings, and a set with a shape and one with a built-in shape
         var settings = BinaryPlist.KeyedRoot(Convert.FromBase64String(ProcreateArchive))!;
         Check(settings["name"] as string == "Chain link" && settings["plotSpacing"] is double sp && Math.Abs(sp - 0.4) < 1e-6,
               "brush import: Procreate's settings are read from its archive");
@@ -242,7 +224,6 @@ internal static class BrushTests
               "brush import: a Procreate brush with its name and settings");
         Check(problems.Any(p => p.Kind == BrushProblemKind.ProcreateBuiltIn && p.Detail == "1"), "brush import: a brush with Procreate's own shape is left out and said");
 
-        // ---- zips of anything, and what can't be read
         var zip = Zip(("pack/dot.png", MiniPng.Encode(light)), ("pack/brushes.abr", abr), ("pack/csp.sut", new byte[] { 1 }), ("__MACOSX/pack/._dot.png", new byte[] { 1 }));
         problems.Clear();
         var all = await BrushImport.FromFile("pack.zip", zip, Fake, problems);
@@ -258,7 +239,6 @@ internal static class BrushTests
         var named = await BrushImport.FromFile("dot.png", MiniPng.Encode(light), Fake, problems, pack: "Freckles");
         Check(named.Single().Pack == "Freckles", "brush import: a folder import names the pack");
 
-        // ---- Clip Studio: the tip's picture in a tar entry, spread over overflow pages that are out of order
         var leaf = Builders.Solid(48, 48, 255, 255, 255);
         var noise = new Random(3);
         for (var y = 4; y < 40; y++)
@@ -272,11 +252,6 @@ internal static class BrushTests
               $"brush import: a Clip Studio brush's tip is read across its database pages ({csp.Count} tips, {problems.Count} problems)");
     }
 
-    /// <summary>
-    /// A minimal Clip Studio brush file: an SQLite header (512-byte pages) and a tar entry "thumbnail/thumbnail.png"
-    /// holding <paramref name="png"/>, kept in overflow pages (a 4-byte link to the next page, then data) in the order
-    /// 2, 5, 3, 4, … so that reading it has to follow the links.
-    /// </summary>
     private static byte[] Sut(byte[] png)
     {
         const int page = 512;
@@ -287,7 +262,6 @@ internal static class BrushTests
         Buffer.BlockCopy(size, 0, header, 124, size.Length);
         var payload = header.Concat(png).ToArray();
         var chunks = (payload.Length + page - 5) / (page - 4);
-        // Page numbers (1-based) in chain order: 2, then the rest with the last two swapped.
         var order = Enumerable.Range(2, chunks).ToList();
         if (chunks >= 3)
             (order[1], order[^1]) = (order[^1], order[1]);
@@ -309,7 +283,6 @@ internal static class BrushTests
         return file;
     }
 
-    /// <summary>A Photoshop brush file (version 6.2) of solid tips: (width, height, PackBits).</summary>
     private static byte[] Abr6((int W, int H, bool Packed)[] tips)
     {
         var samp = new MemoryStream();
@@ -364,7 +337,6 @@ internal static class BrushTests
         return m.ToArray();
     }
 
-    /// <summary>Real brush packs, when SKINSTUDIO_BRUSHES names a folder of them (not in the repository: their authors' work).</summary>
     private static async Task RunSamples()
     {
         var folder = Environment.GetEnvironmentVariable("SKINSTUDIO_BRUSHES");
@@ -381,7 +353,6 @@ internal static class BrushTests
     }
 }
 
-/// <summary>A small PNG reader and writer for the tests (8-bit grey, grey+alpha, RGB, RGBA and palette; not interlaced).</summary>
 internal static class MiniPng
 {
     public static RgbaImage Decode(byte[] d)
@@ -531,6 +502,6 @@ internal static class MiniPng
         s.Write(len);
         s.Write(System.Text.Encoding.ASCII.GetBytes(kind));
         s.Write(data);
-        s.Write(new byte[4]); // CRC: not checked by the reader
+        s.Write(new byte[4]);
     }
 }

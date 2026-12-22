@@ -6,21 +6,15 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// The eraser and brush masks of the layers, one <c>{id}.mask</c> file per layer in the plugin's folder (kept out of
-/// the settings file, which they would make huge). Only masks that changed since they were written are written again.
-/// </summary>
 internal sealed class MaskStore
 {
     private readonly string folder;
-    /// <summary>The mask (and its revision) last written or read for each layer.</summary>
     private readonly Dictionary<Guid, (LayerMask? Mask, int Revision)> written = new();
 
     public MaskStore(string folder) => this.folder = folder;
 
     private string FileOf(Guid id) => Path.Combine(folder, $"{id:N}.mask");
 
-    /// <summary>Writes the masks that changed, and removes the file of a layer whose mask was cleared.</summary>
     public void Save(IEnumerable<Layer> layers)
     {
         foreach (var l in layers)
@@ -49,7 +43,6 @@ internal sealed class MaskStore
         }
     }
 
-    /// <summary>Gives a layer without a mask the one saved for it, if any.</summary>
     public void Load(Layer layer)
     {
         try
@@ -66,7 +59,6 @@ internal sealed class MaskStore
         }
     }
 
-    /// <summary>Removes the files of layers that no longer exist.</summary>
     public void RemoveOrphans(IEnumerable<Layer> layers)
     {
         try

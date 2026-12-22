@@ -9,16 +9,6 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// The project being edited, and the services around it. A thin coordinator: each job lives in its own class.
-/// <list type="bullet">
-/// <item><see cref="Editor"/>: the layers, the selection, every edit and undo/redo.</item>
-/// <item><see cref="Pictures"/>, <see cref="Masks"/> and <see cref="Paintings"/>: the files behind the layers.</item>
-/// <item><see cref="Painter"/>: the painted textures, kept up to date in the background.</item>
-/// <item><see cref="Preview"/>: the painted textures shown on your character.</item>
-/// <item><see cref="Scan"/>: the body read from your character (<see cref="BodyReader"/>).</item>
-/// </list>
-/// </summary>
 internal sealed class Workspace : IProjectHost, IDisposable
 {
     private readonly Plugin plugin;
@@ -31,18 +21,12 @@ internal sealed class Workspace : IProjectHost, IDisposable
     public Painter Painter { get; }
     public LivePreview Preview { get; }
     public WetLibrary Wet { get; }
-    /// <summary>The picture brushes the user imported.</summary>
     public BrushLibrary Brushes { get; }
 
     public BodyScan? Scan { get; private set; }
     public bool Scanning { get; private set; }
     public string? ScanError { get; private set; }
-    /// <summary>
-    /// Why the reading may be out of date (a mod of your collection or your character's appearance changed since), or
-    /// null. Cleared by reading again.
-    /// </summary>
     public string? OutOfDate { get; private set; }
-    /// <summary>When the last reading finished and how long it took (for the diagnostic report).</summary>
     public DateTime LastScanAt { get; private set; }
     public TimeSpan LastScanTime { get; private set; }
 
@@ -92,17 +76,13 @@ internal sealed class Workspace : IProjectHost, IDisposable
         Editor.Tick();
         if (Scanning)
             return;
-        // Layers made on the face's other layout (an older project, an undo, the setting changed) move to this one.
         if (Scan is { } scan && FaceSides.Convert(plugin.Configuration.Layers, scan.Skins, scan.MainFaceKey, scan.FaceSplit?.SharedKey))
             Save();
         Painter.Tick(Scan, Layers);
     }
 
-    // ------------------------------------------------------------------ IProjectHost
-
     public void Repaint() => Painter.MarkDirty();
 
-    /// <summary>Layers changed and should be saved (cheap enough to do on every edit that ends).</summary>
     public void Save()
     {
         plugin.SaveConfig();
@@ -114,9 +94,16 @@ internal sealed class Workspace : IProjectHost, IDisposable
 
     public void Reloaded() => Pictures.Ensure(Layers);
 
-    // ------------------------------------------------------------------ keeping the reading up to date
+    public void SetLivePreview(bool on)
+    {
+        plugin.Configuration.LivePreview = on;
+        plugin.SaveConfig();
+        if (on)
+            Painter.MarkDirty();
+        else
+            Preview.Stop();
+    }
 
-    /// <summary>A mod changed in the collection the body was read from (not the mod Body Studio is saving).</summary>
     private void OnModSettingsChanged(Guid collection, string mod)
     {
         if (disposed || Scan == null || Scanning || collection != Scan.Collection || plugin.Exporter.Saving ||
@@ -127,7 +114,6 @@ internal sealed class Workspace : IProjectHost, IDisposable
                             "El mod “{0}” cambió en tu colección después de leer tu cuerpo.", mod);
     }
 
-    /// <summary>Glamourer changed your character's race, body, face or colours after the body was read.</summary>
     private void OnAppearanceChanged(nint actor)
     {
         if (disposed || Scan == null || Scanning || Plugin.ObjectTable.LocalPlayer is not { } me || me.Address != actor)
@@ -137,7 +123,6 @@ internal sealed class Workspace : IProjectHost, IDisposable
                            "El aspecto de tu personaje cambió (Glamourer) después de leer tu cuerpo.");
     }
 
-    /// <summary>Penumbra reloaded: its temporary mods are gone (the preview is put back) and the reading may be old.</summary>
     private void OnPenumbraRestarted(bool loaded)
     {
         if (disposed)
@@ -150,8 +135,6 @@ internal sealed class Workspace : IProjectHost, IDisposable
         if (Scan != null)
             OutOfDate = Text.T("Penumbra was reloaded after your body was read.", "Penumbra se recargó después de leer tu cuerpo.");
     }
-
-    // ------------------------------------------------------------------ reading the body
 
     public void Rescan()
     {
@@ -171,7 +154,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
             {
                 ScanError = t.Exception?.InnerException?.Message ?? "?";
                 DiagLog.Warning(t.Exception!, "Body Studio: could not read the body");
-                Painter.MarkDirty(); // puts the preview back
+                Painter.MarkDirty();
                 return;
             }
             var old = Scan;
@@ -191,11 +174,9 @@ internal sealed class Workspace : IProjectHost, IDisposable
 
     public SkinGroup? Group(string key) => Scan?.Skins.FirstOrDefault(g => g.Key == key);
 
-    /// <summary>Paints every texture at full size for saving.</summary>
     public Task<List<(TextureJob Job, DalamudPlugins.Shared.Textures.RgbaImage Image)>> PaintForSave() =>
         Painter.PaintForSave(Scan ?? throw new InvalidOperationException(Text.T("Read your body first.", "Primero lee tu cuerpo.")), Layers);
 
-    /// <summary>The skin materials changed by material layers (wet or oily skin), for saving.</summary>
     public Dictionary<string, byte[]> MaterialsForSave() =>
         Painter.MaterialsForSave(Scan ?? throw new InvalidOperationException(Text.T("Read your body first.", "Primero lee tu cuerpo.")), Layers);
 }

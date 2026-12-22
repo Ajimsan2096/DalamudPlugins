@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -10,15 +9,13 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// Left ↔ right: the brush and the eraser painting the same spot on the other side of the body at once, and moving or
-/// copying a layer to the other side (<see cref="MirrorMap"/> for flat layers, <see cref="Symmetry"/> for stickers).
-/// </summary>
 internal sealed partial class MainWindow
 {
-    /// <summary>The other side of each skin of the body read last (built the first time it is needed).</summary>
     private readonly Dictionary<string, MirrorMap?> mirrorMaps = new();
     private BodyScan? mirrorScan;
+
+    private Vector2? lastStrokeSt, lastMirrorSt;
+    private SurfaceDab? lastStrokeDab, lastMirrorDab;
 
     private MirrorMap? MirrorOf(string groupKey)
     {
@@ -34,27 +31,14 @@ internal sealed partial class MainWindow
         return map;
     }
 
-    /// <summary>A flat layer on a skin whose two sides share the texture (a face): painting it always shows on both sides.</summary>
     private bool SidesShared(Layer l) => l.Mode == PlacementMode.Uv && MirrorOf(l.GroupKey) is { SidesShareTexture: true };
 
-    // ------------------------------------------------------------------ strokes
-
-    /// <summary>
-    /// Where a stroke paints under the brush: the point on the layer's picture (null when the brush is not on it), the
-    /// same for the brush's mirror image on the other side, the dab's radius on the picture, and where that mirror
-    /// image is on the body (for its outline in the 3D view).
-    /// </summary>
-    /// <remarks>
-    /// On a flat layer in the 3D view the stroke paints on the body instead (<see cref="Dab"/> and
-    /// <see cref="MirrorDab"/>, see <see cref="SurfacePaints"/>): over the texture's seams, without cuts.
-    /// </remarks>
     private readonly record struct BrushHit(Vector2? St, Vector2? Mirror, Vector2 Radius, Vector3? MirrorWorld = null,
                                             SurfaceDab? Dab = null, SurfaceDab? MirrorDab = null)
     {
         public bool Any => St != null || Mirror != null || Dab != null || MirrorDab != null;
     }
 
-    /// <summary>The second line of a stroke on a flat layer, from the texture position under the brush.</summary>
     private Vector2? MirrorFromUv(Layer l, Projection projection, Vector2 uv, out Vector2 otherUv)
     {
         otherUv = default;
@@ -64,10 +48,6 @@ internal sealed partial class MainWindow
         return st;
     }
 
-    /// <summary>
-    /// The second line of a stroke on the body, from the body point under the brush: with “Mirror strokes”, and always
-    /// on a sticker painted on both sides (so the eraser also works on its mirror image).
-    /// </summary>
     private Vector2? MirrorFromBody(Layer l, Projection projection, Vector3 p, Vector3 n, out Vector3? world)
     {
         world = null;
@@ -75,8 +55,6 @@ internal sealed partial class MainWindow
         {
             if (!Cfg.BrushMirror && !l.Symmetric)
                 return null;
-            // The sticker is the same on both sides (its mirror image shares the mask), so the reflected point is
-            // painted through the sticker itself; no need to find the skin there.
             var rp = Symmetry.Reflect(p);
             world = rp;
             return projection.Map(default, rp, Symmetry.Reflect(n), out var st, out _) ? st : null;
@@ -88,14 +66,6 @@ internal sealed partial class MainWindow
         return st2;
     }
 
-    private Vector2? lastStrokeSt, lastMirrorSt;
-    private SurfaceDab? lastStrokeDab, lastMirrorDab;
-
-    /// <summary>
-    /// Paints both lines of a stroke. The brush's line goes on where it comes back onto the layer, as before; the
-    /// mirror's line is lifted where it leaves the skin or jumps (its side of the texture is laid out in other pieces),
-    /// so it never draws a line across the texture.
-    /// </summary>
     private void StrokeAt(BrushHit hit)
     {
         if (hit.Dab != null || hit.MirrorDab != null)
@@ -113,7 +83,6 @@ internal sealed partial class MainWindow
         }
         if (hit.St is { } st)
         {
-            // Round the back of a limb a wrapped picture ends where it starts: not a line across all of it.
             if (strokeProjection.Wrapped && lastStrokeSt is { } before && Jumps(before, st))
                 LiftStroke(0);
             StrokeTo(st, hit.Radius);
@@ -126,10 +95,8 @@ internal sealed partial class MainWindow
         lastMirrorSt = hit.Mirror;
     }
 
-    /// <summary>From one end of a picture to the other in one step.</summary>
     private static bool Jumps(Vector2 a, Vector2 b) => MathF.Abs(a.X - b.X) > 0.5f || MathF.Abs(a.Y - b.Y) > 0.5f;
 
-    /// <summary>Both lines of a stroke on the body (<see cref="BrushHit.Dab"/>): the mirror's lifted where it jumps.</summary>
     private void SurfaceStrokeAt(BrushHit hit)
     {
         if (hit.MirrorDab is { } m)
@@ -157,7 +124,6 @@ internal sealed partial class MainWindow
             ps.Lift(path);
     }
 
-    /// <summary>The outline of the brush's mirror image, a little fainter than the brush's.</summary>
     private void DrawMirrorCursor(ImDrawListPtr dl, Vector2 at)
     {
         var col = tool == Tool.Erase ? 0x907F7FFFu : 0x907FFF9Fu;
@@ -167,7 +133,6 @@ internal sealed partial class MainWindow
         dl.AddLine(at - new Vector2(0, S(4)), at + new Vector2(0, S(4)), col, S(1));
     }
 
-    /// <summary>The mirror image's outline in the 3D view, where it paints.</summary>
     private void DrawMirrorCursor3D(ImDrawListPtr dl, BrushHit hit, Vector2 origin, Vector2 avail)
     {
         if (hit.Mirror == null || hit.MirrorWorld is not { } p || frame == null ||
@@ -189,13 +154,8 @@ internal sealed partial class MainWindow
         }
     }
 
-    // ------------------------------------------------------------------ the other side
-
-    /// <summary>Buttons that move or copy the layer to the other side of the body, at the same spot.</summary>
     private void DrawOtherSide(Layer l)
     {
-        if (l.Fixed)
-            return;
         if (Ui.Button(FontAwesomeIcon.ExchangeAlt, T("To the other side", "Al otro lado")))
             MirrorToOtherSide(l, copy: false);
         Tooltip(T("Moves it to the same spot on the other side of the body (left ↔ right), mirrored.",
@@ -210,7 +170,6 @@ internal sealed partial class MainWindow
                 "Añade una copia en espejo en el mismo sitio del otro lado del cuerpo, como capa aparte."));
     }
 
-    /// <summary>Moves (or copies) a layer to the same spot on the other side of the body, mirrored. One undo step.</summary>
     private void MirrorToOtherSide(Layer l, bool copy)
     {
         var target = copy ? l.Clone() : l.Snapshot();
@@ -243,7 +202,6 @@ internal sealed partial class MainWindow
         }
         if (copy)
         {
-            // Not painted on both sides: the copy is the other side.
             target.Symmetric = false;
             Ed.InsertAbove(l, target);
         }

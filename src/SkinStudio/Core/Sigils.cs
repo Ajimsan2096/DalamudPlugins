@@ -1,26 +1,18 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// Ready-made cybersigilism designs (sharp, thorny, mostly symmetric linework: spines, gothic crosses, blades, curls,
-/// four-pointed sparkles, chains), drawn from a number so the plugin carries none as files. Each one is black ink on a
-/// transparent picture, for a tattoo, or tinted and raised for a scar. The same number always draws the same design.
-/// </summary>
 public static class Sigils
 {
     public const int Count = 200;
 
-    /// <summary>The kinds of design, each drawn its own way.</summary>
     public enum Kind { Spine, Cross, Wings, Band, Crescent, Star, Flow, Vine }
 
-    /// <summary>The kind of design <paramref name="index"/> is (0 … <see cref="Count"/> − 1).</summary>
     public static Kind KindOf(int index) => (Kind)(Math.Abs(index) % 8);
 
-    /// <summary>Width ÷ height of the design's picture.</summary>
     public static float Aspect(int index) => KindOf(index) switch
     {
         Kind.Spine => 0.45f,
@@ -33,7 +25,6 @@ public static class Sigils
         _ => 0.5f,
     };
 
-    /// <summary>Design <paramref name="index"/> drawn <paramref name="height"/> pixels tall (black ink, its alpha the coverage).</summary>
     public static RgbaImage Draw(int index, int height)
     {
         height = Math.Max(16, height);
@@ -52,15 +43,11 @@ public static class Sigils
             case Kind.Flow: d.Flow(); break;
             default: d.Vine(); break;
         }
-        // Some designs are drawn hollow: thick parts become outlines (the inside left as skin).
         if (rng.Next() < 0.3f)
             ink.Hollow(MathF.Max(1.5f, height * 0.0045f));
         return ink.ToImage();
     }
 
-    // ------------------------------------------------------------------ drawing
-
-    /// <summary>A small, fixed random number source (the same on every machine).</summary>
     private sealed class Rng
     {
         private ulong state;
@@ -81,10 +68,6 @@ public static class Sigils
         public bool Chance(float p) => Next() < p;
     }
 
-    /// <summary>
-    /// Coverage drawn supersampled, in design units: x from −aspect to aspect, y from −1 (top) to 1 (bottom), with a
-    /// margin around.
-    /// </summary>
     private sealed class Ink
     {
         private readonly int w, h, ss;
@@ -98,26 +81,20 @@ public static class Sigils
             w = width * ss;
             h = height * ss;
             cover = new float[w * h];
-            // A margin of 6% of the height on every side.
             scale = h / 2f * 0.88f;
             centre = new Vector2(w / 2f, h / 2f);
         }
 
-        public float PixelsPerUnit => scale;
-
         private Vector2 Px(Vector2 p) => centre + p * scale;
 
-        /// <summary>A stroke through <paramref name="pts"/> whose half-width at each point is given (design units).</summary>
         public void Stroke(IReadOnlyList<Vector2> pts, IReadOnlyList<float> halfWidths)
         {
             for (var i = 0; i + 1 < pts.Count; i++)
                 Capsule(Px(pts[i]), Px(pts[i + 1]), halfWidths[i] * scale, halfWidths[i + 1] * scale);
         }
 
-        /// <summary>A segment with round ends, its half-width going from <paramref name="ra"/> to <paramref name="rb"/> (pixels).</summary>
         private void Capsule(Vector2 a, Vector2 b, float ra, float rb)
         {
-            // Hairlines stay a supersampled pixel wide, fainter.
             var faint = 1f;
             var rmax = MathF.Max(ra, rb);
             if (rmax < 0.5f)
@@ -147,10 +124,8 @@ public static class Sigils
                 }
         }
 
-        /// <summary>A filled disc (design units).</summary>
         public void Dot(Vector2 at, float radius) => Capsule(Px(at), Px(at), radius * scale, radius * scale);
 
-        /// <summary>A ring (design units).</summary>
         public void Ring(Vector2 at, float radius, float half)
         {
             var pts = new List<Vector2>();
@@ -164,12 +139,10 @@ public static class Sigils
             Stroke(pts, hw);
         }
 
-        /// <summary>Keeps only the outline of thick parts: what is more than <paramref name="pixels"/> inside the ink is taken out.</summary>
         public void Hollow(float pixels)
         {
             var k = Math.Max(1, (int)MathF.Round(pixels * ss));
             var eroded = Erode(cover, k);
-            // Only parts thick enough to keep an inside get hollow; thin lines stay whole.
             for (var i = 0; i < cover.Length; i++)
                 cover[i] = Math.Clamp(cover[i] - eroded[i], 0f, 1f);
         }
@@ -221,17 +194,13 @@ public static class Sigils
         }
     }
 
-    /// <summary>The motifs of the style, and the designs made of them.</summary>
     private sealed class Designer
     {
         private readonly Ink ink;
         private readonly Rng rng;
         private readonly float aspect;
-        /// <summary>The thinnest line (design units), about a pixel at 1024 px tall.</summary>
         private readonly float hair;
-        /// <summary>The line weight of this design: some are finer, some bolder.</summary>
         private readonly float weight;
-        /// <summary>Mirror every motif across x = 0.</summary>
         private bool symmetric;
 
         public Designer(Ink ink, Rng rng, float aspect)
@@ -247,12 +216,6 @@ public static class Sigils
 
         private static Vector2 Mx(Vector2 p) => new(-p.X, p.Y);
 
-        // ---- strokes
-
-        /// <summary>
-        /// A stroke along a cubic curve whose half-width follows a profile: <paramref name="w0"/> at the start,
-        /// <paramref name="wMid"/> in the middle, <paramref name="w1"/> at the end (0: a sharp point).
-        /// </summary>
         private void Curve(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float w0, float wMid, float w1, bool mirror = true)
         {
             const int n = 40;
@@ -284,11 +247,9 @@ public static class Sigils
             return v.LengthSquared() > 1e-12f ? Vector2.Normalize(v) : Vector2.UnitY;
         }
 
-        /// <summary>A straight line tapering from <paramref name="w0"/> to <paramref name="w1"/>.</summary>
         private void Line(Vector2 a, Vector2 b, float w0, float w1, bool mirror = true) =>
             Curve(a, Vector2.Lerp(a, b, 1 / 3f), Vector2.Lerp(a, b, 2 / 3f), b, w0, (w0 + w1) / 2, w1, mirror);
 
-        /// <summary>A thorn: from a base of <paramref name="half"/> half-width to a sharp point, slightly curved.</summary>
         private void Thorn(Vector2 at, Vector2 dir, float length, float half, float bend = 0.15f, bool mirror = true)
         {
             dir = Vector2.Normalize(dir);
@@ -297,11 +258,9 @@ public static class Sigils
             Curve(at, at + dir * length * 0.4f, at + dir * length * 0.75f + side * length * bend * 0.6f, tip, half, half * 0.55f, 0f, mirror);
         }
 
-        /// <summary>A blade: a long curved leaf, pointed at both ends, widest in the middle.</summary>
         private void Blade(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float widest, bool mirror = true) =>
             Curve(a, b, c, d, hair * 0.6f, widest, 0f, mirror);
 
-        /// <summary>A four-pointed sparkle: a long vertical ray, a shorter horizontal one, and short diagonals.</summary>
         private void Sparkle(Vector2 at, float size, bool mirror = true)
         {
             var v = size * rng.Range(1.0f, 1.8f);
@@ -321,7 +280,6 @@ public static class Sigils
                 Line(at + new Vector2(-hz * 0.5f, -v * 0.55f), at + new Vector2(hz * 0.5f, -v * 0.55f), hair, hair * 0.5f, mirror);
         }
 
-        /// <summary>A curl: a tightening spiral ending in a point, thorns on its back.</summary>
         private void Curl(Vector2 at, float radius, float startAngle, bool clockwise, float width, bool mirror = true)
         {
             var pts = new List<Vector2>();
@@ -340,11 +298,9 @@ public static class Sigils
             ink.Stroke(pts, hw);
             if (mirror && symmetric)
                 ink.Stroke(pts.ConvertAll(Mx), hw);
-            // Thorns on the outside of the first turn.
             if (rng.Chance(0.6f))
                 for (var i = 1; i <= 2; i++)
                 {
-                    // On the spiral itself, where it is still wide: the thorn grows out of the line.
                     var t = i * 0.22f / turns;
                     var a = startAngle + sign * t * turns * MathF.PI * 2;
                     var p = at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * radius * MathF.Pow(1 - t * 0.85f, 1.3f);
@@ -354,7 +310,6 @@ public static class Sigils
                 }
         }
 
-        /// <summary>A thorny curve: a stroke with thorns leaning back along it, on alternating sides.</summary>
         private void ThornyCurve(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float width, int thorns, bool mirror = true)
         {
             Curve(a, b, c, d, width, width * 1.1f, 0f, mirror);
@@ -369,18 +324,15 @@ public static class Sigils
             }
         }
 
-        /// <summary>A gothic cross: bars with pointed, flared ends and a diamond at the middle.</summary>
         private void GothicCross(Vector2 at, float size, float width)
         {
             var up = size * rng.Range(0.8f, 1.1f);
             var down = size * rng.Range(1.5f, 2.3f);
             var arm = size * rng.Range(0.6f, 0.9f);
-            // Bars: widest near the middle, pointed tips.
             Curve(at, at + new Vector2(0, -up * 0.3f), at + new Vector2(0, -up * 0.7f), at + new Vector2(0, -up), width, width * 0.8f, 0, false);
             Curve(at, at + new Vector2(0, down * 0.3f), at + new Vector2(0, down * 0.7f), at + new Vector2(0, down), width, width * 0.9f, 0, false);
             Curve(at, at + new Vector2(arm * 0.3f, 0), at + new Vector2(arm * 0.7f, 0), at + new Vector2(arm, 0), width, width * 0.8f, 0, false);
             Curve(at, at + new Vector2(-arm * 0.3f, 0), at + new Vector2(-arm * 0.7f, 0), at + new Vector2(-arm, 0), width, width * 0.8f, 0, false);
-            // Flares near each tip: small thorns pointing back.
             foreach (var (dir, len) in new[] { (new Vector2(0, -1), up), (new Vector2(1, 0), arm), (new Vector2(-1, 0), arm), (new Vector2(0, 1), down * 0.55f) })
             {
                 var side = new Vector2(-dir.Y, dir.X);
@@ -393,7 +345,6 @@ public static class Sigils
                 ink.Ring(at, size * 0.32f, hair * 1.2f);
         }
 
-        /// <summary>A chain of small links hanging from <paramref name="from"/>, with a little cross at its end.</summary>
         private void Chain(Vector2 from, float length, bool mirror = true)
         {
             var links = (int)(length / 0.022f);
@@ -414,7 +365,6 @@ public static class Sigils
             Line(end, end + new Vector2(0, -s * 0.3f), W(0.005f), 0, mirror);
         }
 
-        /// <summary>An orb: a ring with a crescent shade inside, sometimes with a sparkle.</summary>
         private void Orb(Vector2 at, float radius, bool mirror = true)
         {
             var pts = new List<Vector2>();
@@ -423,7 +373,6 @@ public static class Sigils
             {
                 var a = i / 48f * MathF.PI * 2;
                 pts.Add(at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * radius);
-                // Thicker on one side, like the refs' shaded orbs.
                 hw.Add(W(0.003f) + W(0.006f) * MathF.Max(0, MathF.Cos(a - 2.4f)));
             }
             ink.Stroke(pts, hw);
@@ -433,9 +382,6 @@ public static class Sigils
                 Sparkle(at + new Vector2(radius * 0.9f, radius * 0.9f), radius * 0.9f, mirror);
         }
 
-        // ---- designs
-
-        /// <summary>A tall spine: a central axis with mirrored blades, thorns and curls along it, ending in points.</summary>
         public void Spine()
         {
             symmetric = true;
@@ -482,7 +428,6 @@ public static class Sigils
                 Chain(new Vector2(aspect * 0.5f, rng.Range(-0.6f, -0.2f)), rng.Range(0.2f, 0.45f));
         }
 
-        /// <summary>A gothic cross framed by mirrored thorny curves, blades and sparkles.</summary>
         public void CrossPiece()
         {
             symmetric = true;
@@ -507,7 +452,6 @@ public static class Sigils
                 Chain(new Vector2(aspect * rng.Range(0.3f, 0.5f), at.Y), rng.Range(0.3f, 0.6f));
         }
 
-        /// <summary>Wings: blades and thorny curves sweeping out from the middle, for the chest, back or neck.</summary>
         public void Wings()
         {
             symmetric = true;
@@ -537,13 +481,11 @@ public static class Sigils
                 Curl(new Vector2(aspect * rng.Range(0.25f, 0.45f), rng.Range(0.25f, 0.55f)), rng.Range(0.08f, 0.14f), rng.Range(0, 6.28f), rng.Chance(0.5f), W(0.006f));
         }
 
-        /// <summary>A band: a horizontal piece for an arm, a leg or the waist, mirrored both ways.</summary>
         public void Band()
         {
             symmetric = true;
             var core = W(0.012f);
             Line(new Vector2(0, 0), new Vector2(aspect * 0.97f, rng.Range(-0.05f, 0.05f)), core, 0);
-            // Small barbs along the line, leaning outwards.
             var barbs = rng.Int(4, 9);
             for (var i = 0; i < barbs; i++)
             {
@@ -578,7 +520,6 @@ public static class Sigils
                 ink.Ring(Vector2.Zero, rng.Range(0.18f, 0.3f), hair * 1.3f);
         }
 
-        /// <summary>A crescent: a large curved blade with thorns, a sparkle or an orb in its curve.</summary>
         public void Crescent()
         {
             symmetric = false;
@@ -598,7 +539,6 @@ public static class Sigils
                 hw.Add(W(0.03f) * MathF.Pow(MathF.Sin(t * MathF.PI), 1.4f));
             }
             ink.Stroke(pts, hw);
-            // An inner, thinner arc.
             for (var i = 0; i < pts.Count; i++)
             {
                 pts[i] = c + (pts[i] - c) * 0.86f;
@@ -622,7 +562,6 @@ public static class Sigils
                 Chain(c + new Vector2(-aspect * 0.1f, 0.3f), rng.Range(0.25f, 0.5f), false);
         }
 
-        /// <summary>A star sigil: radial spikes, blades and curls around a middle, 4, 6 or 8 ways.</summary>
         public void Star()
         {
             symmetric = false;
@@ -658,7 +597,6 @@ public static class Sigils
                 Sparkle(Vector2.Zero, rng.Range(0.25f, 0.4f), false);
         }
 
-        /// <summary>A flowing corner piece: a main curve with branches, sparkles where they meet, and hanging chains.</summary>
         public void Flow()
         {
             symmetric = false;
@@ -677,7 +615,6 @@ public static class Sigils
                 var tan = BezierTangent(a, b, c, d, t);
                 var side = new Vector2(-tan.Y, tan.X) * (rng.Chance(0.5f) ? 1 : -1);
                 var len = rng.Range(0.25f, 0.5f);
-                // Branch towards the inside when the other way would leave the picture.
                 var reach = p + side * len;
                 if (MathF.Abs(reach.X) > aspect * 0.8f || MathF.Abs(reach.Y) > 0.9f)
                     side = -side;
@@ -697,7 +634,6 @@ public static class Sigils
             Thorn(a, a - BezierTangent(a, b, c, d, 0) * 0.1f, 0.12f, W(0.007f), 0, false);
         }
 
-        /// <summary>A vine: a long S-curve with thorns, curls and a pointed end, for an arm or a leg.</summary>
         public void Vine()
         {
             symmetric = false;

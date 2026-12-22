@@ -8,11 +8,6 @@ using SkinStudio.Formats;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// The pictures painted with the brush (<see cref="Layer.Painted"/>): one uncompressed <c>{id}.tex</c> per layer in the
-/// plugin's folder, read back like any picture. Each stroke makes a new copy of the picture, so a picture is written
-/// again only when the layer holds a different copy (a stroke, an undo or a redo).
-/// </summary>
 internal sealed class PaintStore
 {
     private readonly string folder;
@@ -22,7 +17,6 @@ internal sealed class PaintStore
 
     public string FileOf(Guid id) => Path.Combine(folder, $"{id:N}.tex");
 
-    /// <summary>Writes the painted pictures that changed, and points their layers at the written file.</summary>
     public void Save(IEnumerable<Layer> layers)
     {
         foreach (var l in layers.Where(l => l.Painted && l.Image != null))
@@ -44,7 +38,6 @@ internal sealed class PaintStore
         }
     }
 
-    /// <summary>Removes the files of painted layers that no longer exist.</summary>
     public void RemoveOrphans(IEnumerable<Layer> layers)
     {
         try

@@ -1,13 +1,9 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.IO;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Formats;
 
-/// <summary>
-/// Writes an uncompressed game texture (.tex, B8G8R8A8) with its full mip chain. Fast enough for the live preview;
-/// the saved mod uses Penumbra's BC7 conversion instead, which is much smaller.
-/// </summary>
 public static class TexWriter
 {
     private const uint Type2D = 0x00800000;
@@ -41,7 +37,7 @@ public static class TexWriter
         BitConverter.GetBytes((ushort)h).CopyTo(header, 10);
         BitConverter.GetBytes((ushort)1).CopyTo(header, 12);
         header[14] = (byte)levels;
-        header[15] = 1; // array size
+        header[15] = 1;
         for (var i = 0; i < 3; i++)
             BitConverter.GetBytes((uint)Math.Min(i, levels - 1)).CopyTo(header, 16 + i * 4);
         uint offset = 80;
@@ -70,7 +66,6 @@ public static class TexWriter
         }
     }
 
-    /// <summary>Half size with a 2×2 box filter (a side of 1 stays 1).</summary>
     public static (byte[] Pixels, int Width, int Height) Downsample(byte[] src, int w, int h)
     {
         int nw = Math.Max(1, w / 2), nh = Math.Max(1, h / 2);

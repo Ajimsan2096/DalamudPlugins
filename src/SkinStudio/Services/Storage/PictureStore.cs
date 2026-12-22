@@ -1,44 +1,31 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 using SkinStudio.Formats;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// Opens the pictures of the layers, shared by every layer and undo step that uses the same file. Huge pictures are
-/// halved on load. Results are handed to layers on the framework thread.
-/// </summary>
 internal sealed class PictureStore
 {
-    /// <summary>Largest side of a layer's picture: bigger ones are halved on load (a 8K picture is 256 MB in memory).</summary>
     public const int MaxSide = 4096;
 
-    /// <summary>Pictures by file, loaded or loading (two layers asking for the same file share one load).</summary>
     private readonly Dictionary<string, Task<RgbaImage>> cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Action<Layer> loaded;
     private readonly Func<bool> stopped;
 
-    /// <param name="loaded">Called on the framework thread once a layer got its picture.</param>
-    /// <param name="stopped">True once the plugin is unloading: nothing is handed out any more.</param>
     public PictureStore(Action<Layer> loaded, Func<bool> stopped)
     {
         this.loaded = loaded;
         this.stopped = stopped;
     }
 
-    /// <summary>
-    /// Opens a layer's picture. True when it was opened. A picture changed again while this one was loading is left to
-    /// its own load.
-    /// </summary>
     public async Task<bool> Load(Layer layer, bool notify = true)
     {
         var path = layer.ImagePath;
-        // Layers with no picture (material layers, painted layers) have nothing to open.
         if (string.IsNullOrEmpty(path))
             return true;
         try
@@ -56,7 +43,7 @@ internal sealed class PictureStore
             {
                 lock (cache)
                     if (cache.TryGetValue(path, out var l) && l == load)
-                        cache.Remove(path); // tried again next time
+                        cache.Remove(path);
                 throw;
             }
             await Plugin.Framework.RunOnFrameworkThread(() =>
@@ -97,7 +84,6 @@ internal sealed class PictureStore
         return img;
     }
 
-    /// <summary>Opens the pictures of many layers; one message for all those that could not be opened.</summary>
     public async Task LoadAll(IReadOnlyList<Layer> layers)
     {
         var results = await Task.WhenAll(layers.Select(l => Load(l, false)));
@@ -108,14 +94,12 @@ internal sealed class PictureStore
                                   failed.Count, string.Join(", ", failed.Take(5))), true);
     }
 
-    /// <summary>Layers whose picture is not there yet get it (from the cache, at once).</summary>
     public void Ensure(IEnumerable<Layer> layers)
     {
         foreach (var l in layers.Where(l => l.Image == null && l.ImageError == null && l.ImagePath.Length > 0).ToList())
             _ = Load(l, false);
     }
 
-    /// <summary>Forgets cached pictures no layer uses (undo steps that need one read it again).</summary>
     public void Trim(IEnumerable<Layer> layers)
     {
         var used = layers.Select(l => l.ImagePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -124,7 +108,6 @@ internal sealed class PictureStore
                 cache.Remove(key);
     }
 
-    /// <summary>Opens a picture again from disk (after it was edited in another program, or found again).</summary>
     public Task<bool> Reload(Layer layer)
     {
         lock (cache)

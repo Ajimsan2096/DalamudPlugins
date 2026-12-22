@@ -7,64 +7,48 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Formats;
 
-/// <summary>One mesh of a model at its best level of detail: what Body Studio needs to paint on it.</summary>
 public sealed class MdlMesh
 {
     public required int MaterialIndex { get; init; }
     public required Vector3[] Positions { get; init; }
-    /// <summary>Vertex normals (zero when the model has none).</summary>
     public required Vector3[] Normals { get; init; }
-    /// <summary>First texture coordinates, as the game samples them (top-left origin, may be outside 0–1).</summary>
     public required Vector2[] Uvs { get; init; }
-    /// <summary>Second texture coordinates (where the face paint goes on a face), when the model has them.</summary>
     public Vector2[]? Uvs2 { get; init; }
-    /// <summary>Triangle list, three vertex indices per triangle.</summary>
     public required int[] Indices { get; init; }
-    /// <summary>The bones each vertex follows, when the model has them and they could be read.</summary>
     public VertexSkin? Skin { get; init; }
 }
 
-/// <summary>A model file (.mdl): its meshes at LOD 0 and the material and attribute names they use.</summary>
 public sealed class MdlData
 {
     public required List<MdlMesh> Meshes { get; init; }
     public required string[] MaterialNames { get; init; }
-    /// <summary>The bones the model names (empty when it has none or they could not be read).</summary>
     public string[] BoneNames { get; init; } = Array.Empty<string>();
 }
 
-/// <summary>
-/// Reads the geometry of a game model (.mdl, versions 5 and 6) without Lumina's full parser: only the headers up to the
-/// material names, the bones each mesh follows, then the vertex and index buffers of LOD 0. Everything after (shapes,
-/// bounding boxes) is skipped, and bones that can't be read are only left out, so unusual data in a modded model can't stop it.
-/// </summary>
 public static class MdlReader
 {
-    // Vertex element usages and types (as in the game's vertex declarations).
     private const int UsagePosition = 0, UsageBlendWeights = 1, UsageBlendIndices = 2, UsageNormal = 3, UsageUv = 4;
     private const int TSingle1 = 0, TSingle2 = 1, TSingle3 = 2, TSingle4 = 3, TUByte4 = 5, TShort2 = 6, TShort4 = 7,
-        TUByte4N = 8, TShort2N = 9, TShort4N = 10, THalf2 = 13, THalf4 = 14, TUShort2 = 16, TUShort4 = 17;
+        TUByte4N = 8, TShort2N = 9, TShort4N = 10, THalf2 = 13, THalf4 = 14, TUShort4 = 17;
 
     private readonly record struct Element(int Stream, int Offset, int Type, int Usage, int UsageIndex);
 
     public static MdlData Read(byte[] data)
     {
         var r = new BinaryReader(new MemoryStream(data, false));
-        // ---- file header (0x44 bytes)
         var version = r.ReadUInt32();
         if ((version & 0xFFFF) is not (5 or 6))
             throw new InvalidDataException($"unsupported model version 0x{version:X8}");
-        r.ReadUInt32(); // stack size
-        r.ReadUInt32(); // runtime size
+        r.ReadUInt32();
+        r.ReadUInt32();
         int declCount = r.ReadUInt16();
-        r.ReadUInt16(); // material count
+        r.ReadUInt16();
         var vertexOffset = new uint[3];
         var indexOffset = new uint[3];
         for (var i = 0; i < 3; i++) vertexOffset[i] = r.ReadUInt32();
         for (var i = 0; i < 3; i++) indexOffset[i] = r.ReadUInt32();
-        r.BaseStream.Position += 12 + 12 + 4; // buffer sizes, lod count and flags
+        r.BaseStream.Position += 12 + 12 + 4;
 
-        // ---- vertex declarations: 17 elements of 8 bytes each, a stream of 0xFF ends the list
         var decls = new List<Element>[declCount];
         for (var d = 0; d < declCount; d++)
         {
@@ -80,25 +64,23 @@ public static class MdlReader
             }
         }
 
-        // ---- strings
-        r.ReadUInt16(); // string count
+        r.ReadUInt16();
         r.ReadUInt16();
         var stringSize = (int)r.ReadUInt32();
         var strings = r.ReadBytes(stringSize);
 
-        // ---- model header (56 bytes)
-        r.ReadSingle(); // radius
+        r.ReadSingle();
         int meshCount = r.ReadUInt16(), attributeCount = r.ReadUInt16(), submeshCount = r.ReadUInt16(), materialCount = r.ReadUInt16();
         int boneCount = r.ReadUInt16(), boneTableCount = r.ReadUInt16();
-        r.BaseStream.Position += 2 * 3; // shapes, shape meshes, shape values
-        r.ReadByte(); // lod count
-        r.ReadByte(); // flags 1
+        r.BaseStream.Position += 2 * 3;
+        r.ReadByte();
+        r.ReadByte();
         int elementIdCount = r.ReadUInt16();
         int terrainShadowMeshCount = r.ReadByte();
         var flags2 = r.ReadByte();
-        r.BaseStream.Position += 4 + 4 + 2; // clip distances, unknown
+        r.BaseStream.Position += 4 + 4 + 2;
         int terrainShadowSubmeshCount = r.ReadUInt16();
-        r.BaseStream.Position += 4 + 6 + 6; // flags 3 and material indices, unknowns, padding
+        r.BaseStream.Position += 4 + 6 + 6;
 
         r.BaseStream.Position += elementIdCount * 32;
         var lodMeshIndex = new int[3];
@@ -110,7 +92,7 @@ public static class MdlReader
             r.BaseStream.Position += 60 - 4;
         }
         if ((flags2 & 0x10) != 0)
-            r.BaseStream.Position += 3 * 40; // extra LODs
+            r.BaseStream.Position += 3 * 40;
 
         var meshes = new (int VertexCount, int IndexCount, int Material, int BoneTable, uint StartIndex, uint[] VbOffset, byte[] Stride)[meshCount];
         for (var m = 0; m < meshCount; m++)
@@ -119,12 +101,12 @@ public static class MdlReader
             r.ReadUInt16();
             var ic = (int)r.ReadUInt32();
             int mat = r.ReadUInt16();
-            r.BaseStream.Position += 4; // submesh index and count
+            r.BaseStream.Position += 4;
             int boneTable = r.ReadUInt16();
             var start = r.ReadUInt32();
             var vb = new[] { r.ReadUInt32(), r.ReadUInt32(), r.ReadUInt32() };
             var stride = r.ReadBytes(3);
-            r.ReadByte(); // stream count
+            r.ReadByte();
             meshes[m] = (vc, ic, mat, boneTable, start, vb, stride);
         }
         r.BaseStream.Position += attributeCount * 4 + terrainShadowMeshCount * 20 + submeshCount * 16 + terrainShadowSubmeshCount * 12;
@@ -133,7 +115,6 @@ public static class MdlReader
             materialNames[i] = ReadString(strings, (int)r.ReadUInt32());
         var (boneNames, boneTables) = ReadBones(r, strings, version & 0xFFFF, boneCount, boneTableCount);
 
-        // ---- geometry of LOD 0 (the meshes it lists; a model without LOD info has them all there)
         var first = lodMeshCount[0] > 0 ? lodMeshIndex[0] : 0;
         var count = lodMeshCount[0] > 0 ? lodMeshCount[0] : meshCount;
         var result = new List<MdlMesh>();
@@ -167,7 +148,6 @@ public static class MdlReader
                         case UsageNormal: nrm[v] = el.Type is TUByte4N ? new Vector3(value.X, value.Y, value.Z) * 2 - Vector3.One : new Vector3(value.X, value.Y, value.Z); break;
                         default:
                             uv[v] = new Vector2(value.X, value.Y);
-                            // Four components carry the second set of coordinates too.
                             if (el.Type is TSingle4 or THalf4 or TShort4N or TShort4)
                                 (uv2 ??= new Vector2[mesh.VertexCount])[v] = new Vector2(value.Z, value.W);
                             break;
@@ -193,10 +173,6 @@ public static class MdlReader
         return new MdlData { Meshes = result, MaterialNames = materialNames, BoneNames = boneNames };
     }
 
-    /// <summary>
-    /// Bone names and bone tables (each mesh's list of the bones its vertices point to). Version 5 stores each table as
-    /// 64 slots and a count; version 6 as an offset and a size, the bone indices in a block after the tables.
-    /// </summary>
     private static (string[] Names, ushort[][] Tables) ReadBones(BinaryReader r, byte[] strings, uint version, int boneCount, int tableCount)
     {
         try
@@ -238,7 +214,6 @@ public static class MdlReader
         }
     }
 
-    /// <summary>The bones and weights of a mesh's vertices; null when it has none or they don't make sense.</summary>
     private static VertexSkin? ReadSkin(byte[] data, List<Element> decl, uint vertexStart, uint[] vbOffset, byte[] strides, int vertexCount, ushort[]? table, string[] boneNames)
     {
         if (table == null || table.Length == 0 || boneNames.Length == 0)
@@ -252,7 +227,6 @@ public static class MdlReader
             }
         if (weights is not { } w || indices is not { } ix)
             return null;
-        // Four bones per vertex in bytes; eight in models with eight weights (two 16-bit words read as eight bytes).
         var influences = ix.Type is TUShort4 or TShort4 ? 8 : ix.Type is TUByte4 or TUByte4N ? 4 : 0;
         var weightBytes = w.Type is TUShort4 or TShort4 ? 8 : w.Type is TUByte4N or TUByte4 ? 4 : 0;
         if (influences == 0 || weightBytes != influences)

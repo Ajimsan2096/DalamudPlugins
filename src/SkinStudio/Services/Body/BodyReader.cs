@@ -7,16 +7,8 @@ using SkinStudio.Ipc;
 
 namespace SkinStudio.Services;
 
-/// <summary>Reads your character's body: the files it uses are listed on the framework thread, then loaded in the background.</summary>
 internal static class BodyReader
 {
-    /// <param name="preview">
-    /// The live preview: taken out of the collection while reading (put back by the next painting), and its files are
-    /// never read as the skin's own.
-    /// </param>
-    /// <param name="before">The previous reading, if any: where its textures came from.</param>
-    /// <param name="faceWithCustomizePlus">Shape the face like your character's (Customize+), from the skeleton as it is now.</param>
-    /// <param name="splitFace">Give each side of the face its own texture, when they share one (<see cref="FaceSplit"/>).</param>
     public static async Task<BodyScan> Read(PenumbraIpc penumbra, LivePreview preview, BodyScan? before, bool faceWithCustomizePlus, bool splitFace)
     {
         var sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -31,7 +23,6 @@ internal static class BodyReader
                 throw new InvalidOperationException(Text.T("Penumbra is not loaded.", "Penumbra no está cargado."));
             if (Plugin.ObjectTable.LocalPlayer == null)
                 throw new InvalidOperationException(Text.T("Your character is not loaded.", "Tu personaje no está cargado."));
-            // The skeleton is read before taking the preview out of the collection, which may redraw your character.
             var pose = faceWithCustomizePlus ? PoseCapture.Capture(poseDetails) : null;
             var (colors, paintFile) = PoseCapture.CaptureLook(poseDetails);
             preview.Suspend();
@@ -45,7 +36,6 @@ internal static class BodyReader
             var details = new List<string>(poseDetails);
             var look = new List<LookPart>();
             string? splitProblem = null;
-            // A saved mod's split face is always known, or saving over it would leave its model out.
             var split = FaceSplit.Prepare(files, details, out splitProblem, splitFace);
             var groups = BodyLoader.Load(split?.Over(files) ?? files, notes, details, pose, look);
             if (split != null && groups.All(g => g.Key != split.Key))
@@ -57,8 +47,6 @@ internal static class BodyReader
                 groups = BodyLoader.Load(files, notes, details, pose, look);
             }
             details.AddRange(look.Select(l => $"Look {l.Source} {l.MaterialGamePath} ({l.Material.Shader}{(l.Side != Core.EyeSide.Both ? $", {l.Side}" : "")}): {l.Surfaces.Sum(s => s.Indices.Length / 3)} triangles"));
-            // The face paint by its game path, as your collection resolves it without the live preview (which may
-            // have replaced it with a painted one); else the file the game named.
             var paintGame = FacePaintSkin.GamePath(paintFile, files.Loaded, colors?.FacePaintId);
             var facePaint = ReadFacePaint(files, paintGame != null ? files.Resolve(paintGame) : paintFile, details, out var paintRaw, out var paintSource);
             var faceKey = MainFace(groups)?.Key;
@@ -71,7 +59,6 @@ internal static class BodyReader
         });
     }
 
-    /// <summary>The face's own skin (not the teeth and tongue a face model can also have).</summary>
     private static SkinGroup? MainFace(List<SkinGroup> groups)
     {
         static bool Mouth(SkinGroup g) => BodyLoader.IsMouth(g.Diffuse?.GamePath ?? g.Key);
@@ -79,10 +66,6 @@ internal static class BodyReader
         return faces.FirstOrDefault(g => g.SidesSplit) ?? faces.FirstOrDefault(g => !Mouth(g)) ?? faces.FirstOrDefault();
     }
 
-    /// <summary>
-    /// The face's lips are where its normal map's alpha says (Dawntrail faces); a face whose normal alpha covers much
-    /// of it (older or modded textures) has no lip mask there: no lip colour then.
-    /// </summary>
     private static Core.CharacterColors? CheckLips(List<SkinGroup> groups, Core.CharacterColors? colors, List<string> details)
     {
         var face = MainFace(groups);
@@ -96,7 +79,6 @@ internal static class BodyReader
         return colors with { LipOpacity = 0 };
     }
 
-    /// <summary>The face paint texture, from the file the game loaded (a mod's file is named "|…|disk path").</summary>
     private static DalamudPlugins.Shared.Textures.RgbaImage? ReadFacePaint(IGameFiles files, string? file, List<string> details,
                                                                          out DalamudPlugins.Shared.Textures.RgbaImage? raw, out string? source)
     {
@@ -131,7 +113,6 @@ internal static class BodyReader
         }
     }
 
-    /// <summary>The face paint as a skin to paint one side of the face on (<see cref="FacePaintSkin"/>), when there is one.</summary>
     private static SkinGroup? FacePaintSkinOf(SkinGroup? face, string? game, DalamudPlugins.Shared.Textures.RgbaImage? paint, string? source,
                                               Core.CharacterColors? colors, List<string> details)
     {

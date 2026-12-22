@@ -13,16 +13,26 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// The left panel: the skins of the body, the layers (show/hide, reorder by dragging, status at a glance) and the
-/// selected layer's settings.
-/// </summary>
 internal sealed partial class MainWindow
 {
-    /// <summary>Which texture of the skin the canvas shows.</summary>
     private LayerKind viewKind = LayerKind.Color;
     private const string LayerPayload = "SKINSTUDIO_LAYER";
     private Guid? draggedLayer;
+
+    private static readonly Vector4 GlowColour = new(1f, 0.88f, 0.72f, 0.6f);
+
+    private readonly HashSet<string> collapsedSections = new();
+
+    private const string BodySectionKey = "\u00013d";
+
+    private Action? afterLayerList;
+
+    private DateTime repeatNext;
+
+    private static readonly Vector4 ScarColour = new(0.86f, 0.62f, 0.58f, 0.45f);
+
+    private (Guid, Vector3, bool, object)? reachKey;
+    private bool reachOnFace;
 
     private static FontAwesomeIcon KindIcon(LayerKind kind) => kind switch
     {
@@ -85,12 +95,11 @@ internal sealed partial class MainWindow
     {
         FitNewLayers();
 
-        // ---- skins
-        var skinsStart = ImGui.GetCursorScreenPos();
-        Ui.Section(T("Skin", "Piel"), FontAwesomeIcon.User, true);
         var current = CurrentGroup;
         if (Ws.Scan is { } scan)
         {
+            var skinsStart = ImGui.GetCursorScreenPos();
+            Ui.Section(T("Skin", "Piel"), FontAwesomeIcon.User, true);
             foreach (var g in scan.Skins)
                 DrawSkinRow(g, g == current);
             if (current?.Diffuse is { Overlay: true })
@@ -106,74 +115,12 @@ internal sealed partial class MainWindow
                 Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Maybe not your body", "Quizá no es tu cuerpo"),
                            TF("{0}: your gear covers it, so it was read as your collection resolves it, and that is the game's own body while the rest uses a body mod. If it looks wrong, take the gear off and read again.",
                               "{0}: tu equipo lo tapa, así que se leyó como lo resuelve tu colección, y ese es el cuerpo del juego mientras el resto usa un mod de cuerpo. Si se ve mal, quítate el equipo y vuelve a leer.", string.Join(", ", gameBody)));
-        }
-        else if (Ws.Scanning)
-            Ui.Status(T("Reading your body…", "Leyendo tu cuerpo…"), StatusKind.Busy);
-        else
-            Ui.Hint(T("Not read yet: press “Read my body” at the top.", "Aún no se ha leído: pulsa “Leer mi cuerpo” arriba."));
-        if (Ws.Scan != null)
             Spot("left.skins", skinsStart);
-
-        // ---- layers
-        var layersStart = ImGui.GetCursorScreenPos();
-        Ui.Section(T("Layers", "Capas"), FontAwesomeIcon.LayerGroup, right: Layers.Count > 0 ? Layers.Count.ToString() : null);
-        using (ImRaii.Disabled(current == null))
-        {
-            if (Ui.Button(FontAwesomeIcon.Image, T("Picture", "Imagen"), current != null && Layers.Count == 0, tint: Ui.Ink))
-                AddLayer(LayerKind.Color);
-            if (current != null)
-                Tut.Anchor("left.addPicture");
-            Tooltip(current == null
-                ? T("Read your body first.", "Primero lee tu cuerpo.")
-                : T("Add a picture (tattoo, freckles, make-up…). PNG with transparency works best. Several files at once make several layers.",
-                    "Añade una imagen (tatuaje, pecas, maquillaje…). Mejor un PNG con transparencia. Varios archivos a la vez crean varias capas."));
-            SameLineIfFits(FontAwesomeIcon.Mountain, T("Normal map", "Normal map"));
-            if (Ui.Button(FontAwesomeIcon.Mountain, T("Normal map", "Normal map"), tint: Ui.Relief))
-                AddLayer(LayerKind.Normal);
-            if (current != null)
-                Tut.Anchor("left.addNormal");
-            Tooltip(current == null
-                ? T("Read your body first.", "Primero lee tu cuerpo.")
-                : T("Add a normal map (scars, muscles, stitches…): it is blended with the skin's own relief. A black-and-white height map works too.",
-                    "Añade un normal map (cicatrices, músculos, costuras…): se mezcla con el relieve propio de la piel. También sirve un mapa de alturas en blanco y negro."));
-            SameLineIfFits(FontAwesomeIcon.Sun, T("Shine", "Brillo"));
-            using (ImRaii.Disabled(current?.Mask == null))
-                if (Ui.Button(FontAwesomeIcon.Sun, T("Shine", "Brillo"), tint: Ui.Shine))
-                    AddLayer(LayerKind.Mask);
-            Tooltip(current == null
-                ? T("Read your body first.", "Primero lee tu cuerpo.")
-                : current.Mask == null
-                    ? T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.")
-                    : T("Paint the skin's mask texture with a black-and-white picture: usually how shiny or wet the skin looks there (oil, sweat, scars, lips).",
-                        "Pinta la textura de máscara de la piel con una imagen en blanco y negro: normalmente cuánto brilla o qué mojada se ve la piel ahí (aceite, sudor, cicatrices, labios)."));
-            SameLineIfFits(FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"));
-            using (ImRaii.Disabled(current == null || (current.Mask == null && current.Materials.Count == 0)))
-                if (Ui.Button(FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"), tint: Ui.Shine) && current != null)
-                    OpenWetSkin(current);
-            Tooltip(current == null
-                ? T("Read your body first.", "Primero lee tu cuerpo.")
-                : current.Mask == null && current.Materials.Count == 0
-                    ? T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.")
-                    : T("Ready-made wet or oily skin: tiny drops all over from the skin's material, and shine and drips of water, on any body (female bodies too).",
-                        "Piel mojada o aceitosa ya hecha: gotitas por todo el cuerpo desde el material de la piel, y brillo y regueros de agua, en cualquier cuerpo (también femeninos)."));
-            DrawWetSkinPopup(current);
-            SameLineIfFits(FontAwesomeIcon.PaintBrush, T("Paint", "Pintar"));
-            if (Ui.Button(FontAwesomeIcon.PaintBrush, T("Paint", "Pintar"), tint: Ui.Ink))
-                ImGui.OpenPopup("##newPaint");
-            Tooltip(current == null
-                ? T("Read your body first.", "Primero lee tu cuerpo.")
-                : T("A blank layer over this whole skin to paint on with the brush, on the texture or on the body in 3D: colour, relief or shine.",
-                    "Una capa en blanco sobre toda esta piel para pintar con el pincel, en la textura o en el cuerpo en 3D: color, relieve o brillo."));
-            DrawNewPaintPopup(current);
-            SameLineIfFits(FontAwesomeIcon.Cross, T("Sigils", "Sigilos"));
-            if (Ui.Button(FontAwesomeIcon.Cross, T("Sigils", "Sigilos"), tint: Ui.Ink))
-                ImGui.OpenPopup(SigilPopup);
-            Tooltip(current == null
-                ? T("Read your body first.", "Primero lee tu cuerpo.")
-                : TF("{0} ready-made cybersigilism designs (sharp, thorny linework), as a tattoo or as a raised scar.",
-                     "{0} diseños de cybersigilism ya hechos (líneas afiladas y espinosas), como tatuaje o como cicatriz levantada.", Sigils.Count));
-            DrawSigilPopup(current);
         }
+
+        var layersStart = ImGui.GetCursorScreenPos();
+        Ui.Section(T("Layers", "Capas"), FontAwesomeIcon.LayerGroup, Ws.Scan == null, Layers.Count > 0 ? Layers.Count.ToString() : null);
+        DrawAddButtons(current);
         var w3 = Ui.IconButtonWidth(FontAwesomeIcon.Undo) * 5 + ImGui.GetStyle().ItemSpacing.X * 4;
         Ui.AlignRight(w3);
         using (ImRaii.Disabled(!CanPaste))
@@ -185,11 +132,11 @@ internal sealed partial class MainWindow
         ImGui.SameLine();
         using (ImRaii.Disabled(!Ed.CanUndo))
             if (Ui.GhostButton("undo", FontAwesomeIcon.Undo, T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)")))
-                Undo();
+                Ed.Undo();
         ImGui.SameLine();
         using (ImRaii.Disabled(!Ed.CanRedo))
             if (Ui.GhostButton("redo", FontAwesomeIcon.Redo, T("Redo (Ctrl+Y)", "Rehacer (Ctrl+Y)")))
-                Redo();
+                Ed.Redo();
         ImGui.SameLine();
         var anyShown = Layers.Any(l => l.Visible);
         using (ImRaii.Disabled(Layers.Count == 0))
@@ -214,15 +161,8 @@ internal sealed partial class MainWindow
         {
             if (list)
             {
-                if (Layers.Count == 0)
-                {
-                    Ui.Hint(current == null
-                        ? T("Read your body, then add a picture or a normal map.", "Lee tu cuerpo y luego añade una imagen o un normal map.")
-                        : T("No layers yet: add a picture or a normal map above.", "Todavía no hay capas: añade una imagen o un normal map arriba."));
-                }
-                // Top of the list = drawn last (on top), like in painting programs. What a row's buttons or menu do to
-                // the list waits until the list is drawn.
-                // Grouped by where they paint (the skin in hand first), each group in painting order.
+                if (Layers.Count == 0 && current != null)
+                    Ui.Hint(T("No layers yet: add a picture or a normal map above.", "Todavía no hay capas: añade una imagen o un normal map arriba."));
                 foreach (var section in sections)
                 {
                     if (DrawSectionHeader(section))
@@ -246,18 +186,59 @@ internal sealed partial class MainWindow
             DrawProperties(sel);
     }
 
-    /// <summary>Layer groups folded in the list (by <see cref="LayerSection.Key"/>).</summary>
-    private readonly HashSet<string> collapsedSections = new();
+    private void DrawAddButtons(SkinGroup? group)
+    {
+        var noBody = group == null ? T("Read your body first.", "Primero lee tu cuerpo.") : null;
+        var noMask = T("This skin's material has no mask texture to paint on.", "El material de esta piel no tiene textura de máscara donde pintar.");
+        if (AddButton(FontAwesomeIcon.Image, T("Picture", "Imagen"), Ui.Ink, noBody,
+                      T("Add a picture (tattoo, freckles, make-up…). PNG with transparency works best. Several files at once make several layers.",
+                        "Añade una imagen (tatuaje, pecas, maquillaje…). Mejor un PNG con transparencia. Varios archivos a la vez crean varias capas."),
+                      "left.addPicture", group != null && Layers.Count == 0))
+            AddLayer(LayerKind.Color);
+        SameLineIfFits(FontAwesomeIcon.Mountain, T("Normal map", "Normal map"));
+        if (AddButton(FontAwesomeIcon.Mountain, T("Normal map", "Normal map"), Ui.Relief, noBody,
+                      T("Add a normal map (scars, muscles, stitches…): it is blended with the skin's own relief. A black-and-white height map works too.",
+                        "Añade un normal map (cicatrices, músculos, costuras…): se mezcla con el relieve propio de la piel. También sirve un mapa de alturas en blanco y negro."),
+                      "left.addNormal"))
+            AddLayer(LayerKind.Normal);
+        SameLineIfFits(FontAwesomeIcon.Sun, T("Shine", "Brillo"));
+        if (AddButton(FontAwesomeIcon.Sun, T("Shine", "Brillo"), Ui.Shine, noBody ?? (group!.Mask == null ? noMask : null),
+                      T("Paint the skin's mask texture with a black-and-white picture: usually how shiny or wet the skin looks there (oil, sweat, scars, lips).",
+                        "Pinta la textura de máscara de la piel con una imagen en blanco y negro: normalmente cuánto brilla o qué mojada se ve la piel ahí (aceite, sudor, cicatrices, labios).")))
+            AddLayer(LayerKind.Mask);
+        SameLineIfFits(FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"));
+        if (AddButton(FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"), Ui.Shine, noBody ?? (group!.Mask == null && group.Materials.Count == 0 ? noMask : null),
+                      T("Ready-made wet or oily skin: tiny drops all over from the skin's material, and shine and drips of water, on any body (female bodies too).",
+                        "Piel mojada o aceitosa ya hecha: gotitas por todo el cuerpo desde el material de la piel, y brillo y regueros de agua, en cualquier cuerpo (también femeninos).")))
+            OpenWetSkin(group!);
+        DrawWetSkinPopup(group);
+        SameLineIfFits(FontAwesomeIcon.PaintBrush, T("Paint", "Pintar"));
+        if (AddButton(FontAwesomeIcon.PaintBrush, T("Paint", "Pintar"), Ui.Ink, noBody,
+                      T("A blank layer over this whole skin to paint on with the brush, on the texture or on the body in 3D: colour, relief or shine.",
+                        "Una capa en blanco sobre toda esta piel para pintar con el pincel, en la textura o en el cuerpo en 3D: color, relieve o brillo.")))
+            ImGui.OpenPopup("##newPaint");
+        DrawNewPaintPopup(group);
+        SameLineIfFits(FontAwesomeIcon.Cross, T("Sigils", "Sigilos"));
+        if (AddButton(FontAwesomeIcon.Cross, T("Sigils", "Sigilos"), Ui.Ink, noBody,
+                      TF("{0} ready-made cybersigilism designs (sharp, thorny linework), as a tattoo or as a raised scar.",
+                         "{0} diseños de cybersigilism ya hechos (líneas afiladas y espinosas), como tatuaje o como cicatriz levantada.", Sigils.Count)))
+            ImGui.OpenPopup(SigilPopup);
+        DrawSigilPopup(group);
+    }
 
-    /// <summary>A group of the layer list: the layers of one skin, or those placed on the body in 3D.</summary>
+    private bool AddButton(FontAwesomeIcon icon, string label, Vector4 tint, string? problem, string tip, string? anchor = null, bool primary = false)
+    {
+        bool clicked;
+        using (ImRaii.Disabled(problem != null))
+            clicked = Ui.Button(icon, label, primary, tint: tint);
+        if (anchor != null && problem == null)
+            Tut.Anchor(anchor);
+        Tooltip(problem ?? tip);
+        return clicked;
+    }
+
     private sealed record LayerSection(string Key, SkinGroup? Group, string Label, List<Layer> Layers);
 
-    private const string BodySectionKey = "\u00013d";
-
-    /// <summary>
-    /// The layers grouped by where they paint: the skin in hand first, then the other skins in the order they were
-    /// read, the stickers placed on the body in 3D, and last the skins not read now. Top of each = drawn last.
-    /// </summary>
     private List<LayerSection> LayerSections(SkinGroup? current)
     {
         var top = Layers.Reverse().ToList();
@@ -279,7 +260,6 @@ internal sealed partial class MainWindow
         return result;
     }
 
-    /// <summary>A group's header: fold arrow, the body parts it covers and how many layers. True when it is open.</summary>
     private bool DrawSectionHeader(LayerSection section)
     {
         using var id = ImRaii.PushId("sec" + section.Key);
@@ -311,16 +291,7 @@ internal sealed partial class MainWindow
         ImGui.SameLine(0, S(5));
         if (section.Group is { } g)
         {
-            foreach (var slot in g.Slots)
-            {
-                Ui.Chip(SlotName(slot), SlotColor(slot));
-                ImGui.SameLine(0, S(3));
-            }
-            if (Ws.Scan is { } scan && scan.Groups.Count(x => x.Slots.SequenceEqual(g.Slots)) > 1)
-            {
-                ImGui.TextColored(Muted, Path.GetFileNameWithoutExtension(g.Diffuse?.FileName ?? g.Normal?.FileName ?? "?"));
-                ImGui.SameLine();
-            }
+            SlotChips(g);
         }
         else
         {
@@ -332,6 +303,19 @@ internal sealed partial class MainWindow
         ImGui.TextColored(isCurrent ? Ui.Accent : Muted, section.Layers.Count.ToString() + (isCurrent ? "  · " + T("in hand", "en uso") : string.Empty));
         ImGui.SetCursorPos(end);
         return open;
+    }
+
+    private void SlotChips(SkinGroup g)
+    {
+        foreach (var slot in g.Slots)
+        {
+            Ui.Chip(SlotName(slot), SlotColor(slot));
+            ImGui.SameLine(0, S(3));
+        }
+        if (Ws.Scan is not { } scan || scan.Groups.Count(x => x.Slots.SequenceEqual(g.Slots)) <= 1)
+            return;
+        ImGui.TextColored(Muted, Path.GetFileNameWithoutExtension(g.Diffuse?.FileName ?? g.Normal?.FileName ?? "?"));
+        ImGui.SameLine();
     }
 
     private void DrawSkinRow(SkinGroup g, bool selected)
@@ -349,21 +333,10 @@ internal sealed partial class MainWindow
                 string.Join("\n", g.Parts.Select(p => SlotName(p.Slot) + ": " + p.ModelSource)));
         var end = ImGui.GetCursorPos();
         ImGui.SetCursorPos(start + new Vector2(S(4), (ImGui.GetFrameHeight() - ImGui.GetTextLineHeight()) / 2 - S(1)));
-        foreach (var slot in g.Slots)
-        {
-            Ui.Chip(SlotName(slot), SlotColor(slot));
-            ImGui.SameLine(0, S(3));
-        }
-        // Two skins on the same parts (a face with two skin materials): told apart by their texture.
-        if (Ws.Scan is { } scan && scan.Groups.Count(x => x.Slots.SequenceEqual(g.Slots)) > 1)
-        {
-            ImGui.SameLine();
-            ImGui.TextColored(Muted, System.IO.Path.GetFileNameWithoutExtension(g.Diffuse?.FileName ?? g.Normal?.FileName ?? "?"));
-        }
+        SlotChips(g);
         var count = Layers.Count(l => l.Mode == PlacementMode.Uv && l.GroupKey == g.Key);
         if (count > 0)
         {
-            ImGui.SameLine();
             Ui.Icon(FontAwesomeIcon.LayerGroup, Muted);
             ImGui.SameLine(0, S(3));
             ImGui.TextColored(Muted, count.ToString());
@@ -379,11 +352,7 @@ internal sealed partial class MainWindow
                            T("Show or hide this layer. A hidden layer is kept, but is neither painted nor saved in the mod.",
                              "Muestra u oculta esta capa. Una capa oculta se conserva, pero no se pinta ni se guarda en el mod."),
                            l.Visible ? null : Muted))
-        {
-            Ed.Begin();
-            l.Visible = !l.Visible;
-            Ed.End();
-        }
+            Edit(() => l.Visible = !l.Visible);
         ImGui.SameLine();
         var onOther = l.Mode == PlacementMode.Uv && l.GroupKey != selectedGroup;
         var kindColor = KindColor(l.Kind);
@@ -405,15 +374,13 @@ internal sealed partial class MainWindow
             }
         }
         var rowMin = ImGui.GetItemRectMin();
-        var rowEnd = ImGui.GetItemRectMax();
+        var rowMax = ImGui.GetItemRectMax();
         if (status is { } s1)
             Tooltip(s1.Tip);
         LayerDragAndDrop(l);
         LayerRowMenu(l);
 
-        // Contents over the selectable: kind icon, name, then placement and status icons on the right.
         var dl = ImGui.GetWindowDrawList();
-        var rowMax = rowEnd;
         var y = rowStart.Y + (ImGui.GetFrameHeight() - ImGui.GetTextLineHeight()) / 2;
         var x = rowStart.X + S(4);
         using (ImRaii.PushFont(UiBuilder.IconFont))
@@ -422,13 +389,11 @@ internal sealed partial class MainWindow
         var nameWidth = rowMax.X - x - iconsW;
         var text = Fit(name + (l.NeedsPicture && l.Image == null && l.ImageError == null ? "  " + T("(loading…)", "(cargando…)") : string.Empty), nameWidth);
         dl.AddText(new Vector2(x, y), ImGui.GetColorU32(onOther || !l.Visible ? Muted : ImGui.GetStyle().Colors[(int)ImGuiCol.Text]), text);
-        // Delete: on the row under the mouse and the selected one.
-        var rowHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && ImGui.IsMouseHoveringRect(rowMin, rowEnd);
+        var rowHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && ImGui.IsMouseHoveringRect(rowMin, rowMax);
         if ((rowHovered || selected) && !ImGui.IsMouseDragging(ImGuiMouseButton.Left))
         {
-            // On the row's own line, over its right end (the selectable lets items overlap it).
             ImGui.SameLine();
-            ImGui.SetCursorScreenPos(new Vector2(rowEnd.X - trashW, rowMin.Y));
+            ImGui.SetCursorScreenPos(new Vector2(rowMax.X - trashW, rowMin.Y));
             if (Ui.GhostButton("delRow", FontAwesomeIcon.Trash, T("Delete this layer (Del). Ctrl+Z brings it back.", "Borrar esta capa (Supr). Ctrl+Z la recupera."), Ui.Danger))
                 afterLayerList = () => DeleteLayer(l);
         }
@@ -445,7 +410,6 @@ internal sealed partial class MainWindow
             dl.AddText(new Vector2(right, y), ImGui.GetColorU32(Muted), placementIcon.ToIconString());
     }
 
-    /// <summary>What is wrong with a layer, if anything: an icon, its colour and an explanation.</summary>
     private (FontAwesomeIcon Icon, Vector4 Color, string Tip)? LayerStatus(Layer l, bool onOther)
     {
         if (l.ImageError != null)
@@ -467,10 +431,6 @@ internal sealed partial class MainWindow
         return null;
     }
 
-    /// <summary>
-    /// Puts the next icon-and-text button on the same line when it fits in the panel, otherwise on the next line (a
-    /// narrow panel would cut it off).
-    /// </summary>
     private static void SameLineIfFits(FontAwesomeIcon icon, string text)
     {
         var style = ImGui.GetStyle();
@@ -480,7 +440,6 @@ internal sealed partial class MainWindow
             ImGui.SameLine();
     }
 
-    /// <summary>The mod folder in a modded file's path (the folder under the mods' root), or the file name.</summary>
     private static string ModFolderOf(string source)
     {
         var parts = source.Split('\\', '/');
@@ -488,16 +447,12 @@ internal sealed partial class MainWindow
         return i >= 0 ? parts[i] : Path.GetFileName(source);
     }
 
-    /// <summary>A change to the list asked for by a row (its delete button or menu), made once the list is drawn.</summary>
-    private Action? afterLayerList;
-
     private static string DeleteHiddenTip(int count) => count == 0
         ? T("Delete the hidden layers (none is hidden now).", "Borrar las capas ocultas (ahora no hay ninguna).")
         : TF("Delete the {0} hidden layer(s) at once. Ctrl+Z brings them back.", "Borrar las {0} capas ocultas de una vez. Ctrl+Z las recupera.", count);
 
     private void DeleteHiddenLayers() => Ed.DeleteAll(Layers.Where(l => !l.Visible).ToList());
 
-    /// <summary>Right-click on a layer: show or hide, duplicate, put it on the other side, delete.</summary>
     private void LayerRowMenu(Layer l)
     {
         if (!ImGui.BeginPopupContextItem("##rowMenu"))
@@ -534,7 +489,6 @@ internal sealed partial class MainWindow
         ImGui.EndPopup();
     }
 
-    /// <summary>Drag a layer row onto another to put it there (one undo step).</summary>
     private void LayerDragAndDrop(Layer l)
     {
         if (ImGui.BeginDragDropSource())
@@ -561,7 +515,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>Cuts a text with "…" so it fits in <paramref name="width"/>.</summary>
     private static string Fit(string text, float width)
     {
         if (ImGui.CalcTextSize(text).X <= width)
@@ -590,7 +543,6 @@ internal sealed partial class MainWindow
             return;
         }
 
-        // Order and actions
         var index = Ed.IndexOf(l);
         using (ImRaii.Disabled(index >= Layers.Count - 1))
             if (Ui.GhostButton("up", FontAwesomeIcon.ArrowUp, T("Move up (drawn over the layers below)", "Subir (se pinta encima de las de abajo)")))
@@ -634,17 +586,9 @@ internal sealed partial class MainWindow
                            : T("This layer is not on the body: drag it onto the skin in the 3D view.", "Esta capa no está sobre el cuerpo: arrástrala sobre la piel en la vista 3D."));
 
         var w = FieldWidth;
-        var name = l.Name;
-        ImGui.SetNextItemWidth(w);
-        if (ImGui.InputText(T("Name", "Nombre"), ref name, 80))
-            l.Name = name;
-        if (ImGui.IsItemActivated())
-            Ed.Begin();
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            Ed.End();
+        NameEdit(l.Name, v => l.Name = v);
 
         var kind = (int)l.Kind;
-        // A ready-made pattern is made for one texture: it keeps its kind.
         if (l.PatternId.Length == 0 && !l.Painted && Ui.Segmented("kind", new (FontAwesomeIcon?, string, string?)[]
             {
                 (FontAwesomeIcon.Image, T("Colour", "Color"), T("Paints the skin's colour texture (a picture).", "Pinta la textura de color de la piel (una imagen).")),
@@ -696,7 +640,6 @@ internal sealed partial class MainWindow
                 Edit(() =>
                 {
                     l.TintMode = (TintMode)mode;
-                    // One colour from a white tint would paint white: start from the brush's colour instead.
                     if (l.TintMode == TintMode.Replace && l.Tint == Vector4.One)
                         l.Tint = Cfg.BrushColor with { W = 1f };
                 });
@@ -783,11 +726,11 @@ internal sealed partial class MainWindow
             DrawAdjust(l);
         DrawTools(l);
 
-        var placementStart = ImGui.GetCursorScreenPos();
         if (l.Fixed)
             DrawFixedPlacement(l, w);
         else
         {
+            var placementStart = ImGui.GetCursorScreenPos();
             DrawPlacement(l, w);
             if (l.Mode == PlacementMode.Uv)
             {
@@ -797,11 +740,10 @@ internal sealed partial class MainWindow
                 Tooltip(T("Repeats the picture over the whole skin in 3D (a pattern: freckles, scales, drops…), with no seams and on any body.",
                           "Repite la imagen por toda la piel en 3D (un patrón: pecas, escamas, gotas…), sin costuras y en cualquier cuerpo."));
             }
+            Spot("left.placement", placementStart);
         }
-        Spot("left.placement", placementStart);
     }
 
-    /// <summary>A colour layer flat on the texture can be only a guide to trace over (see <see cref="Layer.Guide"/>).</summary>
     private void DrawGuideOption(Layer l)
     {
         if (l.Tiled || l.PatternId.Length > 0)
@@ -830,8 +772,6 @@ internal sealed partial class MainWindow
                    "Se proyecta como una calcomanía desde la vista 3D, así puede pasar de una parte a otra sin cortes.")),
             }, ref mode))
         {
-            // A layer covering much of the texture is an overlay made for its layout: as a sticker every part of it
-            // would land on one spot. Ask first.
             if (mode == (int)PlacementMode.Projected && l.Size.X * l.Size.Y >= 0.25f)
                 ImGui.OpenPopup("##overlayToBody");
             else
@@ -857,8 +797,6 @@ internal sealed partial class MainWindow
 
         if (l.Mode == PlacementMode.Projected)
         {
-            Ui.Hint(T("Drag it over the body in the 3D view (Alt: without sticking to the skin) · corners or Ctrl+wheel: size · circle or Alt+wheel: turn · the buttons below move it in small steps",
-                      "Arrástrala por el cuerpo en la vista 3D (Alt: sin pegarla a la piel) · esquinas o Ctrl+rueda: tamaño · círculo o Alt+rueda: giro · los botones de abajo la mueven poco a poco"));
             var cm = l.WorldSize * 100f;
             ImGui.SetNextItemWidth(w);
             if (ImGui.DragFloat2(T("Size (cm)", "Tamaño (cm)"), ref cm, 0.1f, 0.5f, 200f, "%.1f"))
@@ -912,7 +850,6 @@ internal sealed partial class MainWindow
             return;
         }
 
-        // The face paint takes colour only.
         if (Ws.Scan is { } scan && (l.Kind == LayerKind.Color ? scan.Skins : scan.Groups) is { Count: > 1 } skins)
         {
             var gi = Math.Max(0, skins.FindIndex(g => g.Key == l.GroupKey));
@@ -921,8 +858,6 @@ internal sealed partial class MainWindow
             if (ImGui.Combo(T("Skin", "Piel"), ref gi, labels, labels.Length))
                 Edit(() => l.GroupKey = skins[gi].Key);
         }
-        Ui.Hint(T("Drag it on the texture · corners: size · circle: turn · arrows: nudge",
-                  "Arrástrala sobre la textura · esquinas: tamaño · círculo: giro · flechas: mover un poco"));
         var center = l.Center;
         ImGui.SetNextItemWidth(w);
         if (ImGui.DragFloat2(T("Position", "Posición"), ref center, 0.001f, -0.5f, 1.5f, "%.3f"))
@@ -934,13 +869,6 @@ internal sealed partial class MainWindow
             l.Size = Vector2.Max(size, new Vector2(0.002f));
         TrackEdit();
         RotationSlider(l, w);
-        using (ImRaii.Disabled(true))
-        {
-            var none = false;
-            ImGui.Checkbox(T("Both sides (mirrored)", "Ambos lados (en espejo)"), ref none);
-        }
-        Tooltip(T("Only for layers on the body: on the texture, the left and right of the body are not mirror images of each other. Choose “On the body (3D)” above to use it.",
-                  "Solo para capas en el cuerpo: en la textura, la izquierda y la derecha del cuerpo no son reflejo una de la otra. Elige “En el cuerpo (3D)” arriba para usarlo."));
         using (ImRaii.Disabled(l.Image == null))
             if (Ui.Button(FontAwesomeIcon.Expand, T("Proportions", "Proporciones"), tooltip: T("Back to the picture's own proportions.", "Vuelve a las proporciones de la imagen.")))
                 Edit(() => FitAspect(l, l.Size.X));
@@ -960,10 +888,6 @@ internal sealed partial class MainWindow
             });
     }
 
-    /// <summary>
-    /// Buttons that move a sticker on the body in small steps, without putting it back on the skin: slide, in/out, tilt
-    /// and turn (held: they repeat; Shift: bigger steps), and two that undo it (face the view, back onto the skin).
-    /// </summary>
     private void FinePlacement(Layer l)
     {
         var big = ImGui.GetIO().KeyShift;
@@ -1015,41 +939,25 @@ internal sealed partial class MainWindow
                 StickToSkin(l);
     }
 
-    private DateTime repeatNext;
-
-    /// <summary>An icon button that fires once when pressed and keeps firing while held.</summary>
     private bool RepeatButton(string id, FontAwesomeIcon icon, string tooltip)
     {
         Ui.IconButton(id, icon, tooltip);
-        var now = DateTime.UtcNow;
-        if (ImGui.IsItemActivated())
-        {
-            repeatNext = now + TimeSpan.FromMilliseconds(400);
-            return true;
-        }
-        if (ImGui.IsItemActive() && now >= repeatNext)
-        {
-            repeatNext = now + TimeSpan.FromMilliseconds(50);
-            return true;
-        }
-        return false;
+        return HeldDown();
     }
 
     private void RotationSlider(Layer l, float w)
     {
-        var deg = l.Rotation * 180f / MathF.PI;
+        var deg = l.Rotation / Deg;
         ImGui.SetNextItemWidth(w);
         if (ImGui.SliderFloat(T("Rotation", "Rotación"), ref deg, -180f, 180f, "%.0f°"))
-            l.Rotation = deg * MathF.PI / 180f;
+            l.Rotation = deg * Deg;
         TrackEdit();
     }
 
-    /// <summary>Flat ↔ on the body, keeping the layer where it is (its centre must be on the body).</summary>
     private void SwitchPlacement(Layer l, PlacementMode mode)
     {
         if (Ws.Scan is not { } scan)
             return;
-        // Worked out on a copy: when it can't be done the layer stays as it was and no undo step is left behind.
         var copy = l.Snapshot();
         bool ok;
         string? group = null;
@@ -1057,7 +965,6 @@ internal sealed partial class MainWindow
             ok = Ws.Group(l.GroupKey) is { } g && Placement.ToProjected(copy, g.Surfaces, Vector3.UnitY);
         else
         {
-            // The skin with the vertex nearest to the layer's centre.
             var best = scan.Groups.OrderBy(g => g.Surfaces.SelectMany(s => s.Positions).Select(p => Vector3.DistanceSquared(p, l.Origin)).DefaultIfEmpty(float.MaxValue).Min()).FirstOrDefault();
             ok = best != null && Placement.ToUv(copy, best.Surfaces, best.Key);
             group = best?.Key;
@@ -1073,7 +980,17 @@ internal sealed partial class MainWindow
         view = mode == PlacementMode.Projected ? View.Body : View.Texture;
     }
 
-    /// <summary>A slider whose drag is one undo step, painted again when it is released.</summary>
+    private void NameEdit(string name, Action<string> set)
+    {
+        ImGui.SetNextItemWidth(FieldWidth);
+        if (ImGui.InputText(T("Name", "Nombre"), ref name, 80))
+            set(name);
+        if (ImGui.IsItemActivated())
+            Ed.Begin();
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            Ed.End();
+    }
+
     private void SliderEdit(string label, float value, float min, float max, string format, Action<float> set, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
     {
         ImGui.SetNextItemWidth(FieldWidth);
@@ -1082,7 +999,6 @@ internal sealed partial class MainWindow
         TrackEdit();
     }
 
-    /// <summary>For the item just drawn: remember the state when editing starts, repaint while it changes, save at the end.</summary>
     private void TrackEdit()
     {
         if (ImGui.IsItemActivated())
@@ -1132,9 +1048,8 @@ internal sealed partial class MainWindow
                     Kind = kind,
                     Blend = BlendMode.Normal,
                     GroupKey = group.Key,
-                    // Several pictures at once: side by side instead of one on top of the other.
                     Center = ViewCenter() + new Vector2(0.04f * offset, 0.04f * offset),
-                    Size = Vector2.Zero, // set from the picture's proportions once it is loaded
+                    Size = Vector2.Zero,
                 };
                 if (view == View.Body)
                     PlaceOnBody(layer);
@@ -1150,23 +1065,25 @@ internal sealed partial class MainWindow
 
     private void ChangePicture(Layer l)
     {
+        var id = l.Id;
         fileDialog.OpenFileDialog(T("Change the picture", "Cambiar la imagen"), PictureFilter(l.Kind), (ok, files) =>
         {
             if (!ok || files.Count == 0)
                 return;
             Cfg.LastImageFolder = Path.GetDirectoryName(files[0]) ?? string.Empty;
-            Ed.Begin();
-            l.ImagePath = files[0];
-            l.Image = null;
-            l.ImageError = null;
-            // What was erased belonged to the old picture.
-            l.Mask = null;
-            _ = Ws.Pictures.Load(l);
-            Ed.End();
+            if (Ed.Find(id) is not { } layer)
+                return;
+            Edit(() =>
+            {
+                layer.ImagePath = files[0];
+                layer.Image = null;
+                layer.ImageError = null;
+                layer.Mask = null;
+            });
+            _ = Ws.Pictures.Load(layer);
         }, 1, StartFolder, true);
     }
 
-    /// <summary>New layers get their size once their picture is loaded: a quarter of the texture wide, its own proportions.</summary>
     private void FitNewLayers()
     {
         var changed = false;
@@ -1195,15 +1112,9 @@ internal sealed partial class MainWindow
         l.Size = new Vector2(width, width * l.Image.Height / l.Image.Width * TextureAspect(l));
     }
 
-    /// <summary>How wide the texture under a flat layer is for its height.</summary>
     private float TextureAspect(Layer l) =>
         (Ws.Group(l.GroupKey)?.Diffuse?.Image ?? Ws.Group(l.GroupKey)?.Normal?.Image) is { } tex ? tex.Width / (float)tex.Height : 1f;
 
-    /// <summary>
-    /// A layer on the body: whether it paints the body, the face or both (the face is its own skin; a big sticker on
-    /// the chest would otherwise also reach the chin).
-    /// </summary>
-    /// <summary>The choice of what a new paint layer paints: colour, relief or shine.</summary>
     private void DrawNewPaintPopup(SkinGroup? group)
     {
         if (group == null || !ImGui.BeginPopup("##newPaint"))
@@ -1264,78 +1175,49 @@ internal sealed partial class MainWindow
         ImGui.EndPopup();
     }
 
-    /// <summary>Adds a blank layer over the whole skin and takes the brush to paint on it.</summary>
     private void AddPaintLayer(SkinGroup group, LayerKind kind)
     {
         if (PaintLayer(group, kind) is not { } layer)
             return;
         Ed.Add(layer);
         tool = Tool.Brush;
-        viewKind = kind; // the texture view shows what is painted
+        viewKind = kind;
     }
 
-    /// <summary>A shine layer of the given kind: wet (darker), glossy or satin (<see cref="MaskPaint.Wet"/>).</summary>
-    private void AddShine(SkinGroup group, string name, float gloss, float darken)
+    private void AddEffect(SkinGroup group, LayerKind kind, string name, Action<Layer> setUp)
     {
-        if (PaintLayer(group, LayerKind.Mask) is not { } l)
+        if (PaintLayer(group, kind) is not { } l)
             return;
         l.Name = name;
+        setUp(l);
+        openGroups.Add(LayerGroups.NewGroup(Layers, new[] { l }, name));
+        selectedLink = null;
+        Ed.Add(l);
+        tool = Tool.Brush;
+        viewKind = kind;
+    }
+
+    private void AddShine(SkinGroup group, string name, float gloss, float darken) => AddEffect(group, LayerKind.Mask, name, l =>
+    {
         l.WetGloss = gloss;
         l.WetDarken = darken;
         l.PaintValue = Vector4.One;
-        // Each effect is a group of its own: more layers can be put in it, and it stays one row.
-        openGroups.Add(LayerGroups.NewGroup(Layers, new[] { l }, name));
-        selectedLink = null; // the new layer itself is in hand, ready to paint
-        Ed.Add(l);
-        tool = Tool.Brush;
-        viewKind = LayerKind.Mask;
-    }
+    });
 
-    /// <summary>A matte layer: roughness (green) up where painted, so the skin loses its shine.</summary>
-    private void AddMatte(SkinGroup group)
+    private void AddMatte(SkinGroup group) => AddEffect(group, LayerKind.Mask, T("Matte", "Mate"), l =>
     {
-        if (PaintLayer(group, LayerKind.Mask) is not { } l)
-            return;
-        l.Name = T("Matte", "Mate");
         l.Paint = MaskPaint.Channel;
         l.Channel = MaskChannel.Green;
         l.PaintValue = Vector4.One;
-        // Each effect is a group of its own: more layers can be put in it, and it stays one row.
-        openGroups.Add(LayerGroups.NewGroup(Layers, new[] { l }, T("Matte", "Mate")));
-        selectedLink = null; // the new layer itself is in hand, ready to paint
-        Ed.Add(l);
-        tool = Tool.Brush;
-        viewKind = LayerKind.Mask;
-    }
+    });
 
-    /// <summary>The colour a new glow layer paints: a warm light, screened over the skin.</summary>
-    public static readonly Vector4 GlowColour = new(1f, 0.88f, 0.72f, 0.6f);
-
-    /// <summary>A glow: a light colour screened over the skin, painted with the airbrush.</summary>
-    private void AddGlow(SkinGroup group)
+    private void AddGlow(SkinGroup group) => AddEffect(group, LayerKind.Color, T("Glow", "Resplandor"), l =>
     {
-        if (PaintLayer(group, LayerKind.Color) is not { } l)
-            return;
-        l.Name = T("Glow", "Resplandor");
         l.Blend = BlendMode.Screen;
         l.PaintValue = GlowColour;
-        // Each effect is a group of its own: more layers can be put in it, and it stays one row.
-        openGroups.Add(LayerGroups.NewGroup(Layers, new[] { l }, T("Glow", "Resplandor")));
-        selectedLink = null; // the new layer itself is in hand, ready to paint
-        Ed.Add(l);
         Cfg.BrushTip = BrushTip.Airbrush;
-        tool = Tool.Brush;
-        viewKind = LayerKind.Color;
-    }
+    });
 
-    /// <summary>The colour a new scar's colour layer paints: paler and a little pink, half strength.</summary>
-    public static readonly Vector4 ScarColour = new(0.86f, 0.62f, 0.58f, 0.45f);
-
-    /// <summary>
-    /// Adds a scar: relief (raised, rounded), colour (a pale pink tint) and shine (a slight sheen), painted together by
-    /// one brush (<see cref="Layer.LinkId"/>). The relief is selected; skins without a colour or mask texture get what
-    /// they can.
-    /// </summary>
     private void AddScar(SkinGroup group)
     {
         var link = Guid.NewGuid().ToString("N");
@@ -1353,10 +1235,9 @@ internal sealed partial class MainWindow
         if (PaintLayer(group, LayerKind.Color) is { } colour)
         {
             colour.Name = T("Scar · colour", "Cicatriz · color");
-            colour.PaintValue = ScarColour;
+            colour.PaintValue = ScarBrushes[0].Colour;
             added.Add(colour);
         }
-        // The face paint has colour only: a scar there is its colour.
         if (PaintLayer(group, LayerKind.Normal) is { } relief)
         {
             relief.Name = T("Scar · relief", "Cicatriz · relieve");
@@ -1373,17 +1254,16 @@ internal sealed partial class MainWindow
         Ed.Add(added);
         if (added.Count >= 2)
             SelectGroup(link, added);
-        // A new scar starts with the fine scar brush, ready to paint (another one is chosen in the brush panel).
         ApplyScarBrush(ScarBrushes[0], added.FirstOrDefault(a => a.Kind == LayerKind.Color));
         tool = Tool.Brush;
         viewKind = added.Any(a => a.Kind == LayerKind.Normal) ? LayerKind.Normal : LayerKind.Color;
     }
 
-    /// <summary>A blank painted layer over the whole skin, or null when the skin has no texture of that kind.</summary>
     private Layer? PaintLayer(SkinGroup group, LayerKind kind)
     {
         if (group.TextureFor(kind)?.Image is not { } tex)
             return null;
+        var (width, height) = WorkSize.For(tex.Width, tex.Height, Cfg.SharpTextures);
         var id = Guid.NewGuid();
         var layer = new Layer
         {
@@ -1402,21 +1282,17 @@ internal sealed partial class MainWindow
             Mode = PlacementMode.Uv,
             Center = new Vector2(0.5f, 0.5f),
             Size = Vector2.One,
-            Image = PaintCanvas.Blank(kind, WorkSize.For(tex.Width, tex.Height, Cfg.SharpTextures).W, WorkSize.For(tex.Width, tex.Height, Cfg.SharpTextures).H),
+            Image = PaintCanvas.Blank(kind, width, height),
             ImagePath = Ws.Paintings.FileOf(id),
         };
         if (kind == LayerKind.Mask)
         {
-            // Shine alone (red) barely shows in game: paint wet skin, as Drenched does (shine, no roughness, darker).
             layer.Paint = MaskPaint.Wet;
             layer.WetGloss = WetSkin.DrenchedGloss;
             layer.WetDarken = 1f;
         }
         return layer;
     }
-
-    private (Guid, Vector3, bool, object)? reachKey;
-    private bool reachOnFace;
 
     private void DrawReach(Layer l)
     {
@@ -1452,15 +1328,10 @@ internal sealed partial class MainWindow
         DrawOneSide(l, scan, l.Reach != SkinReach.Body && (l.Reach != SkinReach.Auto || reachOnFace));
     }
 
-    /// <summary>
-    /// A colour sticker on the face: painted on one side only, into the face paint (the face's texture holds half the
-    /// face, drawn on both halves).
-    /// </summary>
     private void DrawOneSide(Layer l, BodyScan scan, bool onFace)
     {
         if (l.Kind != LayerKind.Color || (!onFace && !l.OneSide))
             return;
-        // Each side has its own texture: a sticker already stays on its side, in any kind of layer.
         if (!l.OneSide && scan.Groups.Any(g => g.SidesSplit))
             return;
         var one = l.OneSide;
@@ -1476,7 +1347,6 @@ internal sealed partial class MainWindow
             DrawFacePaintColourNote(scan);
     }
 
-    /// <summary>The game tints the face paint with its colour: painted colours show as they are only with it white.</summary>
     private void DrawFacePaintColourNote(BodyScan scan)
     {
         if (scan.Colors is { } c && !FacePaintSkin.ColourIsWhite(c.FacePaint))
@@ -1485,10 +1355,6 @@ internal sealed partial class MainWindow
                          "El juego tiñe la pintura facial con tu color de pintura facial. Ponlo en blanco en Glamourer para ver estos colores tal como los pintas (y vuelve a leer tu cuerpo)."));
     }
 
-    /// <summary>
-    /// Colour layers: a relief made from the picture itself, following it everywhere: the ink's edges (tattoos) or
-    /// every line and shade (detailed pictures), raised or sunk.
-    /// </summary>
     private void DrawInkRelief(Layer l)
     {
         var hasNormal = l.Mode == PlacementMode.Uv
@@ -1521,14 +1387,12 @@ internal sealed partial class MainWindow
             Edit(() => l.ReliefSinks = sinks);
         Tooltip(T("On: the relief goes into the skin, like an engraved line. Off: it comes out of the skin.",
                   "Activado: el relieve entra en la piel, como una línea grabada. Desactivado: sale de la piel."));
-        // Logarithmic: fine steps for barely-there relief, and room up to a deep one.
         SliderEdit(T("Relief height", "Altura del relieve"), l.InkRelief, Layer.InkReliefMin, Layer.InkReliefMax, "%.2f", v => l.InkRelief = v,
                    ImGuiSliderFlags.Logarithmic);
         Tooltip(T("Low: barely felt, like a healed tattoo. High: deep and sharply embossed. See it in the Normal map view.",
                   "Bajo: apenas se nota, como un tatuaje curado. Alto: profundo y muy marcado. Míralo en la vista Normal map."));
     }
 
-    /// <summary>What the face paint skin is, and what it needs, under the skins when it is the one in hand.</summary>
     private void DrawFacePaintSkinNote(BodyScan scan)
     {
         Ui.Hint(T("Face paint: paint or place pictures on one side of the face only. It goes into your face paint's texture (what it had stays under it) and every character wearing this face paint in this collection shows it too. Flipping the face paint in game swaps the sides.",

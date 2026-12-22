@@ -1,38 +1,27 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// Your character's colours as the game hands them to its shaders (character creation: skin, lips, hair, eyes, face
-/// paint). Colours are linear (0–1), as the game keeps them.
-/// </summary>
 public sealed record CharacterColors
 {
-    /// <summary>The face paint chosen in the character's looks (0: none), whatever file it loads.</summary>
+    public static readonly CharacterColors Neutral = new();
+
     public int FacePaintId { get; init; }
     public Vector3 Skin { get; init; } = new(1f);
     public Vector3 Lips { get; init; } = new(1f);
-    /// <summary>How much of <see cref="Lips"/> covers the lips (lipstick).</summary>
     public float LipOpacity { get; init; }
     public Vector3 Hair { get; init; } = new(0.25f);
     public Vector3 Highlight { get; init; } = new(0.25f);
-    /// <summary>Highlights are on (the hair's highlight colour shows).</summary>
     public bool Highlights { get; init; }
     public Vector3 LeftEye { get; init; } = new(0.3f);
     public Vector3 RightEye { get; init; } = new(0.3f);
-    /// <summary>The race feature's colour (tattoos, scales, limbal rings).</summary>
     public Vector3 Feature { get; init; } = new(0.3f);
-    /// <summary>Face paint colour (alpha: how strong).</summary>
     public Vector4 FacePaint { get; init; } = Vector4.One;
-    /// <summary>Face paint horizontal placement on the face's second texture coordinates: u × scale + offset (flipped face paint).</summary>
     public float FacePaintScaleU { get; init; } = 1f;
     public float FacePaintOffsetU { get; init; }
-
-    /// <summary>Neutral colours (nothing read from the game).</summary>
-    public static readonly CharacterColors Neutral = new();
 
     public override string ToString() =>
         $"skin {Hex(Skin)}, lips {Hex(Lips)} ×{LipOpacity:0.##}, hair {Hex(Hair)}{(Highlights ? $" + {Hex(Highlight)}" : "")}, eyes {Hex(LeftEye)}/{Hex(RightEye)}, " +
@@ -41,7 +30,6 @@ public sealed record CharacterColors
     private static string Hex(Vector3 c) => $"#{CharacterLook.ToSrgb(c.X):X2}{CharacterLook.ToSrgb(c.Y):X2}{CharacterLook.ToSrgb(c.Z):X2}";
 }
 
-/// <summary>Which eye a part of the eyes is (their colours can differ).</summary>
 public enum EyeSide
 {
     Both,
@@ -49,7 +37,6 @@ public enum EyeSide
     Right,
 }
 
-/// <summary>A material of something drawn around the skin (eyes, lashes, piercings, hair): its shader and textures.</summary>
 public sealed class LookMaterial
 {
     public required string Shader { get; init; }
@@ -57,9 +44,7 @@ public sealed class LookMaterial
     public RgbaImage? Normal { get; init; }
     public RgbaImage? Mask { get; init; }
     public RgbaImage? Index { get; init; }
-    /// <summary>Diffuse colour of each colour table row (linear).</summary>
     public Vector3[] Rows { get; init; } = Array.Empty<Vector3>();
-    /// <summary>Part of the face (hair shader there colours with the race feature colour, not highlights).</summary>
     public bool OnFace { get; init; }
 
     public string Kind => Shader.ToLowerInvariant() switch
@@ -71,16 +56,16 @@ public sealed class LookMaterial
     };
 }
 
-/// <summary>
-/// The look of your character around the skin you paint, worked out from the textures and your character's colours,
-/// as close to the game as a picture without its lighting can be: the colour of each texel (alpha: drawn or not).
-/// </summary>
 public static class CharacterLook
 {
-    /// <summary>Texels with less alpha than this are not drawn (hair strands, lash cut-outs).</summary>
     public const byte AlphaCut = 128;
 
     private static readonly float[] ToLinearTable = BuildLinear();
+
+    private const int SrgbSteps = 8192;
+    private static readonly byte[] ToSrgbTable = BuildSrgb();
+
+    public const float MaxLipCoverage = 0.2f;
 
     private static float[] BuildLinear()
     {
@@ -94,9 +79,6 @@ public static class CharacterLook
     }
 
     public static float ToLinear(byte c) => ToLinearTable[c];
-
-    private const int SrgbSteps = 8192;
-    private static readonly byte[] ToSrgbTable = BuildSrgb();
 
     private static byte[] BuildSrgb()
     {
@@ -112,7 +94,6 @@ public static class CharacterLook
         return (byte)Math.Clamp((int)MathF.Round(s * 255f), 0, 255);
     }
 
-    /// <summary>A linear colour channel (0–1) as an sRGB byte; dark values exactly, the rest from a table.</summary>
     public static byte ToSrgb(float linear)
     {
         var c = Math.Clamp(linear, 0f, 1f);
@@ -121,15 +102,9 @@ public static class CharacterLook
 
     private static Vector3 Linear(byte[] p, int o) => new(ToLinearTable[p[o]], ToLinearTable[p[o + 1]], ToLinearTable[p[o + 2]]);
 
-    /// <summary>A texel of <paramref name="img"/> at the place of texel (x, y) of a w × h picture (nearest).</summary>
     private static int At(RgbaImage img, int x, int y, int w, int h) =>
         ((int)((long)y * img.Height / h) * img.Width + (int)((long)x * img.Width / w)) * 4;
 
-    /// <summary>
-    /// The colour of a material around the skin, texel by texel, the way its shader colours it: eyes with your eye
-    /// colour, hair and brows with your hair colours (highlights, or the race feature colour on the face), gear and
-    /// piercings from their colour table, skin with your skin colour.
-    /// </summary>
     public static RgbaImage Albedo(LookMaterial m, CharacterColors c, EyeSide side = EyeSide.Both)
     {
         var size = Largest(m.Diffuse, m.Normal, m.Mask, m.Index);
@@ -159,7 +134,7 @@ public static class CharacterLook
                         color = m.OnFace ? Vector3.Lerp(c.Hair, c.Feature, influence)
                                          : c.Highlights ? Vector3.Lerp(c.Hair, c.Highlight, influence) : c.Hair;
                         if (k != null)
-                            color *= 0.25f + 0.75f * (k[ko + 3] / 255f); // the mask's alpha darkens (ambient occlusion)
+                            color *= 0.25f + 0.75f * (k[ko + 3] / 255f);
                         if (n != null)
                             alpha = n[no + 3] / 255f;
                         break;
@@ -181,7 +156,7 @@ public static class CharacterLook
                         else if (ix == null && m.Rows.Length == 0)
                             color = new Vector3(0.6f);
                         if (n != null)
-                            alpha = MathF.Min(alpha, n[no + 2] / 255f); // the normal's blue is the opacity
+                            alpha = MathF.Min(alpha, n[no + 2] / 255f);
                         break;
                 }
                 var p = (y * w + x) * 4;
@@ -193,10 +168,6 @@ public static class CharacterLook
         return result;
     }
 
-    /// <summary>
-    /// The colour table's colour at a texel: Dawntrail's index texture picks a pair of rows (red) and how far between
-    /// them (green); older materials pick the row with the normal's alpha.
-    /// </summary>
     private static Vector3? RowColor(LookMaterial m, byte[]? ix, int i0, byte[]? n, int no)
     {
         var rows = m.Rows;
@@ -225,11 +196,6 @@ public static class CharacterLook
         return best;
     }
 
-    /// <summary>
-    /// The skin as the game colours it: the colour texture times your skin colour where the normal map's blue lets it;
-    /// on the face, your lip colour where the normal's alpha marks the lips, and the face paint (laid on the face's
-    /// second texture coordinates). <paramref name="color"/> is not changed.
-    /// </summary>
     public static RgbaImage Skin(RgbaImage color, RgbaImage? normal, CharacterColors c, bool face, RgbaImage? facePaint = null,
                                  IEnumerable<BakeSurface>? surfaces = null)
     {
@@ -264,10 +230,6 @@ public static class CharacterLook
         return result;
     }
 
-    /// <summary>
-    /// Lays the face paint on the face's colour: each triangle is filled in the colour texture's place, reading the
-    /// face paint at the triangle's second texture coordinates (moved as the game moves them for flipped paint).
-    /// </summary>
     private static void LayFacePaint(RgbaImage target, RgbaImage paint, CharacterColors c, IEnumerable<BakeSurface> surfaces)
     {
         int w = target.Width, h = target.Height;
@@ -281,7 +243,6 @@ public static class CharacterLook
             for (var t = 0; t + 2 < s.Indices.Length; t += 3)
             {
                 int a = s.Indices[t], b = s.Indices[t + 1], d = s.Indices[t + 2];
-                // The whole triangle moved into the texture together (by its middle), so it never splits across an edge.
                 var mid = (s.Uvs[a] + s.Uvs[b] + s.Uvs[d]) / 3f;
                 var shift = new Vector2(MathF.Floor(mid.X), MathF.Floor(mid.Y));
                 Vector2 pa = (s.Uvs[a] - shift) * new Vector2(w, h), pb = (s.Uvs[b] - shift) * new Vector2(w, h), pc = (s.Uvs[d] - shift) * new Vector2(w, h);
@@ -296,7 +257,7 @@ public static class CharacterLook
                     {
                         var p = new Vector2(x + 0.5f, y + 0.5f);
                         float wa = Cross(pc - pb, p - pb) / area, wb = Cross(pa - pc, p - pc) / area, wc = 1 - wa - wb;
-                        const float eps = -0.02f; // a little over the edges, so seams don't show
+                        const float eps = -0.02f;
                         if (wa < eps || wb < eps || wc < eps || done[y * w + x])
                             continue;
                         done[y * w + x] = true;
@@ -320,11 +281,6 @@ public static class CharacterLook
         }
     }
 
-    /// <summary>
-    /// Face paint as a shape in the alpha channel (its colour is the face paint colour). Face paint textures keep their
-    /// shape in the alpha, or, in one-channel formats with no alpha (fully opaque), in the red channel: then the
-    /// red becomes the alpha. Says which channel held it.
-    /// </summary>
     public static (RgbaImage Paint, bool FromRed) FacePaintShape(RgbaImage paint)
     {
         var px = paint.Pixels;
@@ -341,10 +297,6 @@ public static class CharacterLook
         return (result, true);
     }
 
-    /// <summary>
-    /// How much of the face's colour texture the lips' mask (the normal map's alpha) covers, over the face's
-    /// triangles (0–1). Lips are a small part of a face: a mask over much of it is not a lip mask (older textures).
-    /// </summary>
     public static float LipCoverage(RgbaImage normal, IEnumerable<BakeSurface> surfaces)
     {
         int w = normal.Width, h = normal.Height, inside = 0, lips = 0;
@@ -376,9 +328,6 @@ public static class CharacterLook
             }
         return inside == 0 ? 0 : (float)lips / inside;
     }
-
-    /// <summary>More of the face than this under the lip mask: not a lip mask.</summary>
-    public const float MaxLipCoverage = 0.2f;
 
     private static RgbaImage New(int w, int h) => new() { Width = w, Height = h, Pixels = new byte[w * h * 4] };
 

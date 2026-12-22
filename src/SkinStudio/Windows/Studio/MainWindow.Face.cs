@@ -10,10 +10,8 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>The face: your character's face model (sculpts included), shaped with Customize+ or as it is made.</summary>
 internal sealed partial class MainWindow
 {
-    /// <summary>Under the skins: how the face is shaped, with Customize+ or without, and reading it again.</summary>
     private void DrawFaceShape(BodyScan scan)
     {
         if (scan.Face is not { } face)
@@ -69,7 +67,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>Whether each side of the face is painted on its own (<see cref="FaceSplit"/>), and how that went.</summary>
     private void DrawFaceSides(BodyScan scan)
     {
         var own = Cfg.SplitFaceSides;
@@ -91,7 +88,6 @@ internal sealed partial class MainWindow
         Ws.Rescan();
     }
 
-    /// <summary>The 3D view, close on the face.</summary>
     private void FocusFace()
     {
         if (Ws.Scan?.Face is not { } face)

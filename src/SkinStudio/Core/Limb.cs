@@ -4,21 +4,11 @@ using System.Numerics;
 
 namespace SkinStudio.Core;
 
-/// <summary>A limb (or the waist) found under a sticker: the axis it runs along and how thick it is there.</summary>
-/// <param name="Center">A point on the axis, level with the sticker's centre.</param>
-/// <param name="Axis">The direction the limb runs in (unit).</param>
-/// <param name="Radius">Average distance from the axis to the skin (metres).</param>
 public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius)
 {
-    /// <summary>
-    /// Finds the limb under <paramref name="origin"/> (a point on the skin; <paramref name="inward"/> points into the
-    /// body). Null when there is no closed shape around that point to wrap around.
-    /// </summary>
     public static LimbFit? Fit(Vector3 origin, Vector3 inward, IEnumerable<BakeSurface> surfaces)
     {
         inward = inward.LengthSquared() > 1e-12f ? Vector3.Normalize(inward) : -Vector3.UnitZ;
-        // Triangles near the sticker (bodies are well under a metre across here). Everything below works on the skin's
-        // triangles, not its vertices: models have many more of these on some sides (hands, seams) than on others.
         var near = new List<Piece>();
         foreach (var s in surfaces)
             for (var t = 0; t + 2 < s.Indices.Length; t += 3)
@@ -38,7 +28,6 @@ public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius
         if (near.Count < 8)
             return null;
 
-        // Thickness: the nearest skin straight behind the sticker that faces away from it (the back of the limb).
         var thickness = float.MaxValue;
         foreach (var p in near)
             if (Vector3.Dot(p.Normal, inward) > 0.2f && Ray(origin, inward, p) is { } along && along > 0.004f)
@@ -48,7 +37,6 @@ public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius
         var radius = thickness / 2;
         var center = origin + inward * radius;
 
-        // The limb's direction, roughly: the longest spread of the skin around it.
         var axis = Vector3.Normalize(Vector3.Cross(inward, Vector3.UnitX) + Vector3.UnitY * 0.5f);
         var reach = radius * 2.5f + 0.02f;
         var mean = Vector3.Zero;
@@ -81,7 +69,6 @@ public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius
         }
         axis = Across(axis, inward);
 
-        // Then the ring of skin around it, level with the sticker, and which way the rings above and below lie.
         var found = false;
         for (var round = 0; round < 5; round++)
         {
@@ -101,7 +88,6 @@ public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius
 
     private readonly record struct Piece(Vector3 A, Vector3 B, Vector3 C, Vector3 Middle, Vector3 Normal, float Area);
 
-    /// <summary>The axis runs across the sticker's direction, never along it.</summary>
     private static Vector3 Across(Vector3 axis, Vector3 inward)
     {
         var v = axis - inward * Vector3.Dot(axis, inward);
@@ -110,7 +96,6 @@ public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius
         return Vector3.Normalize(v);
     }
 
-    /// <summary>How far along a ray it goes through a triangle; null when it doesn't.</summary>
     private static float? Ray(Vector3 from, Vector3 way, in Piece t)
     {
         Vector3 e1 = t.B - t.A, e2 = t.C - t.A;
@@ -122,14 +107,9 @@ public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius
         var u = Vector3.Dot(d, p) / det;
         var q = Vector3.Cross(d, e1);
         var v = Vector3.Dot(way, q) / det;
-        // A little over the edges, so a ray along the join of two triangles isn't lost.
         return u < -1e-3f || v < -1e-3f || u + v > 1.002f ? null : Vector3.Dot(e2, q) / det;
     }
 
-    /// <summary>
-    /// The skin around the axis on the plane through <paramref name="center"/>: in each direction the first skin facing
-    /// out (so not the torso beside an arm, or the next finger). Its middle and its girth / 2π; null when it isn't closed.
-    /// </summary>
     private static (Vector3 Center, float Radius)? Ring(List<Piece> near, Vector3 center, Vector3 axis, float radius)
     {
         const int directions = 48;
@@ -182,7 +162,6 @@ public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius
                 points.Add(new Vector2(MathF.Cos(k * MathF.Tau / directions), MathF.Sin(k * MathF.Tau / directions)) * hits[k]);
         if (points.Count < directions * 2 / 3)
             return null;
-        // The middle of its area, and its length.
         var area = 0f;
         var girth = 0f;
         var middle = Vector2.Zero;
@@ -200,7 +179,6 @@ public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius
         return (center + x * middle.X + y * middle.Y, girth / MathF.Tau);
     }
 
-    /// <summary>Skin facing away from the axis (the limb's own surface), not skin nearby facing it (the torso beside an arm).</summary>
     private static bool FacesOut(Vector3 normal, Vector3 radial) =>
         normal.LengthSquared() < 1e-8f || radial.LengthSquared() < 1e-10f || Vector3.Dot(Vector3.Normalize(normal), Vector3.Normalize(radial)) > 0.3f;
 }

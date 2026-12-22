@@ -1,16 +1,11 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>Reads a picture between its pixels.</summary>
 public static class Sampler
 {
-    /// <summary>
-    /// Bilinear sample at <paramref name="st"/> (0–1, top-left origin), edges clamped. Colours are weighted by alpha
-    /// (premultiplied), so transparent pixels never leak their colour into the edges of a tattoo. Returns RGBA in 0–1.
-    /// </summary>
     public static Vector4 Bilinear(RgbaImage img, Vector2 st)
     {
         int w = img.Width, h = img.Height;
@@ -30,7 +25,6 @@ public static class Sampler
         return new Vector4(acc.X / acc.W, acc.Y / acc.W, acc.Z / acc.W, acc.W);
     }
 
-    /// <summary>As <see cref="Bilinear"/>, but the picture repeats: <paramref name="st"/> outside 0–1 wraps around.</summary>
     public static Vector4 BilinearWrap(RgbaImage img, Vector2 st)
     {
         int w = img.Width, h = img.Height;

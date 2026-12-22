@@ -1,23 +1,18 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using SkinStudio.Formats;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// Paints the layers onto the skin textures in the background a moment after each change (one painting at a time,
-/// a newer change cancels the older one), keeps canvas-sized copies, and hands the result to the live preview.
-/// </summary>
 internal sealed class Painter
 {
     private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
-    /// <summary>Largest side of the copies shown on the canvas.</summary>
     public const int DisplaySize = 2048;
 
     private readonly Configuration config;
@@ -42,27 +37,20 @@ internal sealed class Painter
         this.stopped = stopped;
     }
 
-    /// <summary>Painted textures by game path (only those some layer reaches).</summary>
     public IReadOnlyDictionary<string, RgbaImage> Baked => baked;
-    /// <summary>Goes up each time <see cref="Baked"/> changes.</summary>
     public int Revision { get; private set; }
     public bool Baking => task is { IsCompleted: false };
-    /// <summary>A change is waiting to be painted or being painted.</summary>
     public bool Pending => dirty || Baking;
     public string? Error { get; private set; }
-    /// <summary>Layers of the last painting that landed on no skin at all (placed where the body has no surface).</summary>
     public IReadOnlySet<Guid> OffSkin => offSkin;
-    /// <summary>Layers left out of each texture of the last painting, past <see cref="TextureJob.MaxLayers"/>.</summary>
     public IReadOnlyDictionary<string, int> Dropped => dropped;
 
-    /// <summary>Something changed: painted again a moment later.</summary>
     public void MarkDirty()
     {
         dirty = true;
         dirtyAt = DateTime.UtcNow;
     }
 
-    /// <summary>Something changes continuously (a brush stroke): painted again at most every moment, without waiting for it to stop.</summary>
     public void MarkChanged()
     {
         if (dirty)
@@ -71,7 +59,6 @@ internal sealed class Painter
         dirtyAt = DateTime.UtcNow;
     }
 
-    /// <summary>A new body was read: everything painted before is for the old one.</summary>
     public void Reset()
     {
         originalDisplay.Clear();
@@ -84,7 +71,6 @@ internal sealed class Painter
 
     public void Cancel() => cts?.Cancel();
 
-    /// <summary>Every frame: starts a painting once changes have settled.</summary>
     public void Tick(BodyScan? scan, IEnumerable<Layer> layers)
     {
         if (!dirty || DateTime.UtcNow - dirtyAt < Debounce || scan == null)
@@ -126,7 +112,6 @@ internal sealed class Painter
             ct.ThrowIfCancellationRequested();
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {
-                // Unloaded or superseded while writing the files: a preview put back now would stay behind.
                 if (stopped() || ct.IsCancellationRequested)
                     return;
                 baked = result;
@@ -155,11 +140,9 @@ internal sealed class Painter
         }
     }
 
-    /// <summary>What the canvas shows for a texture: the painted copy, or the texture as it is.</summary>
     public RgbaImage Display(SkinTexture tex) =>
         bakedDisplay.TryGetValue(tex.GamePath, out var img) ? img : Original(tex);
 
-    /// <summary>The canvas copy of a texture as it is, before any layer.</summary>
     public RgbaImage Original(SkinTexture tex)
     {
         if (!originalDisplay.TryGetValue(tex.GamePath, out var img) || img.Pixels.Length == 0)
@@ -167,11 +150,8 @@ internal sealed class Painter
         return img;
     }
 
-    /// <summary>The canvas copy of a texture with the layers painted on it, or null when no layer reaches it.</summary>
     public RgbaImage? PaintedDisplay(SkinTexture tex) => bakedDisplay.GetValueOrDefault(tex.GamePath);
 
-    /// <summary>Halved until it fits <see cref="DisplaySize"/>, and opaque (the alpha of skin textures is data).</summary>
-    /// <param name="overlay">Its alpha is what shows (the face paint): shown over a neutral skin tone instead.</param>
     public static RgbaImage ForDisplay(RgbaImage src, bool overlay = false)
     {
         var px = src.Pixels;
@@ -193,7 +173,6 @@ internal sealed class Painter
         return new RgbaImage { Width = w, Height = h, Pixels = px };
     }
 
-    /// <summary>The skin materials changed by material layers, for saving (see <see cref="MaterialJob"/>).</summary>
     public static Dictionary<string, byte[]> MaterialsForSave(BodyScan scan, IEnumerable<Layer> layers)
     {
         var problems = new List<string>();
@@ -203,7 +182,6 @@ internal sealed class Painter
         return result;
     }
 
-    /// <summary>Paints every texture at full size for saving (waits for nothing else).</summary>
     public Task<List<(TextureJob Job, RgbaImage Image)>> PaintForSave(BodyScan scan, IEnumerable<Layer> layers)
     {
         var copy = layers.Select(l => l.Snapshot()).ToList();

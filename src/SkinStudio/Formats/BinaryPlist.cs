@@ -4,14 +4,8 @@ using System.Text;
 
 namespace SkinStudio.Formats;
 
-/// <summary>
-/// Reads Apple binary property lists ("bplist00"), as Procreate saves its brushes' settings (an NSKeyedArchiver
-/// archive). Values come back as null, bool, long, double, string, byte[], <see cref="Uid"/>, List&lt;object?&gt; or
-/// Dictionary&lt;string, object?&gt;.
-/// </summary>
 public static class BinaryPlist
 {
-    /// <summary>A reference to another object of a keyed archive.</summary>
     public readonly record struct Uid(long Value);
 
     public static object? Read(byte[] data)
@@ -32,10 +26,6 @@ public static class BinaryPlist
         return reader.Object(top, 0);
     }
 
-    /// <summary>
-    /// The root object of an NSKeyedArchiver archive with its references followed (to <paramref name="depth"/>
-    /// levels), so its settings read as a plain dictionary.
-    /// </summary>
     public static Dictionary<string, object?>? KeyedRoot(byte[] data, int depth = 2)
     {
         if (Read(data) is not Dictionary<string, object?> archive || archive.GetValueOrDefault("$objects") is not List<object?> objects ||
@@ -150,7 +140,6 @@ public static class BinaryPlist
         private object? Ref(int at, int depth)
         {
             var index = (long)BigEndian(data, at, refSize);
-            // A reference to another keyed-archive object stays a Uid; plain references are read in place.
             return Object(index, depth + 1);
         }
 

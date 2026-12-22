@@ -11,41 +11,42 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// The transform panel: a small window of its own beside the main one, stuck to its right edge, for the selected layer
-/// in any view. Buttons to move, flip and straighten it, and sliders to turn it, size it, make it thinner
-/// (<see cref="Knob.Thickness"/>) and bend it (<see cref="Bender"/>). It works on pictures and stickers, and on what is
-/// painted (<see cref="PaintedTransform"/>). A slider's drag, or quick clicks, are one undo step.
-/// </summary>
 internal sealed partial class MainWindow
 {
     private enum TransformOp { Move, Turn, FlipH, FlipV, Straighten }
 
-    /// <summary>What a slider of the panel changes.</summary>
     private enum Knob { Turn, Size, Thickness, Bend }
 
     private const float Deg = MathF.PI / 180f;
     private const float PanelWidth = 236f;
 
-    // Where the main window is this frame, for the panel beside it (null: collapsed or closed, no panel).
     private (Vector2 Pos, Vector2 Size, float ViewTop, bool InGame)? mainPlace;
     private bool mainFocused, mainWasFocused, panelFocused, panelWasShown;
     private Vector2 panelSize;
 
-    /// <summary>Notes where the window is, at the end of its drawing: the panel is drawn beside it afterwards.</summary>
+    private (Guid Id, Vector2 Size, float Depth) sizeStart;
+
+    private PaintedTransform? paintedTransform;
+    private Guid paintedLayerId;
+    private List<Layer> paintedLayers = new();
+    private List<RgbaImage?> paintedShown = new();
+    private (Guid Id, PaintedTransform.Problem Problem, RgbaImage? Image)? paintedProblem;
+    private bool paintedWaiting;
+    private DateTime paintedNext;
+
     private void PlacePanel(float viewTop)
     {
-        // Taken out of the game's window (a system window of its own), it can always have the panel on its right.
         var inGame = ImGui.GetWindowViewport().ID == ImGui.GetMainViewport().ID;
         mainPlace = (ImGui.GetWindowPos(), ImGui.GetWindowSize(), viewTop, inGame);
         mainFocused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
     }
 
-    /// <summary>After the main window: the transform panel is a window of its own, outside its border.</summary>
     public override void PostDraw()
     {
         var place = mainPlace;
         mainPlace = null;
+        if (place == null || !AnyMouseDown)
+            FinishDrags();
         panelFocused = false;
         if (place is not { } main || Ws.Scan == null || Ed.Selected is not { } l)
         {
@@ -65,14 +66,13 @@ internal sealed partial class MainWindow
         var at = new Vector2(mainPos.X + mainSize.X + gap, viewTop);
         if (inGame)
         {
-            // No room on the right of the screen: on the left; none there either: over the view's right edge.
             var screen = ImGui.GetMainViewport();
             var end = screen.WorkPos + screen.WorkSize;
             if (at.X + width > end.X)
             {
                 at.X = mainPos.X - gap - width;
                 if (at.X < screen.WorkPos.X)
-                    at = new Vector2(MathF.Min(mainPos.X + mainSize.X, end.X) - width - S(8), viewTop + S(40)); // below the zoom buttons
+                    at = new Vector2(MathF.Min(mainPos.X + mainSize.X, end.X) - width - S(8), viewTop + S(40));
             }
             at.Y = MathF.Max(screen.WorkPos.Y, MathF.Min(at.Y, end.Y - panelSize.Y));
         }
@@ -98,8 +98,7 @@ internal sealed partial class MainWindow
         }
         panelSize = ImGui.GetWindowSize();
         panelFocused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
-        // The main window coming to the front brings the panel with it.
-        if ((mainFocused && !mainWasFocused || !panelWasShown) && !ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel))
+        if ((mainFocused && !mainWasFocused || !panelWasShown) && !Ui.AnyPopupOpen)
             ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
         ImGui.End();
         mainWasFocused = mainFocused;
@@ -112,7 +111,6 @@ internal sealed partial class MainWindow
         plugin.SaveConfig();
     }
 
-    /// <summary>The controls of the panel; greyed out, with why, for a layer that can't be transformed.</summary>
     private void TransformControls(Layer l)
     {
         if (!ImGui.IsAnyItemActive() || sizeStart.Id != l.Id)
@@ -126,7 +124,6 @@ internal sealed partial class MainWindow
         var full = ImGui.GetContentRegionAvail().X;
         var left = ImGui.GetCursorScreenPos().X;
 
-        // Title, the layer it works on, and closing it.
         ImGui.AlignTextToFramePadding();
         Ui.Icon(FontAwesomeIcon.ObjectGroup, Ui.Accent);
         ImGui.SameLine();
@@ -140,7 +137,6 @@ internal sealed partial class MainWindow
 
         using (ImRaii.Disabled(fixedLayer || problem != null))
         {
-            // Move: a cross of arrows. Beside it, flips, a quarter turn and straightening.
             var gap = S(4);
             var b = MathF.Floor((full - gap * 4 - S(14)) / 5);
             var top = ImGui.GetCursorScreenPos();
@@ -184,7 +180,6 @@ internal sealed partial class MainWindow
                      : T("Bigger or smaller, keeping its shape: its length, as a part of the texture.", "Más grande o más pequeña, sin cambiar su forma: su largo, como parte de la textura.")) + hold,
                     min, max, format, ImGuiSliderFlags.Logarithmic, painted ? 100f : null, fine);
 
-            // The shape: which way it is long, how thick it is across that, and its bend along it.
             ImGui.Spacing();
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(Ui.Accent, T("Shape", "Forma"));
@@ -227,17 +222,12 @@ internal sealed partial class MainWindow
             ImGui.TextColored(fixedLayer || problem != null ? Ui.Warning : Muted, note);
     }
 
-    /// <summary>Puts the next item at the right end of the line.</summary>
     private static void RightAlign(float left, float full, float width)
     {
         ImGui.SameLine();
         ImGui.SetCursorScreenPos(new Vector2(left + full - width, ImGui.GetCursorScreenPos().Y));
     }
 
-    /// <summary>
-    /// One value: its name (with a button back to <paramref name="neutral"/> once it is changed) over a slider between
-    /// − and + buttons.
-    /// </summary>
     private void KnobRow(Layer l, Knob knob, FontAwesomeIcon icon, string label, string tip, float min, float max, string format,
                          ImGuiSliderFlags flags, float? neutral, bool fine)
     {
@@ -263,7 +253,6 @@ internal sealed partial class MainWindow
             KnobStep(l, knob, Stepped(-1));
         ImGui.SameLine(0, gap);
         ImGui.SetNextItemWidth(full - (b + gap) * 2);
-        // Read again: the button may have just changed it.
         value = KnobValue(l, knob);
         var changed = ImGui.SliderFloat("##value", ref value, min, max, format, flags | ImGuiSliderFlags.AlwaysClamp | ImGuiSliderFlags.NoRoundToFormat);
         var ended = ImGui.IsItemDeactivatedAfterEdit();
@@ -297,7 +286,6 @@ internal sealed partial class MainWindow
         };
     }
 
-    /// <summary>One press of a button for a value; quick ones in a row are one undo step.</summary>
     private void KnobStep(Layer l, Knob knob, float value)
     {
         if (PaintedMovable(l))
@@ -314,7 +302,6 @@ internal sealed partial class MainWindow
             Edit(() => l.Tall = across);
     }
 
-    /// <summary>A value as its slider shows it: degrees, centimetres on the body or a percentage.</summary>
     private float KnobValue(Layer l, Knob knob)
     {
         if (PaintedMovable(l))
@@ -339,7 +326,6 @@ internal sealed partial class MainWindow
         };
     }
 
-    /// <summary>How thick the layer's picture is for its length in its own proportions, on the texture or on the body.</summary>
     private float OwnThickness(Layer l)
     {
         if (l.Image is not { } img)
@@ -347,9 +333,6 @@ internal sealed partial class MainWindow
         var tall = img.Height / (float)img.Width * (l.Mode == PlacementMode.Uv ? TextureAspect(l) : 1f);
         return l.IsTall ? 1f / tall : tall;
     }
-
-    /// <summary>The layer's size and depth before the slider in hand was grabbed: a drag to very small and back loses nothing.</summary>
-    private (Guid Id, Vector2 Size, float Depth) sizeStart;
 
     private void Put(Layer l, Knob knob, float value)
     {
@@ -381,7 +364,6 @@ internal sealed partial class MainWindow
                     l.Size = size;
                 break;
             case Knob.Bend:
-                // The side that bends stays chosen, whatever its proportions become.
                 l.Tall ??= l.IsTall;
                 l.Bend = Math.Clamp(value * Deg, -Bender.Max, Bender.Max);
                 break;
@@ -407,7 +389,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>A square icon button of side <paramref name="size"/> (repeating while held when asked).</summary>
     private bool ToolButton(string id, FontAwesomeIcon icon, string tooltip, float size, bool repeat = false, bool active = false)
     {
         bool clicked;
@@ -415,37 +396,29 @@ internal sealed partial class MainWindow
         using (ImRaii.PushColor(ImGuiCol.Button, Ui.Accent with { W = 0.55f }, active)
                      .Push(ImGuiCol.ButtonHovered, Ui.Accent with { W = 0.70f }, active))
             clicked = ImGui.Button("##" + id, new Vector2(size));
-        string glyph;
-        Vector2 glyphSize;
         using (ImRaii.PushFont(UiBuilder.IconFont))
         {
-            glyph = icon.ToIconString();
-            glyphSize = ImGui.CalcTextSize(glyph);
-            ImGui.GetWindowDrawList().AddText(at + (new Vector2(size) - glyphSize) / 2,
-                                              ImGui.GetColorU32(ImGuiCol.Text), glyph);
+            var glyph = icon.ToIconString();
+            ImGui.GetWindowDrawList().AddText(at + (new Vector2(size) - ImGui.CalcTextSize(glyph)) / 2, ImGui.GetColorU32(ImGuiCol.Text), glyph);
         }
         Tooltip(tooltip);
-        if (!repeat)
-            return clicked;
+        return repeat ? HeldDown() : clicked;
+    }
+
+    private bool HeldDown()
+    {
         var now = DateTime.UtcNow;
         if (ImGui.IsItemActivated())
         {
             repeatNext = now + TimeSpan.FromMilliseconds(400);
             return true;
         }
-        if (ImGui.IsItemActive() && now >= repeatNext)
-        {
-            repeatNext = now + TimeSpan.FromMilliseconds(60);
-            return true;
-        }
-        return false;
+        if (!ImGui.IsItemActive() || now < repeatNext)
+            return false;
+        repeatNext = now + TimeSpan.FromMilliseconds(50);
+        return true;
     }
 
-    /// <summary>
-    /// One transform step of a layer, flat on the texture or on the body. <paramref name="d"/>: for a move, x right
-    /// and y down (−1, 0 or 1); for a turn, x in degrees (clockwise on screen).
-    /// Quick steps in a row are one undo step.
-    /// </summary>
     private void Transform(Layer l, TransformOp op, Vector2 d, bool fine)
     {
         if (PaintedMovable(l))
@@ -462,10 +435,9 @@ internal sealed partial class MainWindow
                     Ed.Burst(() => l.Center += d * (fine ? 1f : 8f) / 1024f);
                 break;
             case TransformOp.Turn:
-                Ed.Burst(() => l.Rotation = MathF.IEEERemainder(l.Rotation + d.X * MathF.PI / 180f, MathF.PI * 2));
+                Ed.Burst(() => l.Rotation = MathF.IEEERemainder(l.Rotation + d.X * Deg, MathF.PI * 2));
                 break;
             case TransformOp.FlipH:
-                // Flipped across the screen's upright, also when turned: the picture's own flip and the turn mirrored.
                 Edit(() =>
                 {
                     l.Bend = l.FlippedBend;
@@ -474,7 +446,6 @@ internal sealed partial class MainWindow
                 });
                 break;
             case TransformOp.FlipV:
-                // Upside down is a left–right flip turned half round.
                 Edit(() =>
                 {
                     l.Bend = l.FlippedBend;
@@ -493,23 +464,8 @@ internal sealed partial class MainWindow
         }
     }
 
-    // ------------------------------------------------------------------ painted layers, on the body
-
-    /// <summary>The transform in progress on a painted layer: its layers, the pictures it last wrote, and any problem met.</summary>
-    private PaintedTransform? paintedTransform;
-    private Guid paintedLayerId;
-    private List<Layer> paintedLayers = new();
-    private List<RgbaImage?> paintedShown = new();
-    /// <summary>Why a painted layer couldn't be transformed, and the painting that was so (another stroke may change it).</summary>
-    private (Guid Id, PaintedTransform.Problem Problem, RgbaImage? Image)? paintedProblem;
-    /// <summary>The transform was changed and its pictures are not worked out yet (a slider being dragged).</summary>
-    private bool paintedWaiting;
-    private DateTime paintedNext;
-
-    /// <summary>A painted layer the bar moves on the body: flat on a skin read in 3D (not repeated, not the face paint).</summary>
     private bool PaintedMovable(Layer l) => l.Painted && l.Image != null && SurfacePaints(l);
 
-    /// <summary>The layers painted together with <paramref name="l"/> (a scar's colour, relief and shine), hidden ones too.</summary>
     private List<Layer> PaintedTogether(Layer l)
     {
         var list = new List<Layer> { l };
@@ -518,7 +474,6 @@ internal sealed partial class MainWindow
         return list;
     }
 
-    /// <summary>The transform in progress on this layer, while its pictures are the ones it wrote (not painted, undone or changed since).</summary>
     private PaintedTransform? PaintedSession(Layer l)
     {
         if (paintedTransform == null || paintedLayerId != l.Id)
@@ -534,7 +489,6 @@ internal sealed partial class MainWindow
             "Lo pintado en esta capa está repartido por demasiado cuerpo (o da la vuelta a una parte) para moverlo como una pieza. Pinta cada cicatriz en su propia capa para poder moverla.")
         : T("Nothing is painted on this layer yet.", "Todavía no hay nada pintado en esta capa.");
 
-    /// <summary>One step of the transform of a painted layer, worked out again from its pictures at the start of the transform.</summary>
     private void PaintedTransformStep(Layer l, TransformOp op, Vector2 d, bool fine)
     {
         PaintedStep(l, t =>
@@ -562,11 +516,6 @@ internal sealed partial class MainWindow
         });
     }
 
-    /// <summary>
-    /// Changes the transform of a painted layer (starting one when needed) and paints its layers again with it.
-    /// <paramref name="live"/>: from a slider being dragged, which keeps its own undo step; the painting follows as fast
-    /// as it can be worked out, without holding the window up.
-    /// </summary>
     private void PaintedStep(Layer l, Action<PaintedTransform> change, bool live = false)
     {
         var t = PaintedSession(l);
@@ -579,7 +528,6 @@ internal sealed partial class MainWindow
                                        Vector3.UnitY, out var problem);
             if (t == null)
             {
-                // The panel says why, and is greyed out until the painting changes.
                 paintedProblem = (l.Id, problem, l.Image);
                 return;
             }
@@ -597,13 +545,11 @@ internal sealed partial class MainWindow
             Ed.Burst(() => FlushPainted(true));
     }
 
-    /// <summary>Works out the pictures of a transform that was changed: now, or when it is time for the next ones.</summary>
     private void FlushPainted(bool now)
     {
         if (!paintedWaiting || !now && DateTime.UtcNow < paintedNext)
             return;
         paintedWaiting = false;
-        // Painted, undone or deleted since: there is nothing to go on with.
         if (paintedTransform is not { } t || Ed.Find(paintedLayerId) is not { } l || PaintedSession(l) == null)
             return;
         var watch = System.Diagnostics.Stopwatch.StartNew();

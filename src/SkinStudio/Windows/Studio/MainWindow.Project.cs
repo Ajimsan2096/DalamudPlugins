@@ -13,10 +13,6 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// The project menu: start again with no layers, or open the project a saved mod keeps (its layers, pictures and
-/// erased parts) to change it and save it again. Both can be undone.
-/// </summary>
 internal sealed partial class MainWindow
 {
     private List<SavedProject>? savedProjects;
@@ -60,6 +56,7 @@ internal sealed partial class MainWindow
             if (Ui.Button(FontAwesomeIcon.Trash, T("Remove them", "Quitarlas"), tint: Ui.Danger))
             {
                 Cfg.LastSavedFolder = string.Empty;
+                Cfg.ModName = ModFolder.FreeName(ModRoot(), ModFolder.NewProjectName);
                 Ed.ReplaceAll(Array.Empty<Layer>());
                 ImGui.CloseCurrentPopup();
             }
@@ -143,7 +140,6 @@ internal sealed partial class MainWindow
             if (p.Author.Length > 0)
                 Cfg.ModAuthor = p.Author;
             Cfg.LastSavedFolder = p.Folder;
-            // Layers placed on a skin this body doesn't have go to the first skin.
             if (Ws.Scan is { } scan)
                 SkinRemap.Apply(null, scan.Skins, layers, scan.MainFaceKey, scan.FaceSplit?.SharedKey);
             Ed.ReplaceAll(layers);

@@ -7,14 +7,12 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>Bending a layer into an arc and making it thinner (<see cref="Bender"/>), placed or painted.</summary>
 internal static class BendTests
 {
     private const int Size = 200;
 
     public static void Run()
     {
-        // The arc itself.
         var ok = true;
         foreach (var tall in new[] { false, true })
             foreach (var deg in new[] { -300f, -90f, 20f, 180f, 300f })
@@ -61,7 +59,6 @@ internal static class BendTests
         var l = Band();
         l.Bend = MathF.PI;
         var baked = Bake(l);
-        // Half a circle of radius 0.6/π = 0.191 with its top at the centre.
         Check(Red(baked, 0.5f, 0.5f) && Red(baked, 0.5f - 0.186f, 0.67f) && Red(baked, 0.5f + 0.186f, 0.67f) && !Red(baked, 0.25f, 0.5f),
               "bend: a flat layer is painted as an arc, also outside its box");
         Check(UvBox.Inside(l, new Vector2(0.686f, 0.67f)) && !UvBox.Inside(l, new Vector2(0.5f, 0.67f)), "bend: the arc can be clicked where it left the box");
@@ -71,7 +68,6 @@ internal static class BendTests
         Check(Projection.BentUvOutline(upright).All(p => p.X > 0.46f) && Projection.BentUvOutline(upright).Max(p => p.X) > 0.68f,
               "bend: a tall picture bends along its height, its ends to the right");
 
-        // The mirror image of a tall one bends the other way: reflecting its outline gives the mirrored layer's.
         var tall = new Layer { Mode = PlacementMode.Projected, Image = Solid(6, 60), WorldSize = new Vector2(0.03f, 0.3f), Bend = 1.5f, Rotation = 0.4f, Origin = new Vector3(0.2f, 0, 0) };
         var a = Projection.BentWorldOutline(tall).Select(Symmetry.Reflect).ToArray();
         var b = Projection.BentWorldOutline(Symmetry.Mirrored(tall));
@@ -92,7 +88,6 @@ internal static class BendTests
 
     private static void RunRelief()
     {
-        // A relief leaning right everywhere: at the ends of half a circle it leans down and up.
         var l = Band();
         l.Kind = LayerKind.Normal;
         l.Image = Solid(60, 6, 200, 128, 230);
@@ -113,7 +108,6 @@ internal static class BendTests
     private static void RunPainted()
     {
         var skin = SurfaceFootprint.Build(new[] { Sheet() });
-        // A slanted scar, 45° down to the right, 0.3 long and 0.04 thick.
         var scar = PaintCanvas.Blank(LayerKind.Color, Size, Size);
         var stroke = new PaintStroke(scar, new BrushSettings(BrushTip.Round, 1f, 1f), new Vector4(1, 0, 0, 1), false);
         for (var i = 0; i <= 40; i++)
@@ -142,7 +136,6 @@ internal static class BendTests
         t.Thickness = 1f;
         t.Bend = MathF.PI;
         var bent = t.Apply()[0];
-        // Half a circle: its middle stays, its ends leave the line, and it is shorter from end to end.
         Check(A(bent, 0, 0) > 200 && A(scar, 0.08f, -0.08f) > 200 && A(bent, 0.08f, -0.08f) == 0 && Extent(bent, along) < 0.25f && Extent(bent, over) > 0.09f,
               $"bend painted: the scar curves around its middle ({Extent(bent, along):F3} × {Extent(bent, over):F3})");
         t.Bend = 0;

@@ -7,11 +7,6 @@ using Dalamud.Plugin.Ipc.Exceptions;
 
 namespace SkinStudio.Ipc;
 
-/// <summary>
-/// The parts of Penumbra's public IPC Body Studio uses (labels and types as in Penumbra.Api 5: most labels end in ".V5", but the resolver's do not): reading what your
-/// character wears, the live preview (a temporary mod) and saving the result as a mod. Every call must run on the
-/// framework thread.
-/// </summary>
 public sealed class PenumbraIpc : IDisposable
 {
     public const int TexBc7Tex = 7;
@@ -33,17 +28,14 @@ public sealed class PenumbraIpc : IDisposable
     private readonly ICallGateSubscriber<Guid, string, string, bool, int> trySetMod;
     private readonly ICallGateSubscriber<Guid, string, string, int, int> trySetModPriority;
     private readonly ICallGateSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)> allModSettings;
-    // Events (Penumbra.Api IpcSubscribers): ModSettingChange is sent as its int value.
     private readonly ICallGateSubscriber<int, Guid, string, bool, object> settingChanged;
     private readonly ICallGateSubscriber<object> initialized;
     private readonly ICallGateSubscriber<object> disposed;
 
-    /// <summary>
-    /// A mod's settings changed in a collection (enabled, priority, options, inheritance or its files edited):
-    /// collection and mod folder. Temporary mods and settings (the live preview, sync plugins) are left out.
-    /// </summary>
+    private bool available;
+    private DateTime availableChecked;
+
     public event Action<Guid, string>? ModSettingsChanged;
-    /// <summary>Penumbra was loaded again (temporary mods are gone) or unloaded.</summary>
     public event Action<bool>? Restarted;
 
     public PenumbraIpc(IDalamudPluginInterface pi)
@@ -78,7 +70,6 @@ public sealed class PenumbraIpc : IDisposable
         disposed.Unsubscribe(OnDisposed);
     }
 
-    // ModSettingChange (Penumbra.Api Enums/ModSettingChange.cs): 6 = TemporaryMod, 8 = TemporarySetting.
     private void OnSettingChanged(int type, Guid collection, string mod, bool inherited)
     {
         if (type is 6 or 8)
@@ -98,10 +89,6 @@ public sealed class PenumbraIpc : IDisposable
         Restarted?.Invoke(false);
     }
 
-    private bool available;
-    private DateTime availableChecked;
-
-    /// <summary>True when Penumbra is loaded and speaks API 5. Asked at most once a second (the window asks every frame).</summary>
     public bool Available
     {
         get
@@ -117,29 +104,21 @@ public sealed class PenumbraIpc : IDisposable
 
     public string ModDirectory() => modDirectory.InvokeFunc();
 
-    /// <summary>Penumbra's API version (breaking, features), or null when it does not answer.</summary>
     public (int Breaking, int Features)? ApiVersion()
     {
         try { return apiVersion.InvokeFunc(); }
         catch { return null; }
     }
 
-    /// <summary>The collection your character (object 0) uses, or null.</summary>
     public (Guid Id, string Name)? PlayerCollection()
     {
         var (valid, _, c) = collectionForObject.InvokeFunc(0);
         return valid ? c : null;
     }
 
-    /// <summary>Files your character uses now: actual file (disk path or game path) → the game paths it stands for.</summary>
     public Dictionary<string, HashSet<string>>? PlayerResources() =>
         resourcePaths.InvokeFunc(new ushort[] { 0 }) is { Length: > 0 } r ? r[0] : null;
 
-    /// <summary>
-    /// The file your character's collection uses for a game path (a disk path when a mod replaces it). Resolved for
-    /// your character itself (object 0), so it follows the collection it really uses (an individual assignment, for
-    /// instance), not only the one assigned to "Your Character".
-    /// </summary>
     public string ResolvePlayer(string gamePath)
     {
         try
@@ -159,21 +138,17 @@ public sealed class PenumbraIpc : IDisposable
 
     public void RedrawPlayer() => redrawObject.InvokeAction(0, 0);
 
-    /// <summary>Writes RGBA pixels as a texture with Penumbra's texture tools (BC7 with mipmaps for the saved mod).</summary>
     public Task ConvertTextureData(byte[] rgba, int width, string output, int type, bool mipMaps) =>
         convertTextureData.InvokeFunc(rgba, width, output, type, mipMaps);
 
-    /// <summary>Makes Penumbra load a mod folder that was created in its mod directory. 0 = success.</summary>
     public int AddMod(string folderName) => addMod.InvokeFunc(folderName);
 
-    /// <summary>Makes Penumbra read a mod's files again. 0 = success.</summary>
     public int ReloadMod(string folderName) => reloadMod.InvokeFunc(folderName, string.Empty);
 
     public int SetEnabled(Guid collection, string dir, bool enabled) => trySetMod.InvokeFunc(collection, dir, string.Empty, enabled);
 
     public int SetPriority(Guid collection, string dir, int priority) => trySetModPriority.InvokeFunc(collection, dir, string.Empty, priority);
 
-    /// <summary>The highest priority of an enabled mod in a collection (0 when none), leaving out <paramref name="except"/>.</summary>
     public int HighestPriority(Guid collection, string? except = null)
     {
         var (ec, dict) = allModSettings.InvokeFunc(collection, false, true, 0);

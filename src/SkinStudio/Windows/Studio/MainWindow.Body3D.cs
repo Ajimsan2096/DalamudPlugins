@@ -1,26 +1,20 @@
-using System.Collections.Generic;
-using DalamudPlugins.Shared.Textures;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Components;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
-using Dalamud.Interface.Utility.Raii;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// The body in 3D: drawn on the CPU in the background (latest request wins) and shown as an image. Layers placed on
-/// the body are put with a click and dragged over the surface; the view turns, moves and zooms.
-/// </summary>
 internal sealed partial class MainWindow
 {
     private const int MaxRender = 1400;
@@ -32,9 +26,7 @@ internal sealed partial class MainWindow
     private BodyScan? sceneScan;
     private bool sceneHair;
     private int scenePart;
-    /// <summary>What is drawn around the skin in the scene (after the skins, in this order).</summary>
     private List<LookPart> sceneLook = new();
-    // Used by the render task only (one at a time).
     private readonly Dictionary<(LookMaterial, EyeSide, bool), RgbaImage> lookCache = new();
     private readonly Dictionary<int, (RgbaImage Color, RgbaImage? Normal, CharacterColors Tones, RgbaImage? Paint, RgbaImage Result)> tintCache = new();
     private OrbitCamera cam;
@@ -48,22 +40,19 @@ internal sealed partial class MainWindow
     private enum Drag3D { None, Orbit, Pan, MoveLayer, SlideLayer, Paint, ScaleLayer, TurnLayer }
     private Drag3D drag3D;
 
-    // The selected sticker's handles on screen this frame (corners, the turn handle and its centre); null when not shown.
     private Vector2[]? gizmoCorners;
     private Vector2 gizmoTurn, gizmoCenter;
-    // At the start of a handle drag.
     private Vector2 gizmoStartMouse, gizmoStartSize;
     private float gizmoStartDepth, gizmoStartRotation, gizmoTurnSign;
     private Vector2 lastMouse3D;
-    // Where the sticker was grabbed: the mouse's offset from its centre on screen, and the same point on the sticker
-    // (along its right and down sides, in metres), so it follows the mouse without jumping.
     private Vector2 grabScreenOffset, grabLocal;
     private DateTime lastCameraWheel;
-    // The 3D canvas as last drawn (for the buttons that put a sticker back on the skin).
     private Vector2 canvasOrigin, canvasAvail;
     private float canvasScale;
     private int canvasW, canvasH;
     private DateTime canvasShown;
+
+    private readonly Dictionary<(Guid, bool), (object Key, Vector3[]? Ring)> wrapOutlines = new();
 
     private void DisposeBody3D()
     {
@@ -166,7 +155,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>Next to the last item, or on a new line when a chip with this text would not fit.</summary>
     private static void ChipLine(string text)
     {
         ImGui.SameLine();
@@ -175,7 +163,7 @@ internal sealed partial class MainWindow
             ImGui.NewLine();
     }
 
-        private void ResetCamera()
+    private void ResetCamera()
     {
         if (scene != null)
             cam = OrbitCamera.Fit(scene.Min, scene.Max);
@@ -185,7 +173,6 @@ internal sealed partial class MainWindow
     {
         var scan = Ws.Scan;
         var hair = Cfg.Show3DHair;
-        // Without a face there is no head to show apart.
         var part = scan?.Face != null ? Math.Clamp(Cfg.Show3DPart, 0, 2) : 0;
         if (scan == null || ReferenceEquals(scan, sceneScan) && hair == sceneHair && part == scenePart)
             return;
@@ -194,7 +181,6 @@ internal sealed partial class MainWindow
         sceneScan = scan;
         sceneHair = hair;
         scenePart = part;
-        // The body alone: no face, nor what sits on the head; the head alone: the face, its eyes and hair, no tail.
         sceneLook = scan.Look.Where(l => (hair || l.Source == LookSource.Face)
                                          && (part != 1 || l.Source == LookSource.Tail)
                                          && (part != 2 || l.Source != LookSource.Tail)).ToList();
@@ -204,6 +190,8 @@ internal sealed partial class MainWindow
         {
             lookCache.Clear();
             tintCache.Clear();
+            wrapOutlines.Clear();
+            limbs.Clear();
         }
         if (refit)
             ResetCamera();
@@ -224,9 +212,7 @@ internal sealed partial class MainWindow
             return;
         }
 
-        // Render at most MaxRender pixels on the long side; the image is stretched to the canvas.
         var scale = MathF.Min(1f, MaxRender / MathF.Max(avail.X, avail.Y));
-        // While the view moves, half resolution keeps it smooth; full again once it stops.
         if (drag3D is Drag3D.Orbit or Drag3D.Pan || DateTime.UtcNow - lastCameraWheel < TimeSpan.FromMilliseconds(250))
             scale *= 0.5f;
         int w = Math.Max(16, (int)(avail.X * scale)), h = Math.Max(16, (int)(avail.Y * scale));
@@ -244,7 +230,6 @@ internal sealed partial class MainWindow
             dl.AddImage(frameWrap!.Handle, origin, origin + avail);
         }
 
-        // Outlines of the projected layers (the selected one highlighted), with the live camera.
         ImGui.PushClipRect(origin, origin + avail, true);
         gizmoCorners = null;
         foreach (var l in Layers.Where(l => l.Visible && l.Mode == PlacementMode.Projected && l.WorldSize != Vector2.Zero))
@@ -266,14 +251,12 @@ internal sealed partial class MainWindow
             dl.AddPolyline(ref pts[0], 4, bent ? (col & 0x00FFFFFF) | 0x60000000 : col, ImDrawFlags.Closed, selected && !bent ? S(2) : S(1));
             if (bent && !l.Wrap)
             {
-                // Bent: what it paints is outlined, its box (with the handles) stays faint.
                 Outline3D(Projection.BentWorldOutline(l), col, selected ? S(2) : S(1));
                 if (l.Symmetric)
                     Outline3D(Projection.BentWorldOutline(Symmetry.Mirrored(l)), (col & 0x00FFFFFF) | 0x90000000, S(1));
             }
             if (l.Symmetric && Projection.WorldCorners(Symmetry.Mirrored(l)) is var mc)
             {
-                // Its mirrored copy on the other side, dashed-looking (thin and faint).
                 var mp = new Vector2[4];
                 var mok = true;
                 for (var i = 0; i < 4; i++)
@@ -286,7 +269,6 @@ internal sealed partial class MainWindow
             }
             if (l.Wrap)
             {
-                // Where a band paints: round the limb under it (the box keeps the handles).
                 foreach (var ring in new[] { WrapOutline(l, false), l.Symmetric ? WrapOutline(l, true) : null })
                 {
                     if (ring != null)
@@ -324,15 +306,16 @@ internal sealed partial class MainWindow
             Ui.Status(text, StatusKind.Busy);
         }
         var line = ImGui.GetTextLineHeight() + S(10);
-        Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line * 2), Fit(T("Drag: turn · Right/middle drag: move · Wheel: zoom · Double-click: reset",
+        var twoLines = Painting || Layers.Any(l => l.Visible && l.Mode == PlacementMode.Projected);
+        Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line * (twoLines ? 2 : 1)), Fit(T("Drag: turn · Right/middle drag: move · Wheel: zoom · Double-click: reset",
                                                                               "Arrastrar: girar · Arrastrar con derecho/central: mover · Rueda: zoom · Doble clic: restablecer"), avail.X - S(24)));
+        if (!twoLines)
+            return;
         Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line), Fit(Painting
             ? T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
             : T("Layers on the body: drag inside the box to move (Alt: without sticking to the skin) · Arrows: nudge (Ctrl: tilt) · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · Shift+drag: turn the view",
                 "Capas sobre el cuerpo: arrastra dentro del recuadro para moverla (Alt: sin pegarla a la piel) · Flechas: mover poco a poco (Ctrl: inclinar) · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · Mayús+arrastrar: girar la vista"), avail.X - S(24)));
     }
-
-    // ------------------------------------------------------------------ rendering in the background
 
     private void RequestRender(int w, int h)
     {
@@ -376,17 +359,14 @@ internal sealed partial class MainWindow
         }, cts.Token);
     }
 
-    /// <summary>A skin's colour as the game shows it (your skin tone, lips and face paint); kept while its texture stays the same.</summary>
     private RgbaImage? Tinted(BodyScan scan, int index, RgbaImage? color, RgbaImage? normal, CharacterColors? tones)
     {
         if (color == null)
             return color;
         var group = scan.Groups[index];
-        // The face paint as painted now (one side of the face, FacePaintSkin), else as worn.
         var paint = scan.FacePaintSkin?.Diffuse is { } paintTex && Ws.Painter.Baked.TryGetValue(paintTex.GamePath, out var painted) ? painted : scan.FacePaint;
         if (tones == null)
         {
-            // Without the character's colours, only what was painted on one side of the face is laid on, untinted.
             if (group.Key != scan.MainFaceKey || ReferenceEquals(paint, scan.FacePaint) || paint == null)
                 return color;
             tones = new CharacterColors { Skin = Vector3.One, LipOpacity = 0, FacePaint = Vector4.One,
@@ -400,7 +380,6 @@ internal sealed partial class MainWindow
         return tinted;
     }
 
-    /// <summary>The colour of something drawn around the skin (eyes, hair…), worked out once per set of colours.</summary>
     private RgbaImage LookColor(LookPart l, CharacterColors? tones)
     {
         var key = (l.Material, l.Side, tones != null);
@@ -409,12 +388,6 @@ internal sealed partial class MainWindow
         return lookCache[key] = CharacterLook.Albedo(l.Material, tones ?? CharacterColors.Neutral, l.Side);
     }
 
-    // ------------------------------------------------------------------ handles of the selected sticker
-
-    /// <summary>Corner handles (size) and a circle above the top edge (turn), like on the flat texture.</summary>
-    private readonly Dictionary<(Guid, bool), (object Key, Vector3[]? Ring)> wrapOutlines = new();
-
-    /// <summary>A wrapped layer's outline round its limb (or its mirror copy's), kept while it stays in place.</summary>
     private Vector3[]? WrapOutline(Layer l, bool mirrored)
     {
         if (Ws.Scan is not { } scan)
@@ -453,10 +426,6 @@ internal sealed partial class MainWindow
 
     private bool OnCornerHandle(Vector2 mouse) => gizmoCorners != null && gizmoCorners.Any(p => Vector2.Distance(mouse, p) <= S(8));
 
-    /// <summary>
-    /// True when the mouse is inside the selected sticker's box on screen: anywhere in it grabs it, also over a gap
-    /// between the legs or a part of the skin the picture does not reach.
-    /// </summary>
     private bool InGizmoBox(Vector2 mouse)
     {
         if (gizmoCorners is not { } q)
@@ -477,7 +446,6 @@ internal sealed partial class MainWindow
         return sign != null;
     }
 
-    /// <summary>The mouse's place on the selected sticker's box, from its centre along its sides (−0.5 to 0.5 each).</summary>
     private Vector2 BoxLocal(Vector2 mouse)
     {
         var q = gizmoCorners!;
@@ -490,7 +458,6 @@ internal sealed partial class MainWindow
         return new Vector2((d.X * ey.Y - d.Y * ey.X) / det, (ex.X * d.Y - ex.Y * d.X) / det);
     }
 
-    /// <param name="hit">The body point under the mouse, when there is one.</param>
     private void BeginMoveLayer(Layer l, Vector2 mouse, Vector3? hit, Vector2 origin, float scale, int w, int h)
     {
         var inBox = Ed.SelectedId == l.Id && InGizmoBox(mouse);
@@ -507,10 +474,6 @@ internal sealed partial class MainWindow
         drag3D = Drag3D.MoveLayer;
     }
 
-    /// <summary>
-    /// Moves the sticker with the mouse, keeping the point that was grabbed under it: its centre goes where it lands on
-    /// the skin; when the centre would be off the body, the grabbed point is put under the mouse instead.
-    /// </summary>
     private void MoveLayerTo(Layer l, Vector2 mouse, Vector2 origin, Vector2 avail)
     {
         if (PickAt(mouse + grabScreenOffset, origin, avail, out var p, out var n))
@@ -525,11 +488,7 @@ internal sealed partial class MainWindow
         l.Origin = p - pr.Right * grabLocal.X - pr.Down * grabLocal.Y;
     }
 
-    /// <summary>
-    /// Which way the sticker turns on screen when its rotation grows: +1 or −1, found by turning it a little and seeing
-    /// where its top goes (it depends on which side of the body it is seen from).
-    /// </summary>
-    private float TurnSign(Layer l, Vector2 origin, float scale, int w, int h)
+    private float TurnSign(Layer l, float scale, int w, int h)
     {
         Vector2? TopAt(float rotation)
         {
@@ -544,11 +503,9 @@ internal sealed partial class MainWindow
         var t1 = TopAt(l.Rotation + 0.05f);
         if (t0 is not { } a0 || t1 is not { } a1)
             return 1f;
-        var cross = a0.X * a1.Y - a0.Y * a1.X; // > 0: clockwise on screen (y points down)
+        var cross = a0.X * a1.Y - a0.Y * a1.X;
         return cross >= 0 ? 1f : -1f;
     }
-
-    // ------------------------------------------------------------------ input
 
     private bool PickAt(Vector2 mouse, Vector2 origin, Vector2 avail, out Vector3 position, out Vector3 normal)
     {
@@ -557,6 +514,15 @@ internal sealed partial class MainWindow
             return false;
         var px = (mouse - origin) / avail * new Vector2(frame.Width, frame.Height);
         return frame.Pick((int)px.X, (int)px.Y, out position, out normal);
+    }
+
+    private Layer? StickerAt(Layer? preferred, Vector2 mouse, Vector2 origin, Vector2 avail)
+    {
+        if (!PickAt(mouse, origin, avail, out var p, out var n))
+            return null;
+        var onFace = SkinUnder(mouse, origin, avail)?.IsFace;
+        bool Hit(Layer l) => Covers(l, p, n) && Reaches(l, onFace);
+        return preferred != null && Hit(preferred) ? preferred : Layers.LastOrDefault(l => l.Visible && l.Mode == PlacementMode.Projected && l.WorldSize != Vector2.Zero && Hit(l));
     }
 
     private void HandleInput3D(Vector2 origin, Vector2 avail, float scale, int w, int h)
@@ -570,20 +536,18 @@ internal sealed partial class MainWindow
         {
             if (sel != null && (io.KeyCtrl || io.KeyAlt))
             {
-                // Painted at once, one undo step and one write once the wheel stops.
                 var wheel = io.MouseWheel;
                 var ctrl = io.KeyCtrl;
                 Ed.Burst(() =>
                 {
                     if (ctrl)
                     {
-                        // The depth grows with the size, keeping any depth set by hand in proportion.
                         var k = MathF.Pow(1.08f, wheel);
                         sel.WorldSize = Vector2.Max(sel.WorldSize * k, new Vector2(0.005f));
                         sel.Depth = Math.Clamp(sel.Depth * k, 0.005f, 0.4f);
                     }
                     else
-                        sel.Rotation = MathF.IEEERemainder(sel.Rotation + wheel * 5f * MathF.PI / 180f, MathF.PI * 2);
+                        sel.Rotation = MathF.IEEERemainder(sel.Rotation + wheel * 5f * Deg, MathF.PI * 2);
                 });
             }
             else
@@ -592,7 +556,9 @@ internal sealed partial class MainWindow
                 lastCameraWheel = DateTime.UtcNow;
             }
         }
-        if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && drag3D != Drag3D.MoveLayer)
+        var brush = Painting ? Ed.Selected : null;
+        if (hovered && brush == null && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && !InGizmoBox(mouse) && !OnTurnHandle(mouse) &&
+            !OnCornerHandle(mouse) && StickerAt(sel, mouse, origin, avail) == null)
         {
             ResetCamera();
             return;
@@ -603,8 +569,6 @@ internal sealed partial class MainWindow
             drag3D = Drag3D.Pan;
             lastMouse3D = mouse;
         }
-        // The eraser or the brush: on the selected layer where the mouse is on it; elsewhere a drag turns the view.
-        var brush = Painting ? Ed.Selected : null;
         if (brush != null && (hovered || drag3D == Drag3D.Paint))
         {
             var dl = ImGui.GetWindowDrawList();
@@ -621,7 +585,6 @@ internal sealed partial class MainWindow
                     drag3D = Drag3D.Paint;
                 }
             }
-            // While painting: where the stroke goes. Otherwise only to show where a mirror image would paint.
             var hit = drag3D == Drag3D.Paint ? BrushOnBody(brush, strokeProjection, mouse, origin, avail)
                 : Cfg.BrushMirror || brush.Symmetric ? BrushOnBody(brush, BodyProjection(brush), mouse, origin, avail) : default;
             if (drag3D == Drag3D.Paint)
@@ -654,35 +617,26 @@ internal sealed partial class MainWindow
             gizmoStartSize = sel.WorldSize;
             gizmoStartDepth = sel.Depth;
             gizmoStartRotation = sel.Rotation;
-            gizmoTurnSign = TurnSign(sel, origin, scale, w, h);
+            gizmoTurnSign = TurnSign(sel, scale, w, h);
             Ed.Begin();
         }
         else if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
         {
             lastMouse3D = mouse;
             drag3D = Drag3D.Orbit;
-            // Shift+drag always turns the view, also over a sticker.
             if (brush == null && !io.KeyShift)
             {
-                // The selected layer first (anywhere in its box), then the topmost projected layer under the mouse.
                 var picked = PickAt(mouse, origin, avail, out var p, out var n);
                 var hit = picked ? p : (Vector3?)null;
                 if (sel != null && io.KeyAlt && (InGizmoBox(mouse) || picked && Covers(sel, p, n)))
                 {
-                    // Alt: slide it with the mouse without putting it back on the skin.
                     Ed.Begin();
                     drag3D = Drag3D.SlideLayer;
                 }
                 else if (sel != null && InGizmoBox(mouse))
                     BeginMoveLayer(sel, mouse, hit, origin, scale, w, h);
-                else if (picked)
-                {
-                    var onFace = SkinUnder(mouse, origin, avail)?.IsFace;
-                    var under = sel != null && Covers(sel, p, n) && Reaches(sel, onFace) ? sel
-                              : Layers.LastOrDefault(x => x.Visible && x.Mode == PlacementMode.Projected && x.WorldSize != Vector2.Zero && Covers(x, p, n) && Reaches(x, onFace));
-                    if (under != null)
-                        BeginMoveLayer(under, mouse, hit, origin, scale, w, h);
-                }
+                else if (StickerAt(sel, mouse, origin, avail) is { } under)
+                    BeginMoveLayer(under, mouse, hit, origin, scale, w, h);
             }
         }
 
@@ -708,7 +662,6 @@ internal sealed partial class MainWindow
                 if (Ed.Selected is { Mode: PlacementMode.Projected } sliding && mouse != lastMouse3D
                     && cam.ToScreen(sliding.Origin, w, h, out _, out var depth))
                 {
-                    // Follows the mouse exactly in the view plane, at the sticker's distance.
                     var px = (mouse - lastMouse3D) * scale;
                     sliding.Origin += (cam.Right * px.X - cam.Up * px.Y) * (depth / cam.Focal(h));
                     Ed.Live();
@@ -720,7 +673,6 @@ internal sealed partial class MainWindow
                 var start = Vector2.Distance(gizmoCenter, gizmoStartMouse);
                 if (start > 1)
                 {
-                    // Bigger or smaller by how far the mouse is from the centre; the depth follows in proportion.
                     var k = Vector2.Distance(gizmoCenter, mouse) / start;
                     sel.WorldSize = Vector2.Max(gizmoStartSize * k, new Vector2(0.005f));
                     sel.Depth = Math.Clamp(gizmoStartDepth * k, 0.005f, 0.4f);
@@ -733,7 +685,7 @@ internal sealed partial class MainWindow
                 var a0 = MathF.Atan2(gizmoStartMouse.Y - gizmoCenter.Y, gizmoStartMouse.X - gizmoCenter.X);
                 var a1 = MathF.Atan2(mouse.Y - gizmoCenter.Y, mouse.X - gizmoCenter.X);
                 var angle = gizmoStartRotation + gizmoTurnSign * MathF.IEEERemainder(a1 - a0, MathF.PI * 2);
-                if (io.KeyShift) // steps of 15°
+                if (io.KeyShift)
                     angle = MathF.Round(angle / (MathF.PI / 12)) * (MathF.PI / 12);
                 sel.Rotation = MathF.IEEERemainder(angle, MathF.PI * 2);
                 Ed.Live();
@@ -743,11 +695,8 @@ internal sealed partial class MainWindow
                 Ed.End();
                 drag3D = Drag3D.None;
                 break;
-            case Drag3D.Orbit:
-                // A click without dragging on an empty part: nothing selected there.
-                drag3D = Drag3D.None;
-                break;
             default:
+                EndStroke();
                 drag3D = Drag3D.None;
                 break;
         }
@@ -766,13 +715,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    // ------------------------------------------------------------------ fine placement (keys and buttons)
-
-    /// <summary>
-    /// The arrow keys in the 3D view, for the selected sticker, a small step each press (held: repeats; Shift: bigger).
-    /// Arrows: slide · Ctrl+arrows: tilt · Alt+left/right: turn · Alt+up/down: size · Page up/down: out of / into the skin.
-    /// None of them puts it back on the skin. One undo step per burst.
-    /// </summary>
     private bool Nudge3DShortcuts()
     {
         if (view != View.Body || Painting || Ed.Selected is not { Mode: PlacementMode.Projected } l || l.WorldSize == Vector2.Zero)
@@ -807,13 +749,8 @@ internal sealed partial class MainWindow
 
     private enum NudgeKind { Slide, Push, Tilt, Turn, Size }
 
-    /// <summary>
-    /// One small step of a sticker: slide 1 mm (Shift: 1 cm), in/out 1 mm (Shift: 1 cm), tilt 1° (Shift: 5°), turn 1°
-    /// (Shift: 15°), size 1% (Shift: 10%). <paramref name="d"/>: x right/left, y up/down, each −1, 0 or 1.
-    /// </summary>
     private void Nudge3D(Layer l, NudgeKind kind, Vector2 d, bool big)
     {
-        const float Deg = MathF.PI / 180f;
         Ed.Burst(() =>
         {
             switch (kind)
@@ -825,7 +762,6 @@ internal sealed partial class MainWindow
                     Placement.Push(l, d.X * (big ? 0.01f : 0.001f));
                     break;
                 case NudgeKind.Tilt:
-                    // Up: its top comes towards you; right: its face turns to the right.
                     Placement.Tilt(l, d.Y * (big ? 5f : 1f) * Deg, d.X * (big ? 5f : 1f) * Deg);
                     break;
                 case NudgeKind.Turn:
@@ -840,25 +776,22 @@ internal sealed partial class MainWindow
         });
     }
 
-    /// <summary>True while the 3D view is on screen, so a sticker can be put back on the skin under it.</summary>
     private bool CanStickToSkin => view == View.Body && frame != null && DateTime.UtcNow - canvasShown < TimeSpan.FromSeconds(1);
 
-    /// <summary>Puts a sticker back on the skin seen under its centre, facing it straight (undoes sliding and tilting).</summary>
-    private bool StickToSkin(Layer l)
+    private void StickToSkin(Layer l)
     {
-        if (!CanStickToSkin || !cam.ToScreen(l.Origin, canvasW, canvasH, out var sp, out _))
-            return false;
-        if (!PickAt(canvasOrigin + sp / canvasScale, canvasOrigin, canvasAvail, out var p, out var n))
-            return false;
-        Ed.Edit(() => Placement.Aim(l, p, n, l.Up));
-        return true;
+        if (CanStickToSkin && cam.ToScreen(l.Origin, canvasW, canvasH, out var sp, out _) &&
+            PickAt(canvasOrigin + sp / canvasScale, canvasOrigin, canvasAvail, out var p, out var n))
+            Edit(() => Placement.Aim(l, p, n, l.Up));
+        else
+            Plugin.Notify(T("Its centre is not over the body in this view: turn the view until it is.",
+                            "Su centro no está sobre el cuerpo en esta vista: gira la vista hasta que lo esté."), true);
     }
 
-    /// <summary>Turns a sticker to face the view as it is now (undoes a tilt; it stays where it is).</summary>
     private void FaceView(Layer l)
     {
         var c = cam;
-        Ed.Edit(() =>
+        Edit(() =>
         {
             l.Direction = c.Forward;
             l.Up = c.Up;
@@ -867,7 +800,6 @@ internal sealed partial class MainWindow
 
     private bool Covers(Layer l, Vector3 p, Vector3 n) => BodyProjection(l).Map(default, p, n, out _, out _);
 
-    /// <summary>The skin under the mouse in the 3D view (null off the body).</summary>
     private SkinGroup? SkinUnder(Vector2 mouse, Vector2 origin, Vector2 avail)
     {
         if (frame == null || Ws.Scan is not { } scan || !FramePixel(mouse, origin, avail, out var x, out var y))
@@ -876,7 +808,6 @@ internal sealed partial class MainWindow
         return i >= 0 && i < scan.Groups.Count ? scan.Groups[i] : null;
     }
 
-    /// <summary>True when a sticker paints the face (<paramref name="onFace"/>) or the body under the mouse (<see cref="Layer.Reach"/>).</summary>
     private bool Reaches(Layer l, bool? onFace)
     {
         if (onFace is not { } face || Ws.Scan is not { Face: not null } scan)
@@ -890,13 +821,10 @@ internal sealed partial class MainWindow
         };
     }
 
-    // ------------------------------------------------------------------ placing new layers
-
-    /// <summary>Puts a new layer on the body at the middle of the 3D view (or the front of the torso).</summary>
     private void PlaceOnBody(Layer layer)
     {
         layer.Mode = PlacementMode.Projected;
-        layer.WorldSize = Vector2.Zero; // sized from the picture once loaded
+        layer.WorldSize = Vector2.Zero;
         Vector3 p, n;
         if (frame == null || !frame.Pick(frame.Width / 2, frame.Height / 2, out p, out n))
         {

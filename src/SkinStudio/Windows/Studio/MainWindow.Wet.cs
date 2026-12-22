@@ -1,4 +1,3 @@
-using SkinStudio.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,36 +8,25 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using SkinStudio.Body;
 using SkinStudio.Core;
+using SkinStudio.Services;
 using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// Wet skin: a window to add the ready-made wet patterns (Drenched, by Silentbunny) to a skin, and the settings of a
-/// layer repeated over the body.
-/// </summary>
 internal sealed partial class MainWindow
 {
     private const string WetPopup = "##wetSkin";
     private string wetShine = "v1";
-    /// <summary>The drips' relief: empty for none, or a <see cref="WetSkin.PatternKind.Drops"/> pattern's id.</summary>
     private string wetDrops = string.Empty;
-    /// <summary>Repeat the patterns over the body in 3D (any body) instead of painting them as made for TBSE or Bibo+.</summary>
     private bool wetRepeat;
-    /// <summary>The material finish added with the patterns: none, or wet / oily (<see cref="FinishKind"/>).</summary>
     private FinishKind? wetFinish = FinishKind.Wet;
     private bool wetBusy;
     private string? wetError;
 
     private static string PatternName(WetSkin.Pattern p) => T(p.En, p.Es);
 
-    /// <summary>The UV layout of a skin, from the game paths of its textures (mask, normal, then colour).</summary>
     private static WetSkin.BodyLayout LayoutOf(SkinGroup group) => WetSkin.LayoutOfAny(group.Mask?.GamePath, group.Normal?.GamePath, group.Diffuse?.GamePath);
 
-    /// <summary>
-    /// What a pattern is added as on this skin: as made for its layout (on a body of no known layout, as made for TBSE,
-    /// which the window warns does not line up), or repeated in 3D.
-    /// </summary>
     private static (string File, bool Repeat)? WetFile(WetSkin.Pattern p, WetSkin.BodyLayout layout, bool repeat) =>
         WetSkin.Choose(p, layout == WetSkin.BodyLayout.Other ? WetSkin.BodyLayout.Tbse : layout, repeat);
 
@@ -46,8 +34,6 @@ internal sealed partial class MainWindow
     {
         var layout = LayoutOf(group);
         wetRepeat = layout == WetSkin.BodyLayout.Other;
-        // On the bodies Drenched was made for, start from exactly what the mod does: its mask alone (its relief is an
-        // option it ships off, and it leaves the material alone). Elsewhere the material's tiny drops help.
         if (layout != WetSkin.BodyLayout.Other)
         {
             wetFinish = null;
@@ -67,11 +53,8 @@ internal sealed partial class MainWindow
         Ui.Icon(FontAwesomeIcon.Tint, Ui.Shine);
         ImGui.SameLine();
         ImGui.TextUnformatted(T("Wet skin", "Piel mojada"));
-        ImGui.TextColored(Muted, T("Shine and drips of water on the skin, painted on its mask texture (and its relief), and tiny drops all over from its material.",
-                                   "Brillo y regueros de agua sobre la piel, pintados en su textura de máscara (y en su relieve), y gotitas por todo el cuerpo desde su material."));
         ImGui.Dummy(Ui.S(0, 4));
 
-        // ---- material
         var finish = wetFinish is { } f ? (int)f + 1 : 0;
         ImGui.TextUnformatted(T("Material", "Material"));
         ImGui.SameLine();
@@ -90,7 +73,6 @@ internal sealed partial class MainWindow
         var shines = WetSkin.Patterns.Where(p => p.Kind == WetSkin.PatternKind.Shine).ToArray();
         var drops = WetSkin.Patterns.Where(p => p.Kind == WetSkin.PatternKind.Drops).ToArray();
 
-        // ---- pattern
         var shineIndex = Array.FindIndex(shines, p => p.Id == wetShine) + 1;
         ImGui.SetNextItemWidth(S(240));
         var names = new[] { T("None", "Ninguno") }.Concat(shines.Select(PatternName)).ToArray();
@@ -109,7 +91,6 @@ internal sealed partial class MainWindow
         var shine = shineIndex > 0 ? shines[shineIndex - 1] : null;
         var drop = dropIndex > 0 ? drops[dropIndex - 1] : null;
 
-        // ---- how it fits the body
         ImGui.Dummy(Ui.S(0, 4));
         var fit = wetRepeat ? 1 : 0;
         using (ImRaii.Disabled(shine == null && drop == null))
@@ -153,7 +134,6 @@ internal sealed partial class MainWindow
         if (problem != null)
             Ui.Status(problem, StatusKind.Warning, true);
 
-        // ---- add
         ImGui.Dummy(Ui.S(0, 4));
         var download = new[] { shineFile, dropFile }.Where(f => f != null && !Ws.Wet.Has(f.Value.File)).ToList();
         using (ImRaii.Disabled(wetBusy || problem != null))
@@ -184,10 +164,6 @@ internal sealed partial class MainWindow
         ImGui.PopTextWrapPos();
     }
 
-    /// <summary>
-    /// Downloads the patterns if needed, then adds to the skin what was chosen: a material layer (wet or oily), a wet
-    /// shine layer and a drips relief layer.
-    /// </summary>
     private async Task AddWetSkin(SkinGroup group, FinishKind? finish, (WetSkin.Pattern P, string File, bool Repeat)? shine, (WetSkin.Pattern P, string File, bool Repeat)? drops)
     {
         wetBusy = true;
@@ -198,17 +174,15 @@ internal sealed partial class MainWindow
             var dropsPath = drops is { } d ? await Ws.Wet.Get(d.File) : null;
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {
+                var target = Ws.Group(group.Key) ?? CurrentGroup ?? group;
                 var added = new List<Layer>();
                 if (finish is { } f)
-                    added.Add(MaterialLayer(group, f));
+                    added.Add(MaterialLayer(target, f));
                 if (shine is { } sh && shinePath != null)
-                    added.Add(WetLayer(group, sh.P, shinePath, sh.Repeat));
+                    added.Add(WetLayer(target, sh.P, shinePath, sh.Repeat));
                 if (drops is { } dr && dropsPath != null)
-                    added.Add(WetLayer(group, dr.P, dropsPath, dr.Repeat));
-                // Adding again replaces what wet skin added before on this skin: stacked, the shine piles up into
-                // mirror-like patches. Undo brings them back.
-                var replaced = WetLayersOn(group, added);
-                // Wet skin is one group: its material, shine and drops together, each changed on its own.
+                    added.Add(WetLayer(target, dr.P, dropsPath, dr.Repeat));
+                var replaced = WetLayersOn(target, added);
                 if (added.Count > 0)
                     selectedLink = LayerGroups.NewGroup(Layers.Except(replaced), added, T("Wet skin", "Piel mojada"));
                 Ed.Swap(replaced, added);
@@ -228,13 +202,11 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>The layers wet skin added before on this skin that <paramref name="added"/> replaces (same kind).</summary>
     private List<Layer> WetLayersOn(SkinGroup group, IReadOnlyCollection<Layer> added) =>
         Layers.Where(l => l.GroupKey == group.Key && added.Any(a => a.Kind == l.Kind) &&
                           (l.Kind == LayerKind.Material || l.PatternId.Length > 0 && l.Paint == MaskPaint.Wet))
               .ToList();
 
-    /// <summary>A layer covering the whole skin with a ready-made pattern: wet shine on the mask, or drips on the relief.</summary>
     private static Layer WetLayer(SkinGroup group, WetSkin.Pattern p, string path, bool repeat) => new()
     {
         Name = (p.Kind == WetSkin.PatternKind.Shine ? T("Wet skin", "Piel mojada") : T("Wet drips", "Gotas")) + " · " + PatternName(p),
@@ -252,16 +224,12 @@ internal sealed partial class MainWindow
         WetDarken = WetSkin.DarkenFor(p),
     };
 
-    /// <summary>The placement of a layer covering its whole skin: how big one repeat is, or where it came from.</summary>
     private void DrawFixedPlacement(Layer l, float w)
     {
-        Ui.Section(l.Tiled ? T("Repeated over the body", "Repetido por el cuerpo") : T("Placement", "Colocación"), l.Tiled ? FontAwesomeIcon.Cube : FontAwesomeIcon.BorderAll);
         if (l.Painted)
-        {
-            Ui.Hint(T("Covers this whole skin: paint it with the brush (B) on the texture or on the body in 3D; the eraser (E) takes paint away.",
-                      "Cubre toda esta piel: píntala con el pincel (B) en la textura o en el cuerpo en 3D; el borrador (E) quita pintura."));
             return;
-        }
+        var start = ImGui.GetCursorScreenPos();
+        Ui.Section(l.Tiled ? T("Repeated over the body", "Repetido por el cuerpo") : T("Placement", "Colocación"), l.Tiled ? FontAwesomeIcon.Cube : FontAwesomeIcon.BorderAll);
         if (l.Tiled)
         {
             Ui.Hint(T("The picture repeats over the whole skin in 3D, its bottom always towards the feet, with no seams between parts. Use the eraser and brush to choose where it shows.",
@@ -285,15 +253,15 @@ internal sealed partial class MainWindow
             if (ImGui.Checkbox(T("Repeat over the body in 3D", "Repetir por el cuerpo en 3D"), ref tiled))
                 Edit(() => SetTiled(l, tiled));
         }
+        Spot("left.placement", start);
     }
 
-    /// <summary>Repeats a flat layer over its whole skin in 3D, or puts it back as a picture placed on the texture.</summary>
     private static void SetTiled(Layer l, bool tiled)
     {
         l.Tiled = tiled;
         l.Center = new Vector2(0.5f, 0.5f);
         l.Rotation = 0;
         l.Size = tiled ? Vector2.One : new Vector2(0.25f, 0.25f);
-        l.Mask = null; // what was erased was on the picture, not on the skin
+        l.Mask = null;
     }
 }

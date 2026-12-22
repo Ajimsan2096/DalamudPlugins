@@ -1,21 +1,13 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// Draws meshes in texture space into a transparent picture (the UV layout): each triangle filled with a faint tint of
-/// its colour, so the parts of the texture that are on the body stand out, and its edges on top.
-/// </summary>
 public static class Wireframe
 {
-    /// <summary>
-    /// A <paramref name="size"/>×<paramref name="size"/> RGBA picture with every triangle edge of each surface set
-    /// drawn in its colour (RGBA bytes).
-    /// </summary>
     public static RgbaImage Draw(int size, IEnumerable<(IEnumerable<BakeSurface> Surfaces, uint Rgba)> sets, byte fillAlpha = 48)
     {
         var px = new byte[size * size * 4];
@@ -75,7 +67,7 @@ public static class Wireframe
     {
         var steps = (int)MathF.Ceiling(MathF.Max(MathF.Abs(b.X - a.X), MathF.Abs(b.Y - a.Y)));
         if (steps > size * 2)
-            return; // a broken triangle spanning the whole texture
+            return;
         for (var i = 0; i <= steps; i++)
         {
             var p = steps == 0 ? a : Vector2.Lerp(a, b, i / (float)steps);

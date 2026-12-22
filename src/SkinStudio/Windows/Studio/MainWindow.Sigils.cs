@@ -14,20 +14,13 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// Cybersigilism: a window of the ready-made sigil designs (<see cref="Sigils"/>). A click adds one as a picture layer,
-/// as a tattoo (black ink) or as a scar (pale pink, raised on the relief).
-/// </summary>
 internal sealed partial class MainWindow
 {
     private const string SigilPopup = "##sigils";
-    /// <summary>The side of a thumbnail's box, in pixels of the picture.</summary>
     private const int SigilThumb = 96;
-    /// <summary>The tallest a sigil is drawn for a layer, and its widest.</summary>
     private const int SigilHeight = 1024, SigilMaxWidth = 2048;
 
     private readonly Dictionary<int, IDalamudTextureWrap> sigilThumbs = new();
-    /// <summary>0: tattoo, 1: scar.</summary>
     private int sigilAs;
 
     private void DisposeSigils()
@@ -37,7 +30,6 @@ internal sealed partial class MainWindow
         sigilThumbs.Clear();
     }
 
-    /// <summary>The thumbnail of design <paramref name="index"/>, made a few per frame so opening the window doesn't stall.</summary>
     private IDalamudTextureWrap? SigilThumbOf(int index, ref int budget)
     {
         if (sigilThumbs.TryGetValue(index, out var wrap))
@@ -47,7 +39,6 @@ internal sealed partial class MainWindow
         budget--;
         var aspect = Sigils.Aspect(index);
         var img = Sigils.Draw(index, aspect > 1 ? (int)(SigilThumb / aspect) : SigilThumb);
-        // White ink here: the window tints it (black for a tattoo, pink for a scar).
         for (var p = 0; p < img.Pixels.Length; p += 4)
             img.Pixels[p] = img.Pixels[p + 1] = img.Pixels[p + 2] = 255;
         wrap = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio sigil");
@@ -64,10 +55,6 @@ internal sealed partial class MainWindow
         Ui.Icon(FontAwesomeIcon.Cross, Ui.Ink);
         ImGui.SameLine();
         ImGui.TextUnformatted(TF("Cybersigilism · {0} designs", "Cybersigilism · {0} diseños", Sigils.Count));
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + S(540));
-        ImGui.TextColored(Muted, T("Sharp, thorny linework: spines, gothic crosses, wings, bands, crescents and curls. Click one to add it as a layer, then move, turn and scale it like any picture.",
-                                   "Líneas afiladas y espinosas: columnas, cruces góticas, alas, brazaletes, medias lunas y espirales. Haz clic en uno para añadirlo como capa y luego muévelo, gíralo y escálalo como cualquier imagen."));
-        ImGui.PopTextWrapPos();
         var hasRelief = group.TextureFor(LayerKind.Normal) != null;
         Ui.Segmented("sigilAs", new (FontAwesomeIcon?, string, string?)[]
         {
@@ -118,10 +105,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>
-    /// Adds design <paramref name="index"/> as a picture layer: written once as a PNG in the plugin's folder (so the
-    /// project keeps it like any picture), placed where the view is looking, the move tool ready.
-    /// </summary>
     private void AddSigil(SkinGroup group, int index, bool scar)
     {
         string file;
@@ -150,11 +133,10 @@ internal sealed partial class MainWindow
             Blend = BlendMode.Normal,
             GroupKey = group.Key,
             Center = ViewCenter(),
-            Size = Vector2.Zero, // set from the picture's proportions once it is loaded
+            Size = Vector2.Zero,
         };
         if (scar)
         {
-            // Pale pink in place of the black ink, and the lines raised on the relief.
             layer.Tint = ScarColour with { W = 1 };
             layer.TintMode = TintMode.Replace;
             layer.Opacity = 0.6f;

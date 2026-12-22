@@ -38,14 +38,12 @@ public static class BodyTests
         var cloth = Builders.Mtrl("character.shpk", ("chara/equipment/e0100/texture/v01_c0201e0100_top_base.tex", MtrlReader.SamplerDiffuse, false));
 
         var f = new FakeFiles();
-        // Gear on the torso (a skin mesh named for Hyur, loaded for Miqo'te) and modded legs on disk.
         f.LoadedMap["chara/equipment/e0100/model/c0201e0100_top.mdl"] = "chara/equipment/e0100/model/c0201e0100_top.mdl";
         f.Files["chara/equipment/e0100/model/c0201e0100_top.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
         f.LoadedMap[$"{body}/material/v0001/mt_c1801b0001_a.mtrl"] = @"C:\mods\body\skin.mtrl";
         f.Files[@"C:\mods\body\skin.mtrl"] = skin;
         f.LoadedMap["chara/equipment/e0000/model/c1801e0000_dwn.mdl"] = @"C:\mods\body\legs.mdl";
         f.Files[@"C:\mods\body\legs.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
-        // Hands: only cloth on the gloves model, so the race's own hands are used.
         f.LoadedMap["chara/equipment/e0100/model/c0201e0100_glv.mdl"] = "chara/equipment/e0100/model/c0201e0100_glv.mdl";
         f.Files["chara/equipment/e0100/model/c0201e0100_glv.mdl"] = Tri("/mt_c0201e0100_glv_a.mtrl");
         f.Files["chara/equipment/e0100/material/v0001/mt_c0201e0100_glv_a.mtrl"] = cloth;
@@ -54,11 +52,11 @@ public static class BodyTests
         f.Files[@"C:\mods\body\base.tex"] = tex;
         f.Files[$"{body}/texture/c1801b0001_norm.tex"] = nrm;
 
-        Check(BodyLoader.MaterialPath(f, "/mt_c0201b0001_a.mtrl", "x") == $"{body}/material/v0001/mt_c1801b0001_a.mtrl",
+        Check(BodyLoader.MaterialPath(f, "/mt_c0201b0001_a.mtrl") == $"{body}/material/v0001/mt_c1801b0001_a.mtrl",
               "material: skin named for another race uses the loaded one");
-        Check(BodyLoader.MaterialPath(f, "/mt_c0201b0001_b.mtrl", "x") == "chara/human/c0201/obj/body/b0001/material/v0001/mt_c0201b0001_b.mtrl",
+        Check(BodyLoader.MaterialPath(f, "/mt_c0201b0001_b.mtrl") == "chara/human/c0201/obj/body/b0001/material/v0001/mt_c0201b0001_b.mtrl",
               "material: built path when not loaded");
-        Check(BodyLoader.MaterialPath(f, "/mt_c0201e0100_glv_a.mtrl", "x") == "chara/equipment/e0100/material/v0001/mt_c0201e0100_glv_a.mtrl",
+        Check(BodyLoader.MaterialPath(f, "/mt_c0201e0100_glv_a.mtrl") == "chara/equipment/e0100/material/v0001/mt_c0201e0100_glv_a.mtrl",
               "material: gear path");
 
         var notes = new List<string>();
@@ -78,29 +76,23 @@ public static class BodyTests
         Check(g!.Parts.Single(p => p.Slot == BodySlot.Body).FromGear && !g.Parts.Single(p => p.Slot == BodySlot.Legs).FromGear,
               "body: gear skin only when no base body can be read");
 
-        // With the race's smallclothes available (a body mod puts its body there), the whole torso comes from it
-        // even though gear is worn.
         f.Resolved["chara/equipment/e0000/model/c1801e0000_top.mdl"] = @"C:\mods\body\top.mdl";
         f.Files[@"C:\mods\body\top.mdl"] = Tri("/mt_c0201b0001_a.mtrl");
         var withBase = BodyLoader.Load(f, new List<string>()).Single().Parts.Single(p => p.Slot == BodySlot.Body);
         Check(!withBase.FromGear && withBase.ModelSource == @"C:\mods\body\top.mdl", "body: base body preferred over the gear you wear");
 
-        // The human body model (neck and waist joins only) is always loaded; with a top worn the smallclothes are not,
-        // yet both make the naked torso, so both are used.
         f.LoadedMap["chara/human/c1801/obj/body/b0001/model/c1801b0001_top.mdl"] = @"C:\mods\body\joins.mdl";
         f.Files[@"C:\mods\body\joins.mdl"] = TriAt("/mt_c0201b0001_a.mtrl", new Vector3(0, 5, 0));
         var torso = BodyLoader.Load(f, new List<string>()).Single().Parts.Where(p => p.Slot == BodySlot.Body).ToList();
         Check(torso.Count == 2 && torso.All(p => !p.FromGear)
               && torso.Any(p => p.ModelSource == @"C:\mods\body\top.mdl") && torso.Any(p => p.ModelSource == @"C:\mods\body\joins.mdl"),
               $"body: smallclothes and the human body model together ({torso.Count})");
-        // A join lying on the body (the game hides it) is left out: it would show as a band and paint the body's texels.
         f.Files[@"C:\mods\body\joins.mdl"] = TriAt("/mt_c0201b0001_a.mtrl", new Vector3(0.005f, 0, 0.005f));
         var covered = BodyLoader.Load(f, new List<string>()).Single().Parts.Where(p => p.Slot == BodySlot.Body).ToList();
         Check(covered.Count == 1 && covered[0].ModelSource == @"C:\mods\body\top.mdl", $"body: a join the body covers is left out ({covered.Count})");
         f.Resolved.Clear();
         f.LoadedMap.Remove("chara/human/c1801/obj/body/b0001/model/c1801b0001_top.mdl");
 
-        // Planning: one job per texture, layers routed by kind and skin.
         var pic = Builders.Solid(2, 2, 0, 0, 0);
         var layers = new List<Layer>
         {
@@ -114,11 +106,6 @@ public static class BodyTests
         Check(jobs.Single(j => j.Kind == LayerKind.Color).Surfaces.Count == 3, "plan: every part's surfaces");
     }
 
-    /// <summary>
-    /// A report from a player: Miqo'te on a Bibo-type body (hands modded, read from loaded smallclothes) with gear on
-    /// the torso, legs and feet. Those base models are not loaded and resolve to the game's own, with the game's skin
-    /// material: they are flagged, the modded hands are not.
-    /// </summary>
     public static void RunGameBodyUnderGear()
     {
         const string human = "chara/human/c0201/obj/body/b0001";
@@ -150,7 +137,6 @@ public static class BodyTests
         Check(!parts.Single(p => p.Slot == BodySlot.Hands).GameBodyUnderGear, "game body under gear: modded hands not flagged");
         Check(details.Any(d => d.Contains("its base model is the game's own")), "game body under gear: told in the details");
 
-        // Without any body mod (all from the game), nothing is flagged: that is simply the body.
         f.LoadedMap["chara/equipment/e0000/model/c0201e0000_glv.mdl"] = "chara/equipment/e0000/model/c0201e0000_glv.mdl";
         f.Files["chara/equipment/e0000/model/c0201e0000_glv.mdl"] = TriAt("/mt_c0201b0001_a.mtrl", new Vector3(3, 0, 0));
         Check(BodyLoader.Load(f, new List<string>()).SelectMany(g => g.Parts).All(p => !p.GameBodyUnderGear),

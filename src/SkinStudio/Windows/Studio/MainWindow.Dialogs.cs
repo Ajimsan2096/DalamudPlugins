@@ -1,26 +1,31 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Utility.Raii;
-using Dalamud.Interface.Windowing;
-using SkinStudio.Core;
 using SkinStudio.Services;
-using SkinStudio.Tutorial;
 using static SkinStudio.Text;
+
 namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
-    // ------------------------------------------------------------------ save and settings popups
+    private bool saveShown;
+    private (string Name, string Root, string Folder, bool Existing)? saveTarget;
 
     private void DrawSavePopup()
     {
         ImGui.SetNextWindowSizeConstraints(new Vector2(S(380), 0), new Vector2(S(520), float.MaxValue));
         if (!ImGui.BeginPopup("##save"))
+        {
+            if (saveShown)
+                plugin.SaveConfig();
+            saveShown = false;
             return;
+        }
+        saveShown = true;
         Ui.Section(T("Save as a Penumbra mod", "Guardar como mod de Penumbra"), FontAwesomeIcon.Save, true);
         var w = S(260);
         var name = Cfg.ModName;
@@ -28,11 +33,10 @@ internal sealed partial class MainWindow
         if (ImGui.IsWindowAppearing())
         {
             ImGui.SetKeyboardFocusHere();
-            saveTarget = null; // mods may have been added or saved since
+            saveTarget = null;
         }
         if (ImGui.InputTextWithHint(T("Name", "Nombre"), T("My skin", "Mi piel"), ref name, 100))
             Cfg.ModName = name;
-        // Enter in a field saves (the field gives up the keyboard on that same frame).
         var enter = ImGui.IsItemDeactivated() && EnterPressed();
         var author = Cfg.ModAuthor;
         ImGui.SetNextItemWidth(w);
@@ -55,10 +59,8 @@ internal sealed partial class MainWindow
                     fileDialog.OpenFolderDialog(T("Folder for the .pmp", "Carpeta para el .pmp"), (ok, folder) =>
                     {
                         if (ok)
-                        {
                             Cfg.PmpFolder = folder;
-                            plugin.SaveConfig();
-                        }
+                        openSave = true;
                     }, Cfg.PmpFolder, true);
             }
         }
@@ -74,58 +76,53 @@ internal sealed partial class MainWindow
         bool save;
         using (ImRaii.Disabled(saving))
             save = Ui.Button(FontAwesomeIcon.Save, T("Save", "Guardar"), true, T("Enter saves too.", "Enter también guarda."));
-        if (!saving && (save || enter || ImGui.IsKeyPressed(ImGuiKey.Enter, false) && !ImGui.GetIO().WantTextInput))
+        if (!saving && (save || enter || EnterPressed() && !ImGui.GetIO().WantTextInput))
         {
-            plugin.SaveConfig();
             _ = plugin.Exporter.Save();
             ImGui.CloseCurrentPopup();
         }
         ImGui.SameLine();
         if (ImGui.Button(T("Cancel", "Cancelar")))
-        {
-            plugin.SaveConfig();
             ImGui.CloseCurrentPopup();
-        }
         ImGui.EndPopup();
     }
 
     private static bool EnterPressed() => ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false);
 
-    private (string Name, string Root, string Folder, bool Existing)? saveTarget;
-
-    /// <summary>
-    /// Where the mod will go with this name: an update of a Body Studio mod, a new mod, or, when another mod already has
-    /// that folder, a new one beside it with a number (said plainly, so nobody looks for it under the old name).
-    /// </summary>
     private void DrawSaveTarget()
     {
-        var name = Services.ModExporter.DisplayName(Cfg.ModName);
-        string root;
-        try { root = plugin.Penumbra.ModDirectory(); }
-        catch { root = string.Empty; }
-        if (root.Length == 0 || !System.IO.Directory.Exists(root))
+        var name = ModFolder.DisplayName(Cfg.ModName);
+        var root = ModRoot();
+        if (root.Length == 0 || !Directory.Exists(root))
             return;
         if (saveTarget is not { } t || t.Name != name || t.Root != root)
         {
-            var folder = Services.ModExporter.FolderName(root, name, out var existing);
+            var folder = ModFolder.For(root, name, out var existing);
             saveTarget = t = (name, root, folder, existing);
         }
         var clean = t.Folder;
+        var wanted = ModFolder.CleanName(name);
         if (t.Existing)
             Ui.Status(TF("Updates the mod “{0}” saved with Body Studio.", "Actualiza el mod “{0}” guardado con Body Studio.", clean), StatusKind.Info, true);
-        else if (System.IO.Directory.Exists(System.IO.Path.Combine(root, NameOnly(name))) && !string.Equals(clean, NameOnly(name), StringComparison.OrdinalIgnoreCase))
+        else if (!string.Equals(clean, wanted, StringComparison.OrdinalIgnoreCase))
             Ui.Status(TF("Another mod is already called “{0}” (not made with Body Studio): this one is saved as “{1}”.",
-                         "Ya hay otro mod llamado “{0}” (no hecho con Body Studio): este se guarda como “{1}”.", NameOnly(name), clean), StatusKind.Warning, true);
+                         "Ya hay otro mod llamado “{0}” (no hecho con Body Studio): este se guarda como “{1}”.", wanted, clean), StatusKind.Warning, true);
         else
             Ui.Status(TF("A new mod “{0}” is made. Saving again with the same name updates it.",
                          "Se crea un mod nuevo “{0}”. Guardar otra vez con el mismo nombre lo actualiza.", clean), StatusKind.Info, true);
     }
 
-    /// <summary>The folder name a mod name gives before any number is added (what <see cref="Services.ModExporter.FolderName"/> starts from).</summary>
-    private static string NameOnly(string name)
+    private string ModRoot()
     {
-        var clean = new string(name.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
-        return clean.Length == 0 ? "Body Studio" : clean;
+        try
+        {
+            return plugin.Penumbra.ModDirectory();
+        }
+        catch (Exception ex)
+        {
+            DiagLog.Debug(ex, "Body Studio: no mod folder from Penumbra");
+            return string.Empty;
+        }
     }
 
     private void DrawSettingsPopup()
@@ -219,8 +216,9 @@ internal sealed partial class MainWindow
             ("Ctrl+Z", T("Undo", "Deshacer")),
             ("Ctrl+Y / Ctrl+Shift+Z", T("Redo", "Rehacer")),
             ("Ctrl+S", T("Save as mod", "Guardar como mod")),
-            ("Ctrl+D", T("Duplicate the selected layer", "Duplicar la capa seleccionada")),
-            (T("Del", "Supr"), T("Delete the selected layer", "Borrar la capa seleccionada")),
+            ("Ctrl+D", T("Duplicate the selected layer or group", "Duplicar la capa o el grupo seleccionado")),
+            ("Ctrl+C / Ctrl+V", T("Copy and paste layers", "Copiar y pegar capas")),
+            (T("Del", "Supr"), T("Delete the selected layer or group", "Borrar la capa o el grupo seleccionado")),
             (T("Arrows (Shift: ×10)", "Flechas (Mayús: ×10)"), T("Nudge the selected flat layer", "Mover un poco la capa plana seleccionada")),
             (T("Arrows (3D, Shift: bigger steps)", "Flechas (3D, Mayús: pasos más grandes)"), T("Slide the selected sticker, without sticking it to the skin", "Desplazar la calcomanía seleccionada, sin pegarla a la piel")),
             (T("Ctrl + arrows (3D)", "Ctrl + flechas (3D)"), T("Tilt the sticker", "Inclinar la calcomanía")),
@@ -230,6 +228,7 @@ internal sealed partial class MainWindow
             ("V / E / B", T("Move · Eraser · Brush", "Mover · Borrador · Pincel")),
             ("[ / ]", T("Brush size", "Tamaño del pincel")),
             ("M", T("Mirror strokes (the other side too)", "Trazos en espejo (también el otro lado)")),
+            ("G", T("Show or hide the UV layout on the texture", "Mostrar u ocultar el mapa UV sobre la textura")),
             ("Tab", T("Texture ↔ 3D view", "Textura ↔ vista 3D")),
             (T("Alt (dragging)", "Alt (arrastrando)"), T("Move without snapping", "Mover sin ajustar")),
             (T("Shift (turning)", "Mayús (girando)"), T("Steps of 15°", "Pasos de 15°")),

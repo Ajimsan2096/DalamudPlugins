@@ -14,21 +14,12 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// Groups of the layer list (each effect as one unit: a scar, a glow, wet skin, or a group you make, see
-/// <see cref="LayerGroups"/>) as one row of the list with their own panel; copying and pasting layers (to another project, character or body); saving a layer
-/// or a group as PNG pictures.
-/// </summary>
 internal sealed partial class MainWindow
 {
-    /// <summary>Groups unfolded in the list (by key): folded by default, so many effects stay a short list.</summary>
     private readonly HashSet<string> openGroups = new();
-    /// <summary>The group whose row is selected (its panel shows instead of one layer's), or null.</summary>
     private string? selectedLink;
-    /// <summary>Layers copied (Ctrl+C), frozen: pasted as new layers any number of times, in any project.</summary>
     private List<Layer>? clipboard;
 
-    /// <summary>The group selected in the list, with its members, when its row (not one of its layers) is selected.</summary>
     private List<Layer>? SelectedGroupMembers()
     {
         if (selectedLink == null || Ed.Selected is not { } sel || LayerGroups.KeyOf(sel) != selectedLink)
@@ -37,12 +28,10 @@ internal sealed partial class MainWindow
         return LayerGroups.Rows(members).Any(r => r.IsGroup) ? members : null;
     }
 
-    /// <summary>The layer a group's row selects (and its brush strokes start from): a scar's relief, else its top layer.</summary>
     private static Layer Primary(IReadOnlyList<Layer> members) =>
         (LayerGroups.PaintedTogether(members) ? members.FirstOrDefault(l => l.Kind == LayerKind.Normal && l.LinkId.Length > 0) : null)
         ?? members[^1];
 
-    /// <summary>The rows of a section of the list: its layers, with each group as one row and its layers under it when unfolded.</summary>
     private void DrawSectionRows(LayerSection section)
     {
         foreach (var row in LayerGroups.Rows(section.Layers))
@@ -60,11 +49,9 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>How many rows a section shows (for the height of the list).</summary>
     private int RowCount(LayerSection section) =>
         LayerGroups.Rows(section.Layers).Sum(r => r.IsGroup && openGroups.Contains(r.Key!) ? 1 + r.Layers.Count : 1);
 
-    /// <summary>A group's row: show/hide all, fold, its name, colour and how many layers. True when it is unfolded.</summary>
     private bool DrawGroupRow(string key, List<Layer> members)
     {
         using var id = ImRaii.PushId("grp" + key);
@@ -118,7 +105,6 @@ internal sealed partial class MainWindow
         using (ImRaii.PushFont(UiBuilder.IconFont))
             dl.AddText(new Vector2(x, y), ImGui.GetColorU32(anyVisible ? iconColour : iconColour with { W = 0.45f }), icon.ToIconString());
         x += Ui.IconWidth(FontAwesomeIcon.LayerGroup) + S(6);
-        // The colour it paints, as a small swatch.
         if (GroupColour(members) is { } colour)
         {
             var h = ImGui.GetTextLineHeight();
@@ -144,7 +130,6 @@ internal sealed partial class MainWindow
         return open;
     }
 
-    /// <summary>A layer dragged onto a group's row goes into the group (next to its layers), in one undo step.</summary>
     private void GroupDropTarget(string key, List<Layer> members)
     {
         if (!ImGui.BeginDragDropTarget())
@@ -179,7 +164,6 @@ internal sealed partial class MainWindow
         selectedLink = null;
     }
 
-    /// <summary>Right-click on a group: show or hide, copy, save as PNG, ungroup, delete.</summary>
     private void GroupRowMenu(string key, List<Layer> members)
     {
         if (!ImGui.BeginPopupContextItem("##groupMenu"))
@@ -190,7 +174,9 @@ internal sealed partial class MainWindow
             afterLayerList = () => Edit(() => members.ForEach(l => l.Visible = !anyVisible));
         if (ImGui.MenuItem(T("Copy", "Copiar"), "Ctrl+C"))
             CopyLayers(members);
-        if (ImGui.MenuItem(T("Save as PNG…", "Guardar como PNG…")))
+        if (members.Any(l => l.NeedsPicture) && ImGui.MenuItem(T("Duplicate", "Duplicar"), "Ctrl+D"))
+            afterLayerList = DuplicateSelection;
+        if (members.Any(l => l.Image != null) && ImGui.MenuItem(T("Save as PNG…", "Guardar como PNG…")))
             ExportLayers(members, LayerGroups.NameOf(members));
         if (ImGui.MenuItem(T("Ungroup (paint each layer on its own)", "Desagrupar (pintar cada capa por separado)")))
             afterLayerList = () =>
@@ -200,15 +186,11 @@ internal sealed partial class MainWindow
             };
         ImGui.Separator();
         using (ImRaii.PushColor(ImGuiCol.Text, Ui.Danger))
-            if (ImGui.MenuItem(T("Delete the group", "Borrar el grupo")))
+            if (ImGui.MenuItem(T("Delete the group", "Borrar el grupo"), T("Del", "Supr")))
                 afterLayerList = () => DeleteGroup(members);
         ImGui.EndPopup();
     }
 
-    /// <summary>
-    /// For a layer's right-click menu: put it in a new group or in one of the groups there are, or take it out of its
-    /// group.
-    /// </summary>
     private void LayerGroupMenuItems(Layer l)
     {
         if (LayerGroups.KeyOf(l).Length > 0 && LayerGroups.Rows(Layers).Any(r => r.IsGroup && r.Layers.Contains(l)))
@@ -243,7 +225,6 @@ internal sealed partial class MainWindow
         ImGui.EndMenu();
     }
 
-    /// <summary>The colour a group paints (its colour layer's single colour, else what its brush paints), or null.</summary>
     private static Vector4? GroupColour(IEnumerable<Layer> members)
     {
         if (members.LastOrDefault(l => l.Kind == LayerKind.Color) is not { } c)
@@ -255,10 +236,6 @@ internal sealed partial class MainWindow
         return c.Painted || c.Tint != Vector4.One ? c.Tint : null;
     }
 
-    /// <summary>
-    /// The panel of a selected group: its name, its colour when it is a scar, and every layer in it with its own
-    /// visibility and strength, so each effect is changed on its own.
-    /// </summary>
     private void DrawGroupProperties(List<Layer> members)
     {
         var key = LayerGroups.KeyOf(members[0]);
@@ -286,14 +263,7 @@ internal sealed partial class MainWindow
             return;
         }
 
-        var name = LayerGroups.NameOf(members);
-        ImGui.SetNextItemWidth(FieldWidth);
-        if (ImGui.InputText(T("Name", "Nombre"), ref name, 80))
-            LayerGroups.Rename(members, name);
-        if (ImGui.IsItemActivated())
-            Ed.Begin();
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            Ed.End();
+        NameEdit(LayerGroups.NameOf(members), v => LayerGroups.Rename(members, v));
 
         var together = LayerGroups.PaintedTogether(members);
         if (together && members.FirstOrDefault(l => l.Kind == LayerKind.Color && l.Painted && l.LinkId.Length > 0) is { } colour)
@@ -303,7 +273,6 @@ internal sealed partial class MainWindow
             ImGui.SetNextItemWidth(FieldWidth);
             if (ImGui.ColorEdit3(T("Colour", "Color"), ref rgb))
             {
-                // One colour for all it painted (and what the brush paints next).
                 colour.TintMode = TintMode.Replace;
                 colour.Tint = new Vector4(rgb, 1f);
                 if (colour.PaintValue is { } p)
@@ -314,23 +283,16 @@ internal sealed partial class MainWindow
                       "El color de todo el grupo: lo que ya está pintado y lo que el pincel pinte después."));
         }
 
-        // Every layer of the group, top first: shown or hidden, its strength, and a button to open it alone.
         ImGui.Dummy(Ui.S(0, 2));
         ImGui.TextColored(Muted, T("Its layers", "Sus capas"));
         foreach (var m in members.AsEnumerable().Reverse())
             DrawGroupMember(m);
 
-        Ui.Hint(together
-            ? T("One brush stroke paints every visible layer of the group. Open a layer (its sliders button) to change everything about it.",
-                "Un trazo del pincel pinta todas las capas visibles del grupo. Abre una capa (su botón de ajustes) para cambiarlo todo de ella.")
-            : T("Each layer is painted on its own: choose one (its sliders button) to paint on it or change everything about it. Drag layers onto the group's row to add them.",
-                "Cada capa se pinta por separado: elige una (su botón de ajustes) para pintar en ella o cambiarlo todo de ella. Arrastra capas a la fila del grupo para añadirlas."));
         Spot("left.properties", propsStart);
         if (Primary(members) is { NeedsPicture: true } primary)
             DrawTools(primary);
     }
 
-    /// <summary>One layer in the group's panel: eye, kind, name, open it alone, and its main slider.</summary>
     private void DrawGroupMember(Layer m)
     {
         using var id = ImRaii.PushId("member" + m.Id);
@@ -371,9 +333,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    // ------------------------------------------------------------------ copy and paste
-
-    /// <summary>Copies layers for pasting (Ctrl+V), here or in another project, on another character or body.</summary>
     private void CopyLayers(IEnumerable<Layer> layers)
     {
         var list = layers.ToList();
@@ -385,7 +344,6 @@ internal sealed partial class MainWindow
             : TF("{0} layers copied: paste them with Ctrl+V (also in another project or on another body).", "{0} capas copiadas: pégalas con Ctrl+V (también en otro proyecto o en otro cuerpo).", list.Count), false);
     }
 
-    /// <summary>What Ctrl+C copies: the selected group, else the selected layer.</summary>
     private void CopySelection()
     {
         if (SelectedGroupMembers() is { } members)
@@ -394,13 +352,27 @@ internal sealed partial class MainWindow
             CopyLayers(new[] { l });
     }
 
+    private void DeleteSelection()
+    {
+        if (SelectedGroupMembers() is { } members)
+            DeleteGroup(members);
+        else if (Ed.Selected is { } l)
+            DeleteLayer(l);
+    }
+
+    private void DuplicateSelection()
+    {
+        if (SelectedGroupMembers() is { } members)
+        {
+            if (LayerGroups.Copy(members.Where(l => l.NeedsPicture)) is { Count: > 0 } copies)
+                AddCopies(copies);
+        }
+        else if (Ed.Selected is { NeedsPicture: true } l)
+            DuplicateLayer(l);
+    }
+
     private bool CanPaste => clipboard is { Count: > 0 } && Ws.Scan != null;
 
-    /// <summary>
-    /// Pastes the copied layers as new ones. Flat layers go back on the skin they were copied from when this body has
-    /// it (the same body mod: the same place); otherwise on the skin in hand, or the first skin that has their kind of
-    /// texture. A pasted group is a new group (painted apart from the original).
-    /// </summary>
     private void PasteLayers()
     {
         if (clipboard is not { Count: > 0 } || Ws.Scan is not { } scan)
@@ -417,7 +389,16 @@ internal sealed partial class MainWindow
             c.GroupKey = target.Key;
             moved++;
         }
-        // A group pasted next to one of the same name gets a name of its own.
+        AddCopies(copies);
+        if (copies.FirstOrDefault(c => c.Mode == PlacementMode.Uv) is { } flat && Ws.Group(flat.GroupKey) != null)
+            selectedGroup = flat.GroupKey;
+        if (moved > 0)
+            Plugin.Notify(T("This body doesn't have the skin the layers were copied from: they were put on the skin in hand. A body mod with another texture layout puts them in another place.",
+                            "Este cuerpo no tiene la piel de la que se copiaron las capas: se pusieron en la piel en uso. Un mod de cuerpo con otra distribución de la textura las deja en otro sitio."), true);
+    }
+
+    private void AddCopies(List<Layer> copies)
+    {
         foreach (var key in copies.Select(LayerGroups.KeyOf).Where(k => k.Length > 0).Distinct().ToList())
         {
             var group = copies.Where(c => LayerGroups.KeyOf(c) == key).ToList();
@@ -431,19 +412,8 @@ internal sealed partial class MainWindow
             SelectGroup(keys[0], copies);
         else
             selectedLink = null;
-        if (copies.FirstOrDefault(c => c.Mode == PlacementMode.Uv) is { } flat && Ws.Group(flat.GroupKey) != null)
-            selectedGroup = flat.GroupKey;
-        if (moved > 0)
-            Plugin.Notify(T("This body doesn't have the skin the layers were copied from: they were put on the skin in hand. A body mod with another texture layout puts them in another place.",
-                            "Este cuerpo no tiene la piel de la que se copiaron las capas: se pusieron en la piel en uso. Un mod de cuerpo con otra distribución de la textura las deja en otro sitio."), true);
     }
 
-    // ------------------------------------------------------------------ PNG
-
-    /// <summary>
-    /// Saves layers as PNG pictures with a transparent background (see <see cref="LayerExport"/>): one layer to the
-    /// chosen file, a group as one file per layer beside it ("name - relief.png"…).
-    /// </summary>
     private void ExportLayers(IReadOnlyList<Layer> layers, string name)
     {
         var list = layers.Where(l => l.NeedsPicture && l.Image != null).ToList();
@@ -452,7 +422,7 @@ internal sealed partial class MainWindow
             Plugin.Notify(T("Nothing to save: these layers have no picture loaded.", "Nada que guardar: estas capas no tienen imagen cargada."), true);
             return;
         }
-        var safe = string.Concat((name.Length > 0 ? name : "layer").Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch)).Trim();
+        var safe = ModFolder.CleanName(name.Length > 0 ? name : "layer");
         var snapshot = list.Select(l => l.Snapshot()).ToList();
         fileDialog.SaveFileDialog(T("Save as PNG", "Guardar como PNG"), ".png", safe, ".png", (ok, path) =>
         {
@@ -472,9 +442,8 @@ internal sealed partial class MainWindow
                         if (LayerExport.Picture(l) is not { } img)
                             continue;
                         var file = snapshot.Count == 1 ? path : Path.Combine(folder, $"{stem} - {KindFileWord(l.Kind)}.png");
-                        // Two layers of the same kind in one group: told apart by their own names.
                         if (snapshot.Count > 1 && (kinds[l.Kind] > 1 || !used.Add(file)))
-                            file = Path.Combine(folder, $"{stem} - {KindFileWord(l.Kind)} - {string.Concat(l.Name.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch))}.png");
+                            file = Path.Combine(folder, $"{stem} - {KindFileWord(l.Kind)} - {ModFolder.CleanName(l.Name)}.png");
                         PngWriter.Write(file, img);
                         written++;
                     }

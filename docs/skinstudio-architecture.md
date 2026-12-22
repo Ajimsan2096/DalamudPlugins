@@ -363,6 +363,7 @@ clase, cada una con una sola responsabilidad:
 | `Storage/PictureStore` | Abre las imágenes de las capas; una sola carga por archivo aunque la pidan varias capas o pasos de deshacer; reduce las enormes. |
 | `Storage/MaskStore` | Un archivo `{id}.mask` por capa con borrador o pincel; solo reescribe las que cambiaron. |
 | `Storage/ModExporter`, `ProjectFile`, `ImageLoader` | Guardar como mod, reabrir proyectos, decodificar imágenes. |
+| `Storage/ModFolder` | Nombres de mod: carpeta de un nombre, nombres libres y los de por defecto. |
 | `Painting/Painter`, `TextureJob` | Horneado en segundo plano (el más nuevo cancela al anterior), copias para el lienzo, capas fuera del cuerpo y capas que sobran. |
 | `Preview/LivePreview` | Escribe las texturas pequeñas y las pone en tu personaje como mod temporal. |
 | `Storage/WetLibrary` | Descarga los patrones de piel mojada la primera vez, a tamaño completo, y comprueba su hash. |
@@ -370,7 +371,8 @@ clase, cada una con una sola responsabilidad:
 | `Body/BodyReader`, `GameFiles` | Lee el cuerpo de tu personaje (lista en el hilo del juego, carga en segundo plano). `Body/SkinRemap` deja cada capa plana en la piel correcta tras releer o abrir un proyecto. |
 
 La ventana principal es una clase parcial repartida por responsabilidad en `Windows/Studio/` (`MainWindow.cs` estado
-y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Brushes`, `Canvas`, `Body3D`). La lista de
+y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Brushes`, `Canvas`, `Body3D`, `Transform`, `Groups`, `Mirror`, `Face`, `Material`, `Wet`,
+`Sigils`). La lista de
 capas se agrupa por piel (`LayerSections`: la piel en uso primero, las calcomanías 3D aparte; cada grupo se pliega). Las partes leen las
 capas de `Ed.Layers` y las cambian solo con `Ed.*`; la geometría que se puede probar vive en `Core/`.
 
@@ -390,7 +392,7 @@ src/SkinStudio/
 │  ├─ Editing/                ProjectEditor, UndoStack
 │  ├─ Painting/               Painter, TextureJob
 │  ├─ Preview/                LivePreview
-│  ├─ Storage/                PictureStore, MaskStore, ImageLoader, ModExporter, ProjectFile
+│  ├─ Storage/                PictureStore, MaskStore, ImageLoader, ModExporter, ModFolder, ProjectFile
 │  └─ Body/                   BodyReader, GameFiles, PoseCapture
 ├─ Tutorial/                  Visita guiada (pasos y burbuja)
 └─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge)

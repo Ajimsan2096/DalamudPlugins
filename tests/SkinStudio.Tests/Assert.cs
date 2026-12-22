@@ -2,7 +2,6 @@ using System;
 
 namespace SkinStudio.Tests;
 
-/// <summary>Minimal check helper: prints every result and counts the failures.</summary>
 public static class Assert
 {
     public static int Failures { get; private set; }

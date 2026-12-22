@@ -1,5 +1,51 @@
 [
   {
+    "Version": "0.21.1",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "Undo is more exact: separate small changes no longer undo together, and changing a painted layer's own colour or strength can be undone.",
+        "Groups: Delete, Ctrl+D and the group's menu work on the whole selected group.",
+        "Brush: it says when the layer is hidden, shows what you paint on, and a click on another layer selects it instead of moving it by accident.",
+        "A drag always ends cleanly, even if you close the window or change view halfway; keyboard shortcuts no longer act while you use a slider or a menu.",
+        "If saving or placing a layer isn't possible, the window now says why. A new project gets a free mod name, so it doesn't overwrite an earlier mod.",
+        "Clearer window: repeated and useless messages are gone."
+      ],
+      "es": [
+        "Deshacer es más exacto: los cambios pequeños hechos por separado ya no se deshacen juntos, y se puede deshacer el cambio del color o la intensidad propios de una capa pintada.",
+        "Grupos: Supr, Ctrl+D y el menú del grupo actúan sobre todo el grupo seleccionado.",
+        "Pincel: avisa si la capa está oculta, enseña lo que pintas y un clic en otra capa la selecciona en vez de moverla sin querer.",
+        "Arrastrar siempre termina bien, aunque cierres la ventana o cambies de vista a medias; los atajos de teclado ya no actúan mientras usas un deslizador o un menú.",
+        "Si no se puede guardar o colocar una capa, la ventana dice por qué. Un proyecto nuevo recibe un nombre de mod libre, así no sobrescribe un mod anterior.",
+        "Ventana más clara: fuera los mensajes repetidos e inútiles."
+      ],
+      "de": [
+        "Rückgängig ist genauer: Einzelne kleine Änderungen werden nicht mehr zusammen rückgängig gemacht, und Änderungen an der eigenen Farbe oder Stärke einer gemalten Ebene lassen sich rückgängig machen.",
+        "Gruppen: Entf, Strg+D und das Gruppenmenü wirken auf die ganze ausgewählte Gruppe.",
+        "Pinsel: Er meldet, wenn die Ebene ausgeblendet ist, zeigt, was du bemalst, und ein Klick auf eine andere Ebene wählt sie aus, statt sie versehentlich zu verschieben.",
+        "Ziehen endet immer sauber, auch wenn du mittendrin das Fenster schließt oder die Ansicht wechselst; Tastenkürzel wirken nicht mehr, während du einen Regler oder ein Menü benutzt.",
+        "Wenn Speichern oder Platzieren einer Ebene nicht möglich ist, sagt das Fenster jetzt, warum. Ein neues Projekt bekommt einen freien Mod-Namen und überschreibt so keinen früheren Mod.",
+        "Klareres Fenster: Wiederholte und überflüssige Meldungen sind weg."
+      ],
+      "fr": [
+        "Annuler est plus précis : de petits changements séparés ne s'annulent plus ensemble, et un changement de la couleur ou de l'intensité propre d'un calque peint peut être annulé.",
+        "Groupes : Suppr, Ctrl+D et le menu du groupe agissent sur tout le groupe sélectionné.",
+        "Pinceau : il signale si le calque est masqué, montre ce que tu peins, et un clic sur un autre calque le sélectionne au lieu de le déplacer par erreur.",
+        "Un glissement se termine toujours proprement, même si tu fermes la fenêtre ou changes de vue en cours de route ; les raccourcis clavier n'agissent plus pendant que tu utilises un curseur ou un menu.",
+        "Si l'enregistrement ou le placement d'un calque est impossible, la fenêtre dit pourquoi. Un nouveau projet reçoit un nom de mod libre et n'écrase donc pas un mod précédent.",
+        "Fenêtre plus claire : les messages répétés et inutiles ont disparu."
+      ],
+      "ja": [
+        "「元に戻す」がより正確に：別々に行った小さな変更がまとめて戻らなくなり、ペイントしたレイヤー固有の色や強さの変更も元に戻せます。",
+        "グループ：Delete、Ctrl+D、グループのメニューが、選択中のグループ全体に働きます。",
+        "ブラシ：レイヤーが非表示のときは知らせ、塗っている対象を表示します。別のレイヤーをクリックすると、誤って動かさずに選択します。",
+        "途中でウィンドウを閉じたり表示を切り替えたりしても、ドラッグが正しく終わります。スライダーやメニューの操作中はショートカットが働かなくなりました。",
+        "保存やレイヤーの配置ができないときは、理由を表示します。新しいプロジェクトには空いているMOD名が付き、以前のMODを上書きしません。",
+        "見やすいウィンドウ：繰り返しや不要なメッセージをなくしました。"
+      ]
+    }
+  },
+  {
     "Version": "0.21.0",
     "Date": "2026-12-22",
     "Changes": {

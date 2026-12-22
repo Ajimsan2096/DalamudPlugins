@@ -1,8 +1,8 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using SkinStudio.Services;
@@ -10,15 +10,10 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>Painting, wrapping and moving things on round parts of the body (arms, neck, waist), as real models are made.</summary>
 public static class LimbPaintTests
 {
     private const float R = 0.03f;
 
-    /// <summary>
-    /// A tube along y (front +z), its texture cut at the back: u 0–1 round it from behind, v 0 at the top.
-    /// <paramref name="warp"/> moves the columns (0–1 → 0–1) to make some sides denser.
-    /// </summary>
     private static BakeSurface Tube(Func<float, float> radius, float y0, float y1, int around = 48, int rings = 40, Func<float, float>? warp = null, float shiftU = 0)
     {
         var pos = new List<Vector3>();
@@ -51,7 +46,6 @@ public static class LimbPaintTests
 
     public static void Run()
     {
-        // ---- finding the limb
         var dense = Tube(_ => R, -0.15f, 0.15f, warp: u => u * u * (3 - 2 * u));
         var fit = LimbFit.Fit(new Vector3(0, 0, R), -Vector3.UnitZ, new[] { dense });
         var lopsided = Tube(_ => R, -0.15f, 0.15f, warp: u => MathF.Pow(u, 2.2f));
@@ -62,7 +56,6 @@ public static class LimbPaintTests
         var coarse = LimbFit.Fit(new Vector3(0, 0, 0.14f), -Vector3.UnitZ, new[] { Tube(_ => 0.14f, -0.3f, 0.3f, 13, 9) });
         Check(coarse is { } w && MathF.Abs(w.Radius - 0.14f) < 0.01f && MathF.Abs(w.Axis.Y) > 0.99f, $"limb: a waist of few, big triangles ({coarse})");
 
-        // ---- a wrapped picture turned 45° is painted up to its corners
         const int size = 256;
         var arm = Tube(_ => R, -0.2f, 0.2f);
         var turned = Band(0.25f, 0.25f, MathF.PI / 4);
@@ -76,7 +69,6 @@ public static class LimbPaintTests
         Move(arm);
     }
 
-    /// <summary>A band round the neck, over two skins (face and body) of different girth: its picture goes on across the join.</summary>
     private static void Neck()
     {
         const int size = 256;
@@ -89,7 +81,6 @@ public static class LimbPaintTests
         float Girth(float y) => 0.05f - y * 0.25f;
         var head = Skin("head", BodySlot.Face, Tube(Girth, 0, 0.08f, 40, 16, u => u * u * (3 - 2 * u)));
         var body = Skin("body", BodySlot.Body, Tube(Girth, -0.12f, 0, 52, 24));
-        // The picture's red grows to the right and its green down.
         var picture = Builders.Solid(256, 256, 0, 0, 0);
         for (var y = 0; y < 256; y++)
             for (var x = 0; x < 256; x++)
@@ -110,7 +101,6 @@ public static class LimbPaintTests
 
     private static RgbaImage Empty() => new() { Width = 400, Height = 400, Pixels = new byte[400 * 400 * 4] };
 
-    /// <summary>Painted degrees round the arm at the middle row, right and left of the front.</summary>
     private static (float Left, float Right) Reached(RgbaImage img, int row = 200)
     {
         var on = Enumerable.Range(0, 400).Where(x => img.Pixels[(row * 400 + x) * 4 + 3] > 0).ToList();
@@ -127,7 +117,6 @@ public static class LimbPaintTests
         return img;
     }
 
-    /// <summary>A dab is as long round the arm as along it, and goes on past the side seen from the front.</summary>
     private static void Brush(BakeSurface arm)
     {
         var skin = SurfaceFootprint.Build(new[] { arm });
@@ -137,12 +126,10 @@ public static class LimbPaintTests
             var wanted = part * 180 / MathF.PI;
             Check(MathF.Abs(r - wanted) < 4 && MathF.Abs(l + wanted) < 4, $"brush: {part} radii reach {wanted:0}° round the arm ({l:0}°, {r:0}°)");
         }
-        // Models laid out one texture to the side (their coordinates repeat): the same paint.
         var aside = Dot(SurfaceFootprint.Build(new[] { Tube(_ => R, -0.2f, 0.2f, shiftU: 1) }), R * 0.5f);
         Check(aside.Pixels.SequenceEqual(Dot(skin, R * 0.5f).Pixels), "brush: paints on a skin whose texture coordinates are past 1");
     }
 
-    /// <summary>What is painted keeps its size when it is moved round the arm.</summary>
     private static void Move(BakeSurface arm)
     {
         var skin = SurfaceFootprint.Build(new[] { arm });
@@ -155,7 +142,6 @@ public static class LimbPaintTests
         t.Offset = Vector2.Zero;
         var (l2, r2) = Reached(t.Apply()[0]);
         Check(MathF.Abs(l2 - l0) < 1.5f && MathF.Abs(r2 - r0) < 1.5f, "move: back where it was");
-        // A long mark round the front of the arm, wider than one side shows.
         var wide = Dot(skin, R * 1.5f);
         var tw = PaintedTransform.Start(skin, Matrix3x2.Identity, new[] { (wide, false) }, Vector3.UnitY, out var problem);
         Check(tw != null, $"move: a mark {Reached(wide)} round the arm can be moved ({problem})");

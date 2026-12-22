@@ -5,19 +5,12 @@ using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// The size a skin texture is painted at. Many skin textures are small for what is painted on them (a face's colour is
-/// often 1024×2048, its normal map 512×1024, its mask 256×512; many body normal maps are 2048²), so a tattoo painted at
-/// that size looks soft in game however sharp its picture is. With sharp textures each texture is painted at double
-/// size until its longest side reaches <see cref="Max"/> (never smaller than it is): the skin under the layers is the
-/// same, enlarged, and the layers are painted at the new size. The game takes textures of any size.
-/// </summary>
 public static class WorkSize
 {
-    /// <summary>Longest side a texture is enlarged to (as big as body textures are made).</summary>
     public const int Max = 4096;
 
-    /// <summary>The size a texture of <paramref name="w"/>×<paramref name="h"/> is painted at.</summary>
+    private static readonly ConditionalWeakTable<RgbaImage, RgbaImage> Enlarged = new();
+
     public static (int W, int H) For(int w, int h, bool sharp)
     {
         if (!sharp || w <= 0 || h <= 0)
@@ -28,9 +21,6 @@ public static class WorkSize
         return (w * k, h * k);
     }
 
-    private static readonly ConditionalWeakTable<RgbaImage, RgbaImage> Enlarged = new();
-
-    /// <summary>The texture to paint on: itself, or enlarged (once per texture, kept while the texture is).</summary>
     public static RgbaImage Base(RgbaImage texture, bool sharp)
     {
         var (w, h) = For(texture.Width, texture.Height, sharp);
@@ -47,7 +37,6 @@ public static class WorkSize
         return big;
     }
 
-    /// <summary>A copy at another size, bilinear (edges clamped), every channel alike (alpha is data on skin textures).</summary>
     public static RgbaImage Resize(RgbaImage src, int w, int h)
     {
         var dst = new byte[w * h * 4];

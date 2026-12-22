@@ -1,7 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Console test runner for Skin Studio's game-independent code (file formats, projection, painting, body loading).
-       It compiles the plugin sources directly. Run: dotnet run -c Release with the project tests/SkinStudio.Tests
-       (needs DALAMUD_HOME, like the plugin build) -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -11,7 +8,6 @@
     <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(HOME)/.xlcore/dalamud/Hooks/dev/</DalamudLibPath>
   </PropertyGroup>
   <ItemGroup>
-    <!-- RAR and 7z (and zip) brush packs, read in memory (MIT licence). -->
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <Compile Include="../../src/SkinStudio/Formats/*.cs" Link="Plugin/Formats/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Core/*.cs" Link="Plugin/Core/%(Filename)%(Extension)" />
@@ -20,10 +16,10 @@
     <Compile Include="../../src/SkinStudio/Services/Painting/MaterialJob.cs" Link="Plugin/Services/MaterialJob.cs" />
     <Compile Include="../../src/SkinStudio/Services/Editing/*.cs" Link="Plugin/Services/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ProjectFile.cs" Link="Plugin/Services/ProjectFile.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/ModFolder.cs" Link="Plugin/Services/ModFolder.cs" />
     <Compile Include="../../src/Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
     <Compile Include="../../src/Shared/Changelog/Changelog.cs" Link="Shared/Changelog/Changelog.cs" />
     <Reference Include="Newtonsoft.Json" HintPath="$(DalamudLibPath)Newtonsoft.Json.dll" Private="true" />
-    <!-- Reads the models we write, as a second opinion (FaceSplitTests). -->
     <Reference Include="Lumina" HintPath="$(DalamudLibPath)Lumina.dll" Private="true" />
   </ItemGroup>
 </Project>

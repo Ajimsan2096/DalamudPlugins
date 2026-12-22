@@ -1,28 +1,22 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Formats;
 using SkinStudio.Ipc;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// The painted textures shown on your character while you work: written as small game textures and handed to
-/// Penumbra as a temporary mod on your character's collection. Nothing is installed; it goes away when turned off.
-/// </summary>
 internal sealed class LivePreview
 {
     private readonly PenumbraIpc penumbra;
     private readonly string folder;
     private Guid? collection;
     private int counter;
-    /// <summary>The split face's files as last written, by game path: what they were made from, the size and the file.</summary>
     private readonly Dictionary<string, (object Content, int Size, string File)> once = new(StringComparer.OrdinalIgnoreCase);
-    /// <summary>Suspended without a redraw: your character may still show the old preview.</summary>
     private bool stale;
 
     public LivePreview(PenumbraIpc penumbra, string folder)
@@ -36,20 +30,15 @@ internal sealed class LivePreview
         }
         catch
         {
-            // a file still in use from a crash: it is overwritten or cleaned next time
         }
     }
 
     public string? Error { get; private set; }
-    /// <summary>How many files the last preview put on your character, and when (for the diagnostic report).</summary>
     public int LastFiles { get; private set; }
     public DateTime LastShown { get; private set; }
     public bool Active => collection != null;
     public Guid? Collection => collection;
-    /// <summary>Where the preview's textures are written: files there are never the skin's own.</summary>
-    public string Folder => folder;
 
-    /// <summary>True for a file this preview wrote.</summary>
     public bool Owns(string path)
     {
         try
@@ -63,11 +52,6 @@ internal sealed class LivePreview
         }
     }
 
-    /// <summary>
-    /// Writes the textures (shrunk by <paramref name="divisor"/>) and the changed materials to new files. Runs in the
-    /// background; a new name each time so the game loads them again instead of keeping the old ones.
-    /// </summary>
-    /// <param name="face">What goes with a painted face whose sides are split; its files don't change, so they are written once.</param>
     public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face = null)
     {
         Directory.CreateDirectory(folder);
@@ -115,7 +99,6 @@ internal sealed class LivePreview
         return files;
     }
 
-    /// <summary>Puts the files on your character (framework thread).</summary>
     public void Show(Guid target, Dictionary<string, string> files)
     {
         if (files.Count == 0)
@@ -157,7 +140,6 @@ internal sealed class LivePreview
         }
     }
 
-    /// <summary>Takes the preview off your character.</summary>
     public void Stop()
     {
         if (collection is not { } c)
@@ -183,20 +165,12 @@ internal sealed class LivePreview
         }
     }
 
-    /// <summary>
-    /// Penumbra was reloaded or unloaded: its temporary mods are gone, so there is nothing to remove. The next painting
-    /// puts the preview back.
-    /// </summary>
     public void Forget()
     {
         collection = null;
         stale = false;
     }
 
-    /// <summary>
-    /// Takes the preview's temporary mod out of the collection without redrawing (framework thread), so Penumbra
-    /// resolves the skin's own files while the body is read. The next painting puts it back.
-    /// </summary>
     public void Suspend()
     {
         if (collection is not { } c)
@@ -213,7 +187,6 @@ internal sealed class LivePreview
         }
     }
 
-    /// <summary>Deletes preview files other than the ones in use.</summary>
     public void Clean(Dictionary<string, string>? keep)
     {
         try
@@ -223,11 +196,10 @@ internal sealed class LivePreview
             var inUse = new HashSet<string>(keep?.Values ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
             foreach (var f in Directory.EnumerateFiles(folder))
                 if (!inUse.Contains(f))
-                    try { File.Delete(f); } catch { /* still open in the game: next time */ }
+                    try { File.Delete(f); } catch {  }
         }
         catch
         {
-            // not important
         }
     }
 }

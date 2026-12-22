@@ -1,13 +1,9 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// A layer's adjustments, worked out once per bake: colour (hue, saturation, brightness, contrast), fades (soft edges,
-/// a gradient), a colour made transparent and aged ink. They change what is painted, never the picture file.
-/// </summary>
 public readonly struct Adjust
 {
     private readonly bool colour, blur, key, edge, gradient;
@@ -32,7 +28,6 @@ public readonly struct Adjust
         fadeAmount = Math.Clamp(l.FadeAmount, 0f, 1f);
         gradient = fadeAmount > 1e-4f;
         var a = l.FadeAngle * MathF.PI / 180f;
-        // 0° fades towards the bottom (t grows downwards); positive turns clockwise on the picture.
         var d = new Vector2(-MathF.Sin(a), MathF.Cos(a));
         fadeDir = d / MathF.Max(1e-6f, MathF.Abs(d.X) + MathF.Abs(d.Y));
         key = l.RemoveColor;
@@ -40,15 +35,12 @@ public readonly struct Adjust
         keyTolerance = Math.Clamp(l.KeyTolerance, 0f, 1f);
     }
 
-    /// <summary>True when nothing is adjusted (the plain picture).</summary>
     public bool None => !colour && !blur && !key && !edge && !gradient;
 
-    /// <summary>The picture at <paramref name="st"/>, softened by aged ink.</summary>
     public Vector4 Sample(RgbaImage img, Vector2 st)
     {
         if (!blur)
             return Sampler.Bilinear(img, st);
-        // A small ring of taps around the point, weighted by alpha so transparent pixels don't darken the edges.
         var sum = Vector4.Zero;
         var weight = 0f;
         for (var i = -1; i < 8; i++)
@@ -64,7 +56,6 @@ public readonly struct Adjust
         return new Vector4(sum.X / sum.W, sum.Y / sum.W, sum.Z / sum.W, sum.W / weight);
     }
 
-    /// <summary>How much of the picture shows at <paramref name="st"/> (0–1) after the fades and the removed colour.</summary>
     public float Alpha(Vector2 st, Vector4 px)
     {
         var a = 1f;
@@ -82,14 +73,12 @@ public readonly struct Adjust
         if (key)
         {
             var d = Vector3.Distance(new Vector3(px.X, px.Y, px.Z), keyColor) / MathF.Sqrt(3f);
-            // Gone within the tolerance, then back over a soft margin so edges don't fringe.
             var soft = MathF.Max(0.04f, keyTolerance * 0.5f);
             a *= Smooth(Math.Clamp((d - keyTolerance) / soft, 0f, 1f));
         }
         return a;
     }
 
-    /// <summary>The colour after hue, saturation, brightness, contrast and age.</summary>
     public Vector3 Colour(Vector3 c)
     {
         if (!colour)
@@ -101,7 +90,6 @@ public readonly struct Adjust
         c = (c - new Vector3(0.5f)) * (1f + contrast) + new Vector3(0.5f);
         if (age > 0)
         {
-            // Old black ink drifts to a soft blue-green.
             var dark = 1f - Math.Clamp(lum * 2f, 0f, 1f);
             c = Vector3.Lerp(c, c * new Vector3(0.85f, 1.0f, 1.12f) + new Vector3(0.04f, 0.07f, 0.09f), age * dark);
         }
@@ -110,13 +98,11 @@ public readonly struct Adjust
 
     private static float Smooth(float t) => t * t * (3 - 2 * t);
 
-    /// <summary>Turns colours around the grey axis by <paramref name="degrees"/>, keeping their brightness.</summary>
     private static Matrix4x4 HueMatrix(float degrees)
     {
         var a = degrees * MathF.PI / 180f;
         float c = MathF.Cos(a), s = MathF.Sin(a);
         const float lr = 0.213f, lg = 0.715f, lb = 0.072f;
-        // Row vectors (System.Numerics multiplies row × matrix).
         return new Matrix4x4(
             lr + c * (1 - lr) + s * -lr, lr + c * -lr + s * 0.143f, lr + c * -lr + s * -(1 - lr), 0,
             lg + c * -lg + s * -lg, lg + c * (1 - lg) + s * 0.140f, lg + c * -lg + s * lg, 0,

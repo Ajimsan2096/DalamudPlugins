@@ -8,19 +8,13 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>A Body Studio mod found in Penumbra's mod folder: one that keeps its project, so it can be opened again.</summary>
 public sealed record SavedProject(string Folder, string Name, string Author, DateTime Saved, int Layers);
 
-/// <summary>
-/// Reads the project a saved mod keeps (<c>skinstudio/project.json</c>, copies of the pictures and the masks of the
-/// eraser), so a tattoo can be changed and saved again later, on this computer or another.
-/// </summary>
 public static class ProjectFile
 {
     public const string Folder = "skinstudio";
     public const string File = "project.json";
 
-    /// <summary>The Body Studio mods in Penumbra's mod folder, the last saved first.</summary>
     public static List<SavedProject> Find(string modRoot)
     {
         var result = new List<SavedProject>();
@@ -47,17 +41,12 @@ public static class ProjectFile
             }
             catch
             {
-                // listed anyway: opening it says what is wrong
             }
             result.Add(new SavedProject(folder, name, author, System.IO.File.GetLastWriteTime(project), layers));
         }
         return result.OrderByDescending(p => p.Saved).ToList();
     }
 
-    /// <summary>
-    /// The layers of a saved mod, with their pictures' paths made full (they are kept beside the project) and their
-    /// masks read. The pictures themselves are opened afterwards, like those of any layer.
-    /// </summary>
     public static List<Layer> Load(string modDir)
     {
         var dir = Path.Combine(modDir, Folder);
@@ -77,7 +66,6 @@ public static class ProjectFile
                 }
                 catch
                 {
-                    // a damaged mask: the whole picture shows
                 }
             }
         }

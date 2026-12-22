@@ -6,7 +6,6 @@ using Newtonsoft.Json;
 
 namespace SkinStudio;
 
-/// <summary>Languages of the interface. Stored by code in the configuration ("en", "es", "de", "fr", "ja").</summary>
 public enum UiLang
 {
     English,
@@ -16,21 +15,9 @@ public enum UiLang
     Japanese,
 }
 
-/// <summary>
-/// Interface text. Each string is written in English and Spanish where it is used, so those two can never go missing
-/// or drift. German, French and Japanese come from tables keyed by the English text (Localization/*.json, embedded);
-/// a string missing from a table shows in English.
-/// </summary>
 internal static class Text
 {
     public static UiLang Language { get; set; } = UiLang.English;
-
-    /// <summary>True when the interface is in Spanish.</summary>
-    public static bool Spanish
-    {
-        get => Language == UiLang.Spanish;
-        set => Language = value ? UiLang.Spanish : UiLang.English;
-    }
 
     public static readonly (UiLang Lang, string Code, string Name)[] Languages =
     {
@@ -74,7 +61,6 @@ internal static class Text
         }
         catch (Exception)
         {
-            // A broken table just leaves the English text.
         }
         return new Dictionary<string, string>();
     }
@@ -95,7 +81,6 @@ internal static class Text
         }
         catch (FormatException)
         {
-            // A translated template with a broken placeholder: fall back to the English one.
             return string.Format(en, args);
         }
     }

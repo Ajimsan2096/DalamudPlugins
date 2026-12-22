@@ -1,13 +1,14 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Textures;
-using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Textures.TextureWraps;
+using Dalamud.Interface.Utility.Raii;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using static SkinStudio.Text;
@@ -18,23 +19,21 @@ internal sealed partial class MainWindow
 {
     private static readonly Dictionary<BodySlot, uint> SlotColors = new()
     {
-        [BodySlot.Body] = 0xC0FFC070,  // ABGR in bytes: light blue
-        [BodySlot.Hands] = 0xC070E0FF, // orange
-        [BodySlot.Legs] = 0xC090FF90,  // green
-        [BodySlot.Feet] = 0xC0FF90E0,  // pink
+        [BodySlot.Body] = 0xC0FFC070,
+        [BodySlot.Hands] = 0xC070E0FF,
+        [BodySlot.Legs] = 0xC090FF90,
+        [BodySlot.Feet] = 0xC0FF90E0,
         [BodySlot.Other] = 0xC0C0C0C0,
-        [BodySlot.Face] = 0xC070F0F0,  // yellow
-        [BodySlot.FacePaint] = 0xC0F080F0, // violet
+        [BodySlot.Face] = 0xC070F0F0,
+        [BodySlot.FacePaint] = 0xC0F080F0,
     };
 
-    // Displayed texture and UV layout, rebuilt when the skin, the view or the painted result changes.
     private IDalamudTextureWrap? display;
     private (string? Group, LayerKind Kind, MaskChannel Channel, object? Source) displayKey;
     private IDalamudTextureWrap? wire;
     private string? wireKey;
     private readonly Dictionary<Guid, (RgbaImage Image, LayerMask? Mask, int MaskRevision, IDalamudTextureWrap Wrap)> pictures = new();
 
-    // View: zoom 1 = the texture fits; pan = texture point at the centre of the canvas.
     private float zoom = 1f;
     private Vector2 pan = new(0.5f, 0.5f);
 
@@ -42,16 +41,17 @@ internal sealed partial class MainWindow
     private Drag drag;
     private Vector2 dragStartUv, dragStartCenter, dragStartSize, dragStartMouse;
     private float dragStartRotation;
-    /// <summary>The handle being dragged to resize (see <see cref="UvBox.HandleSigns"/>).</summary>
     private int dragHandle;
-
-    /// <summary>How close (screen pixels) a layer must come to a snap line to jump onto it.</summary>
-    private static float SnapPixels => S(8);
-    /// <summary>Lines (texture coordinates) the layer being dragged has snapped to: drawn while dragging.</summary>
     private readonly List<(bool Vertical, float At)> snapGuides = new();
 
-    // Canvas geometry of the current frame.
     private Vector2 canvasCenter, texScreenSize;
+
+    private IDalamudTextureWrap? colourTop;
+    private object? colourTopKey;
+    private Task<RgbaImage>? colourTopTask;
+    private object? colourTopTaskKey;
+
+    private static float SnapPixels => S(8);
 
     private void DisposeCanvas()
     {
@@ -66,7 +66,6 @@ internal sealed partial class MainWindow
     private Vector2 ToScreen(Vector2 uv) => canvasCenter + (uv - pan) * texScreenSize;
     private Vector2 ToUv(Vector2 screen) => pan + (screen - canvasCenter) / texScreenSize;
 
-    /// <summary>The texture point at the middle of the canvas (where new layers go).</summary>
     private Vector2 ViewCenter() => Vector2.Clamp(pan, new Vector2(0.1f), new Vector2(0.9f));
 
     private void DrawCanvas()
@@ -99,14 +98,12 @@ internal sealed partial class MainWindow
         var p1 = ToScreen(Vector2.One);
         if (display != null)
             dl.AddImage(display.Handle, p0, p1);
-        // Relief and shine: the colour painted on this skin over them, to trace it; guides in every view.
         if (viewKind != LayerKind.Color && Cfg.ColourOnTop && ColourOverlayFor(group) is { } colourOnTop)
             dl.AddImage(colourOnTop.Handle, p0, p1, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.ColourOnTopOpacity, 0.1f, 1f))));
         DrawGuides(dl, group);
         if (Cfg.ShowWireframe && wire != null)
             dl.AddImage(wire.Handle, p0, p1, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.WireOpacity, 0.1f, 1f))));
         dl.AddRect(p0, p1, 0x60FFFFFF);
-        // A face with its sides split: which half is which (your character's left and right).
         if (group.SidesSplit)
         {
             var middle = ToScreen(new Vector2(0.5f, 0));
@@ -121,25 +118,17 @@ internal sealed partial class MainWindow
             }
         }
 
-        // Layers on this skin: outlines; the selected one with handles. While the painted result is behind, the
-        // selected picture (with what the eraser hid taken out) is drawn on top so moving it feels immediate. Not
-        // while the eraser or the brush is in hand: the stroke itself is what changes, and the whole picture drawn
-        // over it would bring back, while painting, every part already erased.
         var behind = Ws.Painter.Pending && tool == Tool.Move && drag != Drag.Paint;
-        // Layers covering the whole skin (wet skin, repeated patterns) have no outline: they are not moved by hand.
-        foreach (var l in Layers.Where(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && !l.Fixed))
+        foreach (var l in PlacedOn(group))
         {
             var c = Projection.UvCorners(l).Select(ToScreen).ToArray();
             var selected = l.Id == Ed.SelectedId;
             if (selected && (behind || drag is Drag.Move or Drag.Scale or Drag.Rotate) && Picture(l) is { } wrap)
-            {
                 DrawPlaced(dl, wrap, l, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.55f)));
-            }
             var off = Ws.Painter.OffSkin.Contains(l.Id) && !Ws.Painter.Pending;
             var outline = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x90FFFFFFu;
             if (l.Bender.Active)
             {
-                // Bent: what it paints is outlined, its box (with the handles) stays faint.
                 var bent = Projection.BentUvOutline(l).Select(ToScreen).ToArray();
                 dl.AddPolyline(ref bent[0], bent.Length, outline, ImDrawFlags.Closed, selected ? S(2) : S(1));
                 if (selected)
@@ -154,7 +143,6 @@ internal sealed partial class MainWindow
                     dl.AddCircleFilled(corner, S(6), 0xC0000000);
                     dl.AddCircleFilled(corner, S(4.5f), Ui.HandleColor);
                 }
-                // Edge handles: one side at a time.
                 for (var e = 0; e < 4; e++)
                 {
                     var m = (c[e] + c[(e + 1) % 4]) / 2;
@@ -176,27 +164,23 @@ internal sealed partial class MainWindow
             }
         ImGui.PopClipRect();
 
-        // Legend, zoom and help, on translucent boxes so they read on any skin.
         ImGui.SetCursorScreenPos(origin + new Vector2(S(8), S(8)));
         DrawWireControls(group);
         ImGui.NewLine();
         DrawZoomControls(origin, avail);
 
-        // Input: after the controls drawn over the canvas, so they (submitted first) keep the mouse over them.
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##canvasInput", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
         HandleInput(group);
-        var help = tool != Tool.Move && Ed.Selected is { Image: not null }
-            ? T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
+        var help = tool != Tool.Move
+            ? Ed.Selected is not { Image: not null, Mode: PlacementMode.Uv } painted || painted.GroupKey != group.Key
+            ? T("Choose a layer of this skin to paint on it · V: back to moving", "Elige una capa de esta piel para pintar en ella · V: volver a mover")
+            : T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
             : T("Wheel: zoom · Right/middle drag: move the view · Drag a layer: move (Alt: no snapping) · Corners: size (Shift: free, Ctrl: centre) · Circle: turn · Double-click: fit",
                 "Rueda: zoom · Arrastrar con derecho/central: mover la vista · Arrastrar una capa: moverla (Alt: sin ajustar) · Esquinas: tamaño (Mayús: libre, Ctrl: centro) · Círculo: girar · Doble clic: encajar");
         Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - ImGui.GetTextLineHeight() - S(8)), Fit(help, avail.X - S(24)));
     }
 
-    /// <summary>
-    /// Over the texture: the UV layout on or off (G), its strength, and each part's layout ticked on or off in the
-    /// legend, so a tattoo can be seen without the lines over it.
-    /// </summary>
     private void DrawWireControls(SkinGroup group)
     {
         var on = Cfg.ShowWireframe;
@@ -257,13 +241,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    // The colour painted on the skin in hand, drawn over its relief or shine (see ColourOverlay): made in the
-    // background each time the painted colour changes; the last one stays shown meanwhile.
-    private IDalamudTextureWrap? colourTop;
-    private object? colourTopKey;
-    private System.Threading.Tasks.Task<RgbaImage>? colourTopTask;
-    private object? colourTopTaskKey;
-
     private IDalamudTextureWrap? ColourOverlayFor(SkinGroup group)
     {
         if (group.Diffuse is not { } diffuse || Ws.Painter.PaintedDisplay(diffuse) is not { } painted)
@@ -287,13 +264,11 @@ internal sealed partial class MainWindow
         {
             var before = Ws.Painter.Original(diffuse);
             colourTopTaskKey = painted;
-            colourTopTask = System.Threading.Tasks.Task.Run(() => ColourOverlay.Changes(before, painted));
+            colourTopTask = Task.Run(() => ColourOverlay.Changes(before, painted));
         }
-        // Still the overlay of another skin: nothing until this one is ready.
         return colourTopKey is RgbaImage shown && shown.Width == painted.Width && shown.Height == painted.Height ? colourTop : null;
     }
 
-    /// <summary>Guide layers (<see cref="Layer.Guide"/>) on this skin: drawn over the texture only, never painted.</summary>
     private void DrawGuides(ImDrawListPtr dl, SkinGroup group)
     {
         foreach (var l in Layers.Where(l => l.Visible && l.IsGuide && l.GroupKey == group.Key && l.Size != Vector2.Zero))
@@ -304,7 +279,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>A flat layer's picture where it is on the texture: in one piece, or in strips along its bend.</summary>
     private void DrawPlaced(ImDrawListPtr dl, IDalamudTextureWrap wrap, Layer l, uint col)
     {
         var projection = new Projection(l);
@@ -326,7 +300,6 @@ internal sealed partial class MainWindow
         plugin.SaveConfig();
     }
 
-    /// <summary>Zoom out, the zoom in percent (click: fit) and zoom in, at the top right of the canvas.</summary>
     private void DrawZoomControls(Vector2 origin, Vector2 avail)
     {
         var label = $"{zoom * 100:F0}%";
@@ -340,14 +313,17 @@ internal sealed partial class MainWindow
             ZoomAround(canvasCenter, 1 / 1.25f);
         ImGui.SameLine();
         if (ImGui.Button(label + "##zoom", new Vector2(lw, 0)))
-        {
-            zoom = 1f;
-            pan = new Vector2(0.5f, 0.5f);
-        }
+            FitView();
         Tooltip(T("Fit the texture (double-click on an empty spot does it too)", "Encajar la textura (también con doble clic en un sitio vacío)"));
         ImGui.SameLine();
         if (Ui.IconButton("zoomIn", FontAwesomeIcon.SearchPlus, T("Zoom in", "Acercar")))
             ZoomAround(canvasCenter, 1.25f);
+    }
+
+    private void FitView()
+    {
+        zoom = 1f;
+        pan = new Vector2(0.5f, 0.5f);
     }
 
     private void ZoomAround(Vector2 screen, float factor)
@@ -359,7 +335,6 @@ internal sealed partial class MainWindow
         pan = before - (screen - canvasCenter) / texScreenSize;
     }
 
-    /// <summary>The canvas before a body is read: what to do, centred.</summary>
     private void DrawEmptyView(Vector2 origin, Vector2 avail)
     {
         var lines = Ws.Scanning
@@ -388,7 +363,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>Picture textures of layers that are gone (deleted, undone) are released.</summary>
     private void PrunePictures()
     {
         if (pictures.Count <= Layers.Count)
@@ -406,6 +380,11 @@ internal sealed partial class MainWindow
         return (top + dir * S(22), top);
     }
 
+    private IEnumerable<Layer> PlacedOn(SkinGroup group) =>
+        Layers.Where(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && !l.Fixed);
+
+    private Layer? LayerAt(SkinGroup group, Vector2 uv) => PlacedOn(group).LastOrDefault(l => UvBox.Inside(l, uv));
+
     private void HandleInput(SkinGroup group)
     {
         var io = ImGui.GetIO();
@@ -414,18 +393,12 @@ internal sealed partial class MainWindow
         var sel = Ed.Selected;
         if (sel != null && (sel.Mode != PlacementMode.Uv || sel.GroupKey != group.Key || sel.Size == Vector2.Zero))
             sel = null;
-        // A layer covering the whole skin can be painted with the eraser and brush, but not moved.
         var movable = sel is { Fixed: false } ? sel : null;
 
         if (hovered && io.MouseWheel != 0)
-            ZoomAround(mouse, MathF.Pow(1.15f, io.MouseWheel)); // the texture point under the mouse stays under it
-        // Double-click on an empty spot (not on a layer): fit the texture.
-        if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && tool == Tool.Move &&
-            !Layers.Any(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && !l.Fixed && UvBox.Inside(l, ToUv(mouse))))
-        {
-            zoom = 1f;
-            pan = new Vector2(0.5f, 0.5f);
-        }
+            ZoomAround(mouse, MathF.Pow(1.15f, io.MouseWheel));
+        if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && tool == Tool.Move && LayerAt(group, ToUv(mouse)) == null)
+            FitView();
 
         if (hovered && (ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsMouseClicked(ImGuiMouseButton.Middle)))
         {
@@ -442,14 +415,15 @@ internal sealed partial class MainWindow
             return;
         }
 
-        if (tool != Tool.Move && (sel is { Image: not null } || drag == Drag.Paint))
+        if (tool != Tool.Move)
         {
             if (sel is { Image: not null } painted)
                 PaintOnCanvas(painted, hovered, mouse, ImGui.GetWindowDrawList());
             else
             {
-                EndStroke();
-                drag = Drag.None;
+                FinishDrags();
+                if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left) && LayerAt(group, ToUv(mouse)) is { } picked)
+                    Ed.SelectedId = picked.Id;
             }
             return;
         }
@@ -476,9 +450,7 @@ internal sealed partial class MainWindow
             }
             if (drag == Drag.None)
             {
-                // Pick the topmost layer under the mouse.
-                var hit = Layers.LastOrDefault(l => l.Visible && l.Mode == PlacementMode.Uv && l.GroupKey == group.Key && l.Size != Vector2.Zero && !l.Fixed && UvBox.Inside(l, uv));
-                if (hit != null)
+                if (LayerAt(group, uv) is { } hit)
                 {
                     Ed.SelectedId = hit.Id;
                     sel = hit;
@@ -498,12 +470,7 @@ internal sealed partial class MainWindow
 
         if (drag is Drag.Move or Drag.Scale or Drag.Rotate)
         {
-            if (sel == null)
-            {
-                drag = Drag.None;
-                return;
-            }
-            if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            if (sel == null || !ImGui.IsMouseDown(ImGuiMouseButton.Left))
             {
                 drag = Drag.None;
                 Ed.End();
@@ -524,7 +491,6 @@ internal sealed partial class MainWindow
                     var mode = io.KeyCtrl ? (io.KeyShift ? ScaleMode.CenteredFree : ScaleMode.Centered) : io.KeyShift ? ScaleMode.Free : ScaleMode.Anchored;
                     if (mode == ScaleMode.Centered && UvBox.IsCorner(dragHandle))
                     {
-                        // Ctrl on a corner: both sides grow alike around the centre, by the distance from it.
                         var start = Vector2.Distance(ToScreen(dragStartCenter), dragStartMouse);
                         var now = Vector2.Distance(ToScreen(dragStartCenter), mouse);
                         if (start > 1)
@@ -550,12 +516,12 @@ internal sealed partial class MainWindow
                     var a0 = MathF.Atan2(dragStartMouse.Y - centre.Y, dragStartMouse.X - centre.X);
                     var a1 = MathF.Atan2(mouse.Y - centre.Y, mouse.X - centre.X);
                     var angle = dragStartRotation + (a1 - a0);
-                    if (io.KeyShift) // steps of 15°
+                    if (io.KeyShift)
                         angle = MathF.Round(angle / (MathF.PI / 12)) * (MathF.PI / 12);
-                    else if (snap) // straight within 3°
+                    else if (snap)
                     {
                         var right = MathF.Round(angle / (MathF.PI / 2)) * (MathF.PI / 2);
-                        if (MathF.Abs(angle - right) < 3f * MathF.PI / 180f)
+                        if (MathF.Abs(angle - right) < 3f * Deg)
                             angle = right;
                     }
                     sel.Rotation = MathF.IEEERemainder(angle, MathF.PI * 2);
@@ -583,11 +549,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    // ------------------------------------------------------------------ snapping
-
-    private static Vector2 HalfBox(Layer l, Vector2 size) => UvBox.HalfBox(l.Rotation, size);
-
-    /// <summary>The resize handle under the mouse (corners first), or −1.</summary>
     private int HandleAt(Layer l, Vector2 mouse)
     {
         var h = UvBox.Handles(l.Center, l.Size, l.Rotation);
@@ -597,19 +558,17 @@ internal sealed partial class MainWindow
         return -1;
     }
 
-    /// <summary>The arrow cursor that points the way a handle drags, on screen.</summary>
     private ImGuiMouseCursor ResizeCursor(Layer l, int handle)
     {
         var d = ToScreen(UvBox.Handles(l.Center, l.Size, l.Rotation)[handle]) - ToScreen(l.Center);
-        var angle = MathF.Atan2(d.Y, d.X) * 180f / MathF.PI;
-        var a = ((angle % 180f) + 180f) % 180f; // 0–180, direction without its sign
+        var angle = MathF.Atan2(d.Y, d.X) / Deg;
+        var a = ((angle % 180f) + 180f) % 180f;
         return a < 22.5f || a >= 157.5f ? ImGuiMouseCursor.ResizeEw
              : a < 67.5f ? ImGuiMouseCursor.ResizeNwse
              : a < 112.5f ? ImGuiMouseCursor.ResizeNs
              : ImGuiMouseCursor.ResizeNesw;
     }
 
-    /// <summary>Lines a layer snaps to along one axis: the texture's edges and centre, and the edges and centres of the other layers on the skin.</summary>
     private List<float> SnapLines(Layer sel, SkinGroup group, bool x)
     {
         var lines = new List<float> { 0f, 0.5f, 1f };
@@ -617,7 +576,7 @@ internal sealed partial class MainWindow
         {
             if (l.Id == sel.Id || !l.Visible || l.Mode != PlacementMode.Uv || l.GroupKey != group.Key || l.Size == Vector2.Zero)
                 continue;
-            var h = HalfBox(l, l.Size);
+            var h = UvBox.HalfBox(l.Rotation, l.Size);
             var c = x ? l.Center.X : l.Center.Y;
             var e = x ? h.X : h.Y;
             lines.Add(c - e);
@@ -627,10 +586,9 @@ internal sealed partial class MainWindow
         return lines;
     }
 
-    /// <summary>Moves the layer so its nearest edge or centre lies on a snap line, on each axis, when one is close.</summary>
     private void SnapMove(Layer sel, SkinGroup group)
     {
-        var h = HalfBox(sel, sel.Size);
+        var h = UvBox.HalfBox(sel.Rotation, sel.Size);
         for (var axis = 0; axis < 2; axis++)
         {
             var x = axis == 0;
@@ -658,10 +616,9 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>The size factor (from the size at the start of the drag) that puts an edge on a snap line, when one is close.</summary>
     private float SnapScale(Layer sel, SkinGroup group, float k)
     {
-        var h0 = HalfBox(sel, dragStartSize);
+        var h0 = UvBox.HalfBox(sel.Rotation, dragStartSize);
         float bestPixels = SnapPixels, result = k;
         (bool, float)? guide = null;
         for (var axis = 0; axis < 2; axis++)
@@ -690,20 +647,16 @@ internal sealed partial class MainWindow
         if (guide is { } g)
         {
             snapGuides.Add(g);
-            // The opposite edge, the same distance from the centre.
             var c = g.Item1 ? sel.Center.X : sel.Center.Y;
             snapGuides.Add((g.Item1, 2 * c - g.Item2));
         }
         return result;
     }
 
-    // ------------------------------------------------------------------ textures shown
-
     private void UpdateDisplay(SkinGroup group, SkinTexture tex)
     {
         if (tex.Role == Formats.TextureRole.Mask)
         {
-            // One channel of the mask texture, in grey (its alpha would not show otherwise).
             var channel = Ed.Selected is { Kind: LayerKind.Mask } m ? m.Channel : MaskChannel.Red;
             var source = Ws.Painter.Baked.TryGetValue(tex.GamePath, out var painted) ? painted : tex.Image;
             if (display != null && ReferenceEquals(displayKey.Source, source) && displayKey.Channel == channel)
@@ -722,7 +675,6 @@ internal sealed partial class MainWindow
         displayKey = (group.Key, viewKind, MaskChannel.Red, img);
     }
 
-    /// <summary>One channel of a picture as an opaque grey picture.</summary>
     private static RgbaImage Channel(RgbaImage src, MaskChannel channel)
     {
         var px = new byte[src.Pixels.Length];
@@ -736,7 +688,6 @@ internal sealed partial class MainWindow
         return new RgbaImage { Width = src.Width, Height = src.Height, Pixels = px };
     }
 
-    /// <summary>The UV layout at a size that keeps its lines visible: 1024 when the texture is small on screen, 2048 zoomed in.</summary>
     private void UpdateWire(SkinGroup group)
     {
         var size = texScreenSize.X > 1300 ? Services.Painter.DisplaySize : 1024;
@@ -754,7 +705,6 @@ internal sealed partial class MainWindow
     {
         if (l.Image == null)
             return null;
-        // The mask of a layer repeated over the body covers its skin's texture, not its picture.
         var mask = l.Tiled ? null : l.Mask;
         var revision = mask?.Revision ?? 0;
         if (pictures.TryGetValue(l.Id, out var p) && ReferenceEquals(p.Image, l.Image) && ReferenceEquals(p.Mask, mask) && p.MaskRevision == revision)
@@ -769,7 +719,6 @@ internal sealed partial class MainWindow
         return wrap;
     }
 
-    /// <summary>A copy of a picture with what its mask hides taken out (as the painting does).</summary>
     private static RgbaImage Masked(RgbaImage src, LayerMask mask)
     {
         var px = (byte[])src.Pixels.Clone();
@@ -782,7 +731,6 @@ internal sealed partial class MainWindow
         return new RgbaImage { Width = src.Width, Height = src.Height, Pixels = px };
     }
 
-    /// <summary>A copy no bigger than <paramref name="max"/> (halved until it fits).</summary>
     private static RgbaImage Shrink(RgbaImage src, int max)
     {
         byte[] px = src.Pixels;

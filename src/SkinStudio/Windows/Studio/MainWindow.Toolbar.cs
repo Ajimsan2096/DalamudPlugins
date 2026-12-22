@@ -1,25 +1,21 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Utility.Raii;
-using Dalamud.Interface.Windowing;
 using SkinStudio.Core;
 using SkinStudio.Services;
-using SkinStudio.Tutorial;
 using static SkinStudio.Text;
+
 namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
-    // ------------------------------------------------------------------ header
-
     private void DrawHeader()
     {
         var penumbra = plugin.Penumbra.Available;
-        // The primary action until the body is read, and again when the reading is out of date.
         var firstRead = Ws.Scan == null || Ws.OutOfDate != null;
         using (ImRaii.Disabled(Ws.Scanning || !penumbra))
             if (Ui.Button(FontAwesomeIcon.Sync, Ws.Scan == null ? T("Read my body", "Leer mi cuerpo") : T("Read again", "Volver a leer"), firstRead))
@@ -41,14 +37,7 @@ internal sealed partial class MainWindow
         var liveStart = ImGui.GetCursorScreenPos();
         var live = Cfg.LivePreview;
         if (ImGui.Checkbox(T("Live preview", "Vista previa"), ref live))
-        {
-            Cfg.LivePreview = live;
-            plugin.SaveConfig();
-            if (live)
-                Ws.Painter.MarkDirty();
-            else
-                Ws.Preview.Stop();
-        }
+            Ws.SetLivePreview(live);
         Ui.Tooltip(T("Shows the result on your character with a temporary Penumbra mod. Nothing is installed; it goes away when you turn this off or close the game. Sync plugins may share it while it is on.",
                      "Muestra el resultado en tu personaje con un mod temporal de Penumbra. No se instala nada; se quita al desactivar esto o cerrar el juego. Los plugins de sincronización pueden compartirlo mientras está activo."));
         ImGui.SameLine();
@@ -73,7 +62,6 @@ internal sealed partial class MainWindow
         Ui.Tooltip(T("Size of the preview textures: smaller ones update faster. The saved mod is always full size.",
                      "Tamaño de las texturas de la vista previa: las pequeñas se actualizan antes. El mod guardado siempre va a tamaño completo."));
 
-        // Right side: tour, settings, save (the primary action).
         var saveText = T("Save as mod", "Guardar como mod");
         var iconW = Ui.IconButtonWidth(FontAwesomeIcon.GraduationCap);
         var spacing = ImGui.GetStyle().ItemSpacing.X;
@@ -88,16 +76,16 @@ internal sealed partial class MainWindow
         }
         Tut.Anchor("header.settings");
         ImGui.SameLine();
-        var canSave = !plugin.Exporter.Saving && Ws.Scan != null && Layers.Any(l => l.Visible);
-        using (ImRaii.Disabled(!canSave))
-            if (Ui.Button(FontAwesomeIcon.Save, saveText, true))
-                ImGui.OpenPopup("##save");
+        var blocker = plugin.Exporter.Blocker;
+        using (ImRaii.Disabled(blocker != null))
+            openSave |= Ui.Button(FontAwesomeIcon.Save, saveText, true);
+        if (openSave)
+        {
+            openSave = false;
+            ImGui.OpenPopup("##save");
+        }
         Tut.Anchor("header.save");
-        Ui.Tooltip(canSave
-            ? T("Save the result as a Penumbra mod (Ctrl+S).", "Guarda el resultado como mod de Penumbra (Ctrl+S).")
-            : plugin.Exporter.Saving ? T("Saving…", "Guardando…")
-            : Ws.Scan == null ? T("Read your body first.", "Primero lee tu cuerpo.")
-            : T("Add a visible layer first.", "Primero añade una capa visible."));
+        Ui.Tooltip(blocker ?? T("Save the result as a Penumbra mod (Ctrl+S).", "Guarda el resultado como mod de Penumbra (Ctrl+S)."));
         DrawSavePopup();
         DrawSettingsPopup();
 
@@ -105,7 +93,6 @@ internal sealed partial class MainWindow
         ImGui.Dummy(Ui.S(0, 2));
     }
 
-    /// <summary>The button that copies the diagnostic report (also when the reading failed).</summary>
     private void DrawCopyReport()
     {
         var problems = DiagLog.Count(DiagLog.Level.Warning);
@@ -117,14 +104,13 @@ internal sealed partial class MainWindow
             CopyReport(plugin);
     }
 
-    /// <summary>Copies the diagnostic report and also writes it next to the settings (for reports too long to paste).</summary>
     internal static void CopyReport(Plugin plugin)
     {
         var report = DiagnosticReport.Build(plugin);
         ImGui.SetClipboardText(report);
         try
         {
-            System.IO.File.WriteAllText(System.IO.Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "skinstudio-report.txt"), report);
+            File.WriteAllText(Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "skinstudio-report.txt"), report);
         }
         catch (Exception ex)
         {
@@ -134,7 +120,6 @@ internal sealed partial class MainWindow
                         "Informe copiado: pégalo donde informes del problema. También se guarda como skinstudio-report.txt en la carpeta de ajustes de Body Studio."), false);
     }
 
-    /// <summary>One line under the toolbar: what Body Studio is doing or what went wrong, with an icon.</summary>
     private void DrawStatusLine(bool penumbra)
     {
         if (!penumbra)
@@ -143,6 +128,7 @@ internal sealed partial class MainWindow
                         "Penumbra no está cargado: Body Studio lo necesita para leer tu cuerpo, la vista previa y guardar."), StatusKind.Error);
             return;
         }
+        var shown = Ws.Scan != null || Ws.ScanError != null || Ws.Scanning;
         if (Ws.Scanning)
             Ui.Status(T("Reading your body…", "Leyendo tu cuerpo…"), StatusKind.Busy);
         else if (Ws.ScanError != null)
@@ -177,41 +163,42 @@ internal sealed partial class MainWindow
                 Ui.Chip(TF("{0} layer(s) left out", "{0} capa(s) sin pintar", Ws.Painter.Dropped.Values.Sum()), Ui.Warning, FontAwesomeIcon.ExclamationTriangle,
                         TF("A texture takes at most {0} layers: the topmost ones past that are not painted. Merge some pictures into one, or hide the layers you don't need.",
                            "Una textura admite como mucho {0} capas: las de más arriba a partir de ahí no se pintan. Une algunas imágenes en una u oculta las capas que no necesites.",
-                           Core.Baker.MaxLayers) + "\n\n" +
-                        string.Join("\n", Ws.Painter.Dropped.Select(d => $"{System.IO.Path.GetFileName(d.Key)}: {d.Value}")));
+                           Baker.MaxLayers) + "\n\n" +
+                        string.Join("\n", Ws.Painter.Dropped.Select(d => $"{Path.GetFileName(d.Key)}: {d.Value}")));
             }
             ImGui.SameLine();
             DrawCopyReport();
             Tut.AnchorRect("header.status", statusStart, ImGui.GetItemRectMax());
         }
-        else
-            Ui.Status(T("Press “Read my body” to start.", "Pulsa “Leer mi cuerpo” para empezar."), StatusKind.Info);
 
-        // What is happening now, on the right of the same line.
         var exporter = plugin.Exporter;
         if (exporter.Saving && exporter.Status != null)
         {
-            ImGui.SameLine();
-            ImGui.TextColored(Ui.Muted, "·");
-            ImGui.SameLine();
+            Next();
             ImGui.ProgressBar(exporter.Progress, new Vector2(S(90), ImGui.GetTextLineHeight()), string.Empty);
             ImGui.SameLine();
             Ui.Status(exporter.Status, StatusKind.Busy);
         }
         else if (exporter.Status != null)
         {
-            ImGui.SameLine();
+            Next();
             Ui.Status(exporter.Status, exporter.StatusIsError ? StatusKind.Error : StatusKind.Success);
         }
         else if ((Ws.Painter.Error ?? Ws.Preview.Error) is { } problem)
         {
-            ImGui.SameLine();
+            Next();
             Ui.Status(problem, StatusKind.Warning);
         }
         else if (Ws.Painter.Baking)
         {
-            ImGui.SameLine();
+            Next();
             Ui.Status(T("painting…", "pintando…"), StatusKind.Busy);
+        }
+
+        void Next()
+        {
+            if (shown)
+                ImGui.SameLine();
         }
     }
 }

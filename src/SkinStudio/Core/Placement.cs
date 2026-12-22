@@ -4,13 +4,10 @@ using System.Numerics;
 
 namespace SkinStudio.Core;
 
-/// <summary>Switches a layer between flat on the texture (UV) and projected on the body (3D), keeping where it is.</summary>
 public static class Placement
 {
-    /// <summary>
-    /// The body point at a texture position: position, normal and how many metres one texture unit is there.
-    /// False when no triangle covers that point.
-    /// </summary>
+    public const float MaxStickerSize = 0.5f;
+
     public static bool FromUv(IEnumerable<BakeSurface> surfaces, Vector2 uv, out Vector3 position, out Vector3 normal, out float metresPerUv)
     {
         uv -= new Vector2(MathF.Floor(uv.X), MathF.Floor(uv.Y));
@@ -43,7 +40,6 @@ public static class Placement
 
     private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
 
-    /// <summary>The texture position of the body vertex nearest to <paramref name="uv"/> on the texture; null without vertices.</summary>
     public static Vector2? NearestUv(IEnumerable<BakeSurface> surfaces, Vector2 uv)
     {
         uv -= new Vector2(MathF.Floor(uv.X), MathF.Floor(uv.Y));
@@ -63,10 +59,6 @@ public static class Placement
         return best;
     }
 
-    /// <summary>
-    /// The texture position nearest to a body point (the closest vertex) and metres per texture unit there. False
-    /// when there are no vertices.
-    /// </summary>
     public static bool ToUv(IEnumerable<BakeSurface> surfaces, Vector3 position, out Vector2 uv, out float metresPerUv)
     {
         var best = float.MaxValue;
@@ -89,7 +81,6 @@ public static class Placement
             return false;
         uv = bs.Uvs[bi];
         uv -= new Vector2(MathF.Floor(uv.X), MathF.Floor(uv.Y));
-        // Scale from a triangle that uses that vertex.
         for (var k = 0; k + 2 < bs.Indices.Length; k += 3)
         {
             if (bs.Indices[k] != bi && bs.Indices[k + 1] != bi && bs.Indices[k + 2] != bi)
@@ -106,7 +97,6 @@ public static class Placement
         return true;
     }
 
-    /// <summary>Points a projected layer at a body point: centred there, projected straight into the surface.</summary>
     public static void Aim(Layer layer, Vector3 position, Vector3 normal, Vector3 viewUp)
     {
         layer.Origin = position;
@@ -115,23 +105,14 @@ public static class Placement
         layer.Up = viewUp;
     }
 
-    /// <summary>
-    /// Slides a projected layer across its own plane (metres, along its up and right before its rotation) without
-    /// putting it back on the skin: the box floats where it is moved and keeps projecting in the same direction.
-    /// </summary>
     public static void Slide(Layer layer, float right, float up)
     {
         var f = Projection.Frame(layer);
         layer.Origin += f.Right * right + f.Up * up;
     }
 
-    /// <summary>Moves a projected layer out of the skin (positive) or into it (negative), in metres.</summary>
     public static void Push(Layer layer, float outward) => layer.Origin += Projection.Frame(layer).Toward * outward;
 
-    /// <summary>
-    /// Tilts a projected layer around its centre (radians): <paramref name="lean"/> brings its top towards the viewer
-    /// (positive) or away; <paramref name="swing"/> turns its face towards its right (positive) or left. The centre stays.
-    /// </summary>
     public static void Tilt(Layer layer, float lean, float swing)
     {
         var f = Projection.Frame(layer);
@@ -140,16 +121,8 @@ public static class Placement
         layer.Up = Vector3.Normalize(Vector3.Transform(f.Up, q));
     }
 
-    /// <summary>Depth that reaches a curved surface under a picture of this size without going through the body.</summary>
     public static float DefaultDepth(Vector2 worldSize) => Math.Clamp(MathF.Max(worldSize.X, worldSize.Y) * 0.5f, 0.02f, 0.25f);
 
-    /// <summary>The largest side a layer gets when it is turned into a sticker (a whole-texture overlay would be metres wide).</summary>
-    public const float MaxStickerSize = 0.5f;
-
-    /// <summary>
-    /// Turns a flat layer into a projected one at the same place. When its centre is between the body's parts on the
-    /// texture, the nearest part is used. False only when the skin has no surface.
-    /// </summary>
     public static bool ToProjected(Layer layer, IEnumerable<BakeSurface> surfaces, Vector3 viewUp)
     {
         if (!FromUv(surfaces, layer.Center, out var p, out var n, out var scale)
@@ -164,7 +137,6 @@ public static class Placement
         return true;
     }
 
-    /// <summary>Turns a projected layer into a flat one on a skin, near the same place.</summary>
     public static bool ToUv(Layer layer, IEnumerable<BakeSurface> surfaces, string groupKey)
     {
         if (!ToUv(surfaces, layer.Origin, out var uv, out var scale) || scale <= 0)

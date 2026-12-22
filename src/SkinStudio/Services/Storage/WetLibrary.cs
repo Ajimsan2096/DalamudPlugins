@@ -9,10 +9,6 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// The wet skin pattern files (<see cref="WetSkin.Patterns"/>): downloaded at full size from the plugin's repository
-/// the first time one is used, checked against its known hash and kept in the plugin's folder.
-/// </summary>
 internal sealed class WetLibrary : IDisposable
 {
 
@@ -20,7 +16,6 @@ internal sealed class WetLibrary : IDisposable
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromMinutes(5) };
     private readonly Dictionary<string, Task<string>> downloads = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>How far the current downloads are (0–1), or null when none is running.</summary>
     public float? Progress { get; private set; }
 
     public WetLibrary(string folder)
@@ -31,16 +26,10 @@ internal sealed class WetLibrary : IDisposable
 
     public void Dispose() => http.Dispose();
 
-    /// <summary>The file's place on disk (whether it is there yet or not).</summary>
     public string PathOf(string file) => Path.Combine(folder, file);
 
-    /// <summary>True when the file is already downloaded.</summary>
     public bool Has(string file) => File.Exists(PathOf(file));
 
-    /// <summary>
-    /// The file's path on disk, downloading it first if needed. Two calls for one file share one download. Throws when
-    /// it cannot be downloaded or does not match its hash.
-    /// </summary>
     public Task<string> Get(string file, CancellationToken ct = default)
     {
         if (!WetSkin.Hashes.ContainsKey(file))

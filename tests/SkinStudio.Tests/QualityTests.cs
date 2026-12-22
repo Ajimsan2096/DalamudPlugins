@@ -8,7 +8,6 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>Sharp textures: small skin textures are painted enlarged, so layers keep their detail.</summary>
 public static class QualityTests
 {
     public static void Run()
@@ -24,7 +23,6 @@ public static class QualityTests
         Check(Builders.Px(big, 17, 5)[0] == 10 && Builders.Px(big, 17, 5)[3] == 200, "sharp: an even texture stays the same enlarged");
         Check(ReferenceEquals(WorkSize.Base(small, true), WorkSize.Base(small, true)), "sharp: a texture is enlarged once");
 
-        // A one-texel line in a 64×64 picture over a 16×16 texture: lost at 16, kept enlarged.
         var pic = Builders.Solid(64, 64, 0, 0, 0, 0);
         for (var y = 0; y < 64; y++)
         {

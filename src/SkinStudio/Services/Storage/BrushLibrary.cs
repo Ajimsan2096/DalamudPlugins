@@ -12,11 +12,6 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// The picture brushes the user imported (<see cref="BrushImport"/>), kept in the plugin's folder: their settings
-/// in brushes/index.json and each tip's picture in brushes/&lt;id&gt;.tip (width, height and alpha, deflated). Brush
-/// files are never copied into the plugin or its repository: each user brings their own.
-/// </summary>
 internal sealed class BrushLibrary : IDisposable
 {
     private const int ThumbSide = 64;
@@ -25,10 +20,8 @@ internal sealed class BrushLibrary : IDisposable
     private readonly Dictionary<string, IDalamudTextureWrap> thumbs = new();
     private List<BrushStamp> tips = new();
 
-    /// <summary>The imported tips, in the order they were imported (a new list after each change).</summary>
     public IReadOnlyList<BrushStamp> Tips => tips;
 
-    /// <summary>An import is running.</summary>
     public bool Importing { get; private set; }
 
     public BrushLibrary(string folder)
@@ -59,7 +52,6 @@ internal sealed class BrushLibrary : IDisposable
             foreach (var t in list)
             {
                 ReadTip(t);
-                // Tips imported before packs and fingerprints existed.
                 if (t.Pack.Length == 0)
                     t.Pack = BrushImport.PackName(Path.GetFileNameWithoutExtension(t.Source));
                 if (t.Hash.Length == 0 && t.Loaded)
@@ -73,7 +65,6 @@ internal sealed class BrushLibrary : IDisposable
         }
     }
 
-    /// <summary>Writes the settings of every tip (after a change of settings, a rename or a removal).</summary>
     public void Save()
     {
         try
@@ -116,23 +107,13 @@ internal sealed class BrushLibrary : IDisposable
         t.Alpha = r.ReadBytes(w * h);
     }
 
-    /// <summary>The packs, by name, each with its tips in the order they were imported.</summary>
     public List<(string Pack, List<BrushStamp> Tips)> Packs() =>
         tips.GroupBy(t => t.Pack).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(g => (g.Key, g.ToList())).ToList();
 
-    /// <summary>What an import did.</summary>
     public sealed record ImportResult(List<BrushStamp> Added, int AlreadyThere, List<BrushProblem> Problems);
 
-    /// <summary>
-    /// Imports brush files (pictures, .abr, .brushset/.brush, .sut, .zip, .rar, .7z); each file is a pack. Tips
-    /// already in the library (the same picture in the same pack) are skipped.
-    /// </summary>
     public Task<ImportResult> Import(IReadOnlyList<string> files) => Run(files.Select(f => (f, (string?)null)).ToList());
 
-    /// <summary>
-    /// Imports every brush file in a folder and its subfolders: each subfolder of it is a pack (its name), and the
-    /// files right in the folder make one pack named after the folder.
-    /// </summary>
     public Task<ImportResult> ImportFolder(string root)
     {
         var rootName = Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
@@ -146,8 +127,6 @@ internal sealed class BrushLibrary : IDisposable
                                  var first = rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
                                  if (first != rel)
                                      return (f, (string?)first);
-                                 // Right in the folder: a set or an archive is a pack of its own (its name),
-                                 // single brushes and pictures make one pack named after the folder.
                                  var ext = Path.GetExtension(f).ToLowerInvariant();
                                  return (f, ext is ".abr" or ".brushset" || BrushImport.ArchiveExtensions.Contains(ext) ? null : (string?)rootName);
                              })
@@ -170,7 +149,7 @@ internal sealed class BrushLibrary : IDisposable
                 {
                     try
                     {
-                        foreach (var t in await BrushImport.FromFile(f, await File.ReadAllBytesAsync(f), Decode, problems, 0, pack))
+                        foreach (var t in await BrushImport.FromFile(f, await File.ReadAllBytesAsync(f), b => ImageLoader.Decode(b, "SkinStudio brush"), problems, 0, pack))
                         {
                             if (!known.Add((t.Pack, t.Hash)))
                             {
@@ -198,17 +177,6 @@ internal sealed class BrushLibrary : IDisposable
         }
     }
 
-    private static async Task<RgbaImage> Decode(byte[] bytes)
-    {
-        using var wrap = await Plugin.TextureProvider.CreateFromImageAsync(bytes, "SkinStudio brush");
-        var (spec, raw) = await Plugin.TextureReadback.GetRawImageAsync(wrap, new TextureModificationArgs { DxgiFormat = 28 });
-        var px = new byte[spec.Width * spec.Height * 4];
-        for (var y = 0; y < spec.Height; y++)
-            Buffer.BlockCopy(raw, y * spec.Pitch, px, y * spec.Width * 4, spec.Width * 4);
-        return new RgbaImage { Width = spec.Width, Height = spec.Height, Pixels = px };
-    }
-
-    /// <summary>Takes tips out of the library and deletes their pictures.</summary>
     public void Remove(IEnumerable<BrushStamp> gone)
     {
         var set = gone.ToHashSet();
@@ -225,15 +193,11 @@ internal sealed class BrushLibrary : IDisposable
             }
             catch
             {
-                // A file left behind does no harm.
             }
         }
         Save();
     }
 
-    public void Remove(BrushStamp t) => Remove(new[] { t });
-
-    /// <summary>Gives a pack another name (merging it with a pack of that name, if any).</summary>
     public void RenamePack(string from, string to)
     {
         to = to.Trim();
@@ -245,7 +209,6 @@ internal sealed class BrushLibrary : IDisposable
         Save();
     }
 
-    /// <summary>A copy of a tip with its own settings (the same picture, saved again).</summary>
     public BrushStamp Duplicate(BrushStamp t, string name)
     {
         var copy = t.CopySettings();
@@ -259,7 +222,6 @@ internal sealed class BrushLibrary : IDisposable
         return copy;
     }
 
-    /// <summary>A small white-on-transparent picture of the tip for the window (made once).</summary>
     public IDalamudTextureWrap? Thumb(BrushStamp t)
     {
         if (thumbs.TryGetValue(t.Id, out var wrap))
@@ -272,7 +234,6 @@ internal sealed class BrushLibrary : IDisposable
         return wrap;
     }
 
-    /// <summary>The tip fitted in a square of <paramref name="side"/> pixels (white, its alpha the tip; averaged down).</summary>
     public static byte[] ThumbPixels(BrushStamp t, int side)
     {
         var px = new byte[side * side * 4];
@@ -291,7 +252,6 @@ internal sealed class BrushLibrary : IDisposable
             values[y * side + x] = sum / (steps * steps);
             peak = MathF.Max(peak, values[y * side + x]);
         }
-        // Faint tips (soft glows, thin rain) brought up so they can be seen; the brush itself is not changed.
         var gain = peak > 0 ? 1f / peak : 1f;
         for (var i = 0; i < values.Length; i++)
         {

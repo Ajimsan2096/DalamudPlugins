@@ -8,13 +8,8 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>
-/// Left ↔ right: the other side of a skin point and of a texture position, a flat layer moved to the other side,
-/// strokes with a mirror line, and deleting layers from the list.
-/// </summary>
 public static class MirrorTests
 {
-    /// <summary>A flat patch of skin facing +z, from x0 to x1 and y0 to y1, with texture positions from <paramref name="uvOf"/>.</summary>
     private static BakeSurface Grid(float x0, float x1, float y0, float y1, int n, Func<Vector3, Vector2> uvOf)
     {
         var pos = new List<Vector3>();
@@ -43,7 +38,6 @@ public static class MirrorTests
 
     public static void Run()
     {
-        // ---- thin strokes and scars
         var thin = PaintCanvas.Blank(LayerKind.Color, 64, 64);
         var line = new PaintStroke(thin, new BrushSettings(BrushTip.Round, 1f, 1f), Vector4.One, false);
         line.To(new Vector2(0.1f, 0.5f), new Vector2(1e-5f));
@@ -65,7 +59,6 @@ public static class MirrorTests
         var back = Newtonsoft.Json.JsonConvert.DeserializeObject<Layer>(json)!;
         Check(back.LinkId == "scar" && back.PaintValue == scarLayer.PaintValue, "scars: the link and the paint are saved with the project");
 
-        // One piece laid out like most bodies: the texture's left half is the body's left, mirrored (u = 1 − u).
         var halves = MirrorMap.Build(new[] { Grid(-0.2f, 0.2f, 1.0f, 1.4f, 16, p => new Vector2(0.5f + p.X * 1.25f, V(p))) })!;
         Check(halves.Other(new Vector3(0.1f, 1.2f, 0.12f), out var op, out var on, out var ouv) &&
               Vector3.Distance(op, new Vector3(-0.1f, 1.2f, 0.1f)) < 1e-3f && Vector3.Distance(on, Vector3.UnitZ) < 1e-3f,
@@ -77,7 +70,6 @@ public static class MirrorTests
 
         CheckMoved(halves, "halves", expectFlip: true);
 
-        // Two pieces laid out alike: the left side's piece is the right side's, moved over and drawn mirrored.
         var pieces = MirrorMap.Build(new[]
         {
             Grid(0f, 0.2f, 1.0f, 1.4f, 8, p => new Vector2(0.55f + p.X * 2f, V(p))),
@@ -87,7 +79,6 @@ public static class MirrorTests
         CheckMoved(pieces, "pieces", expectFlip: false);
 
         Check(!halves.SidesShareTexture && !pieces.SidesShareTexture, "mirror: a body with each side on its own part of the texture");
-        // A face: the texture holds one half and the model draws it on both (u from the distance to the middle).
         var face = MirrorMap.Build(new[] { Grid(-0.08f, 0.08f, 1.5f, 1.7f, 16, p => new Vector2(0.1f + MathF.Abs(p.X) * 5f, V(p))) })!;
         Check(face.SidesShareTexture, "mirror: a face whose two halves share the texture is told apart");
 
@@ -96,7 +87,6 @@ public static class MirrorTests
         RunFixes();
     }
 
-    /// <summary>Wet skin seen in the 3D view, a material layer at no strength, a skin already wet from a mod.</summary>
     private static void RunFixes()
     {
         var half = Vector3.UnitZ;
@@ -118,7 +108,6 @@ public static class MirrorTests
               "wet: a mask from a wet-skin mod is recognised");
     }
 
-    /// <summary>A flat layer moved to the other side shows the same picture point at every reflected point of the skin.</summary>
     private static void CheckMoved(MirrorMap map, string layout, bool expectFlip)
     {
         var l = new Layer { Mode = PlacementMode.Uv, Center = new Vector2(0.7f, 0.5f), Size = new Vector2(0.08f, 0.05f), Rotation = 0.3f };
@@ -140,7 +129,6 @@ public static class MirrorTests
 
     private static void RunStrokes()
     {
-        // The brush on the left, its mirror line on the right: both erased, nothing in between.
         var mask = LayerMask.For(64, 64);
         var s = new MaskStroke(mask, true, new BrushSettings(BrushTip.Pencil, 1f, 1f));
         var r = new Vector2(0.03f);
@@ -156,14 +144,12 @@ public static class MirrorTests
         Check(mask.Sample(new Vector2(0.7f, 0.33f)) > 0.95f && mask.Sample(new Vector2(0.7f, 0.15f)) < 0.05f,
               "mirror strokes: a lifted line starts afresh");
 
-        // Where the two lines cross (the middle of the body), a pixel still changes once.
         var m2 = LayerMask.For(32, 32);
         var half = new MaskStroke(m2, true, new BrushSettings(BrushTip.Pencil, 1f, 0.5f));
         half.To(new Vector2(0.5f, 0.5f), new Vector2(0.1f));
         half.To(new Vector2(0.5f, 0.5f), new Vector2(0.1f), 1);
         Check(Near(m2.Sample(new Vector2(0.5f, 0.5f)), 0.5f, 0.02f), $"mirror strokes: crossing lines don't erase twice ({m2.Sample(new Vector2(0.5f, 0.5f)):0.00})");
 
-        // The same on a painted picture.
         var canvas = PaintCanvas.Blank(LayerKind.Color, 64, 64);
         var p = new PaintStroke(canvas, new BrushSettings(BrushTip.Pencil, 1f, 1f), new Vector4(1, 0, 0, 1), false);
         p.To(new Vector2(0.25f, 0.5f), r);

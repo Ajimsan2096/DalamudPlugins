@@ -3,17 +3,12 @@ using System.Numerics;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// A camera that turns around a point: yaw around the vertical axis (0 = in front of the model, looking at -z),
-/// pitch up and down, and a distance. Right-handed with y up, like the game's models.
-/// </summary>
 public struct OrbitCamera
 {
     public Vector3 Target;
     public float Yaw;
     public float Pitch;
     public float Distance;
-    /// <summary>Vertical field of view in radians.</summary>
     public float Fov;
 
     public static OrbitCamera Fit(Vector3 min, Vector3 max)
@@ -47,10 +42,8 @@ public struct OrbitCamera
 
     public readonly Vector3 Up => Vector3.Cross(Right, Forward);
 
-    /// <summary>Focal length in pixels for an image <paramref name="height"/> tall.</summary>
     public readonly float Focal(int height) => height / 2f / MathF.Tan(Fov / 2);
 
-    /// <summary>A point in pixels (top-left origin) and its depth along the view; false behind the camera.</summary>
     public readonly bool ToScreen(Vector3 p, int width, int height, out Vector2 screen, out float depth)
     {
         var d = p - Position;
@@ -65,7 +58,6 @@ public struct OrbitCamera
         return true;
     }
 
-    /// <summary>Moves the target in the view plane by a drag of <paramref name="pixels"/>.</summary>
     public void Pan(Vector2 pixels, int height)
     {
         var k = Distance / Focal(height);

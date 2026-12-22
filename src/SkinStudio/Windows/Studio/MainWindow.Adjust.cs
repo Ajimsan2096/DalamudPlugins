@@ -7,7 +7,6 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>The "Adjust" section of the selected layer: colour, fades, a colour made transparent and aged ink.</summary>
 internal sealed partial class MainWindow
 {
     private void DrawAdjust(Layer l)

@@ -9,49 +9,31 @@ using SkinStudio.Formats;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// Turns brush files of painting programs into picture tips (<see cref="BrushStamp"/>): plain pictures (PNG, JPG…,
-/// also ZBrush alphas), Photoshop brushes (.abr, their sampled tips), Procreate brushes (.brushset, .brush: the shape
-/// and its main settings), Clip Studio brushes (.sut: the picture each tip keeps for its icon), and .zip files holding any of these.
-/// </summary>
-/// <summary>Why something in a brush file was left out (the window words it).</summary>
 public enum BrushProblemKind
 {
-    /// <summary>The file could not be read (<see cref="BrushProblem.Detail"/> says why).</summary>
     Unreadable,
-    /// <summary>A Clip Studio brush (.sut) with no picture tip found in it.</summary>
     ClipStudio,
-    /// <summary>An archive (zip, RAR, 7z) that could not be opened: damaged or with a password.</summary>
     Archive,
-    /// <summary>A Photoshop brush file of a version that is not read (<see cref="BrushProblem.Detail"/>: the version).</summary>
     AbrVersion,
-    /// <summary>A Photoshop brush file with no sampled (picture) brush.</summary>
     AbrNoPictures,
-    /// <summary>Procreate brushes using its built-in shapes (<see cref="BrushProblem.Detail"/>: how many).</summary>
     ProcreateBuiltIn,
 }
 
-/// <summary>Something in a brush file that was left out.</summary>
 public readonly record struct BrushProblem(BrushProblemKind Kind, string File, string Detail = "");
 
 public static class BrushImport
 {
-    /// <summary>Opens a picture file's bytes (PNG, JPG…; in the plugin, Dalamud's decoder).</summary>
     public delegate Task<RgbaImage> Decoder(byte[] bytes);
 
     public static readonly string[] PictureExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".tga", ".webp", ".tif", ".tiff" };
-    /// <summary>Archives opened to find the brushes inside (also nested in one another).</summary>
     public static readonly string[] ArchiveExtensions = { ".zip", ".rar", ".7z" };
     public static readonly string[] Extensions = PictureExtensions.Concat(new[] { ".abr", ".brushset", ".brush", ".sut" }).Concat(ArchiveExtensions).ToArray();
 
-    /// <summary>
-    /// The tips in one file. What could not be read is named in <paramref name="problems"/>. Each tip's
-    /// <see cref="BrushStamp.Pack"/> is <paramref name="pack"/>, or the file's name.
-    /// </summary>
+    private static readonly byte[] SutThumbnail = System.Text.Encoding.ASCII.GetBytes("thumbnail/thumbnail.png\0");
+
     public static async Task<List<BrushStamp>> FromFile(string name, byte[] data, Decoder decode, List<BrushProblem> problems, int depth = 0, string? pack = null)
     {
         var ext = Path.GetExtension(name).ToLowerInvariant();
-        // An archive saved without its extension (or under another one) is told by its first bytes.
         if (!Extensions.Contains(ext) && Sniff(data) is { } sniffed)
             ext = sniffed;
         var label = Path.GetFileNameWithoutExtension(name);
@@ -93,7 +75,6 @@ public static class BrushImport
         return result;
     }
 
-    /// <summary>A pack's name from a file name: underscores as spaces, no upload prefix (8 hex digits and a dash).</summary>
     public static string PackName(string label)
     {
         if (label.Length > 9 && label[8] == '-' && label[..8].All(Uri.IsHexDigit))
@@ -101,7 +82,6 @@ public static class BrushImport
         return label.Replace('_', ' ').Trim();
     }
 
-    /// <summary>The archive kind of a file by its first bytes (zip, RAR, 7z), or null.</summary>
     private static string? Sniff(byte[] d)
     {
         if (d.Length > 4 && d[0] == (byte)'P' && d[1] == (byte)'K' && d[2] == 3 && d[3] == 4)
@@ -113,12 +93,10 @@ public static class BrushImport
         return null;
     }
 
-    /// <summary>The brushes in a zip, RAR or 7z file (and in archives inside it); a zip of Procreate brushes is one set.</summary>
     private static async Task<List<BrushStamp>> Archive(string name, byte[] data, Decoder decode, List<BrushProblem> problems, int depth)
     {
         var result = new List<BrushStamp>();
         var label = Path.GetFileNameWithoutExtension(name);
-        // A zip of Procreate brushes saved under another name.
         if (Sniff(data) == ".zip")
         {
             using var zip = new ZipArchive(new MemoryStream(data), ZipArchiveMode.Read);
@@ -134,7 +112,6 @@ public static class BrushImport
                     Path.GetFileName(key).StartsWith("._", StringComparison.Ordinal))
                     continue;
                 var ext = Path.GetExtension(key).ToLowerInvariant();
-                // Files with no extension may still be archives (told by their bytes); anything else is not a brush.
                 if (!Extensions.Contains(ext) && ext.Length > 0)
                     continue;
                 using var s = e.OpenEntryStream();
@@ -143,7 +120,6 @@ public static class BrushImport
                 files.Add((key, m.ToArray()));
             }
         }
-        // Brush files first (a pack's preview pictures next to its brushes are usually not brushes).
         var hasBrushes = files.Any(f => !PictureExtensions.Contains(Path.GetExtension(f.Key).ToLowerInvariant()));
         foreach (var (key, bytes) in files)
         {
@@ -157,7 +133,6 @@ public static class BrushImport
         return result;
     }
 
-    /// <summary>A picture that shows a pack rather than being a tip (thumbnail.png, preview.jpg, cover…).</summary>
     private static bool IsPreviewPicture(string key)
     {
         var n = Path.GetFileNameWithoutExtension(key).ToLowerInvariant();
@@ -172,15 +147,6 @@ public static class BrushImport
         return m.ToArray();
     }
 
-    // ------------------------------------------------------------------ Clip Studio
-
-    private static readonly byte[] SutThumbnail = System.Text.Encoding.ASCII.GetBytes("thumbnail/thumbnail.png\0");
-
-    /// <summary>
-    /// Clip Studio brushes (.sut) are SQLite databases; each picture tip is a small tar archive in a blob, and that
-    /// archive keeps, next to the tip in Clip Studio's own layer format, a PNG of it (up to ~300 px). That PNG is
-    /// read: the blob is followed through the database's overflow pages, with no SQLite library.
-    /// </summary>
     public static async Task<List<BrushStamp>> ClipStudio(byte[] d, string label, Decoder decode, List<BrushProblem>? problems = null, string file = "")
     {
         var result = new List<BrushStamp>();
@@ -206,7 +172,6 @@ public static class BrushImport
                 }
                 catch
                 {
-                    // A damaged or stale copy: the next one is tried.
                 }
             }
             var next = d.AsSpan(at + 1).IndexOf(SutThumbnail);
@@ -219,12 +184,10 @@ public static class BrushImport
         return result;
     }
 
-    /// <summary>The bytes of the tar entry whose header starts at <paramref name="at"/>, read across overflow pages.</summary>
     private static byte[]? SutEntry(byte[] d, int at, int pageSize, int usable)
     {
         var page = at / pageSize;
         var pos = at;
-        // Only entries kept in overflow pages (a 4-byte link to the next page, then the data) are followed.
         if (pos - page * pageSize < 4 || pos - page * pageSize >= usable)
             return null;
         var header = new byte[512];
@@ -272,13 +235,6 @@ public static class BrushImport
         return true;
     }
 
-    // ------------------------------------------------------------------ pictures
-
-    /// <summary>
-    /// A tip from a picture: a transparent picture paints where it is opaque; an opaque one paints its dark parts on a
-    /// light background, or its light parts on a dark one (told by its border). Trimmed to what it paints and shrunk to
-    /// <see cref="BrushStamp.MaxSide"/>. Null when it paints nothing.
-    /// </summary>
     public static BrushStamp? FromPicture(RgbaImage img, string name)
     {
         int w = img.Width, h = img.Height;
@@ -332,7 +288,6 @@ public static class BrushImport
         return (float)(sum / Math.Max(1, count));
     }
 
-    /// <summary>A tip from its coverage: trimmed to what paints (with a pixel of margin) and shrunk to fit.</summary>
     public static BrushStamp? Finish(byte[] alpha, int w, int h, string name)
     {
         int x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -373,12 +328,6 @@ public static class BrushImport
         return (o, nw, nh);
     }
 
-    // ------------------------------------------------------------------ Photoshop
-
-    /// <summary>
-    /// The sampled tips of a Photoshop brush file: versions 1 and 2 (old) and 6 to 10 (their "samp" section). Brushes
-    /// Photoshop computes (round ones with only settings) have no picture and are left out.
-    /// </summary>
     public static List<BrushStamp> Abr(byte[] d, string label, List<BrushProblem>? problems = null)
     {
         var result = new List<BrushStamp>();
@@ -387,7 +336,7 @@ public static class BrushImport
         int version = U16(d, 0), sub = U16(d, 2);
         if (version is 1 or 2)
         {
-            var count = sub; // in old files the second short is the count
+            var count = sub;
             var pos = 4;
             for (var i = 0; i < count && pos + 6 <= d.Length; i++)
             {
@@ -396,10 +345,10 @@ public static class BrushImport
                 var next = pos + 6 + size;
                 if (type == 2)
                 {
-                    var q = pos + 6 + 4 + 2; // misc, spacing
+                    var q = pos + 6 + 4 + 2;
                     if (version == 2)
-                        q += 4 + 2 * (int)U32(d, q); // a name in UTF-16
-                    q += 1 + 8; // antialiasing, short bounds
+                        q += 4 + 2 * (int)U32(d, q);
+                    q += 1 + 8;
                     if (ReadSample(d, q, $"{label} {result.Count + 1}") is { } tip)
                         result.Add(tip);
                 }
@@ -428,7 +377,6 @@ public static class BrushImport
                 {
                     var size = (int)U32(d, p);
                     var next = p + 4 + ((size + 3) & ~3);
-                    // Its id (a Pascal string), then 10 bytes (sub-version 1) or 264 (2), then the picture.
                     var q = p + 4 + (sub == 1 ? 47 : 301);
                     if (q + 19 <= end && ReadSample(d, q, $"{label} {result.Count + 1}") is { } tip)
                         result.Add(tip);
@@ -444,7 +392,6 @@ public static class BrushImport
         return result;
     }
 
-    /// <summary>A sampled tip: bounds (top, left, bottom, right), depth, compression, then the pixels.</summary>
     private static BrushStamp? ReadSample(byte[] d, int q, string name)
     {
         int top = (int)U32(d, q), left = (int)U32(d, q + 4), bottom = (int)U32(d, q + 8), right = (int)U32(d, q + 12);
@@ -465,7 +412,6 @@ public static class BrushImport
         }
         else
         {
-            // PackBits, row by row, after the rows' byte counts.
             var p = q + 2 * h;
             var o = 0;
             while (o < raw.Length && p < d.Length)
@@ -491,21 +437,13 @@ public static class BrushImport
         }
         var alpha = new byte[w * h];
         for (var i = 0; i < alpha.Length; i++)
-            alpha[i] = raw[i * bytesPer]; // 16-bit: its high byte
+            alpha[i] = raw[i * bytesPer];
         return Finish(alpha, w, h, name);
     }
 
     private static int U16(byte[] d, int at) => at + 2 <= d.Length ? d[at] << 8 | d[at + 1] : 0;
     private static uint U32(byte[] d, int at) => at + 4 <= d.Length ? (uint)(d[at] << 24 | d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3]) : 0;
 
-    // ------------------------------------------------------------------ Procreate
-
-    /// <summary>
-    /// The brushes of a Procreate set (.brushset) or single brush (.brush): each folder's Shape.png (white paints), with
-    /// its name and the settings that have a match here (spacing, scatter, rotation, size and opacity jitter, count,
-    /// flip). Grain, wet mixing and pressure are not used. Brushes with a built-in Procreate shape have no file and are
-    /// left out.
-    /// </summary>
     public static async Task<List<BrushStamp>> Procreate(byte[] data, string label, Decoder decode, List<BrushProblem>? problems = null)
     {
         var result = new List<BrushStamp>();
@@ -528,7 +466,6 @@ public static class BrushImport
             }
             catch
             {
-                // Settings unreadable: the shape alone, with the defaults.
             }
             var img = await decode(ReadAll(shape));
             var inverted = settings?.GetValueOrDefault("shapeInverted") is true;
@@ -537,7 +474,6 @@ public static class BrushImport
             for (var i = 0; i < n; i++)
             {
                 var o = i * 4;
-                // Procreate's shapes are grey: white paints. A shape with transparency paints where it is opaque too.
                 var l = (0.2126f * img.Pixels[o] + 0.7152f * img.Pixels[o + 1] + 0.0722f * img.Pixels[o + 2]) * img.Pixels[o + 3] / 255f;
                 alpha[i] = (byte)Math.Clamp((int)MathF.Round(inverted ? 255 - l : l), 0, 255);
             }
@@ -553,7 +489,6 @@ public static class BrushImport
         return result;
     }
 
-    /// <summary>Procreate's settings that have a match on a picture tip.</summary>
     public static void ApplyProcreate(BrushStamp tip, IReadOnlyDictionary<string, object?> s)
     {
         float F(string key, float fallback) => s.GetValueOrDefault(key) switch
@@ -566,7 +501,6 @@ public static class BrushImport
         tip.Spacing = Math.Clamp(F("plotSpacing", 0.25f), 0.02f, 3f);
         tip.Scatter = Math.Clamp(F("plotJitter", 0f), 0f, 2f);
         tip.AngleJitter = Math.Clamp(F("shapeScatter", 0f), 0f, 1f);
-        // Rotation: 1 follows the stroke fully, 0 keeps the angle, negative turns against it.
         var rotation = F("shapeRotation", 0f);
         tip.FollowStroke = rotation > 0.5f;
         tip.Angle = 0f;

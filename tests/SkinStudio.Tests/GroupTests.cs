@@ -1,8 +1,8 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using SkinStudio.Formats;
@@ -11,7 +11,6 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>Groups of layers (a scar), copying layers, saving a layer as PNG, colour over relief, guide layers.</summary>
 public static class GroupTests
 {
     public static void Run()
@@ -99,7 +98,6 @@ public static class GroupTests
         var img = new RgbaImage { Width = 3, Height = 2, Pixels = Enumerable.Range(0, 24).Select(i => (byte)(i * 10)).ToArray() };
         var png = PngWriter.Encode(img);
         Check(png.Take(8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }), "png: signature");
-        // Read it back by hand: IHDR, the IDAT data inflated and un-filtered ("up").
         int at = 8;
         byte[]? idat = null;
         bool crcOk = true;
@@ -135,13 +133,11 @@ public static class GroupTests
                 prev[i] = v;
             }
         Check(bytes.Length == 26 && back.SequenceEqual(img.Pixels), "png: the pixels come back exactly");
-        // Known CRC of "IEND".
         Check((PngWriter.Crc(0xFFFFFFFFu, System.Text.Encoding.ASCII.GetBytes("IEND")) ^ 0xFFFFFFFFu) == 0xAE426082u, "png: CRC-32 as PNG's");
     }
 
     private static void RunExport()
     {
-        // A painted relief: flat grey with a raised line in the middle.
         var height = Builders.Solid(64, 64, PaintCanvas.FlatHeight, PaintCanvas.FlatHeight, PaintCanvas.FlatHeight);
         for (var y = 10; y < 54; y++)
             for (var x = 30; x < 34; x++)
@@ -157,7 +153,6 @@ public static class GroupTests
         var edge = Builders.Px(png, 29, 30);
         Check(edge[3] > 200 && edge[0] != 128, "export: the scar's edge is kept, as a normal map");
 
-        // A colour picture in one colour, with half of it erased.
         var colour = new Layer { Kind = LayerKind.Color, Image = Builders.Solid(8, 8, 255, 255, 255), Tint = new System.Numerics.Vector4(1, 0, 0, 1), TintMode = TintMode.Replace };
         var mask = LayerMask.For(8, 8);
         for (var y = 0; y < mask.Height; y++)

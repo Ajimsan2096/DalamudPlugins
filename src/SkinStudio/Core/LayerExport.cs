@@ -1,20 +1,13 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// A layer as a picture of its own, to save as a PNG and use elsewhere (another body, another program): what the layer
-/// paints, with what the eraser hid taken out and a transparent background. A relief painted with the brush (a height
-/// map on a grey canvas) becomes a normal map whose flat background is transparent: only the scar, nothing around it.
-/// </summary>
 public static class LayerExport
 {
-    /// <summary>How tilted a normal must be to count as relief, not background (length of its x and y).</summary>
     public const float ReliefThreshold = 0.012f;
 
-    /// <summary>The picture to save for <paramref name="l"/>, or null when it has none (not loaded, or a material layer).</summary>
     public static RgbaImage? Picture(Layer l)
     {
         if (l.Image is not { } src || !l.NeedsPicture || src.Pixels.Length < src.Width * src.Height * 4)
@@ -26,17 +19,11 @@ public static class LayerExport
             img = new RgbaImage { Width = src.Width, Height = src.Height, Pixels = (byte[])src.Pixels.Clone() };
         if (l.Kind == LayerKind.Color)
             Tint(img, l.Tint, l.TintMode);
-        // The mask of a pattern repeated over the body covers its skin's texture, not its picture.
         if (l.Mask is { } mask && !l.Tiled && mask.Alpha.Length == mask.Width * mask.Height && !mask.IsFull)
             ApplyMask(img, mask);
         return img;
     }
 
-    /// <summary>
-    /// A normal map with its flat parts made transparent (and set to flat blue, for programs that ignore alpha), its
-    /// relief kept and a pixel around it so edges are not cut. With <paramref name="opaqueBackground"/> false the
-    /// picture's own alpha is kept as well.
-    /// </summary>
     public static RgbaImage ReliefOnly(RgbaImage normal, bool opaqueBackground)
     {
         int w = normal.Width, h = normal.Height;
@@ -44,13 +31,11 @@ public static class LayerExport
         var cover = new float[w * h];
         for (var i = 0; i < cover.Length; i++)
         {
-            // 128 is flat (a level of rounding either way is still flat).
             var x = (src[i * 4] - 128) / 127.5f;
             var y = (src[i * 4 + 1] - 128) / 127.5f;
             var tilt = MathF.Sqrt(x * x + y * y);
             cover[i] = Math.Clamp((tilt - ReliefThreshold) / (ReliefThreshold * 4), 0f, 1f);
         }
-        // One pixel around the relief, so the very edge of a slope is not cut off.
         var grown = new float[w * h];
         for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)

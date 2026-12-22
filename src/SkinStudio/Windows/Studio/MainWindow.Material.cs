@@ -11,7 +11,6 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>Material layers: wet or oily skin through the skin's material (<see cref="SkinFinish"/>).</summary>
 internal sealed partial class MainWindow
 {
     private static string FinishName(FinishKind f) => f == FinishKind.Wet ? T("Wet", "Mojado") : T("Oily", "Aceitoso");
@@ -22,7 +21,6 @@ internal sealed partial class MainWindow
         : T("A smooth, glossy oiled skin all over, from its material: on any body.",
             "Piel aceitada, lisa y brillante por todo el cuerpo, desde su material: en cualquier cuerpo.");
 
-    /// <summary>A material layer for a skin, with the mod's values for that finish.</summary>
     private static Layer MaterialLayer(SkinGroup group, FinishKind finish) => new()
     {
         Name = T("Material", "Material") + " · " + FinishName(finish),
@@ -36,7 +34,6 @@ internal sealed partial class MainWindow
         Size = Vector2.Zero,
     };
 
-    /// <summary>The settings of a material layer (in place of a picture's).</summary>
     private void DrawMaterialProperties(Layer l)
     {
         var index = Ed.IndexOf(l);
@@ -54,14 +51,7 @@ internal sealed partial class MainWindow
             return;
         }
 
-        var name = l.Name;
-        ImGui.SetNextItemWidth(FieldWidth);
-        if (ImGui.InputText(T("Name", "Nombre"), ref name, 80))
-            l.Name = name;
-        if (ImGui.IsItemActivated())
-            Ed.Begin();
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            Ed.End();
+        NameEdit(l.Name, v => l.Name = v);
 
         Ui.Section(T("Skin material", "Material de la piel"), FontAwesomeIcon.Tint);
         var finish = (int)l.Finish;
@@ -72,7 +62,6 @@ internal sealed partial class MainWindow
             }, ref finish, true))
             Edit(() =>
             {
-                // Each finish starts at the mod's own strength.
                 l.Finish = (FinishKind)finish;
                 l.Opacity = SkinFinish.DefaultStrength(l.Finish);
             });
@@ -96,8 +85,8 @@ internal sealed partial class MainWindow
                     l.FinishStrength = 1f;
                 });
 
-        Ui.Hint(T("Changes only these settings of the skin's own material (whatever body mod it comes from); its textures and everything else are kept. It shows on your character (live preview and the saved mod), not in the window's views.",
-                  "Cambia solo estos ajustes del propio material de la piel (venga del mod de cuerpo que venga); sus texturas y todo lo demás se mantienen. Se ve en tu personaje (vista previa en vivo y el mod guardado), no en las vistas de la ventana."));
+        Ui.Hint(T("It shows on your character (live preview and the saved mod), not in the window's views.",
+                  "Se ve en tu personaje (vista previa en vivo y el mod guardado), no en las vistas de la ventana."));
         if (Ws.Group(l.GroupKey) is { } g)
         {
             if (g.Materials.Count == 0)
