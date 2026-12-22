@@ -127,6 +127,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         ImGui.SameLine(0, 0);
         DrawSplitter();
         ImGui.SameLine(0, 0);
+        var viewTop = ImGui.GetCursorScreenPos().Y;
         using (var right = ImRaii.Child("##canvas", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
         {
             if (right)
@@ -149,6 +150,7 @@ internal sealed partial class MainWindow : Window, IDisposable
                     Tut.Anchor(view == View.Body ? "view.body" : "view.canvas");
             }
         }
+        PlacePanel(viewTop);
     }
 
     /// <summary>The bar between the left panel and the canvas: drag it to make the panel wider or narrower, double-click to reset.</summary>
@@ -189,7 +191,8 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     private void Shortcuts()
     {
-        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) || ImGui.GetIO().WantTextInput)
+        // Also after a click on the transform panel beside the window.
+        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) && !panelFocused || ImGui.GetIO().WantTextInput)
             return;
         var io = ImGui.GetIO();
         var ctrl = io.KeyCtrl;

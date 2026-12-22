@@ -262,7 +262,15 @@ internal sealed partial class MainWindow
             var selected = l.Id == Ed.SelectedId;
             var off = Ws.Painter.OffSkin.Contains(l.Id) && !Ws.Painter.Pending;
             var col = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x70FFFFFFu;
-            dl.AddPolyline(ref pts[0], 4, col, ImDrawFlags.Closed, selected ? S(2) : S(1));
+            var bent = l.Bender.Active;
+            dl.AddPolyline(ref pts[0], 4, bent ? (col & 0x00FFFFFF) | 0x60000000 : col, ImDrawFlags.Closed, selected && !bent ? S(2) : S(1));
+            if (bent && !l.Wrap)
+            {
+                // Bent: what it paints is outlined, its box (with the handles) stays faint.
+                Outline3D(Projection.BentWorldOutline(l), col, selected ? S(2) : S(1));
+                if (l.Symmetric)
+                    Outline3D(Projection.BentWorldOutline(Symmetry.Mirrored(l)), (col & 0x00FFFFFF) | 0x90000000, S(1));
+            }
             if (l.Symmetric && Projection.WorldCorners(Symmetry.Mirrored(l)) is var mc)
             {
                 // Its mirrored copy on the other side, dashed-looking (thin and faint).
@@ -281,17 +289,8 @@ internal sealed partial class MainWindow
                 // Where a band paints: round the limb under it (the box keeps the handles).
                 foreach (var ring in new[] { WrapOutline(l, false), l.Symmetric ? WrapOutline(l, true) : null })
                 {
-                    if (ring == null)
-                        continue;
-                    var rp = new Vector2[ring.Length];
-                    var rok = true;
-                    for (var i = 0; i < ring.Length && rok; i++)
-                    {
-                        rok &= cam.ToScreen(ring[i], w, h, out var sp, out _);
-                        rp[i] = origin + sp / scale;
-                    }
-                    if (rok)
-                        dl.AddPolyline(ref rp[0], rp.Length, (col & 0x00FFFFFF) | 0xB0000000, ImDrawFlags.Closed, S(1.5f));
+                    if (ring != null)
+                        Outline3D(ring, (col & 0x00FFFFFF) | 0xB0000000, S(1.5f));
                 }
             }
             if (selected && !Painting)
@@ -299,8 +298,18 @@ internal sealed partial class MainWindow
         }
         ImGui.PopClipRect();
 
-        // Before the view's input, so its buttons keep the mouse over them.
-        DrawTransformBar(origin, avail);
+        void Outline3D(Vector3[] line, uint color, float thickness)
+        {
+            var points = new Vector2[line.Length];
+            for (var i = 0; i < line.Length; i++)
+            {
+                if (!cam.ToScreen(line[i], w, h, out var sp, out _))
+                    return;
+                points[i] = origin + sp / scale;
+            }
+            dl.AddPolyline(ref points[0], points.Length, color, ImDrawFlags.Closed, thickness);
+        }
+
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##body3d", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
         HandleInput3D(origin, avail, scale, w, h);
@@ -410,7 +419,7 @@ internal sealed partial class MainWindow
     {
         if (Ws.Scan is not { } scan)
             return null;
-        var key = (object)(l.Origin, l.Direction, l.Up, l.WorldSize, l.Rotation, l.Mirror, scan);
+        var key = (object)(l.Origin, l.Direction, l.Up, l.WorldSize, l.Rotation, l.Mirror, l.Bend, l.IsTall, scan);
         if (wrapOutlines.TryGetValue((l.Id, mirrored), out var known) && Equals(known.Key, key))
             return known.Ring;
         var placed = mirrored ? Symmetry.Mirrored(l) : l;

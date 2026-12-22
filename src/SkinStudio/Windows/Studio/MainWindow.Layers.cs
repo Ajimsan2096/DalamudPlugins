@@ -956,6 +956,7 @@ internal sealed partial class MainWindow
                 l.Center = new Vector2(0.5f);
                 l.Size = Vector2.One;
                 l.Rotation = 0;
+                l.Bend = 0;
             });
     }
 
@@ -1191,10 +1192,12 @@ internal sealed partial class MainWindow
     {
         if (l.Image == null)
             return;
-        var tex = Ws.Group(l.GroupKey)?.Diffuse?.Image ?? Ws.Group(l.GroupKey)?.Normal?.Image;
-        var texAspect = tex != null ? tex.Width / (float)tex.Height : 1f;
-        l.Size = new Vector2(width, width * l.Image.Height / l.Image.Width * texAspect);
+        l.Size = new Vector2(width, width * l.Image.Height / l.Image.Width * TextureAspect(l));
     }
+
+    /// <summary>How wide the texture under a flat layer is for its height.</summary>
+    private float TextureAspect(Layer l) =>
+        (Ws.Group(l.GroupKey)?.Diffuse?.Image ?? Ws.Group(l.GroupKey)?.Normal?.Image) is { } tex ? tex.Width / (float)tex.Height : 1f;
 
     /// <summary>
     /// A layer on the body: whether it paints the body, the face or both (the face is its own skin; a big sticker on

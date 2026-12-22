@@ -212,20 +212,26 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    pinta todas las visibles de la misma piel con el mismo id, cada una con su pintura (`PaintedWith`); el relieve se
    pinta siempre redondeado (dureza ≤ 0,3), porque un borde duro levanta un escalón que se ve como un contorno. Una
    copia (`Layer.Clone`) no hereda el enlace.
-   **Botones de transformar** (`Windows/Studio/MainWindow.Transform.cs`): una barra sobre el borde derecho de la
-   vista (textura y 3D) para la capa seleccionada que se puede mover (`!Fixed`): mover (plana: `Center`, 8 téxeles;
-   en el cuerpo: `Nudge3D` 1 cm), girar 15°/90°/ángulo, voltear (`Mirror`; de arriba abajo = espejo + 180°),
-   enderezar, tamaño (±5 %) y proporciones. Mayús da pasos finos, mantenidos se repiten (`ToolButton`) y los pasos
-   seguidos son un solo deshacer (`Ed.Burst`). Se dibuja antes de la entrada de la vista (los botones se quedan el
-   ratón) y su fondo también (`Backdrop`); se oculta con la flecha (`Cfg.TransformBarOpen`).
-   Con una **capa pintada** (`PaintedMovable`) la barra mueve lo pintado sobre el cuerpo (`Core/PaintedTransform.cs`):
+   **Panel de transformar** (`Windows/Studio/MainWindow.Transform.cs`): una ventana propia pegada por fuera al borde
+   derecho de la principal (`PostDraw`; si no cabe en la pantalla, a la izquierda, y si tampoco, sobre el borde de la
+   vista) para la capa seleccionada, en la textura y en 3D. Botones para mover (plana: `Center`, 8 téxeles; en el
+   cuerpo: `Nudge3D` 1 cm), voltear (`Mirror`; de arriba abajo = espejo + 180°), girar 90° y enderezar; y un deslizador
+   con − y + (`KnobRow`) por cada valor (`Knob`): rotación, tamaño (el largo), encoger (el grosor frente a las
+   proporciones propias) y doblar. Arrastrar un deslizador es un solo deshacer; los botones seguidos también
+   (`Ed.Burst`). Mayús da pasos finos. Se oculta con la flecha (`Cfg.TransformBarOpen`) y queda un botón para abrirlo.
+   **Doblar** (`Core/Bender.cs`, `Layer.Bend`): la línea del medio de la imagen pasa a ser un arco del mismo largo, con su
+   centro quieto. `Projection.Map` deshace el arco antes de leer la imagen, así que vale igual para capas planas, en el
+   cuerpo y envueltas, en la vista y al guardar; `ToSkinTangent` gira el relieve con él. Se dobla el ancho o el alto
+   (`Layer.Tall`; sin elegir, el lado más largo). Al voltear una alta el arco cambia de lado (`FlippedBend`).
+   Con una **capa pintada** (`PaintedMovable`) el panel mueve lo pintado sobre el cuerpo (`Core/PaintedTransform.cs`):
    `Start` busca los puntos del cuerpo de lo pintado (`SurfaceFootprint.Points`), su centro y su normal, y aplana la
    piel de alrededor en ese plano (`Flatten` → `PlaneMap`: para cada punto del plano, la posición de la textura);
    `Apply` recorre con `Each` cada píxel que lo pintado cubre antes o después, deshace el desplazamiento, giro, escala y
    volteo en el plano y lee la pintura del principio allí (bilineal; color con alfa premultiplicado, relieve plano donde
    no hay nada). Cada paso se calcula desde las imágenes del principio (`paintedShown` detecta si se pintó o deshizo
    entre medias y empieza de nuevo), y mueve juntas las capas enlazadas (`PaintedTogether`). Se niega, con aviso, si lo
-   pintado pasa de 40 cm o da la vuelta a una parte (`Problem.Spread`).
+   pintado pasa de 40 cm o da la vuelta a una parte (`Problem.Spread`). Encoger y doblar siguen la dirección en que lo
+   pintado es más largo (`Axis`), aunque esté inclinado; al hacerlo mucho más fino cada píxel promedia lo que cubre.
    **Sigilos** (`Core/Sigils.cs`, `MainWindow.Sigils.cs`): 200 diseños de cybersigilism dibujados desde su número
    (no hay archivos de imagen en el plugin). Ocho tipos (`Sigils.Kind`: columna, cruz gótica, alas, brazalete, media
    luna, estrella, flujo, enredadera) con su proporción (`Aspect`) se componen de motivos (curvas que se afinan hasta

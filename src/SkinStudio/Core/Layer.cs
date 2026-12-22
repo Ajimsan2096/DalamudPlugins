@@ -259,6 +259,33 @@ public sealed class Layer
     /// <summary>Rotation in radians (clockwise on screen, for both placements).</summary>
     public float Rotation { get; set; }
 
+    /// <summary>
+    /// The picture bent into an arc, for both placements: how far one end is turned from the other, in radians (0 =
+    /// straight, positive = the ends down, up to <see cref="Bender.Max"/>). Its middle stays where it was. See <see cref="Bender"/>.
+    /// </summary>
+    public float Bend { get; set; }
+    /// <summary>The picture is long from top to bottom: its height bends (and its width is its thickness). Null: from its proportions.</summary>
+    public bool? Tall { get; set; }
+
+    /// <summary><see cref="Tall"/>, from the picture's proportions when it was not chosen.</summary>
+    [JsonIgnore]
+    public bool IsTall => Tall ?? Image is { } img && img.Height > img.Width;
+
+    /// <summary>The bend of a layer flipped left to right: a height bent to one side goes to the other.</summary>
+    [JsonIgnore]
+    public float FlippedBend => IsTall ? -Bend : Bend;
+
+    /// <summary>How the picture is bent, on its own size (texture units when flat, body units on the body).</summary>
+    [JsonIgnore]
+    public Bender Bender
+    {
+        get
+        {
+            var size = Mode == PlacementMode.Uv ? Size : WorldSize;
+            return new Bender(Fixed ? 0f : Bend, IsTall ? size.Y : size.X, IsTall);
+        }
+    }
+
     /// <summary>3D placement: where on the body the picture's centre is.</summary>
     public Vector3 Origin { get; set; }
     /// <summary>3D placement: the direction the picture is projected in (from the viewer into the body).</summary>

@@ -224,6 +224,7 @@ internal sealed partial class MainWindow
             target.Up = m.Up;
             target.Mirror = m.Mirror;
             target.Rotation = m.Rotation;
+            target.Bend = m.Bend;
         }
         else if (MirrorOf(l.GroupKey) is { } map && map.MirrorFlat(l, out var center, out var size, out var rotation, out var mirror))
         {
@@ -231,6 +232,8 @@ internal sealed partial class MainWindow
             target.Size = size;
             target.Rotation = rotation;
             target.Mirror = mirror;
+            if (mirror != l.Mirror)
+                target.Bend = l.FlippedBend;
         }
         else
         {

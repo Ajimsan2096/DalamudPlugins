@@ -133,15 +133,20 @@ internal sealed partial class MainWindow
             var selected = l.Id == Ed.SelectedId;
             if (selected && (behind || drag is Drag.Move or Drag.Scale or Drag.Rotate) && Picture(l) is { } wrap)
             {
-                var col = ImGui.GetColorU32(new Vector4(1, 1, 1, 0.55f));
-                if (l.Mirror)
-                    dl.AddImageQuad(wrap.Handle, c[0], c[1], c[2], c[3], new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), col);
-                else
-                    dl.AddImageQuad(wrap.Handle, c[0], c[1], c[2], c[3], new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), col);
+                DrawPlaced(dl, wrap, l, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.55f)));
             }
             var off = Ws.Painter.OffSkin.Contains(l.Id) && !Ws.Painter.Pending;
             var outline = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x90FFFFFFu;
-            dl.AddPolyline(ref c[0], 4, outline, ImDrawFlags.Closed, selected ? S(2) : S(1));
+            if (l.Bender.Active)
+            {
+                // Bent: what it paints is outlined, its box (with the handles) stays faint.
+                var bent = Projection.BentUvOutline(l).Select(ToScreen).ToArray();
+                dl.AddPolyline(ref bent[0], bent.Length, outline, ImDrawFlags.Closed, selected ? S(2) : S(1));
+                if (selected)
+                    dl.AddPolyline(ref c[0], 4, (outline & 0x00FFFFFF) | 0x60000000, ImDrawFlags.Closed, S(1));
+            }
+            else
+                dl.AddPolyline(ref c[0], 4, outline, ImDrawFlags.Closed, selected ? S(2) : S(1));
             if (selected)
             {
                 foreach (var corner in c)
@@ -176,7 +181,6 @@ internal sealed partial class MainWindow
         DrawWireControls(group);
         ImGui.NewLine();
         DrawZoomControls(origin, avail);
-        DrawTransformBar(origin, avail);
 
         // Input: after the controls drawn over the canvas, so they (submitted first) keep the mouse over them.
         ImGui.SetCursorScreenPos(origin);
@@ -296,13 +300,24 @@ internal sealed partial class MainWindow
         {
             if (Picture(l) is not { } wrap)
                 continue;
-            var c = Projection.UvCorners(l).Select(ToScreen).ToArray();
-            var col = ImGui.GetColorU32(l.Tint with { W = Math.Clamp(l.Opacity * l.Tint.W, 0.05f, 1f) });
-            if (l.Mirror)
-                dl.AddImageQuad(wrap.Handle, c[0], c[1], c[2], c[3], new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), col);
-            else
-                dl.AddImageQuad(wrap.Handle, c[0], c[1], c[2], c[3], new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), col);
+            DrawPlaced(dl, wrap, l, ImGui.GetColorU32(l.Tint with { W = Math.Clamp(l.Opacity * l.Tint.W, 0.05f, 1f) }));
         }
+    }
+
+    /// <summary>A flat layer's picture where it is on the texture: in one piece, or in strips along its bend.</summary>
+    private void DrawPlaced(ImDrawListPtr dl, IDalamudTextureWrap wrap, Layer l, uint col)
+    {
+        var projection = new Projection(l);
+        var strips = l.Bender.Active ? 32 : 1;
+        for (var i = 0; i < strips; i++)
+        {
+            float a = i / (float)strips, b = (i + 1) / (float)strips;
+            Vector2 t0 = l.IsTall ? new(0, a) : new(a, 0), t1 = l.IsTall ? new(1, a) : new(b, 0),
+                    t2 = l.IsTall ? new(1, b) : new(b, 1), t3 = l.IsTall ? new(0, b) : new(a, 1);
+            dl.AddImageQuad(wrap.Handle, At(t0), At(t1), At(t2), At(t3), t0, t1, t2, t3, col);
+        }
+
+        Vector2 At(Vector2 st) => ToScreen(projection.ToUv(st));
     }
 
     private void ToggleWire()

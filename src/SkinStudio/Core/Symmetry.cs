@@ -21,6 +21,7 @@ public static class Symmetry
         m.Up = Reflect(layer.Up);
         m.Mirror = !layer.Mirror;
         m.Rotation = -layer.Rotation;
+        m.Bend = layer.FlippedBend;
         m.Symmetric = false;
         return m;
     }

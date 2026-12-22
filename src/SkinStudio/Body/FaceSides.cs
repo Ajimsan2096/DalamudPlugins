@@ -74,20 +74,14 @@ public static class FaceSides
         l.Center = new Vector2(l.Center.X / 2 + at, l.Center.Y);
         Stretch(l, 0.5f);
         l.Mask = l.Mask?.Clone();
-        var corners = Projection.UvCorners(l);
+        var corners = l.Bender.Active ? Projection.BentUvOutline(l) : Projection.UvCorners(l);
         if (l.Image == null || corners.All(c => c.X >= at - 1e-3f && c.X <= at + 0.5f + 1e-3f))
             return;
-        // Texture → picture is affine: three points give it, its inverse says where each part of the picture falls.
         var projection = new Projection(l);
-        projection.Map(Vector2.Zero, default, default, out var o, out _);
-        projection.Map(Vector2.UnitX, default, default, out var u, out _);
-        projection.Map(Vector2.UnitY, default, default, out var v, out _);
-        if (!Matrix3x2.Invert(new Matrix3x2(u.X - o.X, u.Y - o.Y, v.X - o.X, v.Y - o.Y, o.X, o.Y), out var toTexture))
-            return;
         var mask = l.Mask ??= LayerMask.For(l.Image.Width, l.Image.Height);
         for (var y = 0; y < mask.Height; y++)
             for (var x = 0; x < mask.Width; x++)
-                if (Vector2.Transform(new Vector2((x + 0.5f) / mask.Width, (y + 0.5f) / mask.Height), toTexture).X is var tx && (tx < at || tx > at + 0.5f))
+                if (projection.ToUv(new Vector2((x + 0.5f) / mask.Width, (y + 0.5f) / mask.Height)).X is var tx && (tx < at || tx > at + 0.5f))
                     mask.Alpha[y * mask.Width + x] = 0;
         mask.Revision++;
     }

@@ -51,8 +51,11 @@ public static class UvBox
         return h;
     }
 
+    /// <summary>In the layer's box, or on its picture where a bend takes it out of the box.</summary>
     public static bool Inside(Layer l, Vector2 uv)
     {
+        if (l.Bender.Active && new Projection(l).Map(uv, default, default, out _, out _))
+            return true;
         var (ax, ay) = Axes(l.Rotation);
         var d = uv - l.Center;
         return MathF.Abs(Vector2.Dot(d, ax)) <= l.Size.X / 2 && MathF.Abs(Vector2.Dot(d, ay)) <= l.Size.Y / 2;

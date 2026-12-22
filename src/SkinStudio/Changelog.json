@@ -1,5 +1,36 @@
 [
   {
+    "Version": "0.21.0",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "New transform panel: it is now outside the window, stuck to its right side, so it no longer covers the texture or the 3D view. Rotation and size have sliders, with − and + for small steps and a button to go back; Ctrl+click a slider to type the value.",
+        "Shrink: make a picture, a sticker or a painted scar thinner or thicker without changing its length. On what is painted, it follows the scar's own direction, even when it is slanted.",
+        "Bend: curve it into an arc, to one side or the other, up to almost a full circle. The two arrows beside “Shape” choose which side bends."
+      ],
+      "es": [
+        "Nuevo panel de transformar: ahora está fuera de la ventana, pegado a su lado derecho, y ya no tapa la textura ni la vista 3D. La rotación y el tamaño tienen deslizadores, con − y + para pasos pequeños y un botón para volver atrás; Ctrl+clic en un deslizador para escribir el valor.",
+        "Encoger: hace más fina o más gruesa una imagen, una calcomanía o una cicatriz pintada sin cambiar su largo. En lo pintado sigue la dirección de la propia cicatriz, aunque esté inclinada.",
+        "Doblar: la curva en forma de arco, hacia un lado o hacia el otro, hasta casi un círculo completo. Las dos flechas junto a «Forma» eligen qué lado se dobla."
+      ],
+      "de": [
+        "Neues Transformieren-Fenster: Es sitzt jetzt außerhalb des Fensters an dessen rechter Seite und verdeckt weder die Textur noch die 3D-Ansicht. Drehung und Größe haben Regler, mit − und + für kleine Schritte und einer Schaltfläche zum Zurücksetzen; Strg+Klick auf einen Regler, um den Wert einzutippen.",
+        "Schrumpfen: macht ein Bild, einen Sticker oder eine gemalte Narbe dünner oder dicker, ohne die Länge zu ändern. Bei Gemaltem folgt es der Richtung der Narbe, auch wenn sie schräg liegt.",
+        "Biegen: krümmt es zu einem Bogen, zur einen oder anderen Seite, bis fast zu einem vollen Kreis. Die zwei Pfeile neben „Form“ legen fest, welche Seite sich biegt."
+      ],
+      "fr": [
+        "Nouveau panneau de transformation : il est maintenant hors de la fenêtre, collé à son côté droit, et ne cache plus la texture ni la vue 3D. La rotation et la taille ont des curseurs, avec − et + pour les petits pas et un bouton pour revenir en arrière ; Ctrl+clic sur un curseur pour saisir la valeur.",
+        "Rétrécir : rend une image, un autocollant ou une cicatrice peinte plus fin ou plus épais sans changer sa longueur. Sur ce qui est peint, cela suit la direction de la cicatrice, même inclinée.",
+        "Courber : le courbe en arc, d'un côté ou de l'autre, jusqu'à presque un cercle complet. Les deux flèches à côté de « Forme » choisissent le côté qui se courbe."
+      ],
+      "ja": [
+        "新しい変形パネル：ウィンドウの外、右側に付くようになり、テクスチャや3Dビューを隠さなくなりました。回転とサイズはスライダーで変えられ、−と+で少しずつ調整、ボタンで元に戻せます。スライダーをCtrl+クリックすると数値を入力できます。",
+        "縮める：画像、ステッカー、描いた傷跡を、長さを変えずに細くしたり太くしたりできます。描いたものでは、斜めの傷でもその向きに沿って変わります。",
+        "曲げる：弧の形に、どちら側へも、ほぼ一周するまで曲げられます。「形」の横の2つの矢印で、曲げる方向を選びます。"
+      ]
+    }
+  },
+  {
     "Version": "0.20.1",
     "Date": "2026-12-22",
     "Changes": {

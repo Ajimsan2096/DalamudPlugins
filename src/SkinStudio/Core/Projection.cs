@@ -16,6 +16,7 @@ public readonly struct Projection
     private readonly Vector3 origin, right, down, toward;
     private readonly float invW, invH, depth, minCos;
     private readonly bool mirror;
+    private readonly Bender bender;
     // Wrapped around a limb: its axis, the sticker's place on it, and the picture's axes on the unrolled skin.
     private readonly bool wrapped;
     private readonly Vector3 limbCenter, limbAxis, around0, out0;
@@ -27,6 +28,7 @@ public readonly struct Projection
     {
         mode = layer.Mode;
         mirror = layer.Mirror;
+        bender = layer.Bender;
         float c = MathF.Cos(layer.Rotation), s = MathF.Sin(layer.Rotation);
         center = layer.Center;
         // Texture space has v pointing down, so a positive angle turns the picture clockwise on screen.
@@ -85,7 +87,7 @@ public readonly struct Projection
         if (mode == PlacementMode.Uv)
         {
             var d = uv - center;
-            st = new Vector2(Vector2.Dot(d, uvRight) * invSize.X + 0.5f, Vector2.Dot(d, uvDown) * invSize.Y + 0.5f);
+            st = bender.Unbend(new Vector2(Vector2.Dot(d, uvRight), Vector2.Dot(d, uvDown))) * invSize + new Vector2(0.5f);
         }
         else if (wrapped)
         {
@@ -107,7 +109,7 @@ public readonly struct Projection
             }
             var angle = MathF.Atan2(Vector3.Dot(outward, around0), Vector3.Dot(outward, out0));
             var u = new Vector2(angle * limbRadius, h - h0);
-            st = new Vector2(Vector2.Dot(u, rightU) * invW + 0.5f, Vector2.Dot(u, downU) * invH + 0.5f);
+            st = bender.Unbend(new Vector2(Vector2.Dot(u, rightU), Vector2.Dot(u, downU))) * new Vector2(invW, invH) + new Vector2(0.5f);
         }
         else
         {
@@ -126,7 +128,7 @@ public readonly struct Projection
             // Soft edge over the last 15° before the limit, so the cut-off is not a hard line.
             var soft = MathF.Cos(MathF.Max(0f, MathF.Acos(Math.Clamp(minCos, -1f, 1f)) - 15f * MathF.PI / 180f));
             weight = soft > minCos ? Math.Clamp((facing - minCos) / (soft - minCos), 0f, 1f) : 1f;
-            st = new Vector2(Vector3.Dot(d, right) * invW + 0.5f, Vector3.Dot(d, down) * invH + 0.5f);
+            st = bender.Unbend(new Vector2(Vector3.Dot(d, right), Vector3.Dot(d, down))) * new Vector2(invW, invH) + new Vector2(0.5f);
         }
         if (mirror)
             st.X = 1f - st.X;
@@ -136,11 +138,17 @@ public readonly struct Projection
     /// <summary>
     /// Turns a normal from the picture's tangent space (x right, y down, z out: the game's convention) into the skin's
     /// tangent space at a texel, given the texel's tangent frame (t = along +u, b = along +v, n = normal).
+    /// <paramref name="st"/>: the texel's place in the picture (<see cref="Map"/>), which says how far a bend turned it there (its middle when not given).
     /// </summary>
-    public Vector3 ToSkinTangent(Vector3 pic, Vector3 t, Vector3 b, Vector3 n)
+    public Vector3 ToSkinTangent(Vector3 pic, Vector3 t, Vector3 b, Vector3 n, Vector2? st = null)
     {
         if (mirror)
             pic.X = -pic.X;
+        if (bender.Active)
+        {
+            var (sin, cos) = MathF.SinCos(bender.Turn(FromPicture(st ?? new Vector2(0.5f))));
+            pic = new Vector3(pic.X * cos - pic.Y * sin, pic.X * sin + pic.Y * cos, pic.Z);
+        }
         if (mode == PlacementMode.Uv)
         {
             var xy = uvRight * pic.X + uvDown * pic.Y;
@@ -159,6 +167,35 @@ public readonly struct Projection
         var (sr, sd) = OnSurface(right, down, n);
         var world = sr * pic.X + sd * pic.Y + n * pic.Z;
         return new Vector3(Vector3.Dot(world, t), Vector3.Dot(world, b), Vector3.Dot(world, n));
+    }
+
+    /// <summary>A place in the picture (0–1) from the centre of the layer's box, before it is bent.</summary>
+    private Vector2 FromPicture(Vector2 st)
+    {
+        if (mirror)
+            st.X = 1f - st.X;
+        return (st - new Vector2(0.5f)) / (mode == PlacementMode.Uv ? invSize : new Vector2(invW, invH));
+    }
+
+    /// <summary>UV placement: where a place in the picture (0–1) is on the texture (the inverse of <see cref="Map"/>).</summary>
+    public Vector2 ToUv(Vector2 st)
+    {
+        var p = bender.Bend(FromPicture(st));
+        return center + uvRight * p.X + uvDown * p.Y;
+    }
+
+    /// <summary>A bent layer's outline on the texture (clockwise from the picture's top left).</summary>
+    public static Vector2[] BentUvOutline(Layer layer)
+    {
+        var p = new Projection(layer);
+        return Array.ConvertAll(layer.Bender.Outline(layer.Size), o => p.center + p.uvRight * o.X + p.uvDown * o.Y);
+    }
+
+    /// <summary>A bent layer's outline on the plane of its box on the body (3D placement).</summary>
+    public static Vector3[] BentWorldOutline(Layer layer)
+    {
+        var p = new Projection(layer);
+        return Array.ConvertAll(layer.Bender.Outline(layer.WorldSize), o => p.origin + p.right * o.X + p.down * o.Y);
     }
 
     /// <summary>
@@ -211,7 +248,8 @@ public readonly struct Projection
             {
                 var st = Vector2.Lerp(corners[side], corners[(side + 1) % 4], k / (float)steps);
                 // The inverse of Map: picture coordinates back to (around, along) on the unrolled skin.
-                var u = rightU * ((st.X - 0.5f) / invW) + downU * ((st.Y - 0.5f) / invH);
+                var at = bender.Bend((st - new Vector2(0.5f)) / new Vector2(invW, invH));
+                var u = rightU * at.X + downU * at.Y;
                 var angle = u.X / MathF.Max(1e-4f, limbRadius);
                 var outward = out0 * MathF.Cos(angle) + around0 * MathF.Sin(angle);
                 points[side * steps + k] = limbCenter + limbAxis * (h0 + u.Y) + outward * limbRadius;
@@ -253,5 +291,5 @@ public readonly struct Projection
 
     /// <summary>A radius around <see cref="Layer.Origin"/> that holds everything a 3D placement can reach.</summary>
     public static float WorldRadius(Layer layer) =>
-        MathF.Sqrt(layer.WorldSize.X * layer.WorldSize.X / 4 + layer.WorldSize.Y * layer.WorldSize.Y / 4 + layer.Depth * layer.Depth);
+        new Vector2(layer.Bender.Reach(layer.WorldSize), layer.Depth).Length();
 }

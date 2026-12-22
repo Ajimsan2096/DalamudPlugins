@@ -26,6 +26,15 @@ public sealed class PaintedTransform
     /// <summary>Flipped left to right.</summary>
     public bool Flip { get; set; }
 
+    /// <summary>How thick it is across its longer way (<see cref="Axis"/>), of what it was: below 1 a thinner scar of the same length.</summary>
+    public float Thickness { get; set; } = 1f;
+    /// <summary>Bent into an arc along its longer way (radians between its ends, see <see cref="Bender"/>).</summary>
+    public float Bend { get; set; }
+    /// <summary><see cref="Thickness"/> and <see cref="Bend"/> work the other way: the painting is taken as long across.</summary>
+    public bool Across { get; set; }
+    /// <summary>The way the painting is longest on the plane, in radians from the right (−π/2 to π/2).</summary>
+    public float Axis { get; }
+
     /// <summary>The plane: the middle of the painting and the skin's way there (seen upright).</summary>
     public SurfaceDab Frame { get; }
     /// <summary>How far the painting reaches from its middle (body units).</summary>
@@ -36,9 +45,16 @@ public sealed class PaintedTransform
     private readonly RgbaImage[] originals;
     private readonly bool[] opaque;
     private readonly PlaneMap plane;
+    /// <summary>How long and thick the painting is, measured from its middle along <see cref="Axis"/>.</summary>
+    private readonly Vector2 box;
+    /// <summary>How wide a pixel of the picture is on the body.</summary>
+    private readonly float pixel;
 
-    private PaintedTransform(SurfaceFootprint skin, Matrix3x2 uvToPicture, RgbaImage[] originals, bool[] opaque, SurfaceDab frame, float extent)
+    private PaintedTransform(SurfaceFootprint skin, Matrix3x2 uvToPicture, RgbaImage[] originals, bool[] opaque, SurfaceDab frame, float extent,
+                             float axis, Vector2 box)
     {
+        Axis = axis;
+        this.box = box;
         this.skin = skin;
         this.uvToPicture = uvToPicture;
         this.originals = originals;
@@ -48,6 +64,7 @@ public sealed class PaintedTransform
         // The skin around the painting, a little further than it reaches, in cells about a pixel of the picture wide.
         var reach = extent * 1.1f + 0.005f;
         var ppu = skin.PixelsPerUnit(frame.Point, uvToPicture, originals[0].Width, originals[0].Height);
+        pixel = ppu > 0 ? 1f / ppu : 0f;
         plane = skin.Flatten(frame with { Radius = reach }, reach, ppu > 0 ? 0.5f / ppu : reach / 512f);
     }
 
@@ -113,8 +130,14 @@ public sealed class PaintedTransform
         problem = Problem.None;
         // How far it reaches along the skin, as it is laid on the plane.
         extent = 0f;
-        foreach (var (p, n) in points)
-            extent = MathF.Max(extent, frame.Value.Unrolled(p, n).Length());
+        var laid = points.ConvertAll(p => frame.Value.Unrolled(p.Point, p.Normal));
+        foreach (var p in laid)
+            extent = MathF.Max(extent, p.Length());
+        var axis = LongestWay(laid);
+        var (sin, cos) = MathF.SinCos(axis);
+        var box = new Vector2(0.002f);
+        foreach (var p in laid)
+            box = Vector2.Max(box, 2 * Vector2.Abs(new Vector2(p.X * cos + p.Y * sin, p.Y * cos - p.X * sin)));
         var originals = new RgbaImage[layers.Count];
         var opaque = new bool[layers.Count];
         for (var i = 0; i < layers.Count; i++)
@@ -122,7 +145,38 @@ public sealed class PaintedTransform
             originals[i] = layers[i].Image;
             opaque[i] = layers[i].Opaque;
         }
-        return new PaintedTransform(skin, uvToPicture, originals, opaque, frame.Value, MathF.Max(extent, 0.002f));
+        return new PaintedTransform(skin, uvToPicture, originals, opaque, frame.Value, MathF.Max(extent, 0.002f), axis, box);
+    }
+
+    /// <summary>The direction points are most spread along (radians, −π/2 to π/2); 0 (sideways) when they are about as wide as tall.</summary>
+    private static float LongestWay(List<Vector2> points)
+    {
+        var mean = Vector2.Zero;
+        foreach (var p in points)
+            mean += p;
+        mean /= points.Count;
+        double xx = 0, yy = 0, xy = 0;
+        foreach (var p in points)
+        {
+            var d = p - mean;
+            xx += d.X * d.X;
+            yy += d.Y * d.Y;
+            xy += d.X * d.Y;
+        }
+        var spread = Math.Sqrt((xx - yy) * (xx - yy) + 4 * xy * xy);
+        return spread < 0.25 * (xx + yy) ? 0f : (float)(0.5 * Math.Atan2(2 * xy, xx - yy));
+    }
+
+    /// <summary>The bend as it is now, on the painting's long and thick ways.</summary>
+    private Bender Bender => new(Bend, Across ? box.Y : box.X, false);
+
+    /// <summary>How far the painting reaches from its middle once its thickness and bend are changed.</summary>
+    private float ShapedExtent()
+    {
+        if (!Bender.Active && MathF.Abs(Thickness - 1f) < 1e-4f)
+            return Extent;
+        var size = Across ? new Vector2(box.Y, box.X) : box;
+        return Bender.Reach(size with { Y = size.Y * Thickness });
     }
 
     /// <summary>Where a point of the plane after the transform was before it.</summary>
@@ -133,7 +187,14 @@ public sealed class PaintedTransform
         var r = new Vector2(d.X * cos - d.Y * sin, d.X * sin + d.Y * cos);
         if (Flip)
             r.X = -r.X;
-        return r;
+        var bender = Bender;
+        if (!bender.Active && MathF.Abs(Thickness - 1f) < 1e-4f)
+            return r;
+        // Its thickness and bend, on the way it is longest.
+        var (s, c) = MathF.SinCos(Across ? Axis + MathF.PI / 2 : Axis);
+        var q = bender.Unbend(new Vector2(r.X * c + r.Y * s, r.Y * c - r.X * s));
+        q.Y /= MathF.Max(Thickness, 1e-3f);
+        return new Vector2(q.X * c - q.Y * s, q.X * s + q.Y * c);
     }
 
     /// <summary>The pictures with the transform as it is now, worked out from the pictures at the start (new pictures; those stay as they were).</summary>
@@ -141,8 +202,10 @@ public sealed class PaintedTransform
     {
         var result = new RgbaImage[originals.Length];
         // Every pixel the painting covers before or after, on the plane.
-        var reach = Offset.Length() + Extent * MathF.Max(1f, Scale) + 0.005f;
+        var reach = Offset.Length() + MathF.Max(Extent, ShapedExtent() * Scale) + 0.005f;
         var frame = Frame with { Radius = reach };
+        // Made much smaller or thinner, each pixel is the average of all it covers: a fine line stays whole, not dotted.
+        var n = Math.Clamp((int)MathF.Ceiling(1f / MathF.Max(MathF.Min(Scale, Scale * Thickness), 0.05f) - 0.25f), 1, 5);
         for (var i = 0; i < originals.Length; i++)
         {
             var src = originals[i];
@@ -152,10 +215,15 @@ public sealed class PaintedTransform
             skin.Each(frame, 1f, uvToPicture, src.Width, src.Height, (x, y, local) =>
             {
                 var at = (y * src.Width + x) * 4;
-                if (plane.Uv(Source(local * reach), out var uv))
-                    Sample(src, Vector2.Transform(uv, uvToPicture) * size - new Vector2(0.5f), o, dst.Pixels, at);
-                else
-                    Blank(dst.Pixels, at, o);
+                var sum = Vector4.Zero;
+                for (var k = 0; k < n * n; k++)
+                {
+                    var within = new Vector2((k % n + 0.5f) / n - 0.5f, (k / n + 0.5f) / n - 0.5f) * pixel;
+                    sum += plane.Uv(Source(local * reach + within), out var uv)
+                        ? Sample(src, Vector2.Transform(uv, uvToPicture) * size - new Vector2(0.5f), o)
+                        : Nothing(o);
+                }
+                Write(sum / (n * n), o, dst.Pixels, at);
                 return true;
             });
             result[i] = dst;
@@ -163,19 +231,12 @@ public sealed class PaintedTransform
         return result;
     }
 
-    private static void Blank(byte[] px, int at, bool opaque)
-    {
-        if (opaque)
-        {
-            px[at] = px[at + 1] = px[at + 2] = PaintCanvas.FlatHeight;
-            px[at + 3] = 255;
-        }
-        else
-            px[at] = px[at + 1] = px[at + 2] = px[at + 3] = 0;
-    }
+    /// <summary>What is where nothing is painted: clear, or flat on a relief.</summary>
+    private static Vector4 Nothing(bool opaque) =>
+        opaque ? new Vector4(PaintCanvas.FlatHeight, PaintCanvas.FlatHeight, PaintCanvas.FlatHeight, 255) : Vector4.Zero;
 
-    /// <summary>Bilinear, with the colour weighted by its alpha on a transparent picture (no dark edges).</summary>
-    private static void Sample(RgbaImage img, Vector2 p, bool opaque, byte[] dst, int at)
+    /// <summary>Bilinear (0–255), with the colour weighted by its alpha on a transparent picture (no dark edges).</summary>
+    private static Vector4 Sample(RgbaImage img, Vector2 p, bool opaque)
     {
         int x0 = (int)MathF.Floor(p.X), y0 = (int)MathF.Floor(p.Y);
         float tx = p.X - x0, ty = p.Y - y0;
@@ -189,7 +250,7 @@ public sealed class PaintedTransform
                 continue;
             Vector4 c;
             if (x < 0 || y < 0 || x >= img.Width || y >= img.Height)
-                c = opaque ? new Vector4(PaintCanvas.FlatHeight, PaintCanvas.FlatHeight, PaintCanvas.FlatHeight, 255) : Vector4.Zero;
+                c = Nothing(opaque);
             else
             {
                 var o = (y * img.Width + x) * 4;
@@ -200,18 +261,18 @@ public sealed class PaintedTransform
             sum += c * w;
             weight += w;
         }
-        if (weight <= 0)
-        {
-            Blank(dst, at, opaque);
-            return;
-        }
-        sum /= weight;
+        return weight <= 0 ? Nothing(opaque) : sum / weight;
+    }
+
+    /// <summary>Writes a sample (see <see cref="Sample"/>) to a pixel.</summary>
+    private static void Write(Vector4 sum, bool opaque, byte[] dst, int at)
+    {
         if (!opaque)
         {
             var a = sum.W;
             if (a < 0.5f)
             {
-                Blank(dst, at, false);
+                dst[at] = dst[at + 1] = dst[at + 2] = dst[at + 3] = 0;
                 return;
             }
             sum = new Vector4(sum.X / a * 255f, sum.Y / a * 255f, sum.Z / a * 255f, a);

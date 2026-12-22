@@ -13,6 +13,7 @@ Run("Game body under gear", BodyTests.RunGameBodyUnderGear);
 Run("3D view and placement", ViewTests.Run);
 Run("Even light where pieces of skin meet", SeamTests.Run);
 Run("Round parts of the body: wrap, brush and move", LimbPaintTests.Run);
+Run("Bending and shrinking", BendTests.Run);
 Run("Undo and redo", UndoAndProjectTests.RunUndo);
 Run("Project editor", EditorTests.Run);
 Run("Resize handles", FeatureTests07.RunResize);

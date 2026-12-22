@@ -199,15 +199,22 @@ public static class Baker
         };
         if (l.Mode == PlacementMode.Uv)
         {
-            var c = Projection.UvCorners(l);
-            p.UvMin = Vector2.Min(Vector2.Min(c[0], c[1]), Vector2.Min(c[2], c[3]));
-            p.UvMax = Vector2.Max(Vector2.Max(c[0], c[1]), Vector2.Max(c[2], c[3]));
+            var c = l.Bender.Active ? Projection.BentUvOutline(l) : Projection.UvCorners(l);
+            p.UvMin = c.Aggregate(Vector2.Min);
+            p.UvMax = c.Aggregate(Vector2.Max);
+            if (l.Bender.Active)
+            {
+                // The arc between two points of the outline goes a little past them.
+                var over = (p.UvMax - p.UvMin) * 0.01f;
+                p.UvMin -= over;
+                p.UvMax += over;
+            }
         }
         else if (limb is { } f)
         {
             // All the way around the limb, as far along it as the picture reaches.
             var across = 2 * f.Radius + f.Radius * 0.6f + 0.01f;
-            var along = l.WorldSize.Length() / 2; // turned, its corners reach furthest
+            var along = l.Bender.Reach(l.WorldSize); // turned, its corners reach furthest
             p.Radius = MathF.Sqrt(across * across + along * along);
         }
         else
@@ -414,7 +421,7 @@ public static class Baker
                 (t, bt, n) = NormalMath.Orthonormal(tri.T, tri.B, nrm);
                 frame = true;
             }
-            var inSkin = l.Projection.ToSkinTangent(detail, t, bt, n);
+            var inSkin = l.Projection.ToSkinTangent(detail, t, bt, n, st);
             if (inSkin.Z <= 0.01f)
                 inSkin.Z = 0.01f;
             result = NormalMath.Rnm(result, Vector3.Normalize(inSkin));

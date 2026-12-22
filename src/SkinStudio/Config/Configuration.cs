@@ -83,7 +83,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool BrushMirror { get; set; }
     /// <summary>Layers snap to the texture's edges and centre, and to each other, on the flat texture view.</summary>
     public bool Snap { get; set; } = true;
-    /// <summary>The transform buttons over the view (turn, flip, size, move the selected layer) are open.</summary>
+    /// <summary>The transform panel beside the window (move, turn, size, shrink and bend the selected layer) is open.</summary>
     public bool TransformBarOpen { get; set; } = true;
 
     /// <summary>Small skin textures are painted enlarged, up to 4096 (see <see cref="WorkSize"/>).</summary>

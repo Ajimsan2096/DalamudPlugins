@@ -685,10 +685,10 @@ internal sealed partial class MainWindow
     /// <summary>
     /// The brush and the eraser on a flat layer in the 3D view paint on the body: each dab reaches every piece of the
     /// texture it covers there, so a stroke over a seam of the texture (the middle of the chest, torso to waist) is
-    /// not cut. Not for a layer repeated over the body, the face paint, or a face whose two sides share the texture.
+    /// not cut. Not for a bent layer, a layer repeated over the body, the face paint, or a face whose two sides share the texture.
     /// </summary>
     private bool SurfacePaints(Layer l) =>
-        l.Mode == PlacementMode.Uv && !l.Tiled && l.PatternId.Length == 0 && !SidesShared(l) &&
+        l.Mode == PlacementMode.Uv && !l.Tiled && !l.Bender.Active && l.PatternId.Length == 0 && !SidesShared(l) &&
         Ws.Group(l.GroupKey) is { } g && g.Diffuse is not { Overlay: true } && FootprintOf(l.GroupKey) != null;
 
     /// <summary>A flat layer's texture → picture map (an affine map: three points give it).</summary>
