@@ -1,5 +1,36 @@
 [
   {
+    "Version": "0.20.0",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "Paint one side of the face: what you paint on a face no longer shows mirrored on the other side. It works with everything: brush, scars, relief, shine, pictures and stickers. Turn on mirror strokes (M) to paint both sides at once.",
+        "Your projects open as they were: paint is kept on both sides, and each flat picture on the face becomes two layers, one for each side, so you can delete either. Stickers placed in 3D on the face now stay on their side: tick Both sides on them to have them on the two.",
+        "When something is painted on the face, the preview and the saved mod also carry your face model (your sculpt's, if you use one). Save again if you change sculpt. To go back to the game's shared face, untick “Each side of the face on its own” under Skin."
+      ],
+      "es": [
+        "Pinta un solo lado de la cara: lo que pintas en la cara ya no sale en espejo en el otro lado. Funciona con todo: pincel, cicatrices, relieve, brillo, imágenes y calcomanías. Activa los trazos en espejo (M) para pintar los dos lados a la vez.",
+        "Tus proyectos se abren como estaban: la pintura se conserva en los dos lados, y cada imagen plana de la cara pasa a ser dos capas, una por lado, para que puedas borrar cualquiera. Las calcomanías puestas en 3D en la cara ahora se quedan en su lado: marca Ambos lados en ellas para tenerlas en los dos.",
+        "Si pintas algo en la cara, la vista previa y el mod guardado llevan también tu modelo de cara (el de tu sculpt, si usas uno). Guarda otra vez si cambias de sculpt. Para volver a la cara compartida del juego, desmarca «Cada lado de la cara por separado» en Piel."
+      ],
+      "de": [
+        "Eine Gesichtsseite bemalen: Was du auf ein Gesicht malst, erscheint nicht mehr gespiegelt auf der anderen Seite. Das gilt für alles: Pinsel, Narben, Relief, Glanz, Bilder und Sticker. Schalte gespiegelte Striche (M) ein, um beide Seiten zugleich zu bemalen.",
+        "Deine Projekte öffnen sich wie zuvor: Bemalung bleibt auf beiden Seiten, und jedes flache Bild auf dem Gesicht wird zu zwei Ebenen, eine pro Seite, sodass du jede davon löschen kannst. In 3D auf das Gesicht gesetzte Sticker bleiben jetzt auf ihrer Seite: Schalte für sie „Beide Seiten“ ein, um sie auf beiden zu haben.",
+        "Wenn etwas auf das Gesicht gemalt ist, enthalten die Vorschau und der gespeicherte Mod auch dein Gesichtsmodell (das deines Sculpts, falls du einen nutzt). Speichere erneut, wenn du den Sculpt wechselst. Um zum geteilten Gesicht des Spiels zurückzukehren, deaktiviere unter „Haut“ die Option „Jede Gesichtsseite für sich“."
+      ],
+      "fr": [
+        "Peins un seul côté du visage : ce que tu peins sur un visage n'apparaît plus en miroir de l'autre côté. Cela marche avec tout : pinceau, cicatrices, relief, brillance, images et autocollants. Active les traits en miroir (M) pour peindre les deux côtés à la fois.",
+        "Tes projets s'ouvrent comme avant : la peinture reste des deux côtés, et chaque image à plat sur le visage devient deux calques, un par côté, pour que tu puisses supprimer l'un ou l'autre. Les autocollants placés en 3D sur le visage restent maintenant de leur côté : active les deux côtés pour les avoir partout.",
+        "Quand quelque chose est peint sur le visage, l'aperçu et le mod enregistré contiennent aussi ton modèle de visage (celui de ton sculpt, si tu en utilises un). Enregistre à nouveau si tu changes de sculpt. Pour revenir au visage partagé du jeu, décoche « Chaque côté du visage séparément » dans la section Peau."
+      ],
+      "ja": [
+        "顔の片側だけに描けるようになりました：顔に描いたものが反対側に鏡写しで表示されなくなります。ブラシ、傷跡、凹凸、ツヤ、画像、ステッカーのすべてに対応します。両側を同時に描くにはミラーストローク（M）をオンにしてください。",
+        "既存のプロジェクトは以前の見た目のまま開きます。ペイントは両側に残り、顔に平らに置いた画像は左右それぞれ1枚ずつ、2つのレイヤーになるので、片方だけ削除できます。3Dで顔に置いたステッカーは置いた側だけに表示されます。両側に表示したい場合は、そのステッカーの両側表示をオンにしてください。",
+        "顔に何かを描くと、プレビューと保存したModに顔モデル（スカルプトを使っている場合はそのモデル）も含まれます。スカルプトを変えたら保存し直してください。ゲーム本来の左右共通の顔に戻すには、「スキン」にある「顔の左右を別々にする」のチェックを外してください。"
+      ]
+    }
+  },
+  {
     "Version": "0.19.1",
     "Date": "2026-12-21",
     "Changes": {

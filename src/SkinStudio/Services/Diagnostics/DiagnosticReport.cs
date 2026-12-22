@@ -90,6 +90,7 @@ internal static class DiagnosticReport
             }
             Line($"read at {ws.LastScanAt:HH:mm:ss} UTC in {ws.LastScanTime.TotalMilliseconds:F0} ms · collection {scan.CollectionName} ({scan.Collection})");
             Line($"skins {scan.Groups.Count} · face shape {scan.FaceShape} · Customize+ loaded {scan.CustomizePlus}, asked {scan.FaceWithCustomizePlus} · look parts {scan.Look.Count} · face paint {(scan.FacePaint is { } fp ? $"{fp.Width}×{fp.Height}" : "none")}");
+            Line($"face sides on their own: asked {plugin.Configuration.SplitFaceSides}, {(scan.FaceSplit is { } split ? split.SharedKey == null ? "yes, by a saved mod" : "yes" : "no")}{(scan.FaceSplitProblem is { } bad ? $" · {bad}" : string.Empty)}");
             if (scan.Colors is { } col)
                 Line($"colours: skin {V(col.Skin)} · lips {V(col.Lips)} ×{col.LipOpacity:F2} · hair {V(col.Hair)} · highlight {V(col.Highlight)} ({col.Highlights}) · eyes {V(col.LeftEye)} / {V(col.RightEye)}");
         });

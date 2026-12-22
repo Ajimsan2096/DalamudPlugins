@@ -145,7 +145,7 @@ internal sealed partial class MainWindow
             Cfg.LastSavedFolder = p.Folder;
             // Layers placed on a skin this body doesn't have go to the first skin.
             if (Ws.Scan is { } scan)
-                SkinRemap.Apply(null, scan.Skins, layers);
+                SkinRemap.Apply(null, scan.Skins, layers, scan.MainFaceKey, scan.FaceSplit?.SharedKey);
             Ed.ReplaceAll(layers);
             _ = Ws.Pictures.LoadAll(layers);
             Plugin.Notify(TF("Opened “{0}”: {1} layer(s).", "Abierto “{0}”: {1} capa(s).", p.Name, layers.Count), false);

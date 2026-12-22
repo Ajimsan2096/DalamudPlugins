@@ -90,8 +90,12 @@ internal sealed class Workspace : IProjectHost, IDisposable
     private void Tick(IFramework _)
     {
         Editor.Tick();
-        if (!Scanning)
-            Painter.Tick(Scan, Layers);
+        if (Scanning)
+            return;
+        // Layers made on the face's other layout (an older project, an undo, the setting changed) move to this one.
+        if (Scan is { } scan && FaceSides.Convert(plugin.Configuration.Layers, scan.Skins, scan.MainFaceKey, scan.FaceSplit?.SharedKey))
+            Save();
+        Painter.Tick(Scan, Layers);
     }
 
     // ------------------------------------------------------------------ IProjectHost
@@ -158,7 +162,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         OutOfDate = null;
         var started = DateTime.UtcNow;
         DiagLog.Info("Body Studio: reading the body");
-        BodyReader.Read(plugin.Penumbra, Preview, Scan, plugin.Configuration.FaceWithCustomizePlus).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
+        BodyReader.Read(plugin.Penumbra, Preview, Scan, plugin.Configuration.FaceWithCustomizePlus, plugin.Configuration.SplitFaceSides).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
         {
             Scanning = false;
             if (disposed)
@@ -178,7 +182,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
             Painter.Reset();
             if (Scan.Groups.Count == 0)
                 ScanError = Text.T("No skin was found on your character.", "No se encontró piel en tu personaje.");
-            if (SkinRemap.Apply(old?.Skins, Scan.Skins, Layers))
+            if (SkinRemap.Apply(old?.Skins, Scan.Skins, Layers, Scan.MainFaceKey, Scan.FaceSplit?.SharedKey))
                 plugin.SaveConfig();
             if (old != null && Preview.Collection is { } c && c != Scan.Collection)
                 Preview.Stop();

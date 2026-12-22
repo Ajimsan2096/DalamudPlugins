@@ -122,7 +122,7 @@ internal sealed class Painter
             foreach (var p in problems)
                 DiagLog.Warning($"Body Studio: could not change a material: {p}");
             ct.ThrowIfCancellationRequested();
-            var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor) : null;
+            var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor, scan.FaceSplit?.Complete(result.Keys, materials.Keys)) : null;
             ct.ThrowIfCancellationRequested();
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {

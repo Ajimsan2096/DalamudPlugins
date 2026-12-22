@@ -16,7 +16,8 @@ internal static class BodyReader
     /// </param>
     /// <param name="before">The previous reading, if any: where its textures came from.</param>
     /// <param name="faceWithCustomizePlus">Shape the face like your character's (Customize+), from the skeleton as it is now.</param>
-    public static async Task<BodyScan> Read(PenumbraIpc penumbra, LivePreview preview, BodyScan? before, bool faceWithCustomizePlus)
+    /// <param name="splitFace">Give each side of the face its own texture, when they share one (<see cref="FaceSplit"/>).</param>
+    public static async Task<BodyScan> Read(PenumbraIpc penumbra, LivePreview preview, BodyScan? before, bool faceWithCustomizePlus, bool splitFace)
     {
         var sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var g in before?.Skins ?? new())
@@ -43,7 +44,18 @@ internal static class BodyReader
             var notes = new List<string>();
             var details = new List<string>(poseDetails);
             var look = new List<LookPart>();
-            var groups = BodyLoader.Load(files, notes, details, pose, look);
+            string? splitProblem = null;
+            // A saved mod's split face is always known, or saving over it would leave its model out.
+            var split = FaceSplit.Prepare(files, details, out splitProblem, splitFace);
+            var groups = BodyLoader.Load(split?.Over(files) ?? files, notes, details, pose, look);
+            if (split != null && groups.All(g => g.Key != split.Key))
+            {
+                details.Add($"Face sides: the split face was not read back ({split.Key})");
+                splitProblem = "the split face could not be read";
+                split = null;
+                look.Clear();
+                groups = BodyLoader.Load(files, notes, details, pose, look);
+            }
             details.AddRange(look.Select(l => $"Look {l.Source} {l.MaterialGamePath} ({l.Material.Shader}{(l.Side != Core.EyeSide.Both ? $", {l.Side}" : "")}): {l.Surfaces.Sum(s => s.Indices.Length / 3)} triangles"));
             // The face paint by its game path, as your collection resolves it without the live preview (which may
             // have replaced it with a painted one); else the file the game named.
@@ -55,16 +67,16 @@ internal static class BodyReader
             details.AddRange(groups.Select(g => $"Skin {g.Key}: {string.Join(", ", g.Parts.Select(p => $"{p.Slot} {p.ModelGamePath}"))}"));
             return new BodyScan { Groups = groups, Notes = notes, Details = details, Collection = collection.Item1, CollectionName = collection.Item2,
                                  CustomizePlus = cplus, FaceWithCustomizePlus = faceWithCustomizePlus, Look = look, Colors = colors, FacePaint = facePaint,
-                                 MainFaceKey = faceKey, FacePaintSkin = paintSkin };
+                                 MainFaceKey = faceKey, FacePaintSkin = paintSkin, FaceSplit = split, FaceSplitProblem = splitProblem };
         });
     }
 
     /// <summary>The face's own skin (not the teeth and tongue a face model can also have).</summary>
     private static SkinGroup? MainFace(List<SkinGroup> groups)
     {
-        static bool Mouth(SkinGroup g) => new[] { "teeth", "tooth", "tongue", "mouth" }.Any(w => (g.Diffuse?.GamePath ?? g.Key).Contains(w, StringComparison.OrdinalIgnoreCase));
+        static bool Mouth(SkinGroup g) => BodyLoader.IsMouth(g.Diffuse?.GamePath ?? g.Key);
         var faces = groups.Where(g => g.IsFace).ToList();
-        return faces.FirstOrDefault(g => !Mouth(g)) ?? faces.FirstOrDefault();
+        return faces.FirstOrDefault(g => g.SidesSplit) ?? faces.FirstOrDefault(g => !Mouth(g)) ?? faces.FirstOrDefault();
     }
 
     /// <summary>

@@ -81,6 +81,9 @@ public sealed class SkinGroup
 
     public IEnumerable<BodySlot> Slots => Parts.Select(p => p.Slot).Distinct().OrderBy(s => s);
 
+    /// <summary>A face whose texture holds its two sides side by side (<see cref="FaceSplit"/>): twice as wide as the face it shows.</summary>
+    public bool SidesSplit => FaceSplit.IsSplit(Key);
+
     /// <summary>The face's skin.</summary>
     public bool IsFace => Parts.Count > 0 && Parts.All(p => p.Slot == BodySlot.Face);
 }
@@ -131,6 +134,10 @@ public sealed class BodyScan
     public CharacterColors? Colors { get; init; }
     /// <summary>The face's own skin (where lips and face paint go; not the teeth), when one was read.</summary>
     public string? MainFaceKey { get; init; }
+    /// <summary>The face with a texture of its own for each side, when it was split (null: it was not asked for or not needed).</summary>
+    public FaceSplit? FaceSplit { get; init; }
+    /// <summary>Why the face could not be split, when it should have been.</summary>
+    public string? FaceSplitProblem { get; init; }
     /// <summary>Your character's face paint, when it has one.</summary>
     public RgbaImage? FacePaint { get; init; }
     /// <summary>

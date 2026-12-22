@@ -28,7 +28,7 @@ public static class MaterialJob
                 try
                 {
                     var own = MtrlEditor.Constants(m.Data).FirstOrDefault(c => c.Id == SkinFinish.TileAlpha);
-                    var constants = SkinFinish.Constants(layer, own.Values is { Length: > 0 } v ? v[0] : null);
+                    var constants = SkinFinish.Constants(layer, own.Values is { Length: > 0 } v ? v[0] : null, g.SidesSplit);
                     // At no strength the material stays as it is (not written at all).
                     if (constants.Count == 0)
                         continue;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 
 namespace SkinStudio.Formats;
 
@@ -138,6 +139,44 @@ public static class MtrlEditor
         w.Write(data, tail, data.Length - tail);
         var bytes = ms.ToArray();
         // The header's file size (16 bits: the game does not rely on it for large files).
+        BitConverter.TryWriteBytes(bytes.AsSpan(4, 2), (ushort)(bytes.Length & 0xFFFF));
+        return bytes;
+    }
+
+    /// <summary>
+    /// A copy of the material reading other textures: <paramref name="paths"/> goes from a texture's game path (as
+    /// <see cref="MtrlReader"/> gives it) to the new one. The new names go at the end of the names; nothing else changes.
+    /// </summary>
+    public static byte[] WithTextures(byte[] data, IReadOnlyDictionary<string, string> paths)
+    {
+        Read(data); // a file cut short is told before anything is written
+        int stringSize = BitConverter.ToUInt16(data, 8);
+        int textures = data[12], stringsAt = 16 + (textures + data[13] + data[14]) * 4;
+        var strings = new List<byte>(data[stringsAt..(stringsAt + stringSize)]);
+        var head = data[..stringsAt];
+        for (var i = 0; i < textures; i++)
+        {
+            int at = 16 + i * 4, offset = BitConverter.ToUInt16(data, at), flags = BitConverter.ToUInt16(data, at + 2);
+            var end = offset < stringSize ? Array.IndexOf(data, (byte)0, stringsAt + offset, stringSize - offset) : -1;
+            if (end < 0)
+                continue;
+            var path = Encoding.UTF8.GetString(data, stringsAt + offset, end - stringsAt - offset);
+            var slash = path.LastIndexOf('/') + 1;
+            if (!paths.TryGetValue((flags & 0x8000) != 0 ? path[..slash] + "--" + path[slash..] : path, out var to))
+                continue;
+            BitConverter.TryWriteBytes(head.AsSpan(at, 2), checked((ushort)strings.Count));
+            BitConverter.TryWriteBytes(head.AsSpan(at + 2, 2), (ushort)(flags & ~0x8000)); // the new name is the whole name
+            strings.AddRange(Encoding.UTF8.GetBytes(to));
+            strings.Add(0);
+        }
+        while (strings.Count % 4 != 0)
+            strings.Add(0);
+        BitConverter.TryWriteBytes(head.AsSpan(8, 2), checked((ushort)strings.Count));
+        var rest = stringsAt + stringSize;
+        var bytes = new byte[head.Length + strings.Count + data.Length - rest];
+        head.CopyTo(bytes, 0);
+        strings.CopyTo(bytes, head.Length);
+        Array.Copy(data, rest, bytes, head.Length + strings.Count, data.Length - rest);
         BitConverter.TryWriteBytes(bytes.AsSpan(4, 2), (ushort)(bytes.Length & 0xFFFF));
         return bytes;
     }

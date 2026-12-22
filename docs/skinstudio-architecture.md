@@ -67,7 +67,25 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      mapa UV) y saca de ahí centro, tamaño, giro y volteo. `MirrorMap.SidesShareTexture` reconoce una piel cuyos dos
      lados usan la misma parte de la textura (las caras del juego: la textura tiene media cara y el modelo la dibuja
      en las dos mitades); el panel del pincel avisa de que ahí todo lo que se pinta sale en los dos lados.
-   - **Un solo lado de la cara** (`Body/FacePaintSkin.cs`): la pintura facial se dibuja con las segundas coordenadas
+   - **Cada lado de la cara por separado** (`Body/FaceSplit.cs`, ajuste `SplitFaceSides`, por defecto): al leer el cuerpo,
+     si los dos lados de la cara comparten la textura, se hace de ella una piel normal. `Formats/MdlSideSplitter.cs`
+     reescribe el modelo: u → u/2 en el lado izquierdo del personaje (+x) y u/2 + ½ en el derecho; un vértice que usan
+     los dos lados (la línea del centro) se copia, también los de las formas (*shapes*, las opciones de cara del juego) y
+     los de cada LOD; todo lo demás queda byte a byte (u corre igual, así que tangentes y normal maps no cambian). Las
+     texturas (color, normal y máscara) pasan a ser el doble de anchas, con la media cara repetida, en rutas propias
+     (`chara/bodystudio/face/…`), y los materiales leen esas (`MtrlEditor.WithTextures`, con `g_TileScale` u ×2 para que
+     el detalle no se estire). `FaceSplit.Over` pone esos archivos delante de los del personaje y `BodyLoader` los lee
+     como cualquier otro: pincel, máscaras, calcomanías, espejo y vista 3D no saben nada de esto.
+     - Modelo, materiales y texturas solo sirven juntos: `FaceSplit.Complete` los añade a la vista previa y al mod
+       guardado cuando algo pinta la cara, y a nada más (un tatuaje en el cuerpo no toca la cara).
+     - Un modelo que no se puede dividir con seguridad se rechaza con un motivo (aviso en la ventana e informe) y la cara
+       queda como antes. Tras dividirlo se comprueba triángulo a triángulo contra el original (`Verify`).
+     - Una cara con textura propia por lado se deja como está; una ya guardada por Body Studio se reconoce por sus rutas
+       y vuelve a guardarse entera.
+     - `Body/FaceSides.cs` pasa las capas planas de un reparto al otro (proyectos antiguos, deshacer, cambiar el
+       ajuste): lo pintado se repite en las dos mitades y cada imagen colocada pasa a ser dos capas, una por lado.
+     - Pruebas: `FaceSplitTests` lee los modelos escritos con Lumina, como segunda opinión.
+   - **Un solo lado de la cara** (`Body/FacePaintSkin.cs`), cuando los lados comparten textura: la pintura facial se dibuja con las segundas coordenadas
      UV de la cara, donde cada lado tiene su sitio. `BodyScan.FacePaintSkin` es una piel más (fuera de `Groups`: no se
      dibuja ni se elige en 3D; `BodyScan.Skins` la incluye para planificar, guardar y la lista de pieles) con las
      superficies de la cara en esas coordenadas (con la inversión del juego) y la textura de la pintura facial que se

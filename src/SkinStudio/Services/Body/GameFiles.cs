@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using SkinStudio.Body;
 
 namespace SkinStudio.Services;
@@ -35,7 +36,12 @@ internal sealed class GameFiles : IGameFiles
         {
             var file = StripPrefix(actual);
             if (this.ours(file))
+            {
+                // Our own model or material (the split face): the character still uses that path, with its own file.
+                foreach (var game in games.Where(g => g.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) || g.EndsWith(".mtrl", StringComparison.OrdinalIgnoreCase)))
+                    loaded.TryAdd(game.ToLowerInvariant(), Resolve(game));
                 continue;
+            }
             foreach (var game in games)
                 loaded[game.ToLowerInvariant()] = file;
         }

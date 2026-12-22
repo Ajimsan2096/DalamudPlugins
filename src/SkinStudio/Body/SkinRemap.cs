@@ -12,7 +12,9 @@ public static class SkinRemap
     /// hands layer stays on the hands), else to the first skin. True when a layer moved.
     /// </summary>
     /// <param name="before">The skins the layers were placed on (null: unknown, they go to the first skin).</param>
-    public static bool Apply(IReadOnlyList<SkinGroup>? before, IReadOnlyList<SkinGroup> now, IEnumerable<Layer> layers)
+    /// <param name="mainFace">The face's own skin now, and <paramref name="sharedFace"/> its key with both sides sharing the
+    /// texture: layers of a face go to the face, moved to its layout by <see cref="FaceSides.Convert"/>.</param>
+    public static bool Apply(IReadOnlyList<SkinGroup>? before, IReadOnlyList<SkinGroup> now, IEnumerable<Layer> layers, string? mainFace = null, string? sharedFace = null)
     {
         if (now.Count == 0)
             return false;
@@ -30,7 +32,7 @@ public static class SkinRemap
                 }
                 continue;
             }
-            if (skins.Count == 0)
+            if (skins.Count == 0 || FaceSides.Waits(l, now, mainFace, sharedFace))
                 continue;
             var old = before?.FirstOrDefault(g => g.Key == l.GroupKey);
             var target = old == null ? null

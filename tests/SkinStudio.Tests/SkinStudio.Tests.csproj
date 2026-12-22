@@ -23,5 +23,7 @@
     <Compile Include="../../src/Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
     <Compile Include="../../src/Shared/Changelog/Changelog.cs" Link="Shared/Changelog/Changelog.cs" />
     <Reference Include="Newtonsoft.Json" HintPath="$(DalamudLibPath)Newtonsoft.Json.dll" Private="true" />
+    <!-- Reads the models we write, as a second opinion (FaceSplitTests). -->
+    <Reference Include="Lumina" HintPath="$(DalamudLibPath)Lumina.dll" Private="true" />
   </ItemGroup>
 </Project>

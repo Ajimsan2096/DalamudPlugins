@@ -594,7 +594,6 @@
   "Detail": "ディテール",
   "How strongly the fine detail shows on the skin (wet: the drops). The detail is what keeps skin from looking polished: lower is glossier, 0 the glossiest. The mod uses 0.5 for wet and 1 for oily.": "肌の細かいディテール（濡れ：水滴）の強さ。ディテールは肌が磨いたように見えるのを防ぎます：低いほど艶が増し、0で最大です。Modは濡れに0.5、オイルに1を使います。",
   "Both sides share this texture": "両側がこのテクスチャを共有しています",
-  "The game draws this skin's texture on both halves (its texture holds only one half, as in every face), so whatever you paint shows on both sides, with or without mirror strokes. To change only one side you need a face mod with its own texture for each side.": "ゲームはこの肌のテクスチャを左右両方に描きます（すべての顔と同じく、テクスチャには片側しかありません）。そのため、ミラーストロークの有無にかかわらず、描いたものは両側に表示されます。片側だけ変えるには、左右別々のテクスチャを持つ顔Modが必要です。",
   "Quality": "品質",
   "Sharp textures (paint small ones enlarged, up to 4096)": "くっきりしたテクスチャ（小さいものを拡大して描く、最大4096）",
   "Many skin textures are small for a tattoo (a face's is often 1024×2048, its normal map 512×1024): what is painted on them looks soft in game. With this on, each texture is painted at double size until it reaches 4096, so layers come out sharp; the skin itself looks as before. Bigger files and slower painting; new paint layers are made at that size too.": "肌のテクスチャの多くはタトゥーには小さく（顔は1024×2048、そのノーマルマップは512×1024が多い）、そこに描いたものはゲーム内でぼやけます。オンにすると各テクスチャを4096に達するまで2倍のサイズで描くので、レイヤーがくっきりします。肌そのものの見た目は変わりません。ファイルが大きくなり描画も遅くなります。新しいペイントレイヤーもそのサイズで作られます。",
@@ -784,5 +783,15 @@
   "Sigil {0}": "シジル {0}",
   "Sigils": "シジル",
   "{0} ready-made cybersigilism designs (sharp, thorny linework), as a tattoo or as a raised scar.": "{0} 種類の既製サイバーシジリズムデザイン（鋭くトゲのある線画）。タトゥーとしても、盛り上がった傷跡としても使えます。",
-  "Sharp, thorny linework: spines, gothic crosses, wings, bands, crescents and curls. Click one to add it as a layer, then move, turn and scale it like any picture.": "鋭くトゲのある線画：背骨、ゴシック十字、翼、バンド、三日月、渦巻き。クリックするとレイヤーとして追加され、ほかの画像と同じように移動・回転・拡大縮小できます。"
+  "Sharp, thorny linework: spines, gothic crosses, wings, bands, crescents and curls. Click one to add it as a layer, then move, turn and scale it like any picture.": "鋭くトゲのある線画：背骨、ゴシック十字、翼、バンド、三日月、渦巻き。クリックするとレイヤーとして追加され、ほかの画像と同じように移動・回転・拡大縮小できます。",
+  "Each side of the face on its own": "顔の左右を別々にする",
+  "The game's faces hold half a face in their texture and draw it on both sides, so everything painted there shows twice.\nOn: Body Studio gives each side its own half of a wider texture, so paint, scars, relief, shine and stickers stay on the side you put them on. To paint both sides at once, turn on mirror strokes (M).\nOnly when something is painted on the face, the preview and the saved mod also carry your face model (your sculpt mod's, if you use one): save again if you change it.\nOff: the face as the game has it. Paint on the two sides is put together.": "ゲームの顔はテクスチャに顔の半分だけを持ち、それを左右両方に描くため、そこに描いたものはすべて両側に表示されます。\nオン：Body Studioが左右それぞれに、横幅を広げたテクスチャの半分ずつを割り当てます。ペイント、傷跡、凹凸、ツヤ、ステッカーは置いた側だけに残ります。両側を同時に描くにはミラーストローク（M）をオンにしてください。\n顔に何かを描いたときだけ、プレビューと保存したModに顔モデル（スカルプトModを使っている場合はそのモデル）も含まれます。顔モデルを変えたら保存し直してください。\nオフ：ゲームのままの顔です。左右に描いたものは1つにまとめられます。",
+  "The sides of this face could not be separated": "この顔の左右を分けられませんでした",
+  "What you paint on it shows on both sides. Send the diagnostic report so it can be fixed. ({0})": "描いたものは両側に表示されます。修正できるよう、診断レポートを送ってください。（{0}）",
+  "The game draws this skin's texture on both halves (its texture holds only one half), so whatever you paint shows on both sides, with or without mirror strokes.": "ゲームはこの肌のテクスチャを左右両方に描きます（テクスチャには片側しかありません）。そのため、ミラーストロークの有無にかかわらず、描いたものは両側に表示されます。",
+  "Paint each side on its own": "左右を別々に描く",
+  "Paints only the side you paint on. For both at once: mirror strokes (M).": "描いた側だけに塗ります。両側を同時に描くには：ミラーストローク（M）。",
+  "Left side": "左側",
+  "Right side": "右側",
+  "Contains a copy of the face model it was made on, with a texture for each side of the face.": "作成元の顔モデルのコピーを含み、顔の左右それぞれにテクスチャがあります。"
 }

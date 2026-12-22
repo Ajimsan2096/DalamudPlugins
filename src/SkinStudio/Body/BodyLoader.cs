@@ -60,10 +60,7 @@ public static class BodyLoader
         var gearModels = new Dictionary<BodySlot, string>();
         // Race codes to look for base bodies in: your skin's race first, then those of the models you wear (gear of
         // some races borrows another race's models).
-        var races = new List<string>();
-        foreach (var game in files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal))
-            if (SkinMaterialPath.Match(game) is { Success: true } sm && !races.Contains(sm.Groups[1].Value))
-                races.Add(sm.Groups[1].Value);
+        var races = SkinRaces(files);
         foreach (var game in files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal))
         {
             var m = GearModel.Match(game);
@@ -135,6 +132,31 @@ public static class BodyLoader
                      .ToList();
     }
 
+    /// <summary>The races of the skin materials your character loaded.</summary>
+    private static List<string> SkinRaces(IGameFiles files) =>
+        files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal).Select(k => SkinMaterialPath.Match(k)).Where(m => m.Success)
+             .Select(m => m.Groups[1].Value).Distinct().ToList();
+
+    /// <summary>The game path of the face model your character loaded (its own race's first), or null.</summary>
+    public static string? FaceModelPath(IGameFiles files, List<string>? races = null)
+    {
+        if (races == null)
+        {
+            // The same order as Load: the skin's race, then those of the body and gear models worn.
+            races = SkinRaces(files);
+            foreach (var game in files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal))
+                if ((GearModel.Match(game) is { Success: true } g ? g.Groups[2].Value : HumanBodyModel.Match(game) is { Success: true } h ? h.Groups[1].Value : null) is { } race && !races.Contains(race))
+                    races.Add(race);
+        }
+        return files.Loaded.Keys.Select(k => FaceModel.Match(k)).Where(m => m.Success)
+                    .OrderBy(m => races.IndexOf(m.Groups[1].Value) is var i && i >= 0 ? i : int.MaxValue)
+                    .ThenBy(m => m.Value, StringComparer.Ordinal).Select(m => m.Value).FirstOrDefault();
+    }
+
+    /// <summary>A face model's teeth or tongue, by the name of its texture.</summary>
+    public static bool IsMouth(string texture) =>
+        new[] { "teeth", "tooth", "tongue", "mouth" }.Any(w => texture.Contains(w, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// The face your character loaded: the face model (as your collection resolves it, so a sculpt mod's) and its skin
     /// materials. With a pose, its meshes are shaped like your character's face (see <see cref="FacePose"/>).
@@ -142,17 +164,14 @@ public static class BodyLoader
     private static List<(SkinPart, string, MtrlData)> ReadFace(IGameFiles files, List<string> races, CharacterPose? pose, List<string> notes, List<string>? details,
                                                                List<LookPart>? look, Dictionary<string, SkinTexture?> textures)
     {
-        var faces = files.Loaded.Keys.Select(k => FaceModel.Match(k)).Where(m => m.Success)
-                         .OrderBy(m => races.IndexOf(m.Groups[1].Value) is var i && i >= 0 ? i : int.MaxValue)
-                         .ThenBy(m => m.Value, StringComparer.Ordinal).Select(m => m.Value).ToList();
         details?.Add($"[{BodySlot.Face}]");
-        if (faces.Count == 0)
+        if (FaceModelPath(files, races) is not { } faceModel)
         {
             details?.Add("  no face model loaded");
             return new();
         }
         var others = look != null ? new List<(SkinPart, string, MtrlData)>() : null;
-        var found = ReadPart(files, BodySlot.Face, faces[0], notes, false, details, others);
+        var found = ReadPart(files, BodySlot.Face, faceModel, notes, false, details, others);
         if (found.Count == 0 || pose == null)
         {
             if (others != null)
@@ -280,11 +299,12 @@ public static class BodyLoader
         var source = Source(files, tex.GamePath);
         try
         {
-            var bytes = files.Read(source);
-            if (bytes == null)
+            var picture = files.Picture(source);
+            var bytes = picture == null ? files.Read(source) : null;
+            if (picture == null && bytes == null)
                 notes.Add($"texture not found: {tex.GamePath}");
             else
-                result = new SkinTexture { GamePath = tex.GamePath, Source = source, Role = tex.Role, Image = TexReader.Read(bytes) };
+                result = new SkinTexture { GamePath = tex.GamePath, Source = source, Role = tex.Role, Image = picture ?? TexReader.Read(bytes!) };
         }
         catch (Exception ex)
         {
@@ -295,7 +315,7 @@ public static class BodyLoader
     }
 
     /// <summary>The file in use for a game path: what your character loaded, else what your collection resolves.</summary>
-    private static string Source(IGameFiles files, string gamePath) =>
+    public static string Source(IGameFiles files, string gamePath) =>
         files.Loaded.TryGetValue(gamePath.ToLowerInvariant(), out var actual) ? actual : files.Resolve(gamePath);
 
     /// <summary>How close (metres) a join must lie to the body to be one the body already covers.</summary>

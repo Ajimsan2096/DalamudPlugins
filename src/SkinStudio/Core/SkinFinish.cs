@@ -45,7 +45,8 @@ public static class SkinFinish
     /// (The detail is what keeps skin from looking polished: with none, the skin is at its glossiest.)
     /// </para>
     /// </summary>
-    public static IReadOnlyDictionary<uint, float[]?> Constants(Layer l, float? originalAlpha = null)
+    /// <param name="sideBySide">The texture holds both sides of the face side by side: the detail repeats twice as often across it.</param>
+    public static IReadOnlyDictionary<uint, float[]?> Constants(Layer l, float? originalAlpha = null, bool sideBySide = false)
     {
         var amount = Math.Clamp(l.FinishStrength, 0f, 1f);
         if (amount <= 0f)
@@ -57,7 +58,7 @@ public static class SkinFinish
         return new Dictionary<uint, float[]?>
         {
             [TileIndex] = l.Finish == FinishKind.Wet ? new[] { DropsTile } : null,
-            [TileScale] = new[] { repeat, repeat },
+            [TileScale] = new[] { sideBySide ? repeat * 2 : repeat, repeat },
             [TileAlpha] = new[] { alpha },
         };
     }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Body;
 
@@ -13,4 +14,7 @@ public interface IGameFiles
 
     /// <summary>Reads a file: a disk path, or a game path from the game's data. Null when it does not exist.</summary>
     byte[]? Read(string source);
+
+    /// <summary>A texture already in memory, not in a file (the split face's); null for everything else.</summary>
+    RgbaImage? Picture(string source) => null;
 }

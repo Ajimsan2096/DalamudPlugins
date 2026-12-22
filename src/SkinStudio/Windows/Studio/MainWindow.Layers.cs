@@ -1457,6 +1457,9 @@ internal sealed partial class MainWindow
     {
         if (l.Kind != LayerKind.Color || (!onFace && !l.OneSide))
             return;
+        // Each side has its own texture: a sticker already stays on its side, in any kind of layer.
+        if (!l.OneSide && scan.Groups.Any(g => g.SidesSplit))
+            return;
         var one = l.OneSide;
         using (ImRaii.Disabled(scan.FacePaintSkin == null && !one))
             if (ImGui.Checkbox(T("Only this side of the face", "Solo este lado de la cara"), ref one))

@@ -186,9 +186,17 @@ internal sealed partial class MainWindow
                 ? T("Paint over the layer on the texture or on the body.", "Pinta sobre la capa en la textura o en el cuerpo.")
                 : T("Paint over the layer on the body (3D view).", "Pinta sobre la capa en el cuerpo (vista 3D)."));
             if (SidesShared(l))
+            {
                 Ui.Callout(FontAwesomeIcon.InfoCircle, Ui.Accent, T("Both sides share this texture", "Los dos lados comparten esta textura"),
-                           T("The game draws this skin's texture on both halves (its texture holds only one half, as in every face), so whatever you paint shows on both sides, with or without mirror strokes. To change only one side you need a face mod with its own texture for each side.",
-                             "El juego dibuja la textura de esta piel en las dos mitades (su textura solo tiene una mitad, como en todas las caras), así que lo que pintes se ve en los dos lados, con o sin trazos en espejo. Para cambiar un solo lado hace falta un mod de cara con textura propia para cada lado."));
+                           T("The game draws this skin's texture on both halves (its texture holds only one half), so whatever you paint shows on both sides, with or without mirror strokes.",
+                             "El juego dibuja la textura de esta piel en las dos mitades (su textura solo tiene una mitad), así que lo que pintes se ve en los dos lados, con o sin trazos en espejo."));
+                if (!Cfg.SplitFaceSides && l.GroupKey == Ws.Scan?.MainFaceKey && !Ws.Scanning &&
+                    Ui.Button(FontAwesomeIcon.Columns, T("Paint each side on its own", "Pintar cada lado por separado"), true))
+                    SetFaceSides(true);
+            }
+            if (Ws.Group(l.GroupKey) is { SidesSplit: true } && !Cfg.BrushMirror)
+                Ui.Hint(T("Paints only the side you paint on. For both at once: mirror strokes (M).",
+                          "Pinta solo el lado donde pintas. Para los dos a la vez: trazos en espejo (M)."));
             if (SidesShared(l) && Ws.Scan?.FacePaintSkin != null && l.Kind == LayerKind.Color)
                 Ui.Hint(T("For colour on one side only, choose the skin “Face paint · one side” and paint there.",
                           "Para color en un solo lado, elige la piel “Pintura facial · un lado” y pinta ahí."));

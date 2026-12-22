@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using SkinStudio.Body;
 using SkinStudio.Formats;
 using SkinStudio.Ipc;
 
@@ -19,6 +20,8 @@ internal sealed class LivePreview
     private readonly string folder;
     private Guid? collection;
     private int counter;
+    /// <summary>The split face's files as last written, by game path: what they were made from, the size and the file.</summary>
+    private readonly Dictionary<string, (object Content, int Size, string File)> once = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Suspended without a redraw: your character may still show the old preview.</summary>
     private bool stale;
 
@@ -64,22 +67,44 @@ internal sealed class LivePreview
     /// Writes the textures (shrunk by <paramref name="divisor"/>) and the changed materials to new files. Runs in the
     /// background; a new name each time so the game loads them again instead of keeping the old ones.
     /// </summary>
-    public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor)
+    /// <param name="face">What goes with a painted face whose sides are split; its files don't change, so they are written once.</param>
+    public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face = null)
     {
         Directory.CreateDirectory(folder);
         var n = Interlocked.Increment(ref counter);
         var files = new Dictionary<string, string>();
+        void WriteTexture(string file, RgbaImage img)
+        {
+            for (var d = divisor; d > 1 && img.Width > 256; d /= 2)
+            {
+                var (px, w, h) = TexWriter.Downsample(img.Pixels, img.Width, img.Height);
+                img = new RgbaImage { Width = w, Height = h, Pixels = px };
+            }
+            TexWriter.Write(file, img);
+        }
         foreach (var (game, img) in textures)
         {
-            var small = img;
-            for (var d = divisor; d > 1 && small.Width > 256; d /= 2)
-            {
-                var (px, w, h) = TexWriter.Downsample(small.Pixels, small.Width, small.Height);
-                small = new RgbaImage { Width = w, Height = h, Pixels = px };
-            }
             var file = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.tex");
-            TexWriter.Write(file, small);
+            WriteTexture(file, img);
             files[game] = file;
+        }
+        if (face != null)
+        {
+            void Once(string game, object content, int size, Action<string> write)
+            {
+                if (!once.TryGetValue(game, out var known) || !ReferenceEquals(known.Content, content) || known.Size != size || !File.Exists(known.File))
+                {
+                    known = (content, size, Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}{Path.GetExtension(game)}"));
+                    write(known.File);
+                    once[game] = known;
+                }
+                files[game] = known.File;
+            }
+            Once(face.ModelGamePath, face.Model, 0, f => File.WriteAllBytes(f, face.Model));
+            foreach (var (game, data) in face.Materials)
+                Once(game, data, 0, f => File.WriteAllBytes(f, data));
+            foreach (var (game, img) in face.Textures)
+                Once(game, img, divisor, f => WriteTexture(f, img));
         }
         foreach (var (game, data) in materials)
         {

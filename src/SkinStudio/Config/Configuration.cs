@@ -49,6 +49,11 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>Shape the face like your character's with Customize+ (read from the skeleton when the body is read).</summary>
     public bool FaceWithCustomizePlus { get; set; } = true;
+    /// <summary>
+    /// Each side of the face gets its own texture (<see cref="Body.FaceSplit"/>), so paint, scars and stickers stay on
+    /// the side they are put on. Off: the game's face as it is, everything on it shows on both sides.
+    /// </summary>
+    public bool SplitFaceSides { get; set; } = true;
     /// <summary>The 3D view shows your character's hair, tail and ears.</summary>
     public bool Show3DHair { get; set; } = true;
     /// <summary>The 3D view colours the skin, eyes and hair with your character's colours (skin tone, lips, face paint…).</summary>

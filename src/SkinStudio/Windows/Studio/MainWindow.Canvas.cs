@@ -106,6 +106,20 @@ internal sealed partial class MainWindow
         if (Cfg.ShowWireframe && wire != null)
             dl.AddImage(wire.Handle, p0, p1, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.WireOpacity, 0.1f, 1f))));
         dl.AddRect(p0, p1, 0x60FFFFFF);
+        // A face with its sides split: which half is which (your character's left and right).
+        if (group.SidesSplit)
+        {
+            var middle = ToScreen(new Vector2(0.5f, 0));
+            dl.AddLine(middle, ToScreen(new Vector2(0.5f, 1)), 0x60FFFFFF);
+            Side(p0.X, middle.X, T("Left side", "Lado izquierdo"));
+            Side(middle.X, p1.X, T("Right side", "Lado derecho"));
+
+            void Side(float from, float to, string text)
+            {
+                var x = (from + to - ImGui.CalcTextSize(text).X) / 2;
+                Ui.OverlayText(dl, new Vector2(x, MathF.Max(p0.Y, origin.Y) + S(36)), text);
+            }
+        }
 
         // Layers on this skin: outlines; the selected one with handles. While the painted result is behind, the
         // selected picture (with what the eraser hid taken out) is drawn on top so moving it feels immediate. Not

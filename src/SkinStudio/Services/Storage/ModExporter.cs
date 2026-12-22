@@ -63,6 +63,18 @@ internal sealed class ModExporter
             if (results.Count == 0 && materials.Count == 0)
                 throw new InvalidOperationException(Text.T("There is nothing to save: add a layer first.", "No hay nada que guardar: añade una capa primero."));
 
+            var finish = materials.Count > 0;
+            // A painted face with its sides split needs its model, materials and every texture, painted or not.
+            var split = plugin.Workspace.Scan?.FaceSplit;
+            var face = split?.Complete(results.Select(r => r.Job.Texture.GamePath), materials.Keys);
+            var textures = results.Select(r => (r.Job.Texture.GamePath, r.Image)).ToList();
+            if (face != null)
+            {
+                textures.AddRange(face.Textures.Select(t => (t.Key, t.Value)));
+                foreach (var (game, data) in face.Materials)
+                    materials[game] = data;
+            }
+
             var (modRoot, collection) = await Plugin.Framework.RunOnFrameworkThread(() =>
                 (plugin.Penumbra.ModDirectory(), plugin.Workspace.Scan?.Collection ?? Guid.Empty));
             if (string.IsNullOrEmpty(modRoot) || !Directory.Exists(modRoot))
@@ -80,12 +92,12 @@ internal sealed class ModExporter
             // Textures: BC7 through Penumbra; an uncompressed texture if that fails.
             var files = new Dictionary<string, string>();
             var i = 0;
-            foreach (var (job, image) in results)
+            foreach (var (gamePath, image) in textures)
             {
                 i++;
-                SetStatus(Text.TF("Compressing texture {0} of {1}…", "Comprimiendo textura {0} de {1}…", i, results.Count),
-                          progress: 0.15f + 0.65f * (i - 1) / results.Count);
-                var relative = job.Texture.GamePath.Replace('/', Path.DirectorySeparatorChar);
+                SetStatus(Text.TF("Compressing texture {0} of {1}…", "Comprimiendo textura {0} de {1}…", i, textures.Count),
+                          progress: 0.15f + 0.65f * (i - 1) / textures.Count);
+                var relative = gamePath.Replace('/', Path.DirectorySeparatorChar);
                 var file = Path.Combine(dir, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 try
@@ -103,8 +115,8 @@ internal sealed class ModExporter
                     DiagLog.Warning(ex, "Body Studio: BC7 conversion failed, saving uncompressed");
                     TexWriter.Write(file, image);
                 }
-                files[job.Texture.GamePath] = relative.Replace('/', '\\');
-                DiagLog.Debug($"Body Studio: wrote {job.Texture.GamePath} ({image.Width}×{image.Height}, {job.Layers.Count} layer(s), {job.Dropped} left out)");
+                files[gamePath] = relative.Replace('/', '\\');
+                DiagLog.Debug($"Body Studio: wrote {gamePath} ({image.Width}×{image.Height})");
             }
 
             SetStatus(Text.T("Writing the mod…", "Escribiendo el mod…"), progress: 0.82f);
@@ -117,6 +129,14 @@ internal sealed class ModExporter
                 File.WriteAllBytes(file, data);
                 files[game] = relative.Replace('/', '\\');
             }
+            if (face != null)
+            {
+                var relative = face.ModelGamePath.Replace('/', Path.DirectorySeparatorChar);
+                var file = Path.Combine(dir, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllBytes(file, face.Model);
+                files[face.ModelGamePath] = relative.Replace('/', '\\');
+            }
             WriteJson(Path.Combine(dir, "meta.json"), new JObject
             {
                 ["FileVersion"] = 3,
@@ -126,7 +146,11 @@ internal sealed class ModExporter
                                   (plugin.Configuration.Layers.Any(l => l.Visible && WetSkin.Find(l.PatternId) != null)
                                       ? "\n" + Text.TF("Wet skin patterns: {0}.", "Patrones de piel mojada: {0}.", WetSkin.Credit)
                                       : string.Empty) +
-                                  (materials.Count > 0
+                                  (face != null
+                                      ? "\n" + Text.T("Contains a copy of the face model it was made on, with a texture for each side of the face.",
+                                                      "Contiene una copia del modelo de cara sobre el que se hizo, con una textura para cada lado de la cara.")
+                                      : string.Empty) +
+                                  (finish
                                       ? "\n" + Text.TF("Wet or oily skin material: values from {0}.", "Material de piel mojada o aceitosa: valores de {0}.", SkinFinish.Credit)
                                       : string.Empty),
                 ["Version"] = DateTime.Now.ToString("yyyy.MM.dd.HHmm"),

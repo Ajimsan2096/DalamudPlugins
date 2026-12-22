@@ -46,6 +46,7 @@ internal sealed partial class MainWindow
             ? TF("Face model from a mod: {0}", "Modelo de cara de un mod: {0}", System.IO.Path.GetFileName(model))
             : T("Face model: the game's own.", "Modelo de cara: el del juego."));
         ImGui.PopTextWrapPos();
+        DrawFaceSides(scan);
         if (!scan.FaceWithCustomizePlus)
             return;
         switch (scan.FaceShape)
@@ -66,6 +67,28 @@ internal sealed partial class MainWindow
                         : T("Customize+ does not change your face: shown as it is made.", "Customize+ no cambia tu cara: se muestra tal como está hecha."));
                 break;
         }
+    }
+
+    /// <summary>Whether each side of the face is painted on its own (<see cref="FaceSplit"/>), and how that went.</summary>
+    private void DrawFaceSides(BodyScan scan)
+    {
+        var own = Cfg.SplitFaceSides;
+        using (ImRaii.Disabled(Ws.Scanning))
+            if (ImGui.Checkbox(T("Each side of the face on its own", "Cada lado de la cara por separado"), ref own))
+                SetFaceSides(own);
+        Tooltip(T("The game's faces hold half a face in their texture and draw it on both sides, so everything painted there shows twice.\nOn: Body Studio gives each side its own half of a wider texture, so paint, scars, relief, shine and stickers stay on the side you put them on. To paint both sides at once, turn on mirror strokes (M).\nOnly when something is painted on the face, the preview and the saved mod also carry your face model (your sculpt mod's, if you use one): save again if you change it.\nOff: the face as the game has it. Paint on the two sides is put together.",
+                  "Las caras del juego tienen media cara en su textura y la dibujan en los dos lados, así que todo lo que se pinta ahí sale dos veces.\nActivado: Body Studio da a cada lado su propia mitad de una textura más ancha, y así pintura, cicatrices, relieve, brillo y calcomanías se quedan en el lado donde los pones. Para pintar los dos lados a la vez, activa los trazos en espejo (M).\nSolo si pintas algo en la cara, la vista previa y el mod guardado llevan también tu modelo de cara (el de tu mod de sculpt, si usas uno): guarda otra vez si lo cambias.\nDesactivado: la cara como la tiene el juego. Lo pintado en los dos lados se junta."));
+        if (scan.FaceSplitProblem is { } problem && own)
+            Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("The sides of this face could not be separated", "No se pudieron separar los lados de esta cara"),
+                       TF("What you paint on it shows on both sides. Send the diagnostic report so it can be fixed. ({0})",
+                          "Lo que pintes en ella sale en los dos lados. Envía el informe de diagnóstico para poder arreglarlo. ({0})", problem));
+    }
+
+    private void SetFaceSides(bool own)
+    {
+        Cfg.SplitFaceSides = own;
+        plugin.SaveConfig();
+        Ws.Rescan();
     }
 
     /// <summary>The 3D view, close on the face.</summary>
