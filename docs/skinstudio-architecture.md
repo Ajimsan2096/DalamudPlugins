@@ -9,7 +9,9 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    (`GetGameObjectResourcePaths`). El cuerpo entero sale de los modelos base de torso, manos, piernas y pies (ropa
    interior `e0000` o el cuerpo de `chara/human`), tal como los resuelve tu colección (un mod de cuerpo los reemplaza),
    aunque lleves equipo: el equipo solo trae la piel que deja ver (unos pantalones: cintura y tobillos). La piel del
-   equipo solo se usa si no se puede leer ningún modelo base, y la ventana lo avisa. En cada modelo se quedan las mallas
+   equipo solo se usa si no se puede leer ningún modelo base, y la ventana lo avisa, o si es una prenda modificada cuya
+   piel es un cuerpo entero (cubre el 95 % del modelo base y tiene al menos sus triángulos, `WornBody`): entonces se
+   lee en su lugar. Las piezas del juego que tu personaje no ha cargado no se añaden sobre un mod de cuerpo. En cada modelo se quedan las mallas
    cuyo material usa `skin.shpk`, y de cada material las texturas de color (`g_SamplerDiffuse`), normal
    (`g_SamplerNormal`) y máscara (`g_SamplerMask`, para las capas de brillo). Las piezas que comparten texturas forman
    una **piel** (`SkinGroup`): una capa puesta en una piel se pinta en todas sus piezas.

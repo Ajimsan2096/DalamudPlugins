@@ -142,4 +142,44 @@ public static class BodyTests
         Check(BodyLoader.Load(f, new List<string>()).SelectMany(g => g.Parts).All(p => !p.GameBodyUnderGear),
               "game body under gear: nothing flagged on an unmodded body");
     }
+
+    public static void RunWornBody()
+    {
+        const string human = "chara/human/c0101/obj/body/b0001";
+        const string gear = "chara/equipment/e6169/model/c0101e6169_dwn.mdl", clothes = "chara/equipment/e0000/model/c0101e0000_dwn.mdl";
+        const string wornFile = @"C:\mods\legs\worn.mdl", baseFile = @"C:\mods\body\sfw.mdl";
+        var f = new FakeFiles();
+        f.LoadedMap[$"{human}/material/v0001/mt_c0101b0001_a.mtrl"] = $"{human}/material/v0001/mt_c0101b0001_a.mtrl";
+        f.Files[$"{human}/material/v0001/mt_c0101b0001_a.mtrl"] = Builders.Mtrl("skin.shpk", ($"{human}/texture/c0101b0001_base.tex", MtrlReader.SamplerDiffuse, false));
+        f.Files[$"{human}/texture/c0101b0001_base.tex"] = TexWriter.ToBytes(Builders.Solid(16, 16, 200, 150, 120));
+        f.LoadedMap[gear] = wornFile;
+        f.Resolved[clothes] = baseFile;
+        f.Files[baseFile] = Tri("/mt_c0101b0001_a.mtrl");
+        f.Files[$"{human}/model/c0101b0001_dwn.mdl"] = TriAt("/mt_c0101b0001_a.mtrl", new Vector3(0, 5, 0));
+
+        List<SkinPart> Legs(List<string>? details = null) =>
+            BodyLoader.Load(f, new List<string>(), details).SelectMany(g => g.Parts).Where(p => p.Slot == BodySlot.Legs).ToList();
+
+        f.Files[wornFile] = Builders.Mdl(
+            new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY, new Vector3(0.2f, 0.2f, 0.3f) }, Enumerable.Repeat(Vector3.UnitZ, 4).ToArray(),
+            new[] { Vector2.Zero, Vector2.UnitX, Vector2.UnitY, Vector2.One }, new ushort[] { 0, 1, 2, 0, 1, 3 }, "/mt_c0101b0001_a.mtrl");
+        var details = new List<string>();
+        var legs = Legs(details);
+        Check(legs.Count == 1 && legs[0].ModelSource == wornFile && !legs[0].FromGear, "worn body: a modded item with the whole body and more is read as the body");
+        Check(details.Any(d => d.Contains("used instead")), "worn body: told in the details");
+
+        f.Files[wornFile] = TriAt("/mt_c0101b0001_a.mtrl", new Vector3(0, 0.5f, 0));
+        legs = Legs();
+        Check(legs.Count == 1 && legs[0].ModelSource == baseFile, "worn body: an item that shows only part of the skin leaves the base body, without the game's legs over it");
+
+        f.Files[wornFile] = Tri("/mt_c0101b0001_a.mtrl");
+        f.LoadedMap[gear] = gear;
+        f.Files[gear] = f.Files[wornFile];
+        Check(Legs().Single().ModelSource == baseFile, "worn body: the game's own item never replaces a body mod");
+
+        f.Resolved.Clear();
+        f.LoadedMap.Remove(gear);
+        f.Files[clothes] = f.Files[baseFile];
+        Check(Legs().Count == 2, "worn body: without a body mod the game's legs still fill what the smallclothes leave out");
+    }
 }

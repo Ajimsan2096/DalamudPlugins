@@ -1,5 +1,31 @@
 [
   {
+    "Version": "0.21.2",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "Reading your body: if you wear a modded item that is a whole nude body, it is now read as it is on your character, with every part it adds. Before, the smallclothes under it were read, which may leave parts out.",
+        "The game's own legs, hands or feet no longer show as patches over a body mod that leaves a part out."
+      ],
+      "es": [
+        "Leer tu cuerpo: si llevas una prenda modificada que es un cuerpo desnudo entero, ahora se lee tal como la lleva tu personaje, con todas las partes que añade. Antes se leía la ropa interior de debajo, que puede dejar partes fuera.",
+        "Las piernas, manos o pies del propio juego ya no salen como parches sobre un mod de cuerpo al que le falta una parte."
+      ],
+      "de": [
+        "Körper einlesen: Trägst du ein gemoddetes Kleidungsstück, das ein ganzer nackter Körper ist, wird es jetzt so eingelesen, wie dein Charakter es trägt, mit allen zusätzlichen Teilen. Vorher wurde die Unterwäsche darunter gelesen, der Teile fehlen können.",
+        "Beine, Hände oder Füße des Spiels erscheinen nicht mehr als Flicken über einer Körper-Mod, der ein Teil fehlt."
+      ],
+      "fr": [
+        "Lecture du corps : si tu portes un objet moddé qui est un corps nu entier, il est maintenant lu tel que ton personnage le porte, avec toutes les parties qu'il ajoute. Avant, c'étaient les sous-vêtements en dessous, où des parties peuvent manquer.",
+        "Les jambes, mains ou pieds du jeu n'apparaissent plus en morceaux par-dessus un mod de corps auquel il manque une partie."
+      ],
+      "ja": [
+        "体の読み取り：全身の裸体になっているMOD装備を着ている場合、追加された部位も含めて、キャラクターが着ているとおりに読み取ります。以前はその下の下着を読み取っていたため、部位が欠けることがありました。",
+        "一部が欠けているボディMODの上に、ゲーム本来の脚・手・足がつぎはぎのように表示されなくなりました。"
+      ]
+    }
+  },
+  {
     "Version": "0.21.1",
     "Date": "2026-12-22",
     "Changes": {

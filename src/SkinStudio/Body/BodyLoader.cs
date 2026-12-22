@@ -23,6 +23,7 @@ public static class BodyLoader
     private static readonly Regex GearMaterialName = new(@"^/?mt_c(\d{4})e(\d{4})_.+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public const float JoinCover = 0.02f;
+    private const double WornBodyCover = 0.95;
 
     public static BodySlot SlotOf(string suffix) => suffix.ToLowerInvariant() switch
     {
@@ -71,8 +72,9 @@ public static class BodyLoader
             var human = new List<string>();
             if (smallclothes.TryGetValue(slot, out var sc))
                 clothes.Add(sc);
-            if (humanBody.TryGetValue(slot, out var hb))
-                human.Add(hb);
+            var humanWorn = humanBody.TryGetValue(slot, out var hb);
+            if (humanWorn)
+                human.Add(hb!);
             foreach (var race in races)
             {
                 clothes.Add($"chara/equipment/e0000/model/c{race}e0000_{Suffix(slot)}.mdl");
@@ -80,7 +82,9 @@ public static class BodyLoader
             }
             details?.Add($"[{slot}]");
             var found = FirstWithSkin(files, slot, clothes, notes, details);
-            var joined = FirstWithSkin(files, slot, human, notes, details);
+            if (found.Count > 0 && gearModels.TryGetValue(slot, out var worn) && WornBody(files, slot, worn, found, details) is { } wornBody)
+                found = wornBody;
+            var joined = humanWorn || !found.Any(f => Modded(f.Item1)) ? FirstWithSkin(files, slot, human, notes, details) : new();
             if (found.Count == 0 && joined.Count == 0 && gearModels.TryGetValue(slot, out var gear))
                 found = ReadPart(files, slot, gear, notes, true, details);
             else if (found.Count > 0)
@@ -238,9 +242,24 @@ public static class BodyLoader
         return new BakeSurface { Positions = s.Positions, Normals = s.Normals, Uvs = s.Uvs, Indices = keep.ToArray(), Skin = s.Skin, Uvs2 = s.Uvs2 };
     }
 
+    private static bool Modded(SkinPart p) => !string.Equals(p.ModelSource, p.ModelGamePath, StringComparison.OrdinalIgnoreCase);
+
+    private static List<(SkinPart, string, MtrlData)>? WornBody(IGameFiles files, BodySlot slot, string gear, List<(SkinPart, string, MtrlData)> body, List<string>? details)
+    {
+        var worn = ReadPart(files, slot, gear, null, false, details);
+        if (worn.Count == 0 || !worn.All(w => Modded(w.Item1)))
+            return null;
+        static int Triangles(List<(SkinPart, string, MtrlData)> parts) => parts.Sum(p => p.Item1.Surfaces.Sum(s => s.Indices.Length / 3));
+        var grid = Grid(worn);
+        var points = body.SelectMany(b => b.Item1.Surfaces).SelectMany(s => s.Positions).ToList();
+        var cover = points.Count(p => Near(grid, p)) / (double)Math.Max(1, points.Count);
+        var whole = cover >= WornBodyCover && Triangles(worn) >= Triangles(body);
+        details?.Add($"  {gear}: its skin covers {cover:P0} of the base body with {Triangles(worn)} triangles against {Triangles(body)}: {(whole ? "a whole body, used instead" : "the base body is kept")}");
+        return whole ? worn : null;
+    }
+
     private static void MarkGameBodyUnderGear(Dictionary<BodySlot, List<SkinPart>> baseParts, Dictionary<BodySlot, string> gearModels, List<string>? details)
     {
-        static bool Modded(SkinPart p) => !string.Equals(p.ModelSource, p.ModelGamePath, StringComparison.OrdinalIgnoreCase);
         if (!baseParts.Values.SelectMany(p => p).Any(Modded))
             return;
         foreach (var (slot, list) in baseParts)
@@ -284,11 +303,7 @@ public static class BodyLoader
     private static IEnumerable<(SkinPart, string, MtrlData)> DropCoveredJoins(List<(SkinPart Part, string Material, MtrlData Mtrl)> joins,
         List<(SkinPart Part, string Material, MtrlData Mtrl)> body, List<string>? details)
     {
-        var grid = new HashSet<(int, int, int)>();
-        foreach (var (part, _, _) in body)
-            foreach (var surface in part.Surfaces)
-                foreach (var p in surface.Positions)
-                    grid.Add(Cell(p));
+        var grid = Grid(body);
         foreach (var join in joins)
         {
             if (grid.Count > 0)
@@ -302,6 +317,9 @@ public static class BodyLoader
                 yield return join;
         }
     }
+
+    private static HashSet<(int, int, int)> Grid(List<(SkinPart Part, string Material, MtrlData Mtrl)> parts) =>
+        parts.SelectMany(p => p.Part.Surfaces).SelectMany(s => s.Positions).Select(Cell).ToHashSet();
 
     private static (int, int, int) Cell(Vector3 p) =>
         ((int)MathF.Floor(p.X / JoinCover), (int)MathF.Floor(p.Y / JoinCover), (int)MathF.Floor(p.Z / JoinCover));

@@ -10,6 +10,7 @@ Run("Painting colour", BakeTests.RunColor);
 Run("Painting normal maps", BakeTests.RunNormal);
 Run("Reading the body", BodyTests.Run);
 Run("Game body under gear", BodyTests.RunGameBodyUnderGear);
+Run("A whole body worn as gear", BodyTests.RunWornBody);
 Run("3D view and placement", ViewTests.Run);
 Run("Even light where pieces of skin meet", SeamTests.Run);
 Run("Round parts of the body: wrap, brush and move", LimbPaintTests.Run);
