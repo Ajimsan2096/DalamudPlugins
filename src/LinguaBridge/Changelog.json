@@ -1,5 +1,23 @@
 [
   {
+    "Version": "1.17.1",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "New plugin icon in the plugin installer."
+      ],
+      "de": [
+        "Neues Plugin-Symbol im Plugin-Installer."
+      ],
+      "fr": [
+        "Nouvelle icône du plugin dans l'installateur de plugins."
+      ],
+      "ja": [
+        "プラグインインストーラーのアイコンを新しくしました。"
+      ]
+    }
+  },
+  {
     "Version": "1.17.0",
     "Date": "2026-12-21",
     "Changes": {

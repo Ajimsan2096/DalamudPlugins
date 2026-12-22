@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.21.3",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "New plugin icon and a much shorter description in the plugin installer."
+      ],
+      "es": [
+        "Nuevo icono del plugin y una descripción mucho más corta en el instalador de plugins."
+      ],
+      "de": [
+        "Neues Plugin-Symbol und eine viel kürzere Beschreibung im Plugin-Installer."
+      ],
+      "fr": [
+        "Nouvelle icône du plugin et description bien plus courte dans l'installateur de plugins."
+      ],
+      "ja": [
+        "プラグインインストーラーのアイコンを新しくし、説明文を大幅に短くしました。"
+      ]
+    }
+  },
+  {
     "Version": "0.21.2",
     "Date": "2026-12-22",
     "Changes": {

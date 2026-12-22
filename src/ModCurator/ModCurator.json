@@ -17,5 +17,6 @@
   "CategoryTags": [
     "utility"
   ],
-  "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins"
+  "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
+  "IconUrl": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/src/ModCurator/images/icon.png"
 }
