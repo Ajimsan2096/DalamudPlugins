@@ -591,12 +591,17 @@ internal sealed partial class MainWindow
         return x >= 0 && y >= 0 && x < frame.Width && y < frame.Height && frame.Hit[y * frame.Width + x];
     }
 
-    /// <summary>The projection a stroke paints through on the body (a wrapped layer finds its limb once).</summary>
+    /// <summary>The limbs under wrapped layers, kept while the layer and the body stay the same.</summary>
+    private readonly Dictionary<Guid, (Vector3 Origin, Vector3 Direction, BodyScan Scan, LimbFit? Limb)> limbs = new();
+
+    /// <summary>How a layer lands on the body: a wrapped one round the limb under it, as it is painted.</summary>
     private Projection BodyProjection(Layer l)
     {
-        if (l.Mode == PlacementMode.Projected && l.Wrap && Ws.Scan is { } scan)
-            return new Projection(l, LimbFit.Fit(l.Origin, l.Direction, scan.Groups.SelectMany(g => g.Surfaces)));
-        return new Projection(l);
+        if (l.Mode != PlacementMode.Projected || !l.Wrap || Ws.Scan is not { } scan)
+            return new Projection(l);
+        if (!limbs.TryGetValue(l.Id, out var known) || known.Origin != l.Origin || known.Direction != l.Direction || !ReferenceEquals(known.Scan, scan))
+            limbs[l.Id] = known = (l.Origin, l.Direction, scan, LimbFit.Fit(l.Origin, l.Direction, scan.Groups.SelectMany(g => g.Surfaces)));
+        return new Projection(l, known.Limb);
     }
 
     /// <summary>
@@ -620,9 +625,18 @@ internal sealed partial class MainWindow
         }
         if (Ws.Scan is { } paintScan && Ws.Group(l.GroupKey) is { Diffuse.Overlay: true })
             return FacePaintOnBody(l, projection, paintScan, x, y, framePixels, mirror, mirrorWorld);
-        // A flat layer: only on its own skin, through the texture position under the mouse.
-        if (Ws.Scan is not { } scan || scan.Groups.FindIndex(g => g.Key == l.GroupKey) != frame.Skin[o])
+        // On the body: the dab is as wide on the skin as the brush on the screen, turned like the screen.
+        var depthOn = MathF.Max(0.01f, Vector3.Dot(p - frame.Camera.Position, frame.Camera.Forward));
+        var worldRadius = framePixels * depthOn / frame.Camera.Focal(frame.Height);
+        var dab = SurfacePaints(l) ? SurfaceDab.At(p, frame.Normal[o], frame.Camera.Right, -frame.Camera.Up, worldRadius) : null;
+        var mirrorDab = dab is { } onSkin && mirrorWorld is { } mw ? onSkin.Reflected(mw) : (SurfaceDab?)null;
+        // A flat layer: only on its own skin, through the texture position under the mouse. With the mouse on the skin
+        // beside it (the neck, from the face), the part of the brush that is over its skin still paints.
+        if (Ws.Scan is not { } scan)
             return default;
+        if (scan.Groups.FindIndex(g => g.Key == l.GroupKey) != frame.Skin[o])
+            return dab is { } beside && FootprintOf(l.GroupKey)!.Touches(beside)
+                ? new BrushHit(null, mirror, Vector2.Zero, mirrorWorld, dab, mirrorDab) : default;
         var uv = frame.Uv[o];
         projection.Map(uv, default, default, out var stFlat, out _);
         // Texture units per frame pixel, from a neighbouring pixel on the same part.
@@ -643,13 +657,6 @@ internal sealed partial class MainWindow
             perPixel = 1f / 2048;
         var r = framePixels * perPixel;
         var radius = new Vector2(r / MathF.Max(l.Size.X, 1e-6f), r / MathF.Max(l.Size.Y, 1e-6f));
-        if (!SurfacePaints(l))
-            return new BrushHit(stFlat, mirror, radius, mirrorWorld);
-        // On the body: the dab is as wide on the skin as the brush on the screen, turned like the screen.
-        var depthOn = MathF.Max(0.01f, Vector3.Dot(p - frame.Camera.Position, frame.Camera.Forward));
-        var worldRadius = framePixels * depthOn / frame.Camera.Focal(frame.Height);
-        var dab = SurfaceDab.At(p, frame.Normal[o], frame.Camera.Right, -frame.Camera.Up, worldRadius);
-        var mirrorDab = dab is { } onSkin && mirrorWorld is { } mw ? onSkin.Reflected(mw) : (SurfaceDab?)null;
         return new BrushHit(stFlat, mirror, radius, mirrorWorld, dab, mirrorDab);
     }
 

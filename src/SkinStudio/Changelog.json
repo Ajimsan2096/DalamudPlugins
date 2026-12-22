@@ -1,5 +1,41 @@
 [
   {
+    "Version": "0.20.1",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "3D brush: strokes, scars and picture tips now follow the curve of arms, legs and fingers instead of stretching towards the sides, and reach further round before they are cut.",
+        "Wrap: the band is centred on the limb whatever its mesh, is found on bodies with big triangles, matches between face and body at the neck, and is no longer cut at its corners when turned. Bands you already placed may shift slightly.",
+        "Moving what is painted: it keeps its size when you move or turn it round an arm or a leg.",
+        "Also fixed: a wrapped layer can be clicked on its sides and back; the brush and eraser no longer draw a line across a wrapped layer when they pass where its ends meet; the brush paints up to the edge of a skin with the mouse on the one beside it; and it works on models whose texture coordinates are past 1."
+      ],
+      "es": [
+        "Pincel 3D: los trazos, las cicatrices y las puntas de imagen siguen ahora la curva de brazos, piernas y dedos en vez de estirarse hacia los lados, y llegan más atrás antes de cortarse.",
+        "Envolver: la banda se centra en el miembro sea cual sea su malla, se encuentra en cuerpos con triángulos grandes, coincide entre cara y cuerpo en el cuello y ya no se corta en las esquinas al girarla. Las bandas que ya tenías pueden moverse un poco.",
+        "Mover lo pintado: conserva su tamaño al moverlo o girarlo alrededor de un brazo o una pierna.",
+        "También corregido: una capa envuelta se puede pulsar por los lados y por detrás; el pincel y el borrador ya no trazan una línea a través de ella al pasar por donde se juntan sus extremos; el pincel pinta hasta el borde de una piel con el ratón en la de al lado; y funciona en modelos con coordenadas de textura mayores que 1."
+      ],
+      "de": [
+        "3D-Pinsel: Striche, Narben und Bildspitzen folgen jetzt der Rundung von Armen, Beinen und Fingern, statt sich zu den Seiten hin zu dehnen, und reichen weiter herum, bevor sie abgeschnitten werden.",
+        "Umwickeln: Das Band sitzt unabhängig vom Netz mittig um das Körperteil, wird auch bei Körpern mit großen Dreiecken gefunden, passt am Hals zwischen Gesicht und Körper zusammen und wird gedreht nicht mehr an den Ecken abgeschnitten. Bereits platzierte Bänder können sich leicht verschieben.",
+        "Gemaltes verschieben: Es behält seine Größe, wenn du es um einen Arm oder ein Bein bewegst oder drehst.",
+        "Ebenfalls behoben: Eine umwickelte Ebene lässt sich an den Seiten und hinten anklicken; Pinsel und Radierer ziehen keine Linie mehr quer darüber, wo ihre Enden aufeinandertreffen; der Pinsel malt bis zum Rand einer Haut, auch wenn die Maus auf der benachbarten ist; und er funktioniert bei Modellen mit Texturkoordinaten über 1."
+      ],
+      "fr": [
+        "Pinceau 3D : les traits, les cicatrices et les pointes à image suivent maintenant la courbe des bras, des jambes et des doigts au lieu de s'étirer vers les côtés, et vont plus loin autour avant d'être coupés.",
+        "Enrouler : la bande est centrée sur le membre quel que soit son maillage, est trouvée sur les corps à grands triangles, coïncide entre visage et corps au niveau du cou et n'est plus coupée aux coins quand on la tourne. Les bandes déjà placées peuvent bouger légèrement.",
+        "Déplacer ce qui est peint : la taille est conservée quand tu le déplaces ou le tournes autour d'un bras ou d'une jambe.",
+        "Également corrigé : un calque enroulé se sélectionne aussi par les côtés et l'arrière ; le pinceau et la gomme ne tracent plus de ligne en travers là où ses extrémités se rejoignent ; le pinceau peint jusqu'au bord d'une peau avec la souris sur la peau voisine ; et il fonctionne sur les modèles dont les coordonnées de texture dépassent 1."
+      ],
+      "ja": [
+        "3Dブラシ：ストローク、傷跡、画像ブラシが腕・脚・指の曲面に沿うようになり、側面に向かって引き伸ばされなくなりました。途切れるまでに回り込める範囲も広がりました。",
+        "巻き付け：メッシュの作りに関係なく帯が手足の中心に合い、大きな三角形のボディでも認識され、首では顔と体の絵柄がつながり、回転しても角が切れなくなりました。配置済みの帯は少しずれることがあります。",
+        "描いたものの移動：腕や脚のまわりで動かしたり回したりしても大きさが変わらなくなりました。",
+        "その他の修正：巻き付けたレイヤーを側面や背面からもクリックできます。両端が合わさる部分を通ってもブラシや消しゴムが横切る線を描きません。隣の肌にマウスがあっても肌の端まで塗れます。テクスチャ座標が1を超えるモデルでも塗れます。"
+      ]
+    }
+  },
+  {
     "Version": "0.20.0",
     "Date": "2026-12-22",
     "Changes": {

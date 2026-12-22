@@ -46,7 +46,7 @@ public sealed class PaintedTransform
         Frame = frame;
         Extent = extent;
         // The skin around the painting, a little further than it reaches, in cells about a pixel of the picture wide.
-        var reach = extent * 1.05f + 0.005f;
+        var reach = extent * 1.1f + 0.005f;
         var ppu = skin.PixelsPerUnit(frame.Point, uvToPicture, originals[0].Width, originals[0].Height);
         plane = skin.Flatten(frame with { Radius = reach }, reach, ppu > 0 ? 0.5f / ppu : reach / 512f);
     }
@@ -97,7 +97,7 @@ public sealed class PaintedTransform
         foreach (var (p, n) in points)
         {
             extent = MathF.Max(extent, Vector3.Distance(p, centre));
-            if (Vector3.Dot(n, normal) < 0.15f)
+            if (Vector3.Dot(n, normal) < SurfaceDab.MinFacing)
                 away++;
         }
         // Painted all round (both sides of an arm) or over much of the body: one plane can't hold it.
@@ -111,6 +111,10 @@ public sealed class PaintedTransform
         if (frame == null)
             return null;
         problem = Problem.None;
+        // How far it reaches along the skin, as it is laid on the plane.
+        extent = 0f;
+        foreach (var (p, n) in points)
+            extent = MathF.Max(extent, frame.Value.Unrolled(p, n).Length());
         var originals = new RgbaImage[layers.Count];
         var opaque = new bool[layers.Count];
         for (var i = 0; i < layers.Count; i++)

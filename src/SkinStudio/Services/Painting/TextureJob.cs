@@ -16,6 +16,8 @@ public sealed class TextureJob
     public required LayerKind Kind { get; init; }
     public required List<BakeSurface> Surfaces { get; init; }
     public required List<Layer> Layers { get; init; }
+    /// <summary>The whole body (every skin), for layers wrapped round a limb: <see cref="BakeOptions.Body"/>.</summary>
+    public List<BakeSurface>? Body { get; init; }
 
     /// <summary>
     /// The textures of a body with the layers that reach each (a layer placed flat on a skin reaches that skin's
@@ -27,6 +29,9 @@ public sealed class TextureJob
         var jobs = new Dictionary<string, TextureJob>(StringComparer.OrdinalIgnoreCase);
         var groupsOf = new Dictionary<string, List<SkinGroup>>(StringComparer.OrdinalIgnoreCase);
         var all = groups.ToList();
+        // The face paint is not a place on the body: stickers find their skin among the others.
+        var bodySkins = all.Where(g => !IsFacePaint(g)).ToList();
+        var body = bodySkins.SelectMany(g => g.Surfaces).ToList();
         foreach (var g in all)
             foreach (var kind in new[] { LayerKind.Color, LayerKind.Normal, LayerKind.Mask })
             {
@@ -35,7 +40,7 @@ public sealed class TextureJob
                     continue;
                 if (!jobs.TryGetValue(tex.GamePath, out var job))
                 {
-                    jobs[tex.GamePath] = job = new TextureJob { Texture = tex, Kind = kind, Surfaces = new(), Layers = new() };
+                    jobs[tex.GamePath] = job = new TextureJob { Texture = tex, Kind = kind, Surfaces = new(), Layers = new(), Body = body };
                     groupsOf[tex.GamePath] = new List<SkinGroup>();
                 }
                 job.Surfaces.AddRange(g.Surfaces);
@@ -44,8 +49,6 @@ public sealed class TextureJob
         // Guides are only drawn in the window (and the relief of their ink with them).
         var expanded = WithInkRelief(Symmetry.Expand(layers.Where(l => !l.IsGuide))).Where(l => l.Visible && l.Image != null).ToList();
         var hasFace = all.Any(g => g.IsFace);
-        // The face paint is not a place on the body: stickers find their skin among the others.
-        var bodySkins = all.Where(g => !IsFacePaint(g)).ToList();
         // Where an automatic sticker lands (face or body), worked out once per layer (its mirror copy is apart).
         var onFace = new Dictionary<Layer, bool>(ReferenceEqualityComparer.Instance);
         foreach (var (path, job) in jobs)
@@ -130,5 +133,5 @@ public sealed class TextureJob
     public int Dropped => Baker.Dropped(Layers, Kind);
 
     public RgbaImage Bake(BakeOptions options, CancellationToken ct, ISet<Guid>? reached = null) =>
-        Baker.Bake(WorkSize.Base(Texture.Image, options.Sharp), Kind, Surfaces, Layers, reached, Texture.Overlay ? options.With(true) : options, ct);
+        Baker.Bake(WorkSize.Base(Texture.Image, options.Sharp), Kind, Surfaces, Layers, reached, options.With(Texture.Overlay || options.PaintAlpha, Body), ct);
 }

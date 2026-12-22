@@ -37,12 +37,28 @@ public readonly record struct SurfaceDab(Vector3 Point, Vector3 Normal, Vector3 
     public SurfaceDab Reflected(Vector3 at) =>
         new(at, Symmetry.Reflect(Normal), Symmetry.Reflect(Right), Symmetry.Reflect(Down), Radius);
 
-    /// <summary>A body point on the dab's plane, in radii from its centre (x right, y down).</summary>
-    public Vector2 Local(Vector3 q)
+    /// <summary>
+    /// A body point on the dab unrolled over the skin, in body units from its centre (x right, y down): how far it is
+    /// along the skin, not how far it looks from straight above. Round an arm of radius r, skin turned by an angle a is
+    /// at r·sin a from above and r·a along the skin; <paramref name="normal"/> (the skin's, unit) says that angle.
+    /// </summary>
+    public Vector2 Unrolled(Vector3 q, Vector3 normal)
     {
         var d = q - Point;
-        return new Vector2(Vector3.Dot(d, Right), Vector3.Dot(d, Down)) / Radius;
+        var flat = new Vector2(Vector3.Dot(d, Right), Vector3.Dot(d, Down));
+        var lean = new Vector2(Vector3.Dot(normal, Right), Vector3.Dot(normal, Down));
+        var sin = lean.Length();
+        if (sin < 1e-3f)
+            return flat;
+        lean /= sin;
+        // Past 125° a point's place from above says little; triangles that far round are left out anyway.
+        var angle = MathF.Min(MathF.Atan2(sin, Vector3.Dot(normal, Normal)), 2.18f);
+        var along = Vector2.Dot(flat, lean);
+        return flat + lean * (along * (angle / MathF.Max(MathF.Sin(angle), 1e-3f) - 1f));
     }
+
+    /// <summary>Skin turned further than this from the dab (the cosine: about 100°) is its other side, and isn't painted.</summary>
+    public const float MinFacing = -0.17f;
 
     /// <summary>The direction from <paramref name="from"/> to this dab, on its plane.</summary>
     public Vector2 DirectionFrom(SurfaceDab from)
@@ -77,6 +93,7 @@ public sealed class SurfaceFootprint
     private readonly Vector3[] positions; // 3 per triangle
     private readonly Vector2[] uvs;       // 3 per triangle
     private readonly Vector3[] normals;   // 1 per triangle
+    private readonly Vector3[] corners;   // the skin's normal at each corner, 3 per triangle
     private readonly Vector3[] boxMin, boxMax;
     private readonly Dictionary<(int, int, int), List<int>> grid = new();
     private readonly float cell;
@@ -85,11 +102,12 @@ public sealed class SurfaceFootprint
 
     public int Triangles => normals.Length;
 
-    private SurfaceFootprint(List<Vector3> positions, List<Vector2> uvs, List<Vector3> normals)
+    private SurfaceFootprint(List<Vector3> positions, List<Vector2> uvs, List<Vector3> normals, List<Vector3> corners)
     {
         this.positions = positions.ToArray();
         this.uvs = uvs.ToArray();
         this.normals = normals.ToArray();
+        this.corners = corners.ToArray();
         var n = this.normals.Length;
         boxMin = new Vector3[n];
         boxMax = new Vector3[n];
@@ -125,6 +143,7 @@ public sealed class SurfaceFootprint
         var pos = new List<Vector3>();
         var uv = new List<Vector2>();
         var nrm = new List<Vector3>();
+        var corners = new List<Vector3>();
         foreach (var s in surfaces)
         {
             for (var t = 0; t + 2 < s.Indices.Length; t += 3)
@@ -143,13 +162,20 @@ public sealed class SurfaceFootprint
                 pos.Add(a);
                 pos.Add(b);
                 pos.Add(c);
-                uv.Add(s.Uvs[i0]);
-                uv.Add(s.Uvs[i1]);
-                uv.Add(s.Uvs[i2]);
-                nrm.Add(Vector3.Normalize(n));
+                // Like the baker: a triangle outside 0–1 paints where its texture repeats.
+                Vector2 ua = s.Uvs[i0], ub = s.Uvs[i1], uc = s.Uvs[i2];
+                var low = Vector2.Min(ua, Vector2.Min(ub, uc)) + new Vector2(1e-4f);
+                var shift = new Vector2(MathF.Floor(low.X), MathF.Floor(low.Y));
+                uv.Add(ua - shift);
+                uv.Add(ub - shift);
+                uv.Add(uc - shift);
+                n = Vector3.Normalize(n);
+                nrm.Add(n);
+                foreach (var i in new[] { i0, i1, i2 })
+                    corners.Add(i < s.Normals.Length && s.Normals[i].LengthSquared() > 1e-12f ? Vector3.Normalize(s.Normals[i]) : n);
             }
         }
-        return new SurfaceFootprint(pos, uv, nrm);
+        return new SurfaceFootprint(pos, uv, nrm, corners);
     }
 
     private (int, int, int) Cell(Vector3 p) =>
@@ -194,6 +220,15 @@ public sealed class SurfaceFootprint
                     if (grid.TryGetValue((x, y, z), out var list))
                         Take(list);
         return found;
+    }
+
+    /// <summary>True when a dab may paint some of this skin: it comes within its radius, facing the same way.</summary>
+    public bool Touches(SurfaceDab dab)
+    {
+        foreach (var t in Near(dab.Point, dab.Radius))
+            if (Vector3.Dot(normals[t], dab.Normal) >= SurfaceDab.MinFacing)
+                return true;
+        return false;
     }
 
     /// <summary>
@@ -258,14 +293,15 @@ public sealed class SurfaceFootprint
                     var wc = 1f - wa - wb;
                     if (wa < -1e-4f || wb < -1e-4f || wc < -1e-4f)
                         continue;
-                    found.Add((A * wa + B * wb + C * wc, normals[t]));
+                    var n = corners[t * 3] * wa + corners[t * 3 + 1] * wb + corners[t * 3 + 2] * wc;
+                    found.Add((A * wa + B * wb + C * wc, n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : normals[t]));
                 }
         }
         return found;
     }
 
     /// <summary>
-    /// The skin within <paramref name="reach"/> (body units) of the plane of <paramref name="frame"/> laid flat on it,
+    /// The skin within <paramref name="reach"/> (body units) of <paramref name="frame"/> unrolled on its plane (<see cref="SurfaceDab.Unrolled"/>),
     /// in cells of <paramref name="cell"/>: the same skin a dab there reaches (<see cref="Each"/>), so what is read from
     /// it and what is painted match.
     /// </summary>
@@ -284,13 +320,13 @@ public sealed class SurfaceFootprint
         for (var k = 0; k < tris.Count; k++)
         {
             var t = tris[k];
-            if (Vector3.Dot(normals[t], frame.Normal) < 0.15f)
+            if (Vector3.Dot(normals[t], frame.Normal) < SurfaceDab.MinFacing)
                 continue;
             var d = new float[3];
             for (var v = 0; v < 3; v++)
             {
                 var off = positions[t * 3 + v] - frame.Point;
-                local[k * 3 + v] = new Vector2(Vector3.Dot(off, frame.Right), Vector3.Dot(off, frame.Down));
+                local[k * 3 + v] = frame.Unrolled(positions[t * 3 + v], corners[t * 3 + v]);
                 d[v] = Vector3.Dot(off, frame.Normal);
                 uv[k * 3 + v] = uvs[t * 3 + v];
             }
@@ -335,7 +371,7 @@ public sealed class SurfaceFootprint
     /// <summary>
     /// Gives <paramref name="apply"/> (x, y, place in the dab in radii: x right, y down) each pixel of a
     /// <paramref name="w"/>×<paramref name="h"/> picture whose body point is within <paramref name="reach"/> radii of
-    /// the dab on its plane, once each; true when any call returned true. <paramref name="uvToPicture"/> takes a
+    /// the dab along the skin (<see cref="SurfaceDab.Unrolled"/>), once each; true when any call returned true. <paramref name="uvToPicture"/> takes a
     /// texture position to the picture (0–1).
     /// </summary>
     public bool Each(SurfaceDab dab, float reach, Matrix3x2 uvToPicture, int w, int h, Func<int, int, Vector2, bool> apply)
@@ -349,7 +385,7 @@ public sealed class SurfaceFootprint
         var depth = world * 0.6f + dab.Radius * 0.1f;
         foreach (var t in Near(dab.Point, world))
         {
-            if (Vector3.Dot(normals[t], dab.Normal) < 0.15f)
+            if (Vector3.Dot(normals[t], dab.Normal) < SurfaceDab.MinFacing)
                 continue;
             Vector3 A = positions[t * 3], B = positions[t * 3 + 1], C = positions[t * 3 + 2];
             Vector2 a = Vector2.Transform(uvs[t * 3], uvToPicture) * size, b = Vector2.Transform(uvs[t * 3 + 1], uvToPicture) * size,
@@ -366,7 +402,8 @@ public sealed class SurfaceFootprint
             var x1 = Math.Min(w - 1, (int)MathF.Ceiling(MathF.Max(a.X, MathF.Max(b.X, c.X)) + RimPixels));
             var y0 = Math.Max(0, (int)MathF.Floor(MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) - RimPixels));
             var y1 = Math.Min(h - 1, (int)MathF.Ceiling(MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) + RimPixels));
-            // Pixels per body unit of this triangle: a dab smaller than a triangle still visits only its own pixels.
+            Vector2 localA = dab.Unrolled(A, corners[t * 3]) / dab.Radius, localB = dab.Unrolled(B, corners[t * 3 + 1]) / dab.Radius,
+                    localC = dab.Unrolled(C, corners[t * 3 + 2]) / dab.Radius;
             for (var y = y0; y <= y1; y++)
             {
                 for (var x = x0; x <= x1; x++)
@@ -382,7 +419,7 @@ public sealed class SurfaceFootprint
                     var off = q - dab.Point;
                     if (MathF.Abs(Vector3.Dot(off, dab.Normal)) > depth)
                         continue;
-                    var local = dab.Local(q);
+                    var local = localA * wa + localB * wb + localC * wc;
                     if (local.LengthSquared() > reach * reach)
                         continue;
                     var i = y * w + x;

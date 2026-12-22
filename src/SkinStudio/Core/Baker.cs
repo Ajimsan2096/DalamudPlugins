@@ -26,8 +26,16 @@ public sealed class BakeOptions
     /// </summary>
     public bool PaintAlpha { get; init; }
 
-    public BakeOptions With(bool paintAlpha) =>
-        new() { GameNormalGreenDown = GameNormalGreenDown, Sharp = Sharp, RimTexels = RimTexels, PaintAlpha = paintAlpha };
+    /// <summary>
+    /// The whole body, to find the limb a wrapped layer goes round (null: the surfaces painted): the same limb for
+    /// every skin, so a band over two of them (the neck: face and body) matches at their join.
+    /// </summary>
+    public IReadOnlyList<BakeSurface>? Body { get; init; }
+
+    public BakeOptions With(bool paintAlpha) => With(paintAlpha, Body);
+
+    public BakeOptions With(bool paintAlpha, IReadOnlyList<BakeSurface>? body) =>
+        new() { Body = body, GameNormalGreenDown = GameNormalGreenDown, Sharp = Sharp, RimTexels = RimTexels, PaintAlpha = paintAlpha };
 }
 
 /// <summary>
@@ -100,7 +108,7 @@ public static class Baker
         options ??= new BakeOptions();
         int w = baseImage.Width, h = baseImage.Height;
         var output = new RgbaImage { Width = w, Height = h, Pixels = (byte[])baseImage.Pixels.Clone() };
-        var prepared = Painted(layers, kind).Take(MaxLayers).Select(l => Prepare(l, surfaces)).ToArray();
+        var prepared = Painted(layers, kind).Take(MaxLayers).Select(l => Prepare(l, options.Body ?? surfaces)).ToArray();
         if (prepared.Length == 0 || surfaces.Count == 0)
             return output;
 
@@ -199,7 +207,7 @@ public static class Baker
         {
             // All the way around the limb, as far along it as the picture reaches.
             var across = 2 * f.Radius + f.Radius * 0.6f + 0.01f;
-            var along = MathF.Max(l.WorldSize.X, l.WorldSize.Y) / 2;
+            var along = l.WorldSize.Length() / 2; // turned, its corners reach furthest
             p.Radius = MathF.Sqrt(across * across + along * along);
         }
         else

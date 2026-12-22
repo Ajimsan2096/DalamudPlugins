@@ -856,7 +856,7 @@ internal sealed partial class MainWindow
         });
     }
 
-    private static bool Covers(Layer l, Vector3 p, Vector3 n) => new Projection(l).Map(default, p, n, out _, out _);
+    private bool Covers(Layer l, Vector3 p, Vector3 n) => BodyProjection(l).Map(default, p, n, out _, out _);
 
     /// <summary>The skin under the mouse in the 3D view (null off the body).</summary>
     private SkinGroup? SkinUnder(Vector2 mouse, Vector2 origin, Vector2 avail)

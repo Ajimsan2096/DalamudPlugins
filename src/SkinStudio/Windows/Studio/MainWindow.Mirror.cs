@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -105,11 +106,16 @@ internal sealed partial class MainWindow
         if (hit.Mirror is { } m)
         {
             var moved = hit.St is { } s0 && lastStrokeSt is { } p0 ? Vector2.Distance(s0, p0) : 0f;
+            if (lastMirrorSt is { } w0 && strokeProjection.Wrapped && Jumps(w0, m))
+                LiftStroke(1);
             if (lastMirrorSt is { } m0 && Vector2.Distance(m, m0) > moved * 4 + hit.Radius.Length() * 4)
                 LiftStroke(1);
         }
         if (hit.St is { } st)
         {
+            // Round the back of a limb a wrapped picture ends where it starts: not a line across all of it.
+            if (strokeProjection.Wrapped && lastStrokeSt is { } before && Jumps(before, st))
+                LiftStroke(0);
             StrokeTo(st, hit.Radius);
             lastStrokeSt = st;
         }
@@ -119,6 +125,9 @@ internal sealed partial class MainWindow
             LiftStroke(1);
         lastMirrorSt = hit.Mirror;
     }
+
+    /// <summary>From one end of a picture to the other in one step.</summary>
+    private static bool Jumps(Vector2 a, Vector2 b) => MathF.Abs(a.X - b.X) > 0.5f || MathF.Abs(a.Y - b.Y) > 0.5f;
 
     /// <summary>Both lines of a stroke on the body (<see cref="BrushHit.Dab"/>): the mirror's lifted where it jumps.</summary>
     private void SurfaceStrokeAt(BrushHit hit)

@@ -185,7 +185,9 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    no se ven, solo en el personaje. Mientras la cámara se mueve dibuja a media resolución. No toca el
    renderizador del juego: el resultado se sube como una imagen. Donde se unen dos piezas de piel (mano y brazo, dos islas
    de la textura) la luz de ambos lados se iguala y el cambio se desvanece en 3 cm (`Core/SeamShading.cs`; solo la luz de
-   la vista, no lo pintado). La calcomanía seleccionada tiene asas de tamaño en
+   la vista, no lo pintado). En los miembros, el pincel y mover lo pintado miden a lo largo
+   de la piel (`SurfaceDab.Unrolled`), no desde arriba; y «Envolver» busca el miembro cortando los triángulos de todo el
+   cuerpo en anillos (`LimbFit`, `BakeOptions.Body`), no por sus vértices, que están repartidos de forma desigual. La calcomanía seleccionada tiene asas de tamaño en
    las esquinas y un círculo para girarla; el sentido del giro se mide al empezar a arrastrar (girándola un poco y
    viendo hacia dónde va su borde de arriba), así sigue al ratón se mire desde donde se mire.
 6. **Guardar** (`Services/Storage/ModExporter.cs`). Hornea a tamaño completo, comprime a BC7 con Penumbra
