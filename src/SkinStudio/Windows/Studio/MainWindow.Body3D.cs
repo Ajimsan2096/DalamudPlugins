@@ -638,7 +638,10 @@ internal sealed partial class MainWindow
                     else
                         StrokeAt(hit);
                     lastMouse3D = mouse;
+                    strokeMovedAt = DateTime.UtcNow;
                 }
+                else
+                    HoldStroke(hit.St != null || hit.Dab != null, hit.Mirror != null || hit.MirrorDab != null);
                 DrawBrushCursor(dl, mouse);
                 DrawMirrorCursor3D(dl, hit, origin, avail);
                 return;

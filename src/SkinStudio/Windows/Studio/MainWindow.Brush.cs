@@ -23,6 +23,9 @@ internal sealed partial class MainWindow
     private Projection strokeProjection;
     private Vector2 lastBrushMouse = new(float.NaN);
 
+    private BrushSettings strokeBrush;
+    private DateTime strokeMovedAt, strokeHeldAt;
+
     private const float MinBrushSize = 0.1f;
 
     private const float ScarHardness = 0.3f;
@@ -161,6 +164,14 @@ internal sealed partial class MainWindow
                 Tooltip(T("How much of each stroke narrows to a point at both ends, like a cut or a scar. It is applied when you lift the brush. 0: the same width all along.",
                           "Cuánto de cada trazo se estrecha hasta acabar en punta por los dos extremos, como un corte o una cicatriz. Se aplica al levantar el pincel. 0: el mismo ancho en todo el trazo."));
             }
+            var hold = Cfg.BrushHold;
+            if (ImGui.Checkbox(T("Keep painting while held", "Seguir pintando al mantener pulsado"), ref hold))
+            {
+                Cfg.BrushHold = hold;
+                plugin.SaveConfig();
+            }
+            Tooltip(T("With the button down and the mouse still, the brush keeps adding paint there, up to its strength: soft edges fill in, the airbrush builds up and the spray keeps spraying.",
+                      "Con el botón pulsado y el ratón quieto, el pincel sigue echando pintura ahí, hasta su fuerza: los bordes suaves se rellenan, el aerógrafo se acumula y el spray sigue echando motas."));
             var strength = Cfg.BrushStrength;
             ImGui.SetNextItemWidth(w);
             if (ImGui.SliderFloat(T("Strength", "Fuerza"), ref strength, 0.05f, 1f, "%.2f"))
@@ -366,9 +377,10 @@ internal sealed partial class MainWindow
         lastStrokeSt = lastMirrorSt = null;
         lastStrokeDab = lastMirrorDab = null;
         lastSurfacePoint = null;
+        var brush = strokeBrush = BrushNow();
+        strokeMovedAt = DateTime.UtcNow;
         if (l.Painted)
         {
-            var brush = BrushNow();
             foreach (var p in PaintedWith(l))
             {
                 var before = p.Image!;
@@ -381,7 +393,7 @@ internal sealed partial class MainWindow
         }
         var size = l.Tiled && Ws.Group(l.GroupKey)?.TextureFor(l.Kind)?.Image is { } tex ? (tex.Width, tex.Height) : (l.Image!.Width, l.Image.Height);
         var mask = l.Mask?.Clone() ?? LayerMask.For(size.Item1, size.Item2);
-        stroke = new MaskStroke(mask, tool == Tool.Erase, BrushNow(), l.Mask?.Alpha);
+        stroke = new MaskStroke(mask, tool == Tool.Erase, brush, l.Mask?.Alpha);
         l.Mask = mask;
     }
 
@@ -408,6 +420,16 @@ internal sealed partial class MainWindow
             if (any)
                 Ws.Painter.MarkDirty();
         });
+    }
+
+    /// <summary>With the button down and the mouse still, the brush keeps painting where it is.</summary>
+    private void HoldStroke(bool here = true, bool mirrored = true)
+    {
+        var now = DateTime.UtcNow;
+        if (!Cfg.BrushHold || now - strokeMovedAt < strokeBrush.HeldAfter || now - strokeHeldAt < strokeBrush.HeldEvery || !Ws.Strokes.Done.IsCompleted)
+            return;
+        strokeHeldAt = now;
+        StrokeWith(ps => ps.Hold(here, mirrored), ms => ms.Hold(here, mirrored));
     }
 
     private void PrepareStroke()
@@ -519,7 +541,10 @@ internal sealed partial class MainWindow
                 projection.Map(uv, default, default, out var st, out _);
                 StrokeAt(new BrushHit(st, MirrorFromUv(sel, projection, uv, out _), radius));
                 lastBrushMouse = mouse;
+                strokeMovedAt = DateTime.UtcNow;
             }
+            else
+                HoldStroke();
         }
         if (hovered || drag == Drag.Paint)
         {

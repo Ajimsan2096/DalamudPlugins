@@ -44,6 +44,7 @@ public sealed class Configuration : IPluginConfiguration
     public string BrushStampId { get; set; } = string.Empty;
     public float BrushFlow { get; set; } = 0.15f;
     public float BrushTaper { get; set; }
+    public bool BrushHold { get; set; } = true;
     public Vector4 BrushColor { get; set; } = new(0.12f, 0.1f, 0.1f, 1f);
     public bool BrushRaises { get; set; } = true;
     public float BrushShine { get; set; } = 1f;

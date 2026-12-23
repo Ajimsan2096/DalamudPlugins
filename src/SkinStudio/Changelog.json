@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.22.1",
+    "Date": "2026-12-23",
+    "Changes": {
+      "en": [
+        "Brush and eraser: hold the button down without moving and it keeps painting there, as in Photoshop: soft edges fill in, the airbrush builds up and the spray keeps spraying. You can turn it off in the brush settings."
+      ],
+      "es": [
+        "Pincel y borrador: mantén pulsado sin mover el ratón y sigue pintando ahí, como en Photoshop: los bordes suaves se rellenan, el aerógrafo se acumula y el spray sigue echando motas. Se puede desactivar en los ajustes del pincel."
+      ],
+      "de": [
+        "Pinsel und Radierer: Halte die Taste gedrückt, ohne die Maus zu bewegen, und es wird dort weitergemalt, wie in Photoshop: Weiche Ränder füllen sich, der Airbrush baut sich auf und das Spray sprüht weiter. In den Pinseleinstellungen abschaltbar."
+      ],
+      "fr": [
+        "Pinceau et gomme : maintenez le bouton sans bouger et la peinture continue à cet endroit, comme dans Photoshop : les bords doux se remplissent, l'aérographe s'accumule et le spray continue de projeter. Désactivable dans les réglages du pinceau."
+      ],
+      "ja": [
+        "ブラシと消しゴム：Photoshopのように、マウスを動かさずにボタンを押し続けると、その場所を塗り続けます。柔らかい縁は埋まり、エアブラシは濃くなり、スプレーは吹き続けます。ブラシの設定でオフにできます。"
+      ]
+    }
+  },
+  {
     "Version": "0.22.0",
     "Date": "2026-12-23",
     "Changes": {

@@ -19,6 +19,17 @@ public readonly record struct BrushSettings(BrushTip Tip, float Hardness, float 
 {
     public bool Stamped => Tip == BrushTip.Image && Stamp is { Loaded: true };
 
+    /// <summary>Each print is different, so held down it keeps printing instead of filling in.</summary>
+    public bool Varies => Tip == BrushTip.Spray ||
+                          Stamped && (Stamp!.Scatter > 0 || Stamp.AngleJitter > 0 || Stamp.SizeJitter > 0 || Stamp.OpacityJitter > 0 || Stamp.FlipJitter);
+
+    /// <summary>How much of what is left one print of the held brush fills in.</summary>
+    public float HeldFlow => Tip == BrushTip.Airbrush ? Flow : 0.12f;
+
+    /// <summary>The time between prints while the brush is held still, and how long it has to be still first.</summary>
+    public TimeSpan HeldEvery => TimeSpan.FromMilliseconds(Stamped && Varies ? 120 : 40);
+    public TimeSpan HeldAfter => TimeSpan.FromMilliseconds(Tip is BrushTip.Airbrush or BrushTip.Spray ? 40 : 250);
+
     public float Falloff(float d)
     {
         if (d >= 1f)
@@ -51,6 +62,11 @@ public readonly record struct BrushSettings(BrushTip Tip, float Hardness, float 
         h ^= h >> 15;
         return (h & 0xFFFF) / 65535f;
     }
+}
+
+internal readonly record struct StrokePoint(int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab, bool Held = false)
+{
+    public bool Lifted => St == null && Dab == null;
 }
 
 internal static class Dabs
@@ -164,7 +180,10 @@ public sealed class PaintStroke
 
     private float thin = 1f;
 
-    private readonly System.Collections.Generic.List<(int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab)> points = new();
+    private readonly System.Collections.Generic.List<StrokePoint> points = new();
+    private readonly StrokePoint?[] at = new StrokePoint?[Dabs.Paths];
+    private readonly Vector2[] heading = new Vector2[Dabs.Paths];
+    private bool holding;
 
     internal static float Thinness(Vector2 radius, int width, int height, float min) =>
         Math.Clamp(MathF.Min(radius.X * width, radius.Y * height) / min, 0.05f, 1f);
@@ -184,8 +203,7 @@ public sealed class PaintStroke
 
     public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
-        if (brush.Taper > 0)
-            points.Add((path, st, radius, null));
+        Note(new StrokePoint(path, st, radius, null));
         return Logged(Paint(st, radius, path));
     }
 
@@ -193,9 +211,51 @@ public sealed class PaintStroke
     {
         this.skin = skin;
         this.uvToPicture = uvToPicture;
-        if (brush.Taper > 0)
-            points.Add((path, null, Vector2.Zero, dab));
+        Note(new StrokePoint(path, null, Vector2.Zero, dab));
         return Logged(PaintSurface(dab, path));
+    }
+
+    private void Note(StrokePoint point)
+    {
+        if (!point.Held)
+            at[point.Path] = point.Lifted ? null : point;
+        if (brush.Taper > 0)
+            points.Add(point);
+    }
+
+    /// <summary>The brush is held still: more paint where it is, up to the stroke's strength.</summary>
+    public bool Hold(bool here = true, bool mirrored = true)
+    {
+        var changed = false;
+        foreach (var point in at)
+        {
+            if (point is not { } p || !(p.Path == 0 ? here : mirrored))
+                continue;
+            Note(p with { Held = true });
+            changed |= Hold(p, 1f);
+        }
+        return Logged(changed);
+    }
+
+    private bool Hold(StrokePoint p, float scale)
+    {
+        int w = canvas.Width, h = canvas.Height;
+        holding = !brush.Varies;
+        try
+        {
+            if (p.Dab is { } d)
+            {
+                d = SurfaceDabs.AtLeast(skin!, uvToPicture, w, h, d with { Radius = d.Radius * scale }, MinRadius, out thin);
+                return SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, heading[p.Path], brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow, Strength));
+            }
+            var radius = p.Radius * scale;
+            thin = Thinness(radius, w, h, MinRadius);
+            return Dab(p.St!.Value, heading[p.Path], Vector2.Max(radius, new Vector2(MinRadius / w, MinRadius / h)));
+        }
+        finally
+        {
+            holding = false;
+        }
     }
 
     private bool Logged(bool changed)
@@ -210,8 +270,10 @@ public sealed class PaintStroke
         int w = canvas.Width, h = canvas.Height;
         dab = SurfaceDabs.AtLeast(skin!, uvToPicture, w, h, dab, MinRadius, out thin);
         var changed = SurfaceDabs.Along(lastDab[path], dab, brush, (d, direction) =>
-            SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, direction, brush, ref random,
-                            (x, y, f, flow) => Cover(x, y, f, flow, Strength)));
+        {
+            heading[path] = direction;
+            return SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, direction, brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow, Strength));
+        });
         lastDab[path] = SurfaceDabs.Advance(lastDab[path], dab, brush);
         return changed;
     }
@@ -224,17 +286,19 @@ public sealed class PaintStroke
         if (taper <= 0 || points.Count == 0)
             return false;
         var size = new Vector2(canvas.Width, canvas.Height);
-        float Distance((int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab) a, (int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab) b) =>
+        float Distance(StrokePoint a, StrokePoint b) =>
             a.Dab is { } da && b.Dab is { } db ? Vector3.Distance(da.Point, db.Point)
             : a.St is { } sa && b.St is { } sb ? Vector2.Distance(sa * size, sb * size) : 0f;
-        float Width((int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab) a) =>
+        float Width(StrokePoint a) =>
             a.Dab is { } d ? d.Radius : MathF.Max(a.Radius.X * size.X, a.Radius.Y * size.Y);
         var total = new float[Dabs.Paths];
         var widest = new float[Dabs.Paths];
-        var prevPoint = new (int Path, Vector2? St, Vector2 Radius, SurfaceDab? Dab)?[Dabs.Paths];
+        var prevPoint = new StrokePoint?[Dabs.Paths];
         foreach (var pt in points)
         {
-            var lifted = pt.St == null && pt.Dab == null;
+            if (pt.Held)
+                continue;
+            var lifted = pt.Lifted;
             if (!lifted && prevPoint[pt.Path] is { } pp)
                 total[pt.Path] += Distance(pt, pp);
             if (!lifted)
@@ -263,7 +327,12 @@ public sealed class PaintStroke
         foreach (var pt in points)
         {
             var p = pt.Path;
-            if (pt.St == null && pt.Dab == null)
+            if (pt.Held)
+            {
+                Hold(pt, Scale(p, done[p]));
+                continue;
+            }
+            if (pt.Lifted)
             {
                 last[p] = null;
                 lastDab[p] = null;
@@ -311,7 +380,11 @@ public sealed class PaintStroke
     {
         thin = Thinness(radius, canvas.Width, canvas.Height, MinRadius);
         radius = Vector2.Max(radius, new Vector2(MinRadius / canvas.Width, MinRadius / canvas.Height));
-        var changed = Dabs.Along(last[path], st, radius, brush, (c, d) => Dab(c, d, radius));
+        var changed = Dabs.Along(last[path], st, radius, brush, (c, d) =>
+        {
+            heading[path] = d;
+            return Dab(c, d, radius);
+        });
         last[path] = Dabs.Advance(last[path], st, radius, brush);
         return changed;
     }
@@ -320,8 +393,7 @@ public sealed class PaintStroke
     {
         last[path] = null;
         lastDab[path] = null;
-        if (brush.Taper > 0)
-            points.Add((path, null, Vector2.Zero, null));
+        Note(new StrokePoint(path, null, Vector2.Zero, null));
     }
 
     private bool Dab(Vector2 c, Vector2 direction, Vector2 r)
@@ -376,7 +448,9 @@ public sealed class PaintStroke
     private bool Cover(int x, int y, float f, float flow, float strength)
     {
         ref var had = ref cover[x, y];
-        var cov = brush.Tip == BrushTip.Airbrush ? had + f * flow * (1 - had) : MathF.Max(had, f);
+        if (holding)
+            flow = brush.HeldFlow;
+        var cov = holding || brush.Tip == BrushTip.Airbrush ? had + f * flow * (1 - had) : MathF.Max(had, f);
         if (cov <= had)
             return false;
         had = cov;

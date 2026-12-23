@@ -7,5 +7,7 @@ internal static class DiagLog
 {
     public static void Debug(Exception ex, string message) { }
 
+    public static void Warning(string message) { }
+
     public static void Warning(Exception ex, string message) { }
 }

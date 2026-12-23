@@ -518,6 +518,8 @@
   "Brush (B): paints on this layer.": "ブラシ（B）：このレイヤーに描きます。",
   "Chalk": "チョーク",
   "Eraser (E): takes away what you painted.": "消しゴム（E）：描いたものを消します。",
+  "Keep painting while held": "押している間は塗り続ける",
+  "With the button down and the mouse still, the brush keeps adding paint there, up to its strength: soft edges fill in, the airbrush builds up and the spray keeps spraying.": "ボタンを押したままマウスを止めると、ブラシは強さの上限までその場所に塗り重ねます：柔らかい縁は埋まり、エアブラシは濃くなり、スプレーは吹き続けます。",
   "Flow": "フロー",
   "Grainy and broken, like a dry brush on rough skin: scuffs, worn ink, texture.": "ざらざらでかすれた、荒い肌にドライブラシのような質感：擦り傷、色あせたインク、テクスチャに。",
   "Head": "頭",

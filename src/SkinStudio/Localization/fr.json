@@ -518,6 +518,8 @@
   "Brush (B): paints on this layer.": "Pinceau (B) : peint sur ce calque.",
   "Chalk": "Craie",
   "Eraser (E): takes away what you painted.": "Gomme (E) : enlève ce que tu as peint.",
+  "Keep painting while held": "Continuer à peindre en maintenant",
+  "With the button down and the mouse still, the brush keeps adding paint there, up to its strength: soft edges fill in, the airbrush builds up and the spray keeps spraying.": "Bouton enfoncé et souris immobile, le pinceau continue d'ajouter de la peinture à cet endroit, jusqu'à sa force : les bords doux se remplissent, l'aérographe s'accumule et le spray continue de projeter.",
   "Flow": "Flux",
   "Grainy and broken, like a dry brush on rough skin: scuffs, worn ink, texture.": "Granuleux et irrégulier, comme un pinceau sec sur une peau rugueuse : éraflures, encre usée, texture.",
   "Head": "Tête",

@@ -113,6 +113,11 @@ public sealed class MaskStroke
     private readonly BrushSettings brush;
     private readonly Vector2?[] last = new Vector2?[Dabs.Paths];
     private readonly SurfaceDab?[] lastDab = new SurfaceDab?[Dabs.Paths];
+    private readonly StrokePoint?[] at = new StrokePoint?[Dabs.Paths];
+    private readonly Vector2[] heading = new Vector2[Dabs.Paths];
+    private SurfaceFootprint? skin;
+    private Matrix3x2 uvToPicture;
+    private bool holding;
     private uint random;
     private float thin = 1f;
 
@@ -135,19 +140,58 @@ public sealed class MaskStroke
     public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
         thin = PaintStroke.Thinness(radius, mask.Width, mask.Height, 0.5f);
+        at[path] = new StrokePoint(path, st, radius, null);
         radius = Vector2.Max(radius, new Vector2(0.5f / mask.Width, 0.5f / mask.Height));
-        var changed = Dabs.Along(last[path], st, radius, brush, (c, d) => Dab(c, d, radius));
+        var changed = Dabs.Along(last[path], st, radius, brush, (c, d) =>
+        {
+            heading[path] = d;
+            return Dab(c, d, radius);
+        });
         last[path] = Dabs.Advance(last[path], st, radius, brush);
         return Logged(changed);
     }
 
     public bool OnSurface(SurfaceFootprint skin, Matrix3x2 uvToPicture, SurfaceDab dab, int path = 0)
     {
+        (this.skin, this.uvToPicture) = (skin, uvToPicture);
+        at[path] = new StrokePoint(path, null, Vector2.Zero, dab);
         int w = mask.Width, h = mask.Height;
         dab = SurfaceDabs.AtLeast(skin, uvToPicture, w, h, dab, 0.5f, out thin);
         var changed = SurfaceDabs.Along(lastDab[path], dab, brush, (d, direction) =>
-            SurfaceDabs.Dab(skin, uvToPicture, w, h, d, direction, brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow)));
+        {
+            heading[path] = direction;
+            return SurfaceDabs.Dab(skin, uvToPicture, w, h, d, direction, brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow));
+        });
         lastDab[path] = SurfaceDabs.Advance(lastDab[path], dab, brush);
+        return Logged(changed);
+    }
+
+    /// <summary>The brush is held still: more of the same where it is, up to the stroke's strength.</summary>
+    public bool Hold(bool here = true, bool mirrored = true)
+    {
+        int w = mask.Width, h = mask.Height;
+        var changed = false;
+        holding = !brush.Varies;
+        try
+        {
+            foreach (var point in at)
+            {
+                if (point is not { } p || !(p.Path == 0 ? here : mirrored))
+                    continue;
+                if (p.Dab is { } on)
+                {
+                    var d = SurfaceDabs.AtLeast(skin!, uvToPicture, w, h, on, 0.5f, out thin);
+                    changed |= SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, heading[p.Path], brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow));
+                    continue;
+                }
+                thin = PaintStroke.Thinness(p.Radius, w, h, 0.5f);
+                changed |= Dab(p.St!.Value, heading[p.Path], Vector2.Max(p.Radius, new Vector2(0.5f / w, 0.5f / h)));
+            }
+        }
+        finally
+        {
+            holding = false;
+        }
         return Logged(changed);
     }
 
@@ -163,6 +207,7 @@ public sealed class MaskStroke
 
     public void Lift(int path)
     {
+        at[path] = null;
         last[path] = null;
         lastDab[path] = null;
     }
@@ -217,7 +262,9 @@ public sealed class MaskStroke
     private bool Cover(int x, int y, float f, float flow)
     {
         ref var had = ref cover[x, y];
-        var cov = brush.Tip == BrushTip.Airbrush ? had + f * flow * (1 - had) : MathF.Max(had, f);
+        if (holding)
+            flow = brush.HeldFlow;
+        var cov = holding || brush.Tip == BrushTip.Airbrush ? had + f * flow * (1 - had) : MathF.Max(had, f);
         if (cov <= had)
             return false;
         had = cov;

@@ -16,6 +16,7 @@
     <Compile Include="../../src/SkinStudio/Services/Painting/MaterialJob.cs" Link="Plugin/Services/MaterialJob.cs" />
     <Compile Include="../../src/SkinStudio/Services/Editing/*.cs" Link="Plugin/Services/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ProjectFile.cs" Link="Plugin/Services/ProjectFile.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Painting/Painter.cs" Link="Plugin/Services/Painter.cs" />
     <Compile Include="../../src/SkinStudio/Services/Painting/StrokeQueue.cs" Link="Plugin/Services/StrokeQueue.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/LayerSaver.cs" Link="Plugin/Services/LayerSaver.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/PaintStore.cs" Link="Plugin/Services/PaintStore.cs" />

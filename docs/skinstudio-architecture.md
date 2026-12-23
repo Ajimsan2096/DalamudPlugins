@@ -223,6 +223,9 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    brillo (`PaintStroke`) y el borrador quita pintura. Cada trazo trabaja sobre una copia nueva de la imagen, así
    deshacer la recupera (`UndoStack.Same` compara la copia); `Services/Storage/PaintStore.cs` la guarda como
    `paint/{id}.tex` y el mod la copia como cualquier imagen. Alt+clic con el pincel toma un color de la capa.
+   Con el botón pulsado y el ratón quieto (`HoldStroke`, `Cfg.BrushHold`), `PaintStroke.Hold` y `MaskStroke.Hold` siguen
+   pintando en el último punto sin pasar de la fuerza del trazo: el aerógrafo con su flujo, el spray y los sellos con
+   variación con impresiones nuevas, y las demás puntas rellenando poco a poco sus bordes tras 250 ms quietas.
    El brillo pintado nuevo pinta piel mojada (`MaskPaint.Wet`, con el brillo y el oscurecido de Drenched): solo el rojo
    apenas se nota en el juego. El pincel más fino es de 0,5 px de pantalla (con zoom, más fino aún) y nunca menos de
    `PaintStroke.MinRadius` (0,75 píxeles del lienzo), así una línea fina no deja huecos.
