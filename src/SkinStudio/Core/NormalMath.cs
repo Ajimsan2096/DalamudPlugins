@@ -2,14 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
 using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
 public static class NormalMath
 {
-    private static readonly ConditionalWeakTable<RgbaImage, RgbaImage> heightCache = new();
-    private static readonly ConditionalWeakTable<RgbaImage, Dictionary<(bool, Vector3, float, ReliefSource, bool), RgbaImage>> inkCache = new();
+    private static readonly ConditionalWeakTable<RgbaImage, Tuple<int, RgbaImage>> heightCache = new();
+    private static readonly ConditionalWeakTable<RgbaImage, Dictionary<(bool, Vector3, float, ReliefSource, bool), (int Revision, RgbaImage Made)>> inkCache = new();
 
     public static readonly Vector3 FlatColor = new(128 / 255f, 128 / 255f, 1f);
 
@@ -74,14 +76,24 @@ public static class NormalMath
     public static RgbaImage FromInk(RgbaImage img, Vector3? key = null, float tolerance = 0.15f,
                                     ReliefSource source = ReliefSource.Edges, bool sinks = false)
     {
-        var byKey = inkCache.GetValue(img, _ => new Dictionary<(bool, Vector3, float, ReliefSource, bool), RgbaImage>());
+        var byKey = inkCache.GetValue(img, _ => new Dictionary<(bool, Vector3, float, ReliefSource, bool), (int, RgbaImage)>());
+        var revision = Seen.Now(img.Pixels).Revision;
         var id = (key != null, key ?? Vector3.Zero, key != null ? tolerance : 0f, source, sinks);
         lock (byKey)
         {
-            if (!byKey.TryGetValue(id, out var made))
-                byKey[id] = made = MakeFromInk(img, key, tolerance, source, sinks);
-            return made;
+            if (!byKey.TryGetValue(id, out var known) || known.Revision != revision)
+                byKey[id] = known = (revision, MakeFromInk(img, key, tolerance, source, sinks));
+            return known.Made;
         }
+    }
+
+    internal static bool InkReady(RgbaImage img, Vector3? key, float tolerance, ReliefSource source, bool sinks)
+    {
+        if (!inkCache.TryGetValue(img, out var byKey))
+            return false;
+        lock (byKey)
+            return byKey.TryGetValue((key != null, key ?? Vector3.Zero, key != null ? tolerance : 0f, source, sinks), out var known) &&
+                   known.Revision == Seen.Now(img.Pixels).Revision;
     }
 
     private static RgbaImage MakeFromInk(RgbaImage img, Vector3? key, float tolerance, ReliefSource source, bool sinks)
@@ -151,23 +163,35 @@ public static class NormalMath
         return o;
     }
 
-    public static RgbaImage FromHeight(RgbaImage height) => heightCache.GetValue(height, MakeFromHeight);
+    public static RgbaImage FromHeight(RgbaImage height)
+    {
+        var revision = Seen.Now(height.Pixels).Revision;
+        if (heightCache.TryGetValue(height, out var known) && known.Item1 == revision)
+            return known.Item2;
+        var made = new RgbaImage { Width = height.Width, Height = height.Height, Pixels = new byte[height.Pixels.Length] };
+        FromHeight(height, made.Pixels, 0, 0, height.Width - 1, height.Height - 1, default);
+        heightCache.AddOrUpdate(height, Tuple.Create(revision, made));
+        return made;
+    }
 
-    private static RgbaImage MakeFromHeight(RgbaImage img)
+    internal static void FromHeight(RgbaImage img, byte[] px, int x0, int y0, int x1, int y1, CancellationToken ct)
     {
         int w = img.Width, h = img.Height;
         var src = img.Pixels;
-        var lum = new float[w * h];
-        for (var i = 0; i < lum.Length; i++)
-            lum[i] = (0.2126f * src[i * 4] + 0.7152f * src[i * 4 + 1] + 0.0722f * src[i * 4 + 2]) / 255f;
-        float H(int x, int y) => lum[Math.Clamp(y, 0, h - 1) * w + Math.Clamp(x, 0, w - 1)];
+        float H(int x, int y)
+        {
+            var o = (Math.Clamp(y, 0, h - 1) * w + Math.Clamp(x, 0, w - 1)) * 4;
+            return (0.2126f * src[o] + 0.7152f * src[o + 1] + 0.0722f * src[o + 2]) / 255f;
+        }
         var k = MathF.Max(w, h) / 64f;
-        var px = new byte[w * h * 4];
-        for (var y = 0; y < h; y++)
-            for (var x = 0; x < w; x++)
+        void Row(int y)
+        {
+            for (var x = x0; x <= x1; x++)
             {
-                var gx = (H(x + 1, y - 1) + 2 * H(x + 1, y) + H(x + 1, y + 1) - H(x - 1, y - 1) - 2 * H(x - 1, y) - H(x - 1, y + 1)) / 8f;
-                var gy = (H(x - 1, y + 1) + 2 * H(x, y + 1) + H(x + 1, y + 1) - H(x - 1, y - 1) - 2 * H(x, y - 1) - H(x + 1, y - 1)) / 8f;
+                float a = H(x - 1, y - 1), b = H(x, y - 1), c = H(x + 1, y - 1), d = H(x - 1, y), e = H(x + 1, y),
+                      f = H(x - 1, y + 1), g = H(x, y + 1), i = H(x + 1, y + 1);
+                var gx = (c + 2 * e + i - a - 2 * d - f) / 8f;
+                var gy = (f + 2 * g + i - a - 2 * b - c) / 8f;
                 var n = Vector3.Normalize(new Vector3(-gx * k, -gy * k, 1f));
                 var o = (y * w + x) * 4;
                 px[o] = ToByte(n.X * 0.5f + 0.5f);
@@ -175,6 +199,58 @@ public static class NormalMath
                 px[o + 2] = ToByte(n.Z * 0.5f + 0.5f);
                 px[o + 3] = src[o + 3];
             }
-        return new RgbaImage { Width = w, Height = h, Pixels = px };
+        }
+        if ((long)(x1 - x0 + 1) * (y1 - y0 + 1) < 1 << 16)
+            for (var y = y0; y <= y1; y++)
+                Row(y);
+        else
+            Parallel.For(y0, y1 + 1, Work.Quick(ct), Row);
+    }
+}
+
+/// <summary>The relief of heights being painted, kept up to date square by square.</summary>
+public sealed class HeightReliefs
+{
+    private const int Kept = 6;
+
+    private sealed class Entry
+    {
+        public Seen Seen;
+        public required RgbaImage Made;
+    }
+
+    private readonly List<Entry> entries = new();
+
+    public RgbaImage Of(RgbaImage height)
+    {
+        lock (entries)
+        {
+            var now = Seen.Now(height.Pixels);
+            var entry = entries.Find(e => ReferenceEquals(e.Seen.Data, height.Pixels));
+            TileSet? tiles = null;
+            if (entry != null)
+                tiles = now.Since(entry.Seen, height.Width, height.Height);
+            else
+                foreach (var e in entries)
+                    if (e.Made.Width == height.Width && e.Made.Height == height.Height && now.Since(e.Seen, height.Width, height.Height) is { } found)
+                    {
+                        (entry, tiles) = (e, found);
+                        break;
+                    }
+            if (entry != null)
+                entries.Remove(entry);
+            if (entry == null || tiles == null || entry.Made.Width != height.Width || entry.Made.Height != height.Height)
+            {
+                entry = new Entry { Made = new RgbaImage { Width = height.Width, Height = height.Height, Pixels = new byte[height.Pixels.Length] } };
+                tiles = new TileSet(height.Width, height.Height, true);
+            }
+            foreach (var (x0, y0, x1, y1) in tiles.Rects())
+                NormalMath.FromHeight(height, entry.Made.Pixels, Math.Max(0, x0 - 1), Math.Max(0, y0 - 1), Math.Min(height.Width - 1, x1 + 1), Math.Min(height.Height - 1, y1 + 1), default);
+            entry.Seen = now;
+            entries.Add(entry);
+            if (entries.Count > Kept)
+                entries.RemoveAt(0);
+            return entry.Made;
+        }
     }
 }

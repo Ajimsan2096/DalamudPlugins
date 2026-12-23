@@ -13,6 +13,9 @@ internal interface IProjectHost
     void Save();
 
     void Reloaded();
+
+    /// <summary>Finishes what is still being painted, before the layers are copied or replaced.</summary>
+    void Settle() { }
 }
 
 internal sealed class ProjectEditor
@@ -51,6 +54,7 @@ internal sealed class ProjectEditor
 
     public void Begin()
     {
+        host.Settle();
         history.Push(layers);
         lastBurst = DateTime.MinValue;
     }
@@ -222,9 +226,17 @@ internal sealed class ProjectEditor
             l.Visible = visible;
     });
 
-    public bool Undo() => Restore(history.Undo(layers));
+    public bool Undo()
+    {
+        host.Settle();
+        return Restore(history.Undo(layers));
+    }
 
-    public bool Redo() => Restore(history.Redo(layers));
+    public bool Redo()
+    {
+        host.Settle();
+        return Restore(history.Redo(layers));
+    }
 
     private bool Restore(List<Layer>? state)
     {

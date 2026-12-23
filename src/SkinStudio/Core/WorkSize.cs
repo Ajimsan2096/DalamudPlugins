@@ -66,4 +66,37 @@ public static class WorkSize
         });
         return new RgbaImage { Width = w, Height = h, Pixels = dst };
     }
+
+    /// <summary>Averages the big picture into the small one, only on the given squares of the small one.</summary>
+    public static void Reduce(RgbaImage big, RgbaImage small, TileSet tiles)
+    {
+        int k = big.Width / small.Width;
+        if (k < 1 || big.Width != small.Width * k || big.Height != small.Height * k)
+            return;
+        Parallel.ForEach(tiles.Rects(), Work.Calm(), r =>
+        {
+            for (var y = r.Y0; y <= r.Y1; y++)
+                for (var x = r.X0; x <= r.X1; x++)
+                {
+                    int a = 0, b = 0, c = 0, d = 0;
+                    for (var j = 0; j < k; j++)
+                        for (var i = 0; i < k; i++)
+                        {
+                            var p = ((y * k + j) * big.Width + x * k + i) * 4;
+                            a += big.Pixels[p];
+                            b += big.Pixels[p + 1];
+                            c += big.Pixels[p + 2];
+                            d += big.Pixels[p + 3];
+                        }
+                    int o = (y * small.Width + x) * 4, n = k * k;
+                    small.Pixels[o] = (byte)((a + n / 2) / n);
+                    small.Pixels[o + 1] = (byte)((b + n / 2) / n);
+                    small.Pixels[o + 2] = (byte)((c + n / 2) / n);
+                    small.Pixels[o + 3] = (byte)((d + n / 2) / n);
+                }
+        });
+        var log = TileLog.Of(small.Pixels, small.Width, small.Height);
+        log.Touch(tiles);
+        log.Commit();
+    }
 }

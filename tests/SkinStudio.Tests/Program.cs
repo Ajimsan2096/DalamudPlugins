@@ -38,6 +38,7 @@ Run("Cybersigilism designs", SigilTests.Run);
 Run("One side of the face: the face paint", FacePaintTests.Run);
 Run("Each side of the face on its own", FaceSplitTests.Run);
 Run("Groups, copy and paste, PNG, colour over relief, guides", GroupTests.Run);
+Run("Repainting only what changes", LiveTests.Run);
 Run("What's new after an update", ChangelogTests.Run);
 
 Console.WriteLine();

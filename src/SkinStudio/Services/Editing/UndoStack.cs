@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
 using SkinStudio.Core;
 
 namespace SkinStudio.Services;
@@ -85,7 +84,9 @@ internal sealed class UndoStack
                 return false;
             if (a[i].Painted && b[i].Painted && a[i].Image != null && b[i].Image != null && !ReferenceEquals(a[i].Image, b[i].Image))
                 return false;
+            if (!LayerLook.Stored(a[i], b[i]))
+                return false;
         }
-        return string.Equals(JsonConvert.SerializeObject(a), JsonConvert.SerializeObject(b), StringComparison.Ordinal);
+        return true;
     }
 }

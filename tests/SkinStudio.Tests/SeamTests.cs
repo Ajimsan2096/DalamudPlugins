@@ -24,7 +24,7 @@ public static class SeamTests
             var after = SoftRenderer.Render(scene, maps, maps, true, cam, 200, 200, seams: seams);
             Check(Jump(before) > (gap > 0 ? 5 : 15) && Jump(after) <= (gap > 0 ? 2 : 4), $"seams: no line ({name}): {Jump(before)} -> {Jump(after)}");
             Check(Light(before, 100, 30) == Light(after, 100, 30) && Light(before, 100, 170) == Light(after, 100, 170), $"seams: far skin as before ({name})");
-            Check(before.Normal.SequenceEqual(after.Normal), $"seams: the picked normals don't change ({name})");
+            Check(Enumerable.Range(0, 200 * 200).All(o => before.NormalAt(o) == after.NormalAt(o)), $"seams: the picked normals don't change ({name})");
             Check(ReferenceEquals(seams, scene.Seams(maps, true)), "seams: worked out once");
         }
 

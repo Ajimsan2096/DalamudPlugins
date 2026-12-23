@@ -112,11 +112,45 @@ internal static class Dabs
     }
 }
 
+internal sealed class StrokeCover
+{
+    private readonly float[]?[] squares;
+    private readonly int columns, width;
+
+    public StrokeCover(int width, int height)
+    {
+        this.width = width;
+        columns = (width + TileLog.Side - 1) / TileLog.Side;
+        squares = new float[columns * ((height + TileLog.Side - 1) / TileLog.Side)][];
+    }
+
+    public ref float this[int x, int y] =>
+        ref (squares[(y >> TileLog.Shift) * columns + (x >> TileLog.Shift)] ??= new float[TileLog.Side * TileLog.Side])
+            [(y & TileLog.Side - 1) << TileLog.Shift | x & TileLog.Side - 1];
+
+    /// <summary>Forgets the stroke and puts back what was under it.</summary>
+    public void Restore(byte[] from, byte[] to, int bytesPerPixel, TileLog log)
+    {
+        var height = to.Length / bytesPerPixel / width;
+        for (var i = 0; i < squares.Length; i++)
+        {
+            if (squares[i] is not { } square)
+                continue;
+            Array.Clear(square);
+            int x = i % columns * TileLog.Side, y0 = i / columns * TileLog.Side, n = Math.Min(TileLog.Side, width - x);
+            log.Touch(x, y0);
+            for (var y = y0; y < Math.Min(height, y0 + TileLog.Side); y++)
+                Buffer.BlockCopy(from, (y * width + x) * bytesPerPixel, to, (y * width + x) * bytesPerPixel, n * bytesPerPixel);
+        }
+    }
+}
+
 public sealed class PaintStroke
 {
     private readonly RgbaImage canvas;
     private readonly byte[] start;
-    private readonly float[] cover;
+    private readonly StrokeCover cover;
+    private readonly TileLog log;
     private readonly BrushSettings brush;
     private readonly Vector4 color;
     private readonly bool erase, opaque;
@@ -135,11 +169,12 @@ public sealed class PaintStroke
     internal static float Thinness(Vector2 radius, int width, int height, float min) =>
         Math.Clamp(MathF.Min(radius.X * width, radius.Y * height) / min, 0.05f, 1f);
 
-    public PaintStroke(RgbaImage canvas, BrushSettings brush, Vector4 color, bool erase, bool opaque = false)
+    public PaintStroke(RgbaImage canvas, BrushSettings brush, Vector4 color, bool erase, bool opaque = false, byte[]? before = null)
     {
         this.canvas = canvas;
-        start = (byte[])canvas.Pixels.Clone();
-        cover = new float[canvas.Width * canvas.Height];
+        start = before ?? (byte[])canvas.Pixels.Clone();
+        cover = new StrokeCover(canvas.Width, canvas.Height);
+        log = TileLog.Of(canvas.Pixels, canvas.Width, canvas.Height);
         this.brush = brush;
         this.color = color;
         this.erase = erase;
@@ -151,7 +186,7 @@ public sealed class PaintStroke
     {
         if (brush.Taper > 0)
             points.Add((path, st, radius, null));
-        return Paint(st, radius, path);
+        return Logged(Paint(st, radius, path));
     }
 
     public bool OnSurface(SurfaceFootprint skin, Matrix3x2 uvToPicture, SurfaceDab dab, int path = 0)
@@ -160,7 +195,14 @@ public sealed class PaintStroke
         this.uvToPicture = uvToPicture;
         if (brush.Taper > 0)
             points.Add((path, null, Vector2.Zero, dab));
-        return PaintSurface(dab, path);
+        return Logged(PaintSurface(dab, path));
+    }
+
+    private bool Logged(bool changed)
+    {
+        if (changed)
+            log.Commit();
+        return changed;
     }
 
     private bool PaintSurface(SurfaceDab dab, int path)
@@ -169,7 +211,7 @@ public sealed class PaintStroke
         dab = SurfaceDabs.AtLeast(skin!, uvToPicture, w, h, dab, MinRadius, out thin);
         var changed = SurfaceDabs.Along(lastDab[path], dab, brush, (d, direction) =>
             SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, direction, brush, ref random,
-                            (x, y, f, flow) => Cover(y * w + x, f, flow, Strength)));
+                            (x, y, f, flow) => Cover(x, y, f, flow, Strength)));
         lastDab[path] = SurfaceDabs.Advance(lastDab[path], dab, brush);
         return changed;
     }
@@ -205,8 +247,7 @@ public sealed class PaintStroke
                 tapered = true;
         if (!tapered)
             return false;
-        Buffer.BlockCopy(start, 0, canvas.Pixels, 0, start.Length);
-        Array.Clear(cover);
+        cover.Restore(start, canvas.Pixels, 4, log);
         random = (uint)(brush.Seed * 2654435761u) | 1u;
         Array.Clear(last);
         Array.Clear(lastDab);
@@ -263,7 +304,7 @@ public sealed class PaintStroke
             done[p] += len;
             prevPoint[p] = pt;
         }
-        return true;
+        return Logged(true);
     }
 
     private bool Paint(Vector2 st, Vector2 radius, int path)
@@ -290,7 +331,7 @@ public sealed class PaintStroke
             int w = canvas.Width, h = canvas.Height;
             var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f) * thin;
             return brush.Stamp!.Step(w, h, c * new Vector2(w, h), direction * new Vector2(w, h), (r.X * w + r.Y * h) / 2, ref random,
-                                     (x, y, f) => Cover(y * w + x, f, 1f, strength));
+                                     (x, y, f) => Cover(x, y, f, 1f, strength));
         }
         if (brush.Tip == BrushTip.Spray)
         {
@@ -326,19 +367,23 @@ public sealed class PaintStroke
                     if (f <= 0)
                         continue;
                 }
-                changed |= Cover(y * w + x, f, flow, strength);
+                changed |= Cover(x, y, f, flow, strength);
             }
         }
         return changed;
     }
 
-    private bool Cover(int i, float f, float flow, float strength)
+    private bool Cover(int x, int y, float f, float flow, float strength)
     {
-        var cov = brush.Tip == BrushTip.Airbrush ? cover[i] + f * flow * (1 - cover[i]) : MathF.Max(cover[i], f);
-        if (cov <= cover[i])
+        ref var had = ref cover[x, y];
+        var cov = brush.Tip == BrushTip.Airbrush ? had + f * flow * (1 - had) : MathF.Max(had, f);
+        if (cov <= had)
             return false;
-        cover[i] = cov;
-        return Mix(i * 4, strength * cov, canvas.Pixels);
+        had = cov;
+        if (!Mix((y * canvas.Width + x) * 4, strength * cov, canvas.Pixels))
+            return false;
+        log.Touch(x, y);
+        return true;
     }
 
     private bool Mix(int o, float k, byte[] px)
@@ -405,5 +450,10 @@ public static class PaintCanvas
         return new RgbaImage { Width = w, Height = h, Pixels = px };
     }
 
-    public static RgbaImage Copy(RgbaImage img) => new() { Width = img.Width, Height = img.Height, Pixels = (byte[])img.Pixels.Clone() };
+    public static RgbaImage Copy(RgbaImage img)
+    {
+        var copy = new RgbaImage { Width = img.Width, Height = img.Height, Pixels = (byte[])img.Pixels.Clone() };
+        TileLog.Continue(img.Pixels, copy.Pixels, img.Width, img.Height);
+        return copy;
+    }
 }

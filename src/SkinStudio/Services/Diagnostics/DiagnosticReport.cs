@@ -130,7 +130,7 @@ internal static class DiagnosticReport
         Try("state", () =>
         {
             var p = ws.Painter;
-            Line($"painter: pending {p.Pending} · baking {p.Baking} · revision {p.Revision} · error {p.Error ?? "none"} · off the body {p.OffSkin.Count} · left out {string.Join(", ", p.Dropped.Select(d => $"{d.Key}: {d.Value}"))}");
+            Line($"painter: drafting {p.Drafting} · baking {p.Baking} · revision {p.Revision} · error {p.Error ?? "none"} · off the body {p.OffSkin.Count} · left out {string.Join(", ", p.Dropped.Select(d => $"{d.Key}: {d.Value}"))}");
             var pv = ws.Preview;
             Line($"live preview: setting {cfg.LivePreview} (size 1/{cfg.PreviewDivisor}) · on the character {pv.Active} ({pv.Collection}) · last {pv.LastFiles} file(s) at {pv.LastShown:HH:mm:ss} · error {pv.Error ?? "none"}");
             var ex = plugin.Exporter;

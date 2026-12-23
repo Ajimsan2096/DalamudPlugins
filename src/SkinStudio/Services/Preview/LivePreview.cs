@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
+using SkinStudio.Core;
 using SkinStudio.Formats;
 using SkinStudio.Ipc;
 
@@ -17,6 +18,8 @@ internal sealed class LivePreview
     private Guid? collection;
     private int counter;
     private readonly Dictionary<string, (object Content, int Size, string File)> once = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (Seen Content, int Divisor, string File)> written = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string>? shown;
     private bool stale;
 
     public LivePreview(PenumbraIpc penumbra, string folder)
@@ -68,9 +71,14 @@ internal sealed class LivePreview
         }
         foreach (var (game, img) in textures)
         {
-            var file = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.tex");
-            WriteTexture(file, img);
-            files[game] = file;
+            var now = Seen.Now(img.Pixels);
+            if (!written.TryGetValue(game, out var known) || !now.Same(known.Content) || known.Divisor != divisor || !File.Exists(known.File))
+            {
+                known = (now, divisor, Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.tex"));
+                WriteTexture(known.File, img);
+                written[game] = known;
+            }
+            files[game] = known.File;
         }
         if (face != null)
         {
@@ -112,6 +120,8 @@ internal sealed class LivePreview
                            "Tu personaje no tiene colección de Penumbra: vuelve a leer tu cuerpo.");
             return;
         }
+        if (collection == target && shown is { } last && last.Count == files.Count && files.All(f => last.TryGetValue(f.Key, out var file) && file == f.Value))
+            return;
         try
         {
             if (collection is { } old && old != target)
@@ -129,6 +139,7 @@ internal sealed class LivePreview
                 return;
             }
             collection = target;
+            shown = files;
             stale = false;
             Error = null;
             penumbra.RedrawPlayer();

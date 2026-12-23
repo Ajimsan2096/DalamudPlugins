@@ -30,8 +30,7 @@ internal sealed partial class MainWindow
     private string? packRenaming;
     private string packNewName = string.Empty;
 
-    private IDalamudTextureWrap? strokePreview;
-    private string strokePreviewKey = string.Empty;
+    private readonly LazyPicture strokePreview = new();
 
     private BrushStamp? CurrentStamp => Cfg.BrushTip == BrushTip.Image ? Ws.Brushes.Find(Cfg.BrushStampId) : null;
 
@@ -446,9 +445,8 @@ internal sealed partial class MainWindow
         var brush = BrushNow() with { Seed = 7, Strength = 1f };
         var key = $"{brush.Tip}|{brush.Hardness:0.00}|{brush.Flow:0.00}|{brush.Taper:0.00}|{(stamp == null ? "" : JsonConvert.SerializeObject(stamp))}";
         const int pw = 320, ph = 84;
-        if (key != strokePreviewKey || strokePreview == null)
+        var wrap = strokePreview.Show(key, "SkinStudio brush preview", () =>
         {
-            strokePreviewKey = key;
             var img = new RgbaImage { Width = pw, Height = ph, Pixels = new byte[pw * ph * 4] };
             var stroke = new PaintStroke(img, brush, Vector4.One, false);
             var radius = new Vector2(13f / pw, 13f / ph);
@@ -459,21 +457,17 @@ internal sealed partial class MainWindow
                 stroke.To(st, radius);
             }
             stroke.Finish();
-            strokePreview?.Dispose();
-            strokePreview = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(pw, ph), img.Pixels, "SkinStudio brush preview");
-        }
+            return img;
+        });
         var size = new Vector2(width, width * ph / pw);
         var pos = ImGui.GetCursorScreenPos();
         var dl = ImGui.GetWindowDrawList();
         dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(new Vector4(0.1f, 0.1f, 0.12f, 1f)), S(4));
-        dl.AddImage(strokePreview.Handle, pos, pos + size);
+        if (wrap != null)
+            dl.AddImage(wrap.Handle, pos, pos + size);
         ImGui.Dummy(size);
         Tooltip(T("What one stroke of this brush paints (at full strength).", "Lo que pinta un trazo de este pincel (a toda fuerza)."));
     }
 
-    private void DisposeBrushPreview()
-    {
-        strokePreview?.Dispose();
-        strokePreview = null;
-    }
+    private void DisposeBrushPreview() => strokePreview.Dispose();
 }

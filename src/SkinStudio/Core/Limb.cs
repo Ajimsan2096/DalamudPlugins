@@ -6,6 +6,27 @@ namespace SkinStudio.Core;
 
 public readonly record struct LimbFit(Vector3 Center, Vector3 Axis, float Radius)
 {
+    private static readonly List<(Vector3 Origin, Vector3 Inward, BakeSurface First, int Count, LimbFit? Fit)> Recent = new();
+
+    /// <summary>As <see cref="Fit"/>, remembering the last ones: the view and each texture ask for the same limb.</summary>
+    public static LimbFit? Known(Vector3 origin, Vector3 inward, IReadOnlyList<BakeSurface> surfaces)
+    {
+        if (surfaces.Count == 0)
+            return null;
+        lock (Recent)
+            foreach (var r in Recent)
+                if (r.Origin == origin && r.Inward == inward && ReferenceEquals(r.First, surfaces[0]) && r.Count == surfaces.Count)
+                    return r.Fit;
+        var fit = Fit(origin, inward, surfaces);
+        lock (Recent)
+        {
+            Recent.Add((origin, inward, surfaces[0], surfaces.Count, fit));
+            if (Recent.Count > 32)
+                Recent.RemoveAt(0);
+        }
+        return fit;
+    }
+
     public static LimbFit? Fit(Vector3 origin, Vector3 inward, IEnumerable<BakeSurface> surfaces)
     {
         inward = inward.LengthSquared() > 1e-12f ? Vector3.Normalize(inward) : -Vector3.UnitZ;

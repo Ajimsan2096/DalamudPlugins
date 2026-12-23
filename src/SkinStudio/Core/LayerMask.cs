@@ -35,16 +35,22 @@ public sealed class LayerMask
         return (Math.Max(1, (int)MathF.Round(w * k)), Math.Max(1, (int)MathF.Round(h * k)));
     }
 
-    public LayerMask Clone() => new() { Width = Width, Height = Height, Alpha = (byte[])Alpha.Clone(), Revision = Revision };
+    public LayerMask Clone()
+    {
+        var copy = new LayerMask { Width = Width, Height = Height, Alpha = (byte[])Alpha.Clone(), Revision = Revision };
+        TileLog.Continue(Alpha, copy.Alpha, Width, Height);
+        return copy;
+    }
 
     public bool IsFull
     {
         get
         {
-            if (fullRevision != Revision || fullRevision == int.MinValue)
+            var now = Revision;
+            if (fullRevision != now || fullRevision == int.MinValue)
             {
-                full = Array.TrueForAll(Alpha, a => a == 255);
-                fullRevision = Revision;
+                full = Alpha.AsSpan().IndexOfAnyExcept((byte)255) < 0;
+                fullRevision = now;
             }
             return full;
         }
@@ -101,7 +107,8 @@ public sealed class MaskStroke
 {
     private readonly LayerMask mask;
     private readonly byte[] start;
-    private readonly float[] cover;
+    private readonly StrokeCover cover;
+    private readonly TileLog log;
     private readonly bool erase;
     private readonly BrushSettings brush;
     private readonly Vector2?[] last = new Vector2?[Dabs.Paths];
@@ -114,11 +121,12 @@ public sealed class MaskStroke
     {
     }
 
-    public MaskStroke(LayerMask mask, bool erase, BrushSettings brush)
+    public MaskStroke(LayerMask mask, bool erase, BrushSettings brush, byte[]? before = null)
     {
         this.mask = mask;
-        start = (byte[])mask.Alpha.Clone();
-        cover = new float[mask.Alpha.Length];
+        start = before ?? (byte[])mask.Alpha.Clone();
+        cover = new StrokeCover(mask.Width, mask.Height);
+        log = TileLog.Of(mask.Alpha, mask.Width, mask.Height);
         this.erase = erase;
         this.brush = brush with { Strength = Math.Clamp(brush.Strength, 0f, 1f) };
         random = (uint)(brush.Seed * 2654435761u) | 1u;
@@ -130,9 +138,7 @@ public sealed class MaskStroke
         radius = Vector2.Max(radius, new Vector2(0.5f / mask.Width, 0.5f / mask.Height));
         var changed = Dabs.Along(last[path], st, radius, brush, (c, d) => Dab(c, d, radius));
         last[path] = Dabs.Advance(last[path], st, radius, brush);
-        if (changed)
-            mask.Revision++;
-        return changed;
+        return Logged(changed);
     }
 
     public bool OnSurface(SurfaceFootprint skin, Matrix3x2 uvToPicture, SurfaceDab dab, int path = 0)
@@ -140,10 +146,18 @@ public sealed class MaskStroke
         int w = mask.Width, h = mask.Height;
         dab = SurfaceDabs.AtLeast(skin, uvToPicture, w, h, dab, 0.5f, out thin);
         var changed = SurfaceDabs.Along(lastDab[path], dab, brush, (d, direction) =>
-            SurfaceDabs.Dab(skin, uvToPicture, w, h, d, direction, brush, ref random, (x, y, f, flow) => Cover(y * w + x, f, flow)));
+            SurfaceDabs.Dab(skin, uvToPicture, w, h, d, direction, brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow)));
         lastDab[path] = SurfaceDabs.Advance(lastDab[path], dab, brush);
+        return Logged(changed);
+    }
+
+    private bool Logged(bool changed)
+    {
         if (changed)
+        {
+            log.Commit();
             mask.Revision++;
+        }
         return changed;
     }
 
@@ -159,7 +173,7 @@ public sealed class MaskStroke
         {
             int w = mask.Width, h = mask.Height;
             return brush.Stamp!.Step(w, h, c * new Vector2(w, h), direction * new Vector2(w, h), (r.X * w + r.Y * h) / 2, ref random,
-                                     (x, y, f) => Cover(y * w + x, f, 1f));
+                                     (x, y, f) => Cover(x, y, f, 1f));
         }
         if (brush.Tip == BrushTip.Spray)
         {
@@ -194,18 +208,20 @@ public sealed class MaskStroke
                     if (f <= 0)
                         continue;
                 }
-                changed |= Cover(y * w + x, f, flow);
+                changed |= Cover(x, y, f, flow);
             }
         }
         return changed;
     }
 
-    private bool Cover(int o, float f, float flow)
+    private bool Cover(int x, int y, float f, float flow)
     {
-        var cov = brush.Tip == BrushTip.Airbrush ? cover[o] + f * flow * (1 - cover[o]) : MathF.Max(cover[o], f);
-        if (cov <= cover[o])
+        ref var had = ref cover[x, y];
+        var cov = brush.Tip == BrushTip.Airbrush ? had + f * flow * (1 - had) : MathF.Max(had, f);
+        if (cov <= had)
             return false;
-        cover[o] = cov;
+        had = cov;
+        var o = y * mask.Width + x;
         var k = brush.Strength * thin * cov;
         var s = start[o];
         var v = erase ? s * (1 - k) : s + (255 - s) * k;
@@ -213,6 +229,7 @@ public sealed class MaskStroke
         if (b == mask.Alpha[o])
             return false;
         mask.Alpha[o] = b;
+        log.Touch(x, y);
         return true;
     }
 }

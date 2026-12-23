@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Threading;
 
 namespace SkinStudio.Core;
 
@@ -150,6 +151,12 @@ public sealed class SurfaceFootprint
         ((int)MathF.Floor(p.X / cell), (int)MathF.Floor(p.Y / cell), (int)MathF.Floor(p.Z / cell));
 
     private List<int> Near(Vector3 p, float reach)
+    {
+        lock (seen)
+            return Search(p, reach);
+    }
+
+    private List<int> Search(Vector3 p, float reach)
     {
         if (++query == int.MaxValue)
         {
@@ -321,7 +328,8 @@ public sealed class SurfaceFootprint
     public bool Each(SurfaceDab dab, float reach, Matrix3x2 uvToPicture, int w, int h, Func<int, int, Vector2, bool> apply)
     {
         var world = dab.Radius * MathF.Max(reach, 1e-3f);
-        var best = new Dictionary<int, (float Inside, Vector2 Local)>();
+        var best = Interlocked.Exchange(ref spare, null) ?? new Footprint();
+        best.Start(w, h);
         var size = new Vector2(w, h);
         var depth = world * 0.6f + dab.Radius * 0.1f;
         foreach (var t in Near(dab.Point, world))
@@ -344,13 +352,14 @@ public sealed class SurfaceFootprint
             var y1 = Math.Min(h - 1, (int)MathF.Ceiling(MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) + RimPixels));
             Vector2 localA = dab.Unrolled(A, corners[t * 3]) / dab.Radius, localB = dab.Unrolled(B, corners[t * 3 + 1]) / dab.Radius,
                     localC = dab.Unrolled(C, corners[t * 3 + 2]) / dab.Radius;
+            var over = 1f / area;
             for (var y = y0; y <= y1; y++)
             {
                 for (var x = x0; x <= x1; x++)
                 {
                     var p = new Vector2(x + 0.5f, y + 0.5f);
-                    var wa = Cross(b - p, c - p) / area;
-                    var wb = Cross(c - p, a - p) / area;
+                    var wa = Cross(b - p, c - p) * over;
+                    var wb = Cross(c - p, a - p) * over;
                     var wc = 1f - wa - wb;
                     var inside = MathF.Min(wa * ka, MathF.Min(wb * kb, wc * kc));
                     if (inside < -RimPixels)
@@ -362,17 +371,55 @@ public sealed class SurfaceFootprint
                     var local = localA * wa + localB * wb + localC * wc;
                     if (local.LengthSquared() > reach * reach)
                         continue;
-                    var i = y * w + x;
-                    if (best.TryGetValue(i, out var had) && had.Inside >= inside)
-                        continue;
-                    best[i] = (inside, local);
+                    best.Offer(x, y, inside, local);
                 }
             }
         }
         var changed = false;
-        foreach (var (i, v) in best)
-            changed |= apply(i % w, i / w, v.Local);
+        foreach (var (x, y) in best.Pixels)
+            changed |= apply(x, y, best.Local(x, y));
+        spare = best;
         return changed;
+    }
+
+    private Footprint? spare;
+
+    private sealed class Footprint
+    {
+        private readonly record struct Cell(int Dab, float Inside, Vector2 Local);
+
+        private Cell[]?[] squares = Array.Empty<Cell[]?>();
+        private int width, height, columns, dab;
+
+        public List<(int X, int Y)> Pixels { get; } = new();
+
+        public void Start(int w, int h)
+        {
+            if (w != width || h != height || dab == int.MaxValue)
+            {
+                (width, height, dab) = (w, h, 0);
+                columns = (w + TileLog.Side - 1) / TileLog.Side;
+                squares = new Cell[columns * ((h + TileLog.Side - 1) / TileLog.Side)][];
+            }
+            dab++;
+            Pixels.Clear();
+        }
+
+        private ref Cell At(int x, int y) =>
+            ref (squares[(y >> TileLog.Shift) * columns + (x >> TileLog.Shift)] ??= new Cell[TileLog.Side * TileLog.Side])
+                [(y & TileLog.Side - 1) << TileLog.Shift | x & TileLog.Side - 1];
+
+        public void Offer(int x, int y, float inside, Vector2 local)
+        {
+            ref var cell = ref At(x, y);
+            if (cell.Dab != dab)
+                Pixels.Add((x, y));
+            else if (cell.Inside >= inside)
+                return;
+            cell = new Cell(dab, inside, local);
+        }
+
+        public Vector2 Local(int x, int y) => At(x, y).Local;
     }
 }
 

@@ -1,16 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Core;
+using SkinStudio.Services;
 using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
@@ -27,15 +28,25 @@ internal sealed partial class MainWindow
     private bool sceneHair;
     private int scenePart;
     private List<LookPart> sceneLook = new();
-    private readonly Dictionary<(LookMaterial, EyeSide, bool), RgbaImage> lookCache = new();
-    private readonly Dictionary<int, (RgbaImage Color, RgbaImage? Normal, CharacterColors Tones, RgbaImage? Paint, RgbaImage Result)> tintCache = new();
+    private Dictionary<(LookMaterial, EyeSide, bool), RgbaImage> lookCache = new();
+    private Dictionary<int, TintedSkin> tints = new();
     private OrbitCamera cam;
-    private RenderFrame? frame;
-    private Task<RenderFrame>? renderTask;
+    private RenderFrame? frame, spareFrame;
+    private LiveView liveView = new();
+    private Task<Rendered>? renderTask;
     private CancellationTokenSource? renderCts;
-    private string? frameKey, requestedKey;
+    private ViewKey? frameKey, requestedKey;
+    private bool requestedMoving;
+    private long requestedAt;
     private IDalamudTextureWrap? frameWrap;
-    private RenderFrame? wrapFrame;
+    private float movingScale = 0.5f;
+
+    /// <summary>How long a frame may take to draw while the camera moves; its size adapts to it.</summary>
+    private const double MovingTarget = 14;
+
+    private sealed record Rendered(RenderScene Scene, RenderFrame Frame, IDalamudTextureWrap? Wrap, double Took);
+
+    private readonly record struct ViewKey(int Width, int Height, OrbitCamera Camera, int Painted, bool GreenDown, BodyScan Scan, bool Colours, bool Hair, int Part);
 
     private enum Drag3D { None, Orbit, Pan, MoveLayer, SlideLayer, Paint, ScaleLayer, TurnLayer }
     private Drag3D drag3D;
@@ -52,12 +63,15 @@ internal sealed partial class MainWindow
     private int canvasW, canvasH;
     private DateTime canvasShown;
 
-    private readonly Dictionary<(Guid, bool), (object Key, Vector3[]? Ring)> wrapOutlines = new();
+    private readonly Dictionary<(Guid, bool), (object Key, Vector3[]? Ring, Task<Vector3[]?>? Next)> wrapOutlines = new();
 
     private void DisposeBody3D()
     {
         renderCts?.Cancel();
+        renderTask?.ContinueWith(t => t.Result.Wrap?.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
+        renderTask = null;
         frameWrap?.Dispose();
+        frameWrap = null;
     }
 
     private void DrawViewTabs()
@@ -188,15 +202,15 @@ internal sealed partial class MainWindow
                                sceneLook.Select((l, i) => ((IEnumerable<BakeSurface>)l.Surfaces, scan.Groups.Count + i)));
         if (fresh)
         {
-            lookCache.Clear();
-            tintCache.Clear();
+            lookCache = new();
+            tints = new();
             wrapOutlines.Clear();
-            limbs.Clear();
         }
         if (refit)
             ResetCamera();
-        frame = null;
-        frameKey = requestedKey = null;
+        renderCts?.Cancel();
+        frame = spareFrame = null;
+        frameKey = null;
     }
 
     private void DrawBody3D()
@@ -213,22 +227,17 @@ internal sealed partial class MainWindow
         }
 
         var scale = MathF.Min(1f, MaxRender / MathF.Max(avail.X, avail.Y));
-        if (drag3D is Drag3D.Orbit or Drag3D.Pan || DateTime.UtcNow - lastCameraWheel < TimeSpan.FromMilliseconds(250))
-            scale *= 0.5f;
+        var moving = drag3D is Drag3D.Orbit or Drag3D.Pan || DateTime.UtcNow - lastCameraWheel < TimeSpan.FromMilliseconds(250);
+        int fullW = Math.Max(16, (int)(avail.X * scale)), fullH = Math.Max(16, (int)(avail.Y * scale));
+        if (moving)
+            scale *= movingScale;
         int w = Math.Max(16, (int)(avail.X * scale)), h = Math.Max(16, (int)(avail.Y * scale));
-        RequestRender(w, h);
+        RequestRender(w, h, fullW * fullH, moving);
+        var seen = frame?.Camera ?? cam;
         (canvasOrigin, canvasAvail, canvasScale, canvasW, canvasH, canvasShown) = (origin, avail, scale, w, h, DateTime.UtcNow);
 
-        if (frame != null)
-        {
-            if (!ReferenceEquals(wrapFrame, frame))
-            {
-                frameWrap?.Dispose();
-                frameWrap = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(frame.Width, frame.Height), frame.Rgba, "SkinStudio 3D");
-                wrapFrame = frame;
-            }
-            dl.AddImage(frameWrap!.Handle, origin, origin + avail);
-        }
+        if (frame != null && frameWrap != null)
+            dl.AddImage(frameWrap.Handle, origin, origin + avail);
 
         ImGui.PushClipRect(origin, origin + avail, true);
         gizmoCorners = null;
@@ -239,13 +248,13 @@ internal sealed partial class MainWindow
             var ok = true;
             for (var i = 0; i < 4; i++)
             {
-                ok &= cam.ToScreen(corners[i], w, h, out var sp, out _);
+                ok &= seen.ToScreen(corners[i], w, h, out var sp, out _);
                 pts[i] = origin + sp / scale;
             }
             if (!ok)
                 continue;
             var selected = l.Id == Ed.SelectedId;
-            var off = Ws.Painter.OffSkin.Contains(l.Id) && !Ws.Painter.Pending;
+            var off = Ws.Painter.OffSkin.Contains(l.Id);
             var col = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x70FFFFFFu;
             var bent = l.Bender.Active;
             dl.AddPolyline(ref pts[0], 4, bent ? (col & 0x00FFFFFF) | 0x60000000 : col, ImDrawFlags.Closed, selected && !bent ? S(2) : S(1));
@@ -261,7 +270,7 @@ internal sealed partial class MainWindow
                 var mok = true;
                 for (var i = 0; i < 4; i++)
                 {
-                    mok &= cam.ToScreen(mc[i], w, h, out var sp, out _);
+                    mok &= seen.ToScreen(mc[i], w, h, out var sp, out _);
                     mp[i] = origin + sp / scale;
                 }
                 if (mok)
@@ -285,7 +294,7 @@ internal sealed partial class MainWindow
             var points = new Vector2[line.Length];
             for (var i = 0; i < line.Length; i++)
             {
-                if (!cam.ToScreen(line[i], w, h, out var sp, out _))
+                if (!seen.ToScreen(line[i], w, h, out var sp, out _))
                     return;
                 points[i] = origin + sp / scale;
             }
@@ -296,7 +305,7 @@ internal sealed partial class MainWindow
         ImGui.InvisibleButton("##body3d", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
         HandleInput3D(origin, avail, scale, w, h);
 
-        if (renderTask is { IsCompleted: false } || Ws.Painter.Pending)
+        if (frame == null || Ws.Painter.Late || renderTask is { IsCompleted: false } && Environment.TickCount64 - requestedAt > 400)
         {
             var text = T("drawing…", "dibujando…");
             var tw = ImGui.CalcTextSize(text).X + ImGui.GetTextLineHeight() + S(8);
@@ -317,54 +326,81 @@ internal sealed partial class MainWindow
                 "Capas sobre el cuerpo: arrastra dentro del recuadro para moverla (Alt: sin pegarla a la piel) · Flechas: mover poco a poco (Ctrl: inclinar) · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · Mayús+arrastrar: girar la vista"), avail.X - S(24)));
     }
 
-    private void RequestRender(int w, int h)
+    private void RequestRender(int w, int h, int pixels, bool moving)
     {
         var scan = Ws.Scan!;
-        var key = $"{w}x{h}|{cam.Target}|{cam.Yaw:F4}|{cam.Pitch:F4}|{cam.Distance:F4}|{Ws.Painter.Revision}|{Cfg.GameNormalGreenDown}|{scan.GetHashCode()}|{Cfg.Show3DColors}|{sceneHair}|{scenePart}";
+        var s = scene!;
         if (renderTask is { IsCompleted: true } done)
         {
-            if (done.IsCompletedSuccessfully)
+            renderTask = null;
+            if (done.IsCompletedSuccessfully && ReferenceEquals(done.Result.Scene, s))
+                ShowRendered(done.Result);
+            else if (done.IsCompletedSuccessfully)
+                done.Result.Wrap?.Dispose();
+            else if (done.IsFaulted)
             {
-                frame = done.Result;
+                DiagLog.Warning(done.Exception!, "Body Studio: could not draw the body");
                 frameKey = requestedKey;
             }
-            renderTask = null;
         }
-        if (renderTask != null || key == frameKey)
+        var key = new ViewKey(w, h, cam, Ws.Painter.Revision, Cfg.GameNormalGreenDown, scan, Cfg.Show3DColors, sceneHair, scenePart);
+        if (renderTask != null)
+        {
+            if (moving && !requestedMoving && requestedKey?.Camera != cam)
+                renderCts?.Cancel();
+            return;
+        }
+        if (key == frameKey || !Ws.Painter.Ready)
             return;
         var colors = scan.Groups.Select(g => g.Diffuse != null ? Ws.Painter.Display(g.Diffuse) : null).ToArray();
         var normals = scan.Groups.Select(g => g.Normal != null ? Ws.Painter.Display(g.Normal) : null).ToArray();
         var plainNormals = scan.Groups.Select(g => g.Normal?.Image).ToArray();
         var masks = scan.Groups.Select(g => g.Mask != null ? Ws.Painter.Display(g.Mask) : null).ToArray();
-        var s = scene!;
-        var c = cam;
-        var green = Cfg.GameNormalGreenDown;
+        var paint = scan.FacePaintSkin?.Diffuse is { } paintTex && Ws.Painter.PaintedDisplay(paintTex) is { } painted ? painted : scan.FacePaint;
         var tones = Cfg.Show3DColors ? scan.Colors : null;
-        var look = sceneLook;
-        renderCts?.Cancel();
-        var cts = renderCts = new CancellationTokenSource();
-        requestedKey = key;
-        renderTask = Task.Run(() =>
+        var (look, live, tinted, looks) = (sceneLook, liveView, tints, lookCache);
+        var same = frame is { } shown && shown.Camera == cam && shown.Width == w && shown.Height == h && frameWrap != null;
+        var target = same ? frame! : spareFrame != null && spareFrame.Fits(s, w, h) ? spareFrame : spareFrame = new RenderFrame(s, Math.Max(w * h, pixels), 1);
+        var ct = (renderCts = new CancellationTokenSource()).Token;
+        (requestedKey, requestedMoving, requestedAt) = (key, moving, Environment.TickCount64);
+        renderTask = Task.Run(async () =>
         {
+            var watch = Stopwatch.StartNew();
             var allColors = new List<RgbaImage?>(colors.Length + look.Count);
             var allNormals = new List<RgbaImage?>(normals);
             for (var i = 0; i < colors.Length; i++)
-                allColors.Add(Tinted(scan, i, colors[i], normals[i], tones));
+                allColors.Add(Tinted(tinted, scan, i, colors[i], normals[i], tones, paint));
             foreach (var l in look)
             {
-                allColors.Add(LookColor(l, tones));
+                allColors.Add(LookColor(looks, l, tones));
                 allNormals.Add(l.Material.Normal);
             }
-            return SoftRenderer.Render(s, allColors, allNormals, green, c, w, h, cts.Token, masks, s.Seams(plainNormals, green));
-        }, cts.Token);
+            var maps = new RenderMaps(allColors, allNormals, masks, key.GreenDown, s.Seams(plainNormals, key.GreenDown));
+            if (!live.Draw(target, same, maps, key.Camera, w, h, ct))
+                return new Rendered(s, target, null, 0);
+            var took = watch.Elapsed.TotalMilliseconds;
+            return new Rendered(s, target, await LazyPicture.Upload(w, h, target.Rgba.AsMemory(0, w * h * 4), "SkinStudio 3D").ConfigureAwait(false), took);
+        });
     }
 
-    private RgbaImage? Tinted(BodyScan scan, int index, RgbaImage? color, RgbaImage? normal, CharacterColors? tones)
+    private void ShowRendered(Rendered done)
+    {
+        frameKey = requestedKey;
+        if (requestedMoving && done.Took > 0)
+            movingScale = Math.Clamp(movingScale * (float)Math.Clamp(Math.Sqrt(MovingTarget / done.Took), 0.8, 1.1), 0.35f, 1f);
+        if (!ReferenceEquals(frame, done.Frame))
+            (frame, spareFrame) = (done.Frame, frame);
+        if (done.Wrap == null)
+            return;
+        frameWrap?.Dispose();
+        frameWrap = done.Wrap;
+    }
+
+    private static RgbaImage? Tinted(Dictionary<int, TintedSkin> tints, BodyScan scan, int index, RgbaImage? color, RgbaImage? normal, CharacterColors? tones, RgbaImage? paint)
     {
         if (color == null)
             return color;
         var group = scan.Groups[index];
-        var paint = scan.FacePaintSkin?.Diffuse is { } paintTex && Ws.Painter.Baked.TryGetValue(paintTex.GamePath, out var painted) ? painted : scan.FacePaint;
         if (tones == null)
         {
             if (group.Key != scan.MainFaceKey || ReferenceEquals(paint, scan.FacePaint) || paint == null)
@@ -372,20 +408,17 @@ internal sealed partial class MainWindow
             tones = new CharacterColors { Skin = Vector3.One, LipOpacity = 0, FacePaint = Vector4.One,
                                           FacePaintScaleU = scan.Colors?.FacePaintScaleU ?? 1f, FacePaintOffsetU = scan.Colors?.FacePaintOffsetU ?? 0f };
         }
-        if (tintCache.TryGetValue(index, out var known) && ReferenceEquals(known.Color, color) && ReferenceEquals(known.Normal, normal) &&
-            known.Tones == tones && ReferenceEquals(known.Paint, paint))
-            return known.Result;
-        var tinted = CharacterLook.Skin(color, normal, tones, group.Key == scan.MainFaceKey, paint, group.Surfaces);
-        tintCache[index] = (color, normal, tones, paint, tinted);
-        return tinted;
+        if (!tints.TryGetValue(index, out var skin))
+            tints[index] = skin = new TintedSkin();
+        return skin.Update(color, normal, tones, group.Key == scan.MainFaceKey, paint, group.Surfaces);
     }
 
-    private RgbaImage LookColor(LookPart l, CharacterColors? tones)
+    private static RgbaImage LookColor(Dictionary<(LookMaterial, EyeSide, bool), RgbaImage> cache, LookPart l, CharacterColors? tones)
     {
         var key = (l.Material, l.Side, tones != null);
-        if (lookCache.TryGetValue(key, out var known))
+        if (cache.TryGetValue(key, out var known))
             return known;
-        return lookCache[key] = CharacterLook.Albedo(l.Material, tones ?? CharacterColors.Neutral, l.Side);
+        return cache[key] = CharacterLook.Albedo(l.Material, tones ?? CharacterColors.Neutral, l.Side);
     }
 
     private Vector3[]? WrapOutline(Layer l, bool mirrored)
@@ -393,13 +426,17 @@ internal sealed partial class MainWindow
         if (Ws.Scan is not { } scan)
             return null;
         var key = (object)(l.Origin, l.Direction, l.Up, l.WorldSize, l.Rotation, l.Mirror, l.Bend, l.IsTall, scan);
-        if (wrapOutlines.TryGetValue((l.Id, mirrored), out var known) && Equals(known.Key, key))
+        var id = (l.Id, mirrored);
+        var known = wrapOutlines.GetValueOrDefault(id);
+        if (known.Next is { IsCompleted: true } done)
+            wrapOutlines[id] = known = (known.Key, done.IsCompletedSuccessfully ? done.Result : null, null);
+        if (known.Next != null || Equals(known.Key, key))
             return known.Ring;
-        var placed = mirrored ? Symmetry.Mirrored(l) : l;
-        var limb = LimbFit.Fit(placed.Origin, placed.Direction, scan.Groups.SelectMany(g => g.Surfaces));
-        var ring = limb == null ? null : new Projection(placed, limb).WrappedOutline();
-        wrapOutlines[(l.Id, mirrored)] = (key, ring);
-        return ring;
+        var placed = mirrored ? Symmetry.Mirrored(l) : l.Snapshot();
+        var surfaces = PrepareSkins().Surfaces;
+        var next = Task.Run(() => LimbFit.Known(placed.Origin, placed.Direction, surfaces) is { } limb ? new Projection(placed, limb).WrappedOutline() : null);
+        wrapOutlines[id] = (key, known.Ring, next);
+        return known.Ring;
     }
 
     private void DrawGizmo3D(ImDrawListPtr dl, Vector2[] pts, uint col)
@@ -804,7 +841,7 @@ internal sealed partial class MainWindow
     {
         if (frame == null || Ws.Scan is not { } scan || !FramePixel(mouse, origin, avail, out var x, out var y))
             return null;
-        var i = frame.Skin[y * frame.Width + x];
+        var i = frame.SkinAt(y * frame.Width + x);
         return i >= 0 && i < scan.Groups.Count ? scan.Groups[i] : null;
     }
 

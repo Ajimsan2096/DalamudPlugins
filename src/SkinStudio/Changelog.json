@@ -1,5 +1,41 @@
 [
   {
+    "Version": "0.22.0",
+    "Date": "2026-12-23",
+    "Changes": {
+      "en": [
+        "Everything is much smoother: only the part you touch is painted again, so strokes, dragged layers and sliders show in the window almost at once instead of after a wait.",
+        "Painting, moving what is painted, saving and drawing the 3D view no longer make the game stutter: they run in the background. While you turn the 3D view, its sharpness adapts to your computer.",
+        "Your character in the game is now updated when you let go of the brush or the mouse, not in the middle of a stroke.",
+        "3D view: lip colour no longer tints the whole face."
+      ],
+      "es": [
+        "Todo va mucho más fluido: solo se vuelve a pintar la parte que tocas, así que los trazos, las capas que arrastras y los deslizadores se ven en la ventana casi al momento, sin esperas.",
+        "Pintar, mover lo pintado, guardar y dibujar la vista 3D ya no dan tirones en el juego: se hacen en segundo plano. Mientras giras la vista 3D, su nitidez se adapta a tu ordenador.",
+        "Tu personaje en el juego se actualiza ahora al soltar el pincel o el ratón, no en mitad de un trazo.",
+        "Vista 3D: el color de los labios ya no tiñe toda la cara."
+      ],
+      "de": [
+        "Alles läuft viel flüssiger: Nur der berührte Teil wird neu gemalt, daher erscheinen Striche, gezogene Ebenen und Regler fast sofort im Fenster statt nach einer Wartezeit.",
+        "Malen, Gemaltes verschieben, Speichern und das Zeichnen der 3D-Ansicht lassen das Spiel nicht mehr ruckeln: Sie laufen im Hintergrund. Beim Drehen der 3D-Ansicht passt sich ihre Schärfe deinem Computer an.",
+        "Dein Charakter im Spiel wird jetzt aktualisiert, wenn du den Pinsel oder die Maus loslässt, nicht mitten im Strich.",
+        "3D-Ansicht: Die Lippenfarbe färbt nicht mehr das ganze Gesicht."
+      ],
+      "fr": [
+        "Tout est bien plus fluide : seule la partie touchée est repeinte, donc les traits, les calques déplacés et les curseurs apparaissent presque aussitôt dans la fenêtre, sans attente.",
+        "Peindre, déplacer ce qui est peint, enregistrer et dessiner la vue 3D ne saccadent plus le jeu : tout se fait en arrière-plan. Pendant que vous tournez la vue 3D, sa netteté s'adapte à votre ordinateur.",
+        "Votre personnage en jeu est maintenant mis à jour quand vous relâchez le pinceau ou la souris, pas au milieu d'un trait.",
+        "Vue 3D : la couleur des lèvres ne teinte plus tout le visage."
+      ],
+      "ja": [
+        "全体がとてもなめらかになりました。触れた部分だけを塗り直すため、ストローク、ドラッグ中のレイヤー、スライダーの変更が待ち時間なしでほぼすぐにウィンドウに表示されます。",
+        "ペイント、描いたものの移動、保存、3Dビューの描画をバックグラウンドで行うようになり、ゲームがカクつかなくなりました。3Dビューを回している間は、パソコンに合わせて鮮明さが変わります。",
+        "ゲーム内のキャラクターは、ストロークの途中ではなく、ブラシやマウスを離したときに更新されます。",
+        "3Dビュー：唇の色が顔全体に付かなくなりました。"
+      ]
+    }
+  },
+  {
     "Version": "0.21.3",
     "Date": "2026-12-22",
     "Changes": {

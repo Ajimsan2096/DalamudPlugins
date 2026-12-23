@@ -1,6 +1,9 @@
 using System;
+using System.Buffers;
 using System.IO;
+using System.Threading.Tasks;
 using DalamudPlugins.Shared.Textures;
+using SkinStudio.Core;
 
 namespace SkinStudio.Formats;
 
@@ -52,15 +55,21 @@ public static class TexWriter
         int lw = w, lh = h;
         for (var i = 0; i < levels; i++)
         {
-            var bgra = new byte[lw * lh * 4];
-            for (var p = 0; p < bgra.Length; p += 4)
+            var bgra = ArrayPool<byte>.Shared.Rent(lw * lh * 4);
+            var from = level;
+            var stride = lw * 4;
+            Parallel.For(0, lh, Work.Calm(), y =>
             {
-                bgra[p] = level[p + 2];
-                bgra[p + 1] = level[p + 1];
-                bgra[p + 2] = level[p];
-                bgra[p + 3] = level[p + 3];
-            }
-            s.Write(bgra);
+                for (int p = y * stride, end = p + stride; p < end; p += 4)
+                {
+                    bgra[p] = from[p + 2];
+                    bgra[p + 1] = from[p + 1];
+                    bgra[p + 2] = from[p];
+                    bgra[p + 3] = from[p + 3];
+                }
+            });
+            s.Write(bgra, 0, lw * lh * 4);
+            ArrayPool<byte>.Shared.Return(bgra);
             if (i + 1 < levels)
                 (level, lw, lh) = Downsample(level, lw, lh);
         }
@@ -70,14 +79,17 @@ public static class TexWriter
     {
         int nw = Math.Max(1, w / 2), nh = Math.Max(1, h / 2);
         var dst = new byte[nw * nh * 4];
-        for (var y = 0; y < nh; y++)
+        Parallel.For(0, nh, Work.Calm(), y =>
+        {
+            int y0 = Math.Min(h - 1, y * 2), y1 = Math.Min(h - 1, y * 2 + 1);
             for (var x = 0; x < nw; x++)
             {
-                int x0 = Math.Min(w - 1, x * 2), x1 = Math.Min(w - 1, x * 2 + 1), y0 = Math.Min(h - 1, y * 2), y1 = Math.Min(h - 1, y * 2 + 1);
-                for (var c = 0; c < 4; c++)
-                    dst[(y * nw + x) * 4 + c] = (byte)((src[(y0 * w + x0) * 4 + c] + src[(y0 * w + x1) * 4 + c] +
-                                                        src[(y1 * w + x0) * 4 + c] + src[(y1 * w + x1) * 4 + c] + 2) / 4);
+                int x0 = Math.Min(w - 1, x * 2), x1 = Math.Min(w - 1, x * 2 + 1);
+                int a = (y0 * w + x0) * 4, b = (y0 * w + x1) * 4, c = (y1 * w + x0) * 4, d = (y1 * w + x1) * 4, o = (y * nw + x) * 4;
+                for (var k = 0; k < 4; k++)
+                    dst[o + k] = (byte)((src[a + k] + src[b + k] + src[c + k] + src[d + k] + 2) / 4);
             }
+        });
         return (dst, nw, nh);
     }
 }

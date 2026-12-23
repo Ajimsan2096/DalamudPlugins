@@ -176,15 +176,32 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      se crean a ese tamaño (hasta 4096, `PaintCanvas.MaxSide`), y el deshacer guarda como mucho 640 MB de copias de
      pintura (`UndoStack.MaxPaintedBytes`).
    - Como mucho `Baker.MaxLayers` (64) capas por textura; las que sobran se cuentan y la barra de estado lo avisa.
-4. **Vista previa en vivo** (`Services/Painting/Painter.cs`, `Services/Preview/LivePreview.cs`). Tras cada cambio
-   (con 300 ms de espera) se vuelve a hornear en segundo plano, se escriben las texturas sin comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que
-   el juego no use la vieja) y se ponen en tu colección como **mod temporal** de Penumbra, con un redibujado.
+4. **Pintar en dos pasos y vista previa en vivo** (`Services/Painting/Painter.cs`, `Core/LiveBake.cs`,
+   `Services/Preview/LivePreview.cs`). Cada cambio (`MarkDirty`, desde cualquier hilo) se pinta enseguida en un
+   **borrador** de hasta 2048 px para la ventana, y solo donde algo cambió. Cuando nada cambia durante 400 ms y no hay
+   un botón del ratón pulsado (`Hold`), se hornea **a tamaño completo**, se escriben las texturas que cambiaron sin
+   comprimir (`Formats/TexWriter.cs`, con un nombre nuevo cada vez para que el juego no use la vieja), se ponen en tu
+   colección como **mod temporal** de Penumbra con un redibujado, y el resultado sustituye al borrador en la ventana
+   (`Settle`). Si no cambió ningún archivo, no se redibuja. Un cambio nuevo cancela el horneado completo, nunca el borrador.
+   - **Qué cambió** (`Core/TileLog.cs`): cada imagen lleva un registro de qué cuadros de 64×64 se tocaron y cuándo;
+     una copia (deshacer, trazo nuevo) sigue el registro de su origen. `Seen` recuerda lo último visto y devuelve los
+     cuadros distintos, o null si no se sabe. Regla: quien escribe píxeles en una imagen ya usada llama a `Touch` y
+     después a `Commit`; quien lee toma `Seen.Now` **antes** de leer. Quien escriba sin anotarlo no se verá.
+   - `LiveBake` da byte a byte lo mismo que `Baker.Bake` (lo comprueba `LiveTests`); si se cancela, lo que faltaba se
+     hace en la siguiente pasada. Guardar el mod usa siempre `Baker.Bake` entero.
+   - **Nada pesado en el hilo del juego**: los trazos van en orden por `StrokeQueue` (que además tiene lista la copia
+     del lienzo para el trazo siguiente), las capas se guardan con `LayerSaver` (solo el último estado), los ajustes se
+     escriben juntos 700 ms después (`Plugin.SaveConfig`) y las imágenes se suben a la gráfica en segundo plano
+     (`Windows/LazyPicture.cs`; el lienzo, por trozos de 256 px, `Windows/TiledPicture.cs`). Antes de copiar o cambiar
+     las capas, `IProjectHost.Settle` espera a lo que se esté pintando.
 5. **Vista 3D** (`Core/SoftRenderer.cs`, `Core/OrbitCamera.cs`, `Windows/Studio/MainWindow.Body3D.cs`). El cuerpo se dibuja
-   en la CPU, en segundo plano (gana la última petición): perspectiva, búfer de profundidad, la textura de color pintada
+   en la CPU, en segundo plano: perspectiva, búfer de profundidad, la textura de color pintada
    y su normal map iluminados por una luz cerca de la cámara. Por cada píxel guarda el punto y la normal del cuerpo, así
    un clic sabe dónde cae sin lanzar rayos. La textura de máscara da un reflejo blanco (`SoftRenderer.Highlight`: el
    rojo es cuánto brilla y el verde cuánta rugosidad), así se ve la piel mojada o aceitada; las capas de material
-   no se ven, solo en el personaje. Mientras la cámara se mueve dibuja a media resolución. No toca el
+   no se ven, solo en el personaje. Dibujar son dos pasos: `Look` (qué se ve en cada píxel) y
+   `Paint` (su color); con la cámara quieta, `Core/LiveView.cs` solo colorea los píxeles de los cuadros que cambiaron.
+   Mientras la cámara se mueve, la resolución se adapta para tardar unos 14 ms por imagen. No toca el
    renderizador del juego: el resultado se sube como una imagen. Donde se unen dos piezas de piel (mano y brazo, dos islas
    de la textura) la luz de ambos lados se iguala y el cambio se desvanece en 3 cm (`Core/SeamShading.cs`; solo la luz de
    la vista, no lo pintado). En los miembros, el pincel y mover lo pintado miden a lo largo
@@ -366,7 +383,8 @@ clase, cada una con una sola responsabilidad:
 | `Storage/MaskStore` | Un archivo `{id}.mask` por capa con borrador o pincel; solo reescribe las que cambiaron. |
 | `Storage/ModExporter`, `ProjectFile`, `ImageLoader` | Guardar como mod, reabrir proyectos, decodificar imágenes. |
 | `Storage/ModFolder` | Nombres de mod: carpeta de un nombre, nombres libres y los de por defecto. |
-| `Painting/Painter`, `TextureJob` | Horneado en segundo plano (el más nuevo cancela al anterior), copias para el lienzo, capas fuera del cuerpo y capas que sobran. |
+| `Painting/Painter`, `TextureJob` | Borrador inmediato y horneado completo en segundo plano, imágenes para la ventana, capas fuera del cuerpo y capas que sobran. |
+| `Painting/StrokeQueue`, `Storage/LayerSaver` | Trazos en orden y guardado de capas, fuera del hilo del juego. |
 | `Preview/LivePreview` | Escribe las texturas pequeñas y las pone en tu personaje como mod temporal. |
 | `Storage/WetLibrary` | Descarga los patrones de piel mojada la primera vez, a tamaño completo, y comprueba su hash. |
 | `Storage/BrushLibrary` | Los pinceles de imagen importados por el usuario: ajustes, imágenes y miniaturas. |
@@ -392,9 +410,9 @@ src/SkinStudio/
 ├─ Services/
 │  ├─ Workspace.cs            Coordinador: crea y une los servicios
 │  ├─ Editing/                ProjectEditor, UndoStack
-│  ├─ Painting/               Painter, TextureJob
+│  ├─ Painting/               Painter, StrokeQueue, TextureJob
 │  ├─ Preview/                LivePreview
-│  ├─ Storage/                PictureStore, MaskStore, ImageLoader, ModExporter, ModFolder, ProjectFile
+│  ├─ Storage/                PictureStore, MaskStore, PaintStore, LayerSaver, ImageLoader, ModExporter, ModFolder, ProjectFile
 │  └─ Body/                   BodyReader, GameFiles, PoseCapture
 ├─ Tutorial/                  Visita guiada (pasos y burbuja)
 └─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge)

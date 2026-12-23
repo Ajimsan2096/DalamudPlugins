@@ -20,7 +20,11 @@ internal sealed class MaskStore
         foreach (var l in layers)
         {
             var m = l.Mask;
-            if (written.TryGetValue(l.Id, out var w) && ReferenceEquals(w.Mask, m) && (m == null || w.Revision == m.Revision))
+            bool known;
+            (LayerMask? Mask, int Revision) w;
+            lock (written)
+                known = written.TryGetValue(l.Id, out w);
+            if (known && ReferenceEquals(w.Mask, m) && (m == null || w.Revision == m.Revision))
                 continue;
             try
             {
@@ -34,7 +38,8 @@ internal sealed class MaskStore
                     Directory.CreateDirectory(folder);
                     File.WriteAllBytes(FileOf(l.Id), m.ToBytes());
                 }
-                written[l.Id] = (m, m?.Revision ?? 0);
+                lock (written)
+                    written[l.Id] = (m, m?.Revision ?? 0);
             }
             catch (Exception ex)
             {
@@ -51,7 +56,8 @@ internal sealed class MaskStore
             if (layer.Mask != null || !File.Exists(file))
                 return;
             layer.Mask = LayerMask.FromBytes(File.ReadAllBytes(file));
-            written[layer.Id] = (layer.Mask, layer.Mask.Revision);
+            lock (written)
+                written[layer.Id] = (layer.Mask, layer.Mask.Revision);
         }
         catch (Exception ex)
         {

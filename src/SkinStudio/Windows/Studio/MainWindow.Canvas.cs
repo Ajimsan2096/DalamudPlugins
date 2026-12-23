@@ -2,10 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
 using DalamudPlugins.Shared.Textures;
@@ -28,11 +26,9 @@ internal sealed partial class MainWindow
         [BodySlot.FacePaint] = 0xC0F080F0,
     };
 
-    private IDalamudTextureWrap? display;
-    private (string? Group, LayerKind Kind, MaskChannel Channel, object? Source) displayKey;
-    private IDalamudTextureWrap? wire;
-    private string? wireKey;
-    private readonly Dictionary<Guid, (RgbaImage Image, LayerMask? Mask, int MaskRevision, IDalamudTextureWrap Wrap)> pictures = new();
+    private readonly TiledPicture display = new("SkinStudio canvas"), colourTop = new("SkinStudio colour on top");
+    private readonly LazyPicture wire = new();
+    private readonly Dictionary<Guid, LazyPicture> pictures = new();
 
     private float zoom = 1f;
     private Vector2 pan = new(0.5f, 0.5f);
@@ -46,20 +42,15 @@ internal sealed partial class MainWindow
 
     private Vector2 canvasCenter, texScreenSize;
 
-    private IDalamudTextureWrap? colourTop;
-    private object? colourTopKey;
-    private Task<RgbaImage>? colourTopTask;
-    private object? colourTopTaskKey;
-
     private static float SnapPixels => S(8);
 
     private void DisposeCanvas()
     {
-        display?.Dispose();
-        wire?.Dispose();
-        colourTop?.Dispose();
+        display.Dispose();
+        wire.Dispose();
+        colourTop.Dispose();
         foreach (var p in pictures.Values)
-            p.Wrap.Dispose();
+            p.Dispose();
         pictures.Clear();
     }
 
@@ -90,19 +81,18 @@ internal sealed partial class MainWindow
         var aspect = tex.Image.Width / (float)tex.Image.Height;
         var fit = MathF.Min(avail.X / aspect, avail.Y);
         texScreenSize = new Vector2(fit * aspect, fit) * zoom;
-        UpdateWire(group);
+        var wires = Cfg.ShowWireframe ? WireOf(group) : null;
         canvasCenter = origin + avail / 2;
 
         ImGui.PushClipRect(origin, origin + avail, true);
         var p0 = ToScreen(Vector2.Zero);
         var p1 = ToScreen(Vector2.One);
-        if (display != null)
-            dl.AddImage(display.Handle, p0, p1);
-        if (viewKind != LayerKind.Color && Cfg.ColourOnTop && ColourOverlayFor(group) is { } colourOnTop)
-            dl.AddImage(colourOnTop.Handle, p0, p1, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.ColourOnTopOpacity, 0.1f, 1f))));
+        display.Draw(dl, p0, p1);
+        if (viewKind != LayerKind.Color && Cfg.ColourOnTop && UpdateColourOnTop(group))
+            colourTop.Draw(dl, p0, p1, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.ColourOnTopOpacity, 0.1f, 1f))));
         DrawGuides(dl, group);
-        if (Cfg.ShowWireframe && wire != null)
-            dl.AddImage(wire.Handle, p0, p1, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.WireOpacity, 0.1f, 1f))));
+        if (wires != null)
+            dl.AddImage(wires.Handle, p0, p1, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, Math.Clamp(Cfg.WireOpacity, 0.1f, 1f))));
         dl.AddRect(p0, p1, 0x60FFFFFF);
         if (group.SidesSplit)
         {
@@ -118,14 +108,14 @@ internal sealed partial class MainWindow
             }
         }
 
-        var behind = Ws.Painter.Pending && tool == Tool.Move && drag != Drag.Paint;
+        var behind = Ws.Painter.Late && tool == Tool.Move && drag != Drag.Paint;
         foreach (var l in PlacedOn(group))
         {
             var c = Projection.UvCorners(l).Select(ToScreen).ToArray();
             var selected = l.Id == Ed.SelectedId;
             if (selected && (behind || drag is Drag.Move or Drag.Scale or Drag.Rotate) && Picture(l) is { } wrap)
                 DrawPlaced(dl, wrap, l, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.55f)));
-            var off = Ws.Painter.OffSkin.Contains(l.Id) && !Ws.Painter.Pending;
+            var off = Ws.Painter.OffSkin.Contains(l.Id);
             var outline = off ? Ui.OffBodyColor : selected ? Ui.HandleColor : 0x90FFFFFFu;
             if (l.Bender.Active)
             {
@@ -241,32 +231,13 @@ internal sealed partial class MainWindow
         }
     }
 
-    private IDalamudTextureWrap? ColourOverlayFor(SkinGroup group)
+    private bool UpdateColourOnTop(SkinGroup group)
     {
-        if (group.Diffuse is not { } diffuse || Ws.Painter.PaintedDisplay(diffuse) is not { } painted)
-            return null;
-        if (ReferenceEquals(colourTopKey, painted))
-            return colourTop;
-        if (colourTopTask is { IsCompleted: true } done)
-        {
-            if (done.IsCompletedSuccessfully)
-            {
-                var img = done.Result;
-                colourTop?.Dispose();
-                colourTop = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio colour on top");
-                colourTopKey = colourTopTaskKey;
-            }
-            colourTopTask = null;
-            if (ReferenceEquals(colourTopKey, painted))
-                return colourTop;
-        }
-        if (colourTopTask == null)
-        {
-            var before = Ws.Painter.Original(diffuse);
-            colourTopTaskKey = painted;
-            colourTopTask = Task.Run(() => ColourOverlay.Changes(before, painted));
-        }
-        return colourTopKey is RgbaImage shown && shown.Width == painted.Width && shown.Height == painted.Height ? colourTop : null;
+        if (group.Diffuse is not { } diffuse || Ws.Painter.PaintedDisplay(diffuse) is not { } painted || Ws.Painter.Original(diffuse) is not { } before)
+            return false;
+        colourTop.Update(diffuse.GamePath, before, painted.Width, painted.Height, new[] { painted },
+                         (rgba, x0, y0, w, h) => ColourOverlay.Changes(before, painted, rgba, x0, y0, w, h));
+        return true;
     }
 
     private void DrawGuides(ImDrawListPtr dl, SkinGroup group)
@@ -369,7 +340,7 @@ internal sealed partial class MainWindow
             return;
         foreach (var id in pictures.Keys.Where(id => Layers.All(l => l.Id != id)).ToList())
             if (pictures.Remove(id, out var p))
-                p.Wrap.Dispose();
+                p.Dispose();
     }
 
     private (Vector2 Handle, Vector2 Top) RotationHandle(Vector2[] c)
@@ -655,68 +626,70 @@ internal sealed partial class MainWindow
 
     private void UpdateDisplay(SkinGroup group, SkinTexture tex)
     {
+        if (Ws.Painter.Display(tex) is not { } img)
+            return;
         if (tex.Role == Formats.TextureRole.Mask)
         {
             var channel = Ed.Selected is { Kind: LayerKind.Mask } m ? m.Channel : MaskChannel.Red;
-            var source = Ws.Painter.Baked.TryGetValue(tex.GamePath, out var painted) ? painted : tex.Image;
-            if (display != null && ReferenceEquals(displayKey.Source, source) && displayKey.Channel == channel)
-                return;
-            var grey = Channel(Shrink(source, Services.Painter.DisplaySize), channel);
-            display?.Dispose();
-            display = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(grey.Width, grey.Height), grey.Pixels, "SkinStudio canvas");
-            displayKey = (group.Key, viewKind, channel, source);
+            display.Update(tex.GamePath, channel, img.Width, img.Height, new[] { img }, (rgba, x0, y0, w, h) => Channel(img, channel, rgba, x0, y0, w, h));
             return;
         }
-        var img = Ws.Painter.Display(tex);
-        if (display != null && ReferenceEquals(displayKey.Source, img))
-            return;
-        display?.Dispose();
-        display = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio canvas");
-        displayKey = (group.Key, viewKind, MaskChannel.Red, img);
+        var overlay = tex.Overlay;
+        display.Update(tex.GamePath, null, img.Width, img.Height, new[] { img }, (rgba, x0, y0, w, h) => Opaque(img, overlay, rgba, x0, y0, w, h));
     }
 
-    private static RgbaImage Channel(RgbaImage src, MaskChannel channel)
+    private static void Opaque(RgbaImage src, bool overlay, Span<byte> rgba, int x0, int y0, int w, int h)
     {
-        var px = new byte[src.Pixels.Length];
-        var c = (int)channel;
-        for (var i = 0; i < px.Length; i += 4)
+        for (var y = 0; y < h; y++)
         {
-            var v = src.Pixels[i + c];
-            px[i] = px[i + 1] = px[i + 2] = v;
-            px[i + 3] = 255;
+            var row = rgba.Slice(y * w * 4, w * 4);
+            src.Pixels.AsSpan(((y0 + y) * src.Width + x0) * 4, w * 4).CopyTo(row);
+            for (var i = 0; i < row.Length; i += 4)
+            {
+                if (overlay)
+                {
+                    var a = row[i + 3] / 255f;
+                    row[i] = (byte)(row[i] * a + 178 * (1 - a));
+                    row[i + 1] = (byte)(row[i + 1] * a + 140 * (1 - a));
+                    row[i + 2] = (byte)(row[i + 2] * a + 120 * (1 - a));
+                }
+                row[i + 3] = 255;
+            }
         }
-        return new RgbaImage { Width = src.Width, Height = src.Height, Pixels = px };
     }
 
-    private void UpdateWire(SkinGroup group)
+    private static void Channel(RgbaImage src, MaskChannel channel, Span<byte> rgba, int x0, int y0, int w, int h)
+    {
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var v = src.Pixels[((y0 + y) * src.Width + x0 + x) * 4 + (int)channel];
+                var o = (y * w + x) * 4;
+                rgba[o] = rgba[o + 1] = rgba[o + 2] = v;
+                rgba[o + 3] = 255;
+            }
+    }
+
+    private IDalamudTextureWrap? WireOf(SkinGroup group)
     {
         var size = texScreenSize.X > 1300 ? Services.Painter.DisplaySize : 1024;
-        var hidden = Cfg.HiddenWireSlots;
-        var key = group.Key + "|" + size + "|" + string.Join(",", hidden.OrderBy(s => s));
-        if (wireKey == key && wire != null)
-            return;
-        wire?.Dispose();
-        var img = Wireframe.Draw(size, group.Parts.Where(p => !hidden.Contains(p.Slot)).Select(p => ((IEnumerable<BakeSurface>)p.Surfaces, SlotColors[p.Slot])));
-        wire = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio UV");
-        wireKey = key;
+        var parts = group.Parts.Where(p => !Cfg.HiddenWireSlots.Contains(p.Slot)).ToList();
+        var key = (group, size, string.Join(",", parts.Select(p => p.Slot)));
+        return wire.Show(key, "SkinStudio UV", () => Wireframe.Draw(size, parts.Select(p => ((IEnumerable<BakeSurface>)p.Surfaces, SlotColors[p.Slot]))));
     }
 
     private IDalamudTextureWrap? Picture(Layer l)
     {
-        if (l.Image == null)
+        if (l.Image is not { } image)
             return null;
         var mask = l.Tiled ? null : l.Mask;
-        var revision = mask?.Revision ?? 0;
-        if (pictures.TryGetValue(l.Id, out var p) && ReferenceEquals(p.Image, l.Image) && ReferenceEquals(p.Mask, mask) && p.MaskRevision == revision)
-            return p.Wrap;
-        if (pictures.Remove(l.Id, out var old))
-            old.Wrap.Dispose();
-        var img = Shrink(l.Image, 1024);
-        if (mask != null && !mask.IsFull)
-            img = Masked(img, mask);
-        var wrap = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio layer");
-        pictures[l.Id] = (l.Image, mask, revision, wrap);
-        return wrap;
+        if (!pictures.TryGetValue(l.Id, out var picture))
+            pictures[l.Id] = picture = new LazyPicture();
+        return picture.Show((Seen.Now(image.Pixels), Seen.Now(mask?.Alpha)), "SkinStudio layer", () =>
+        {
+            var img = Shrink(image, 1024);
+            return mask is { IsFull: false } ? Masked(img, mask) : img;
+        });
     }
 
     private static RgbaImage Masked(RgbaImage src, LayerMask mask)

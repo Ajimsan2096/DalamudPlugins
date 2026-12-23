@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
+using SkinStudio.Services;
 using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
@@ -32,7 +34,8 @@ internal sealed partial class MainWindow
     private List<RgbaImage?> paintedShown = new();
     private (Guid Id, PaintedTransform.Problem Problem, RgbaImage? Image)? paintedProblem;
     private bool paintedWaiting;
-    private DateTime paintedNext;
+    private Task<RgbaImage[]>? paintedTask;
+    private bool paintedUnsaved;
 
     private void PlacePanel(float viewTop)
     {
@@ -51,10 +54,10 @@ internal sealed partial class MainWindow
         if (place is not { } main || Ws.Scan == null || Ed.Selected is not { } l)
         {
             panelWasShown = false;
-            FlushPainted(true);
+            FlushPainted();
             return;
         }
-        FlushPainted(!Cfg.TransformBarOpen);
+        FlushPainted();
         DrawTransformPanel(l, main.Pos, main.Size, main.ViewTop, main.InGame);
     }
 
@@ -270,7 +273,6 @@ internal sealed partial class MainWindow
         }
         if (ended)
         {
-            FlushPainted(true);
             Ed.End();
         }
         Tooltip(tip);
@@ -521,6 +523,7 @@ internal sealed partial class MainWindow
         var t = PaintedSession(l);
         if (t == null)
         {
+            SettlePainted();
             var layers = PaintedTogether(l);
             if (FootprintOf(l.GroupKey) is not { } skin)
                 return;
@@ -537,28 +540,65 @@ internal sealed partial class MainWindow
             paintedLayers = layers;
             paintedShown = layers.Select(x => x.Image).ToList();
         }
-        change(t);
-        paintedWaiting = true;
         if (live)
-            FlushPainted(false);
+            Apply();
         else
-            Ed.Burst(() => FlushPainted(true));
+            Ed.Burst(Apply);
+
+        void Apply()
+        {
+            change(t);
+            paintedWaiting = true;
+            FlushPainted();
+        }
     }
 
-    private void FlushPainted(bool now)
+    /// <summary>Moves what is painted in the background, always from the last position asked for.</summary>
+    private void FlushPainted()
     {
-        if (!paintedWaiting || !now && DateTime.UtcNow < paintedNext)
+        if (paintedTask is { IsCompleted: true } done)
+        {
+            paintedTask = null;
+            if (done.IsCompletedSuccessfully)
+                ShowPainted(done.Result);
+            else
+                DiagLog.Warning(done.Exception!, "Body Studio: could not move the painting");
+        }
+        if (paintedTask != null)
             return;
-        paintedWaiting = false;
-        if (paintedTransform is not { } t || Ed.Find(paintedLayerId) is not { } l || PaintedSession(l) == null)
+        if (paintedWaiting)
+        {
+            paintedWaiting = false;
+            if (paintedTransform is not { } t || Ed.Find(paintedLayerId) is not { } l || PaintedSession(l) == null)
+                return;
+            var copy = t.Copy();
+            paintedTask = Task.Run(copy.Apply);
+        }
+        else if (paintedUnsaved && !AnyMouseDown)
+        {
+            paintedUnsaved = false;
+            Ws.Save();
+        }
+    }
+
+    private void ShowPainted(RgbaImage[] images)
+    {
+        if (Ed.Find(paintedLayerId) is not { } l || PaintedSession(l) == null)
             return;
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var images = t.Apply();
         for (var i = 0; i < paintedLayers.Count; i++)
             paintedLayers[i].Image = images[i];
         paintedShown = images.Cast<RgbaImage?>().ToList();
-        paintedNext = DateTime.UtcNow + watch.Elapsed * 1.5;
+        paintedUnsaved = true;
         Ed.Live();
-        Ws.Painter.MarkChanged();
+    }
+
+    private void SettlePainted()
+    {
+        while (paintedTask != null || paintedWaiting)
+        {
+            if (paintedTask is { } running)
+                Task.WhenAny(running).Wait();
+            FlushPainted();
+        }
     }
 }

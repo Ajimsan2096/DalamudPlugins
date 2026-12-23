@@ -199,14 +199,20 @@ public static class CharacterLook
     public static RgbaImage Skin(RgbaImage color, RgbaImage? normal, CharacterColors c, bool face, RgbaImage? facePaint = null,
                                  IEnumerable<BakeSurface>? surfaces = null)
     {
+        var result = New(color.Width, color.Height);
+        Skin(result.Pixels, color, normal, c, face, facePaint, surfaces, new TileSet(color.Width, color.Height, true));
+        return result;
+    }
+
+    internal static void Skin(byte[] dst, RgbaImage color, RgbaImage? normal, CharacterColors c, bool face, RgbaImage? facePaint,
+                              IEnumerable<BakeSurface>? surfaces, TileSet tiles)
+    {
         int w = color.Width, h = color.Height;
-        var result = New(w, h);
         var src = color.Pixels;
-        var dst = result.Pixels;
         var n = normal?.Pixels;
-        System.Threading.Tasks.Parallel.For(0, h, y =>
+        void Row(int y, int x0, int x1)
         {
-            for (var x = 0; x < w; x++)
+            for (var x = x0; x <= x1; x++)
             {
                 var p = (y * w + x) * 4;
                 var col = Linear(src, p);
@@ -224,16 +230,18 @@ public static class CharacterLook
                 dst[p + 2] = ToSrgb(col.Z);
                 dst[p + 3] = src[p + 3];
             }
+        }
+        System.Threading.Tasks.Parallel.ForEach(tiles.Rects(), Work.Quick(), r =>
+        {
+            for (var y = r.Y0; y <= r.Y1; y++)
+                Row(y, r.X0, r.X1);
         });
         if (face && facePaint != null && surfaces != null && c.FacePaint.W > 0)
-            LayFacePaint(result, facePaint, c, surfaces);
-        return result;
+            LayFacePaint(dst, w, h, facePaint, c, surfaces, tiles);
     }
 
-    private static void LayFacePaint(RgbaImage target, RgbaImage paint, CharacterColors c, IEnumerable<BakeSurface> surfaces)
+    private static void LayFacePaint(byte[] dst, int w, int h, RgbaImage paint, CharacterColors c, IEnumerable<BakeSurface> surfaces, TileSet tiles)
     {
-        int w = target.Width, h = target.Height;
-        var dst = target.Pixels;
         var tint = new Vector3(c.FacePaint.X, c.FacePaint.Y, c.FacePaint.Z);
         var done = new bool[w * h];
         foreach (var s in surfaces)
@@ -252,9 +260,13 @@ public static class CharacterLook
                     continue;
                 int x0 = Math.Max(0, (int)MathF.Floor(MathF.Min(pa.X, MathF.Min(pb.X, pc.X)))), x1 = Math.Min(w - 1, (int)MathF.Ceiling(MathF.Max(pa.X, MathF.Max(pb.X, pc.X))));
                 int y0 = Math.Max(0, (int)MathF.Floor(MathF.Min(pa.Y, MathF.Min(pb.Y, pc.Y)))), y1 = Math.Min(h - 1, (int)MathF.Ceiling(MathF.Max(pa.Y, MathF.Max(pb.Y, pc.Y))));
+                if (x0 > x1 || y0 > y1 || !tiles.TouchesWrapped(x0, y0, x1, y1))
+                    continue;
                 for (var y = y0; y <= y1; y++)
                     for (var x = x0; x <= x1; x++)
                     {
+                        if (!tiles[x >> TileLog.Shift, y >> TileLog.Shift])
+                            continue;
                         var p = new Vector2(x + 0.5f, y + 0.5f);
                         float wa = Cross(pc - pb, p - pb) / area, wb = Cross(pa - pc, p - pc) / area, wc = 1 - wa - wb;
                         const float eps = -0.02f;
@@ -334,4 +346,35 @@ public static class CharacterLook
     private static Vector2 PaintUv(Vector2 uv, CharacterColors c) => new(uv.X * c.FacePaintScaleU + c.FacePaintOffsetU, uv.Y);
 
     private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
+}
+
+/// <summary>A skin texture with the character's colours, kept up to date square by square.</summary>
+public sealed class TintedSkin
+{
+    private RgbaImage? result, normal;
+    private Seen color, paint;
+    private CharacterColors? tones;
+
+    public RgbaImage Update(RgbaImage from, RgbaImage? normalMap, CharacterColors c, bool face, RgbaImage? facePaint, IEnumerable<BakeSurface> surfaces)
+    {
+        Seen now = Seen.Now(from.Pixels), paintNow = Seen.Now(facePaint?.Pixels);
+        TileSet? tiles = null;
+        if (result != null && result.Width == from.Width && result.Height == from.Height && ReferenceEquals(normal, normalMap) && tones == c && paintNow.Same(paint))
+            tiles = now.Since(color, from.Width, from.Height);
+        if (tiles == null)
+        {
+            if (result == null || result.Width != from.Width || result.Height != from.Height)
+                result = new RgbaImage { Width = from.Width, Height = from.Height, Pixels = new byte[from.Pixels.Length] };
+            tiles = new TileSet(from.Width, from.Height, true);
+        }
+        if (tiles.Any)
+        {
+            CharacterLook.Skin(result!.Pixels, from, normalMap, c, face, facePaint, surfaces, tiles);
+            var log = TileLog.Of(result.Pixels, result.Width, result.Height);
+            log.Touch(tiles);
+            log.Commit();
+        }
+        (color, paint, normal, tones) = (now, paintNow, normalMap, c);
+        return result!;
+    }
 }

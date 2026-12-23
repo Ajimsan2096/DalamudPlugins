@@ -1,3 +1,6 @@
+using System;
+using System.Threading;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Windowing;
@@ -82,6 +85,8 @@ public sealed class Plugin : IDalamudPlugin
         foreach (var old in OldCommands)
             CommandManager.RemoveHandler(old);
         Workspace.Dispose();
+        if (Volatile.Read(ref saveAt) != 0)
+            WriteConfig();
         Glamourer.Dispose();
         Penumbra.Dispose();
         mainWindow.Dispose();
@@ -90,9 +95,18 @@ public sealed class Plugin : IDalamudPlugin
 
     internal void ShowChangelog() => changelogWindow.ShowRecent();
 
+    private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(700);
+    private long saveAt;
+
     public void SaveConfig()
     {
         ApplyLanguage();
+        Volatile.Write(ref saveAt, (DateTime.UtcNow + SaveDelay).Ticks);
+    }
+
+    private void WriteConfig()
+    {
+        Volatile.Write(ref saveAt, 0);
         PluginInterface.SavePluginConfig(Configuration);
     }
 
@@ -113,6 +127,8 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DrawUi()
     {
+        if (Volatile.Read(ref saveAt) is var at and not 0 && DateTime.UtcNow.Ticks >= at && !ImGui.IsAnyMouseDown())
+            WriteConfig();
         windows.Draw();
         Tutorial.Draw();
     }

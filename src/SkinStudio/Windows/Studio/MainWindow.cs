@@ -30,10 +30,12 @@ internal sealed partial class MainWindow : Window, IDisposable
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(900, 560), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
         Size = new Vector2(1250, 780);
         SizeCondition = ImGuiCond.FirstUseEver;
+        Ws.Settling += SettlePainted;
     }
 
     public void Dispose()
     {
+        Ws.Settling -= SettlePainted;
         DisposeCanvas();
         DisposeBody3D();
         DisposeBrushPreview();
@@ -88,7 +90,11 @@ internal sealed partial class MainWindow : Window, IDisposable
         }
     }
 
-    public override void OnClose() => FinishDrags();
+    public override void OnClose()
+    {
+        FinishDrags();
+        SettlePainted();
+    }
 
     private void FinishDrags()
     {
@@ -105,6 +111,10 @@ internal sealed partial class MainWindow : Window, IDisposable
     public override void Draw()
     {
         Tut.AnchorWindow(TutorialService.WindowKey);
+        if (AnyMouseDown)
+            Ws.Painter.Hold();
+        PrepareSkins();
+        PrepareStroke();
         fileDialog.Draw();
         Shortcuts();
         DrawHeader();

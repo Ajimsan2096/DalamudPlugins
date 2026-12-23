@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -10,25 +11,46 @@ using SkinStudio.Formats;
 
 namespace SkinStudio.Services;
 
+/// <summary>
+/// Paints twice: at once for the window, only where something changed (the draft), and whole, at full size, for the game
+/// when nothing has changed for a moment.
+/// </summary>
 internal sealed class Painter
 {
-    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan Rest = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan HoldTime = TimeSpan.FromMilliseconds(250);
     public const int DisplaySize = 2048;
+
+    private sealed class Session
+    {
+        public required BodyScan Scan { get; init; }
+        public object Gate { get; } = new();
+        public ConcurrentDictionary<string, RgbaImage> Originals { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<(string Path, bool Sharp), RgbaImage> Bases { get; } = new();
+        public Dictionary<string, LiveBake> Drafts { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, LiveBake> Finals { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, TileSet> Rough { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, TileSet> Fine { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public HeightReliefs Heights { get; } = new();
+        public volatile Dictionary<string, RgbaImage> Shown = new(StringComparer.OrdinalIgnoreCase);
+        public volatile HashSet<string> Painted = new(StringComparer.OrdinalIgnoreCase);
+        public volatile bool Ready;
+    }
 
     private readonly Configuration config;
     private readonly LivePreview preview;
     private readonly Func<bool> stopped;
 
-    private Dictionary<string, RgbaImage> baked = new(StringComparer.OrdinalIgnoreCase);
-    private Dictionary<string, RgbaImage> bakedDisplay = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, RgbaImage> originalDisplay = new(StringComparer.OrdinalIgnoreCase);
-    private HashSet<Guid> offSkin = new();
-    private Dictionary<string, int> dropped = new(StringComparer.OrdinalIgnoreCase);
+    private Session? session;
+    private volatile HashSet<Guid> offSkin = new();
+    private volatile Dictionary<string, int> dropped = new(StringComparer.OrdinalIgnoreCase);
 
-    private bool dirty;
-    private DateTime dirtyAt;
+    private int wanted, drafted, finished, revision;
+    private long changedAt;
+    private DateTime heldAt;
+    private long caughtUpAt;
     private CancellationTokenSource? cts;
-    private Task? task;
+    private Task? draft, final;
 
     public Painter(Configuration config, LivePreview preview, Func<bool> stopped)
     {
@@ -37,35 +59,34 @@ internal sealed class Painter
         this.stopped = stopped;
     }
 
-    public IReadOnlyDictionary<string, RgbaImage> Baked => baked;
-    public int Revision { get; private set; }
-    public bool Baking => task is { IsCompleted: false };
-    public bool Pending => dirty || Baking;
+    public int Revision => Volatile.Read(ref revision);
+    public bool Baking => final is { IsCompleted: false };
+    public bool Drafting => Volatile.Read(ref drafted) != Volatile.Read(ref wanted);
+    /// <summary>The window has been showing something old for long enough to say so.</summary>
+    public bool Late => Drafting && Environment.TickCount64 - Volatile.Read(ref caughtUpAt) > 400;
+
+    public bool Ready => session is { Ready: true };
+
     public string? Error { get; private set; }
     public IReadOnlySet<Guid> OffSkin => offSkin;
     public IReadOnlyDictionary<string, int> Dropped => dropped;
 
+    /// <summary>May be called from any thread.</summary>
     public void MarkDirty()
     {
-        dirty = true;
-        dirtyAt = DateTime.UtcNow;
+        Volatile.Write(ref changedAt, Environment.TickCount64);
+        Interlocked.Increment(ref wanted);
     }
 
-    public void MarkChanged()
-    {
-        if (dirty)
-            return;
-        dirty = true;
-        dirtyAt = DateTime.UtcNow;
-    }
+    /// <summary>Called while something is being dragged: the game waits until it is let go.</summary>
+    public void Hold() => heldAt = DateTime.UtcNow;
 
     public void Reset()
     {
-        originalDisplay.Clear();
-        bakedDisplay = new(StringComparer.OrdinalIgnoreCase);
-        baked = new(StringComparer.OrdinalIgnoreCase);
+        cts?.Cancel();
+        session = null;
         dropped = new(StringComparer.OrdinalIgnoreCase);
-        Revision++;
+        Interlocked.Increment(ref revision);
         MarkDirty();
     }
 
@@ -73,60 +94,156 @@ internal sealed class Painter
 
     public void Tick(BodyScan? scan, IEnumerable<Layer> layers)
     {
-        if (!dirty || DateTime.UtcNow - dirtyAt < Debounce || scan == null)
+        if (scan == null)
             return;
-        dirty = false;
-        cts?.Cancel();
+        if (!ReferenceEquals(session?.Scan, scan))
+            session = new Session { Scan = scan };
+        var now = session!;
+        var version = Volatile.Read(ref wanted);
+        if (version == Volatile.Read(ref drafted))
+            Volatile.Write(ref caughtUpAt, Environment.TickCount64);
+        if (version != finished && Baking && version != finalVersion)
+            cts?.Cancel();
+        if ((version != Volatile.Read(ref drafted) || !now.Ready) && draft is not { IsCompleted: false })
+        {
+            var copy = layers.Select(l => l.Snapshot()).ToList();
+            var options = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Sharp = config.SharpTextures, Heights = now.Heights, KeepInk = true };
+            draft = Task.Run(() => Draft(now, copy, options, version));
+            return;
+        }
+        if (version == finished || Drafting || Baking || Environment.TickCount64 - Volatile.Read(ref changedAt) < Rest.TotalMilliseconds ||
+            DateTime.UtcNow - heldAt < HoldTime)
+            return;
+        var whole = layers.Select(l => l.Snapshot()).ToList();
         var token = (cts = new CancellationTokenSource()).Token;
-        var copy = layers.Select(l => l.Snapshot()).ToList();
-        var options = Options();
+        var full = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Sharp = config.SharpTextures, Heights = now.Heights, Calm = true };
         var live = config.LivePreview;
         var divisor = Math.Clamp(config.PreviewDivisor, 1, 4);
-        var previous = task ?? Task.CompletedTask;
-        task = previous.ContinueWith(_ => Paint(scan, copy, options, live, divisor, token), TaskScheduler.Default).Unwrap();
+        finalVersion = version;
+        final = Task.Run(() => Finish(now, whole, full, live, divisor, version, token));
     }
 
-    private BakeOptions Options() => new() { GameNormalGreenDown = config.GameNormalGreenDown, Sharp = config.SharpTextures };
+    private int finalVersion = -1;
 
-    private async Task Paint(BodyScan scan, List<Layer> layers, BakeOptions options, bool live, int divisor, CancellationToken ct)
+    private void Draft(Session s, List<Layer> layers, BakeOptions options, int version)
     {
         try
         {
-            if (ct.IsCancellationRequested)
-                return;
-            var jobs = TextureJob.Plan(scan.Skins, layers);
+            lock (s.Gate)
+            {
+                if (!s.Ready)
+                {
+                    foreach (var tex in s.Scan.Skins.Concat(s.Scan.Groups).SelectMany(g => new[] { g.Diffuse, g.Normal, g.Mask }))
+                        if (tex != null)
+                            s.Originals.GetOrAdd(tex.GamePath, _ => ForDisplay(tex.Image));
+                    s.Ready = true;
+                }
+                var jobs = TextureJob.Plan(s.Scan.Skins, layers);
+                var painted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var shown = new Dictionary<string, RgbaImage>(StringComparer.OrdinalIgnoreCase);
+                var reached = new HashSet<Guid>();
+                foreach (var job in jobs)
+                {
+                    var path = job.Texture.GamePath;
+                    var from = DraftBase(s, job.Texture, options.Sharp);
+                    if (!s.Drafts.TryGetValue(path, out var bake) || !bake.From(from, job.Surfaces))
+                    {
+                        s.Drafts[path] = bake = new LiveBake(from, job.Kind, job.Surfaces);
+                        s.Rough.Remove(path);
+                    }
+                    Repaint(path, bake, job.Layers, options.With(job.Texture.Overlay, job.Body));
+                    reached.UnionWith(bake.Reached);
+                    painted.Add(path);
+                }
+                foreach (var (path, bake) in s.Drafts)
+                {
+                    if (!painted.Contains(path))
+                        Repaint(path, bake, Array.Empty<Layer>(), options);
+                    shown[path] = bake.Output;
+                }
+                s.Shown = shown;
+                s.Painted = painted;
+                if (ReferenceEquals(session, s))
+                    offSkin = jobs.SelectMany(j => j.Layers).Select(l => l.Id).Where(id => !reached.Contains(id)).ToHashSet();
+            }
+
+            void Repaint(string path, LiveBake bake, IReadOnlyList<Layer> on, BakeOptions with)
+            {
+                var tiles = bake.Update(on, with);
+                if (s.Rough.TryGetValue(path, out var rough))
+                    rough.Add(tiles);
+                else
+                    s.Rough[path] = tiles;
+            }
+        }
+        catch (Exception ex)
+        {
+            s.Ready = true;
+            Report(ex);
+        }
+        Volatile.Write(ref caughtUpAt, Environment.TickCount64);
+        Volatile.Write(ref drafted, version);
+        Interlocked.Increment(ref revision);
+    }
+
+    private static RgbaImage DraftBase(Session s, SkinTexture tex, bool sharp)
+    {
+        if (s.Bases.TryGetValue((tex.GamePath, sharp), out var known))
+            return known;
+        var from = s.Originals.GetOrAdd(tex.GamePath, _ => ForDisplay(tex.Image));
+        var (w, h) = WorkSize.For(tex.Image.Width, tex.Image.Height, sharp);
+        while (w > DisplaySize || h > DisplaySize)
+            (w, h) = (Math.Max(1, w / 2), Math.Max(1, h / 2));
+        if (w > from.Width || h > from.Height)
+            from = WorkSize.Resize(from, w, h);
+        return s.Bases[(tex.GamePath, sharp)] = from;
+    }
+
+    private async Task Finish(Session s, List<Layer> layers, BakeOptions options, bool live, int divisor, int version, CancellationToken ct)
+    {
+        try
+        {
+            var jobs = TextureJob.Plan(s.Scan.Skins, layers);
             var result = new Dictionary<string, RgbaImage>(StringComparer.OrdinalIgnoreCase);
-            var display = new Dictionary<string, RgbaImage>(StringComparer.OrdinalIgnoreCase);
-            var reached = new HashSet<Guid>();
             foreach (var job in jobs)
             {
-                result[job.Texture.GamePath] = job.Bake(options, ct, reached);
-                display[job.Texture.GamePath] = ForDisplay(result[job.Texture.GamePath], job.Texture.Overlay);
+                var path = job.Texture.GamePath;
+                var from = WorkSize.Base(job.Texture.Image, options.Sharp);
+                if (!s.Finals.TryGetValue(path, out var bake) || !bake.From(from, job.Surfaces))
+                    s.Finals[path] = bake = new LiveBake(from, job.Kind, job.Surfaces);
+                var tiles = bake.Update(job.Layers, options.With(job.Texture.Overlay, job.Body), ct);
+                if (s.Fine.TryGetValue(path, out var fine) && fine.Width == tiles.Width && fine.Height == tiles.Height)
+                    fine.Add(tiles);
+                else
+                    s.Fine[path] = tiles;
+                result[path] = bake.Output;
             }
+            foreach (var path in s.Finals.Keys.Where(p => !result.ContainsKey(p)).ToList())
+                s.Finals.Remove(path);
+            ct.ThrowIfCancellationRequested();
+            Settle(s, result, version);
             var problems = new List<string>();
-            var materials = MaterialJob.Plan(scan.Groups, layers, problems);
+            var materials = MaterialJob.Plan(s.Scan.Groups, layers, problems);
             foreach (var p in problems)
                 DiagLog.Warning($"Body Studio: could not change a material: {p}");
             ct.ThrowIfCancellationRequested();
-            var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor, scan.FaceSplit?.Complete(result.Keys, materials.Keys)) : null;
+            var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor, s.Scan.FaceSplit?.Complete(result.Keys, materials.Keys)) : null;
             ct.ThrowIfCancellationRequested();
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {
                 if (stopped() || ct.IsCancellationRequested)
                     return;
-                baked = result;
-                bakedDisplay = display;
-                offSkin = jobs.SelectMany(j => j.Layers).Select(l => l.Id).Where(id => !reached.Contains(id)).ToHashSet();
                 dropped = jobs.Where(j => j.Dropped > 0).ToDictionary(j => j.Texture.GamePath, j => j.Dropped, StringComparer.OrdinalIgnoreCase);
-                Revision++;
+                finished = version;
                 Error = null;
                 if (!config.LivePreview)
                     return;
                 if (files == null)
                     preview.Stop();
                 else
-                    preview.Show(scan.Collection, files);
+                    preview.Show(s.Scan.Collection, files);
             });
+            ct.ThrowIfCancellationRequested();
             preview.Clean(files);
         }
         catch (OperationCanceledException)
@@ -134,43 +251,55 @@ internal sealed class Painter
         }
         catch (Exception ex)
         {
-            DiagLog.Warning(ex, "Body Studio: painting failed");
-            if (!stopped())
-                await Plugin.Framework.RunOnFrameworkThread(() => Error = ex.Message);
+            finished = version;
+            Report(ex);
         }
     }
 
-    public RgbaImage Display(SkinTexture tex) =>
-        bakedDisplay.TryGetValue(tex.GamePath, out var img) ? img : Original(tex);
-
-    public RgbaImage Original(SkinTexture tex)
+    /// <summary>Shows the full-size painting where the window had the draft.</summary>
+    private void Settle(Session s, Dictionary<string, RgbaImage> finals, int version)
     {
-        if (!originalDisplay.TryGetValue(tex.GamePath, out var img) || img.Pixels.Length == 0)
-            originalDisplay[tex.GamePath] = img = ForDisplay(tex.Image, tex.Overlay);
-        return img;
+        lock (s.Gate)
+        {
+            if (Volatile.Read(ref wanted) != version || Volatile.Read(ref drafted) != version)
+                return;
+            foreach (var (path, image) in finals)
+            {
+                if (!s.Drafts.TryGetValue(path, out var bake))
+                    continue;
+                var tiles = s.Fine.Remove(path, out var fine) ? fine.Scaled(bake.Output.Width, bake.Output.Height) : new TileSet(bake.Output.Width, bake.Output.Height);
+                if (s.Rough.Remove(path, out var rough))
+                    tiles.Add(rough);
+                if (tiles.Any)
+                    WorkSize.Reduce(image, bake.Output, tiles);
+            }
+        }
+        Interlocked.Increment(ref revision);
     }
 
-    public RgbaImage? PaintedDisplay(SkinTexture tex) => bakedDisplay.GetValueOrDefault(tex.GamePath);
+    private void Report(Exception ex)
+    {
+        DiagLog.Warning(ex, "Body Studio: painting failed");
+        if (!stopped())
+            Plugin.Framework.RunOnFrameworkThread(() => Error = ex.Message);
+    }
 
-    public static RgbaImage ForDisplay(RgbaImage src, bool overlay = false)
+    /// <summary>The texture as it is shown now, or null while it is being prepared.</summary>
+    public RgbaImage? Display(SkinTexture tex) =>
+        session is not { Ready: true } s ? null : s.Shown.TryGetValue(tex.GamePath, out var img) ? img : Original(tex);
+
+    public RgbaImage? Original(SkinTexture tex) => session is { Ready: true } s ? s.Originals.GetOrAdd(tex.GamePath, _ => ForDisplay(tex.Image)) : null;
+
+    public RgbaImage? PaintedDisplay(SkinTexture tex) =>
+        session is { } s && s.Painted.Contains(tex.GamePath) ? s.Shown.GetValueOrDefault(tex.GamePath) : null;
+
+    private static RgbaImage ForDisplay(RgbaImage src)
     {
         var px = src.Pixels;
         int w = src.Width, h = src.Height;
         while (w > DisplaySize || h > DisplaySize)
             (px, w, h) = TexWriter.Downsample(px, w, h);
-        if (ReferenceEquals(px, src.Pixels))
-            px = (byte[])px.Clone();
-        if (overlay)
-            for (var i = 0; i < px.Length; i += 4)
-            {
-                var a = px[i + 3] / 255f;
-                px[i] = (byte)(px[i] * a + 178 * (1 - a));
-                px[i + 1] = (byte)(px[i + 1] * a + 140 * (1 - a));
-                px[i + 2] = (byte)(px[i + 2] * a + 120 * (1 - a));
-            }
-        for (var i = 3; i < px.Length; i += 4)
-            px[i] = 255;
-        return new RgbaImage { Width = w, Height = h, Pixels = px };
+        return ReferenceEquals(px, src.Pixels) ? src : new RgbaImage { Width = w, Height = h, Pixels = px };
     }
 
     public static Dictionary<string, byte[]> MaterialsForSave(BodyScan scan, IEnumerable<Layer> layers)
@@ -185,7 +314,7 @@ internal sealed class Painter
     public Task<List<(TextureJob Job, RgbaImage Image)>> PaintForSave(BodyScan scan, IEnumerable<Layer> layers)
     {
         var copy = layers.Select(l => l.Snapshot()).ToList();
-        var options = Options();
+        var options = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Sharp = config.SharpTextures };
         return Task.Run(() => TextureJob.Plan(scan.Skins, copy).Select(j => (j, j.Bake(options, CancellationToken.None))).ToList());
     }
 }

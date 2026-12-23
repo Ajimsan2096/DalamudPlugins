@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using DalamudPlugins.Shared.Textures;
@@ -26,10 +27,11 @@ internal sealed partial class MainWindow
 
     private const float ScarHardness = 0.3f;
 
-    private readonly Dictionary<Guid, (Vector3 Origin, Vector3 Direction, BodyScan Scan, LimbFit? Limb)> limbs = new();
+    /// <summary>What painting needs of the body, worked out in the background as soon as it is read.</summary>
+    private sealed record SkinMaps(BodyScan? Scan, IReadOnlyList<BakeSurface> Surfaces, Dictionary<string, Lazy<MirrorMap?>> Mirrors,
+                                   Dictionary<string, Lazy<SurfaceFootprint?>> Footprints);
 
-    private readonly Dictionary<string, SurfaceFootprint?> footprints = new();
-    private BodyScan? footprintScan;
+    private SkinMaps? skinMaps;
 
     private Vector3? lastSurfacePoint;
 
@@ -369,17 +371,18 @@ internal sealed partial class MainWindow
             var brush = BrushNow();
             foreach (var p in PaintedWith(l))
             {
-                var canvas = PaintCanvas.Copy(p.Image!);
+                var before = p.Image!;
+                var canvas = Ws.Strokes.Take(before);
                 p.Image = canvas;
                 var own = p.Kind == LayerKind.Normal && p.LinkId.Length > 0 ? brush with { Hardness = MathF.Min(brush.Hardness, ScarHardness) } : brush;
-                paintStrokes.Add((p, new PaintStroke(canvas, own, PaintColor(p), tool == Tool.Erase, p.Kind == LayerKind.Normal)));
+                paintStrokes.Add((p, new PaintStroke(canvas, own, PaintColor(p), tool == Tool.Erase, p.Kind == LayerKind.Normal, before.Pixels)));
             }
             return;
         }
         var size = l.Tiled && Ws.Group(l.GroupKey)?.TextureFor(l.Kind)?.Image is { } tex ? (tex.Width, tex.Height) : (l.Image!.Width, l.Image.Height);
         var mask = l.Mask?.Clone() ?? LayerMask.For(size.Item1, size.Item2);
+        stroke = new MaskStroke(mask, tool == Tool.Erase, BrushNow(), l.Mask?.Alpha);
         l.Mask = mask;
-        stroke = new MaskStroke(mask, tool == Tool.Erase, BrushNow());
     }
 
     private void StrokeTo(Vector2 st, Vector2 radius, int path = 0) =>
@@ -395,40 +398,41 @@ internal sealed partial class MainWindow
 
     private void StrokeWith(Func<PaintStroke, bool> paint, Func<MaskStroke, bool> mask)
     {
-        if (paintStrokes.Count > 0)
+        var painted = paintStrokes.Select(p => p.Stroke).ToArray();
+        var masked = stroke;
+        Ws.Strokes.Run(() =>
         {
-            var any = false;
-            foreach (var (l, ps) in paintStrokes)
-            {
-                if (!paint(ps))
-                    continue;
-                any = true;
-                if (l.Kind == LayerKind.Normal && l.Image is { } img)
-                    l.Image = new RgbaImage { Width = img.Width, Height = img.Height, Pixels = img.Pixels };
-            }
+            var any = painted.Length == 0 && masked != null && mask(masked);
+            foreach (var ps in painted)
+                any |= paint(ps);
             if (any)
-                Ws.Painter.MarkChanged();
+                Ws.Painter.MarkDirty();
+        });
+    }
+
+    private void PrepareStroke()
+    {
+        if (paintStrokes.Count > 0)
             return;
-        }
-        if (stroke != null && mask(stroke))
-            Ws.Painter.MarkChanged();
+        Ws.Strokes.Prepare(Painting && Ed.Selected is { Painted: true } l
+                               ? PaintedWith(l).Select(p => p.Image!).ToList()
+                               : Array.Empty<RgbaImage>());
     }
 
     private void EndStroke()
     {
         if (stroke == null && paintStrokes.Count == 0)
             return;
-        var tapered = false;
-        foreach (var (l, ps) in paintStrokes)
-        {
-            if (!ps.Finish())
-                continue;
-            tapered = true;
-            if (l.Kind == LayerKind.Normal && l.Image is { } img)
-                l.Image = new RgbaImage { Width = img.Width, Height = img.Height, Pixels = img.Pixels };
-        }
-        if (tapered)
-            Ws.Painter.MarkChanged();
+        var done = paintStrokes.Select(p => p.Stroke).ToArray();
+        if (done.Length > 0)
+            Ws.Strokes.Run(() =>
+            {
+                var tapered = false;
+                foreach (var ps in done)
+                    tapered |= ps.Finish();
+                if (tapered)
+                    Ws.Painter.MarkDirty();
+            });
         stroke = null;
         paintStrokes.Clear();
         strokeLayer = null;
@@ -538,11 +542,9 @@ internal sealed partial class MainWindow
 
     private Projection BodyProjection(Layer l)
     {
-        if (l.Mode != PlacementMode.Projected || !l.Wrap || Ws.Scan is not { } scan)
+        if (l.Mode != PlacementMode.Projected || !l.Wrap || Ws.Scan == null)
             return new Projection(l);
-        if (!limbs.TryGetValue(l.Id, out var known) || known.Origin != l.Origin || known.Direction != l.Direction || !ReferenceEquals(known.Scan, scan))
-            limbs[l.Id] = known = (l.Origin, l.Direction, scan, LimbFit.Fit(l.Origin, l.Direction, scan.Groups.SelectMany(g => g.Surfaces)));
-        return new Projection(l, known.Limb);
+        return new Projection(l, LimbFit.Known(l.Origin, l.Direction, PrepareSkins().Surfaces));
     }
 
     private BrushHit BrushOnBody(Layer l, Projection projection, Vector2 mouse, Vector2 origin, Vector2 avail)
@@ -551,11 +553,12 @@ internal sealed partial class MainWindow
             return default;
         var o = y * frame.Width + x;
         var framePixels = BrushPixels * frame.Height / MathF.Max(avail.Y, 1f);
-        var p = frame.Position[o];
-        var mirror = MirrorFromBody(l, projection, p, frame.Normal[o], out var mirrorWorld);
+        var p = frame.PositionAt(o);
+        var normal = frame.NormalAt(o);
+        var mirror = MirrorFromBody(l, projection, p, normal, out var mirrorWorld);
         if (l.Mode == PlacementMode.Projected)
         {
-            Vector2? st = projection.Map(default, p, frame.Normal[o], out var s, out _) ? s : null;
+            Vector2? st = projection.Map(default, p, normal, out var s, out _) ? s : null;
             var depth = MathF.Max(0.01f, Vector3.Dot(p - frame.Camera.Position, frame.Camera.Forward));
             var world = framePixels * depth / frame.Camera.Focal(frame.Height);
             return new BrushHit(st, mirror, new Vector2(world / MathF.Max(l.WorldSize.X, 1e-6f), world / MathF.Max(l.WorldSize.Y, 1e-6f)), mirrorWorld);
@@ -564,33 +567,40 @@ internal sealed partial class MainWindow
             return FacePaintOnBody(l, projection, paintScan, x, y, framePixels, mirror, mirrorWorld);
         var depthOn = MathF.Max(0.01f, Vector3.Dot(p - frame.Camera.Position, frame.Camera.Forward));
         var worldRadius = framePixels * depthOn / frame.Camera.Focal(frame.Height);
-        var dab = SurfacePaints(l) ? SurfaceDab.At(p, frame.Normal[o], frame.Camera.Right, -frame.Camera.Up, worldRadius) : null;
+        var dab = SurfacePaints(l) ? SurfaceDab.At(p, normal, frame.Camera.Right, -frame.Camera.Up, worldRadius) : null;
         var mirrorDab = dab is { } onSkin && mirrorWorld is { } mw ? onSkin.Reflected(mw) : (SurfaceDab?)null;
         if (Ws.Scan is not { } scan)
             return default;
-        if (scan.Groups.FindIndex(g => g.Key == l.GroupKey) != frame.Skin[o])
+        if (scan.Groups.FindIndex(g => g.Key == l.GroupKey) != frame.SkinAt(o))
             return dab is { } beside && FootprintOf(l.GroupKey)!.Touches(beside)
                 ? new BrushHit(null, mirror, Vector2.Zero, mirrorWorld, dab, mirrorDab) : default;
-        var uv = frame.Uv[o];
+        var uv = frame.UvAt(o);
         projection.Map(uv, default, default, out var stFlat, out _);
-        var radius = UvRadius(l, x, y, framePixels, uv, n => frame.Uv[n], 1f / 2048);
+        var radius = UvRadius(l, x, y, framePixels, uv, n => frame.UvAt(n), 1f / 2048);
         return new BrushHit(stFlat, mirror, radius, mirrorWorld, dab, mirrorDab);
     }
 
-    private SurfaceFootprint? FootprintOf(string groupKey)
+    private SurfaceFootprint? FootprintOf(string groupKey) => PrepareSkins().Footprints.GetValueOrDefault(groupKey)?.Value;
+
+    private SkinMaps PrepareSkins()
     {
-        if (!ReferenceEquals(footprintScan, Ws.Scan))
+        if (skinMaps is { } known && ReferenceEquals(known.Scan, Ws.Scan))
+            return known;
+        var scan = Ws.Scan;
+        var maps = new SkinMaps(scan, scan?.Groups.SelectMany(g => g.Surfaces).ToList() ?? new List<BakeSurface>(), new(), new());
+        foreach (var g in scan?.Skins ?? Enumerable.Empty<SkinGroup>())
         {
-            footprints.Clear();
-            footprintScan = Ws.Scan;
+            maps.Mirrors[g.Key] = new(() => MirrorMap.Build(g.Surfaces));
+            maps.Footprints[g.Key] = new(() => SurfaceFootprint.Build(g.Surfaces) is { Triangles: > 0 } skin ? skin : null);
         }
-        if (footprints.TryGetValue(groupKey, out var skin))
-            return skin;
-        skin = Ws.Group(groupKey) is { } g ? SurfaceFootprint.Build(g.Surfaces) : null;
-        if (skin is { Triangles: 0 })
-            skin = null;
-        footprints[groupKey] = skin;
-        return skin;
+        Task.Run(() =>
+        {
+            foreach (var m in maps.Mirrors.Values)
+                _ = m.Value?.SidesShareTexture;
+            foreach (var f in maps.Footprints.Values)
+                _ = f.Value;
+        });
+        return skinMaps = maps;
     }
 
     private bool SurfacePaints(Layer l) =>
@@ -635,11 +645,11 @@ internal sealed partial class MainWindow
     private BrushHit FacePaintOnBody(Layer l, Projection projection, BodyScan scan, int x, int y, float framePixels, Vector2? mirror, Vector3? mirrorWorld)
     {
         var o = y * frame!.Width + x;
-        if (scan.Groups.FindIndex(g => g.Key == scan.MainFaceKey) != frame.Skin[o] || MirrorOf(l.GroupKey) is not { } map ||
-            !map.Nearest(frame.Position[o], 0.01f, out _, out _, out var uv))
+        if (scan.Groups.FindIndex(g => g.Key == scan.MainFaceKey) != frame.SkinAt(o) || MirrorOf(l.GroupKey) is not { } map ||
+            !map.Nearest(frame.PositionAt(o), 0.01f, out _, out _, out var uv))
             return default;
         projection.Map(uv, default, default, out var st, out _);
-        var radius = UvRadius(l, x, y, framePixels, uv, n => map.Nearest(frame.Position[n], 0.01f, out _, out _, out var near) ? near : null, 1f / 1024);
+        var radius = UvRadius(l, x, y, framePixels, uv, n => map.Nearest(frame.PositionAt(n), 0.01f, out _, out _, out var near) ? near : null, 1f / 1024);
         return new BrushHit(st, mirror, radius, mirrorWorld);
     }
 
@@ -653,7 +663,7 @@ internal sealed partial class MainWindow
             if (nx < 0 || ny < 0 || nx >= frame.Width || ny >= frame.Height)
                 continue;
             var n = ny * frame.Width + nx;
-            if (!frame.Hit[n] || frame.Skin[n] != frame.Skin[o] || uvAt(n) is not { } beside)
+            if (!frame.Hit[n] || frame.SkinAt(n) != frame.SkinAt(o) || uvAt(n) is not { } beside)
                 continue;
             var d = Vector2.Distance(beside, uv);
             if (d < 0.02f)

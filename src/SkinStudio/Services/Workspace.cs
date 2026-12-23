@@ -19,9 +19,14 @@ internal sealed class Workspace : IProjectHost, IDisposable
     public MaskStore Masks { get; }
     public PaintStore Paintings { get; }
     public Painter Painter { get; }
+    public StrokeQueue Strokes { get; } = new();
     public LivePreview Preview { get; }
     public WetLibrary Wet { get; }
     public BrushLibrary Brushes { get; }
+
+    private readonly LayerSaver saver;
+
+    public event Action? Settling;
 
     public BodyScan? Scan { get; private set; }
     public bool Scanning { get; private set; }
@@ -37,6 +42,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         Preview = new LivePreview(plugin.Penumbra, Path.Combine(folder, "preview"));
         Masks = new MaskStore(Path.Combine(folder, "masks"));
         Paintings = new PaintStore(Path.Combine(folder, "paint"));
+        saver = new LayerSaver(Masks, Paintings, Strokes);
         Wet = new WetLibrary(Path.Combine(folder, "wet"));
         Brushes = new BrushLibrary(Path.Combine(folder, "brushes"));
         Painter = new Painter(plugin.Configuration, Preview, () => disposed);
@@ -64,6 +70,8 @@ internal sealed class Workspace : IProjectHost, IDisposable
         plugin.Penumbra.Restarted -= OnPenumbraRestarted;
         plugin.Glamourer.AppearanceChanged -= OnAppearanceChanged;
         Painter.Cancel();
+        Strokes.Wait();
+        saver.Done.Wait(TimeSpan.FromSeconds(20));
         Wet.Dispose();
         Brushes.Dispose();
         Preview.Stop();
@@ -85,11 +93,17 @@ internal sealed class Workspace : IProjectHost, IDisposable
 
     public void Save()
     {
+        Paintings.Name(Layers);
         plugin.SaveConfig();
-        Masks.Save(Layers);
-        Paintings.Save(Layers);
+        saver.Save(Layers);
         Pictures.Trim(Layers);
         Painter.MarkDirty();
+    }
+
+    public void Settle()
+    {
+        Settling?.Invoke();
+        Strokes.Wait();
     }
 
     public void Reloaded() => Pictures.Ensure(Layers);
@@ -174,8 +188,16 @@ internal sealed class Workspace : IProjectHost, IDisposable
 
     public SkinGroup? Group(string key) => Scan?.Skins.FirstOrDefault(g => g.Key == key);
 
-    public Task<List<(TextureJob Job, DalamudPlugins.Shared.Textures.RgbaImage Image)>> PaintForSave() =>
-        Painter.PaintForSave(Scan ?? throw new InvalidOperationException(Text.T("Read your body first.", "Primero lee tu cuerpo.")), Layers);
+    public async Task<List<(TextureJob Job, DalamudPlugins.Shared.Textures.RgbaImage Image)>> PaintForSave()
+    {
+        var scan = Scan ?? throw new InvalidOperationException(Text.T("Read your body first.", "Primero lee tu cuerpo."));
+        Settle();
+        Paintings.Name(Layers);
+        saver.Save(Layers);
+        var painted = Painter.PaintForSave(scan, Layers);
+        await saver.Done;
+        return await painted;
+    }
 
     public Dictionary<string, byte[]> MaterialsForSave() =>
         Painter.MaterialsForSave(Scan ?? throw new InvalidOperationException(Text.T("Read your body first.", "Primero lee tu cuerpo.")), Layers);

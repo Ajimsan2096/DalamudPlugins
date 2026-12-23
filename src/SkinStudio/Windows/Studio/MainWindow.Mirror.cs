@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -11,25 +12,10 @@ namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
-    private readonly Dictionary<string, MirrorMap?> mirrorMaps = new();
-    private BodyScan? mirrorScan;
-
     private Vector2? lastStrokeSt, lastMirrorSt;
     private SurfaceDab? lastStrokeDab, lastMirrorDab;
 
-    private MirrorMap? MirrorOf(string groupKey)
-    {
-        if (!ReferenceEquals(mirrorScan, Ws.Scan))
-        {
-            mirrorMaps.Clear();
-            mirrorScan = Ws.Scan;
-        }
-        if (mirrorMaps.TryGetValue(groupKey, out var map))
-            return map;
-        map = Ws.Group(groupKey) is { } g ? MirrorMap.Build(g.Surfaces) : null;
-        mirrorMaps[groupKey] = map;
-        return map;
-    }
+    private MirrorMap? MirrorOf(string groupKey) => PrepareSkins().Mirrors.GetValueOrDefault(groupKey)?.Value;
 
     private bool SidesShared(Layer l) => l.Mode == PlacementMode.Uv && MirrorOf(l.GroupKey) is { SidesShareTexture: true };
 
@@ -119,9 +105,14 @@ internal sealed partial class MainWindow
 
     private void LiftStroke(int path)
     {
-        stroke?.Lift(path);
-        foreach (var (_, ps) in paintStrokes)
-            ps.Lift(path);
+        var mask = stroke;
+        var paint = paintStrokes.Select(p => p.Stroke).ToArray();
+        Ws.Strokes.Run(() =>
+        {
+            mask?.Lift(path);
+            foreach (var ps in paint)
+                ps.Lift(path);
+        });
     }
 
     private void DrawMirrorCursor(ImDrawListPtr dl, Vector2 at)

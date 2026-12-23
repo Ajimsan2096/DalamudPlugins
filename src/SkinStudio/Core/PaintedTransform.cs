@@ -161,6 +161,8 @@ public sealed class PaintedTransform
         return new Vector2(q.X * c - q.Y * s, q.X * s + q.Y * c);
     }
 
+    public PaintedTransform Copy() => (PaintedTransform)MemberwiseClone();
+
     public RgbaImage[] Apply()
     {
         var result = new RgbaImage[originals.Length];
@@ -170,7 +172,8 @@ public sealed class PaintedTransform
         for (var i = 0; i < originals.Length; i++)
         {
             var src = originals[i];
-            var dst = new RgbaImage { Width = src.Width, Height = src.Height, Pixels = (byte[])src.Pixels.Clone() };
+            var dst = PaintCanvas.Copy(src);
+            var log = TileLog.Of(dst.Pixels, dst.Width, dst.Height);
             var o = opaque[i];
             var size = new Vector2(src.Width, src.Height);
             skin.Each(frame, 1f, uvToPicture, src.Width, src.Height, (x, y, local) =>
@@ -185,8 +188,10 @@ public sealed class PaintedTransform
                         : Nothing(o);
                 }
                 Write(sum / (n * n), o, dst.Pixels, at);
+                log.Touch(x, y);
                 return true;
             });
+            log.Commit();
             result[i] = dst;
         }
         return result;

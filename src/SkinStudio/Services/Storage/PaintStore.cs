@@ -11,25 +11,32 @@ namespace SkinStudio.Services;
 internal sealed class PaintStore
 {
     private readonly string folder;
-    private readonly Dictionary<Guid, RgbaImage> written = new();
+    private readonly Dictionary<Guid, Seen> written = new();
 
     public PaintStore(string folder) => this.folder = folder;
 
     public string FileOf(Guid id) => Path.Combine(folder, $"{id:N}.tex");
 
+    /// <summary>Points each painted layer to its own file, written afterwards by <see cref="Save"/>.</summary>
+    public void Name(IEnumerable<Layer> layers)
+    {
+        foreach (var l in layers)
+            if (l.Painted && l.Image != null)
+                l.ImagePath = FileOf(l.Id);
+    }
+
     public void Save(IEnumerable<Layer> layers)
     {
         foreach (var l in layers.Where(l => l.Painted && l.Image != null))
         {
-            if (written.TryGetValue(l.Id, out var w) && ReferenceEquals(w, l.Image)
-                && string.Equals(l.ImagePath, FileOf(l.Id), StringComparison.OrdinalIgnoreCase))
+            var now = Seen.Now(l.Image!.Pixels);
+            if (written.TryGetValue(l.Id, out var w) && now.Same(w))
                 continue;
             try
             {
                 Directory.CreateDirectory(folder);
                 TexWriter.Write(FileOf(l.Id), l.Image!);
-                written[l.Id] = l.Image!;
-                l.ImagePath = FileOf(l.Id);
+                written[l.Id] = now;
             }
             catch (Exception ex)
             {
