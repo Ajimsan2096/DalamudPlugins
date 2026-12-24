@@ -116,6 +116,21 @@ internal static class MakeupTests
         Parts = new() { new SkinPart { Slot = BodySlot.Face, ModelGamePath = Face + "model/c0801f0001_fac.mdl", ModelSource = "x", Surfaces = new() { Builders.Quad() } } },
     };
 
+    /// <summary>A face whose model has two eyes, around the liner of <see cref="Made"/> and far from it.</summary>
+    private static MakeupWork Eyed(RgbaImage worn, RgbaImage colour)
+    {
+        var face = Group(worn);
+        var quad = face.Surfaces.First();
+        Vector3 At(float u, float v) => quad.Positions[0] + (quad.Positions[1] - quad.Positions[0]) * u + (quad.Positions[3] - quad.Positions[0]) * v;
+        LookPart Eye(EyeSide side, Vector3 at) => new()
+        {
+            Source = LookSource.Face, ModelGamePath = "m", MaterialGamePath = "i", Side = side, Material = new LookMaterial { Shader = "iris.shpk" },
+            Surfaces = new() { new BakeSurface { Positions = new[] { at, at, at }, Normals = new[] { Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ }, Uvs = new Vector2[3], Indices = new[] { 0, 1, 2 } } },
+        };
+        var map = FaceMap.Build(face, new[] { Eye(EyeSide.Left, At(0.2f, 0.2f)), Eye(EyeSide.Right, At(-0.3f, 0.2f)) });
+        return new MakeupWork(face, map, null, new("c0801f0001", Base, new(() => worn), new(() => null), new(() => null)), new MakeupPictures { Colour = colour, Texture = true });
+    }
+
     public static void RunWork()
     {
         RgbaImage bare = Bare(), made = Made(bare);
@@ -162,6 +177,20 @@ internal static class MakeupTests
         var same = Work(bare, bare);
         same.Preview(new MakeupChoices(), false);
         Check(!fresh.Empty && same.Empty && same.Layers(new MakeupChoices()).Count == 0, "make-up: no make-up, no layers");
+
+        var whole = Work(bare, clear).Layers(new MakeupChoices { Whole = true, Bare = true });
+        Check(whole.Count == 1 && whole[0].Part == MakeupPart.Face && Worst(whole[0].Image, made) == 0 && whole[0].Image.Pixels[3] == 255, "make-up: the whole face comes as it is, in one solid layer");
+        Check(!loose.KeepsWhole(new MakeupChoices { Whole = true }), "make-up: make-up alone has no whole face to bring");
+
+        var parts = Eyed(bare, made);
+        var soft = new MakeupChoices { Threshold = 0, EyesStrength = 0.25f, LipsStrength = 0.5f, RestStrength = 1f };
+        layers = parts.Layers(soft);
+        Check(layers.Select(l => l.Part).SequenceEqual(new[] { MakeupPart.Eyes, MakeupPart.Rest }), "make-up: the eyes in a layer of their own");
+        var put = layers.Aggregate(bare, (under, l) => MakeupExtract.Over(Fade(l.Image, soft.Strength(l.Part)), under));
+        Check(Worst(parts.Preview(soft, false), put) <= 1, "make-up: the preview is what the layers give, each with its strength");
+        var none = parts.Preview(soft with { EyesStrength = 0 }, false);
+        Check(Math.Abs(Builders.Px(none, 12, 12)[0] - Builders.Px(bare, 12, 12)[0]) <= 1 && Math.Abs(Builders.Px(none, 40, 36)[0] - Builders.Px(made, 40, 36)[0]) <= 1,
+              "make-up: softening the eyes leaves the rest as it was");
 
         var list = new List<Layer> { new() { Name = "tattoo" } };
         var ed = new ProjectEditor(list, new Host());

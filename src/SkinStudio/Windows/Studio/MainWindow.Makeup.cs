@@ -32,7 +32,7 @@ internal sealed partial class MainWindow
     private bool? makeupBare;
     private float makeupApart;
     private Task<List<MakeupLayer>>? makeupMaking;
-    private (string Name, float Strength, string Face)? makeupAdding;
+    private (string Name, MakeupChoices Choices, string Face, bool Edit)? makeupAdding;
 
     private void DisposeMakeup()
     {
@@ -46,6 +46,7 @@ internal sealed partial class MainWindow
         if (makeupOpen)
             return;
         makeupOpen = true;
+        makeupEditing = false;
         if (makeupLook == null && makeup.Looks.Count == 0)
             makeupFrom = MakeupFrom.Worn;
     }
@@ -56,19 +57,30 @@ internal sealed partial class MainWindow
         makeup.Tick();
         if (!makeupOpen)
             return;
-        ImGui.SetNextWindowSize(Ui.S(940, 640), ImGuiCond.FirstUseEver);
+        if (makeupGrow)
+            ImGui.SetNextWindowSize(Vector2.Min(Vector2.Max(makeupSize, Ui.S(1240, 780)), ImGui.GetMainViewport().WorkSize));
+        else
+            ImGui.SetNextWindowSize(Ui.S(940, 640), ImGuiCond.FirstUseEver);
+        makeupGrow = false;
         ImGui.SetNextWindowSizeConstraints(Ui.S(680, 440), new Vector2(float.MaxValue, float.MaxValue));
         if (makeupRaise)
             ImGui.SetNextWindowFocus();
         makeupRaise = false;
         if (ImGui.Begin(T("Make-up", "Maquillaje") + "###SkinStudioMakeup", ref makeupOpen, ImGuiWindowFlags.NoCollapse))
         {
+            makeupSize = ImGui.GetWindowSize();
             if (MakeupImport.FaceOf(Ws.Scan) is null)
                 Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, null, Ws.Scanning
                                ? T("Reading your body…", "Leyendo tu cuerpo…")
                                : T("Your face has not been read. Read your body first.", "No se ha leído tu cara. Primero lee tu cuerpo."));
             else
-                DrawMakeup(Ws.Scan!);
+            {
+                DrawMakeupTabs();
+                if (!makeupEditing)
+                    DrawMakeup(Ws.Scan!);
+                else if (!viewDrawn)
+                    DrawFaceEditor(Ws.Scan!);
+            }
         }
         ImGui.End();
     }
@@ -390,22 +402,47 @@ internal sealed partial class MainWindow
         DrawMakeupWarnings(work, choices);
 
         Ui.Section(T("Make-up", "Maquillaje"), FontAwesomeIcon.Magic);
-        MakeupSlider(T("Strength", "Intensidad"), makeupChoices.Strength * 100, 0, 100, "%.0f%%", v => makeupChoices = makeupChoices with { Strength = v / 100 });
-        Tooltip(T("How strong it starts. Afterwards each layer (eyes, lips, the rest) has its own opacity in the layer list.",
-                  "Con qué intensidad empieza. Después cada capa (ojos, labios, el resto) tiene su propia opacidad en la lista de capas."));
-        if (work.HasParts)
+        var whole = work.KeepsWhole(choices);
+        if (!work.TakenAsOverlay(choices))
+        {
+            var bring = whole ? 1 : 0;
+            if (Ui.Segmented("mkWhole", new (FontAwesomeIcon?, string, string?)[]
+                {
+                    (FontAwesomeIcon.Magic, T("Only the make-up", "Solo el maquillaje"),
+                     T("Takes the make-up out of the skin and leaves your own face under it.", "Saca el maquillaje de la piel y deja tu propia cara debajo.")),
+                    (FontAwesomeIcon.User, T("The whole face", "La cara entera"),
+                     T("Brings the mod's face as it is, skin included, as one layer to paint on, erase and recolour. Good when the make-up doesn't come out clean.",
+                       "Trae la cara del mod tal cual, con su piel, como una sola capa para pintar, borrar y cambiar de color. Va bien si el maquillaje no sale limpio.")),
+                }, ref bring, true))
+                makeupChoices = makeupChoices with { Whole = bring == 1 };
+        }
+        var parts = work.HasParts && choices.ByParts && !whole;
+        void Strength(string label, float now, Func<MakeupChoices, float, MakeupChoices> set)
+        {
+            MakeupSlider(label, now * 100, 0, 100, "%.0f%%", v => makeupChoices = set(makeupChoices, v / 100));
+            Tooltip(T("How strong it starts; the preview shows it. It can still be changed afterwards, as the opacity of its layer.",
+                      "Con qué intensidad empieza; se ve en la vista previa. Después se puede seguir cambiando: es la opacidad de su capa."));
+        }
+        if (parts)
+        {
+            Strength(T("Eyes", "Ojos"), choices.EyesStrength, (c, v) => c with { EyesStrength = v });
+            Strength(T("Lips", "Labios"), choices.LipsStrength, (c, v) => c with { LipsStrength = v });
+        }
+        Strength(parts ? T("The rest", "El resto") : T("Strength", "Intensidad"), choices.RestStrength, (c, v) => c with { RestStrength = v });
+        if (work.HasParts && !whole)
         {
             Check(T("Eyes, lips and the rest apart", "Ojos, labios y el resto por separado"), makeupChoices.ByParts, v => makeupChoices = makeupChoices with { ByParts = v },
                   T("Makes a layer for each, so you can soften only the eyes, recolour only the lips or delete one of them.",
                     "Hace una capa para cada uno, para suavizar solo los ojos, cambiar el color solo de los labios o borrar alguno."));
         }
-        Check(T("Take off the make-up you are wearing", "Quitar el maquillaje que llevas puesto"), choices.Bare, v => makeupBare = v,
-              T("Paints the bare face under the make-up. It is needed when your face texture already has make-up, or lowering the opacity would show that one.",
-                "Pinta la cara limpia debajo del maquillaje. Hace falta si tu textura de cara ya lleva maquillaje; si no, al bajar la opacidad se vería ese."));
+        if (!whole)
+            Check(T("Take off the make-up you are wearing", "Quitar el maquillaje que llevas puesto"), choices.Bare, v => makeupBare = v,
+                  T("Paints the bare face under the make-up. It is needed when your face texture already has make-up, or lowering the opacity would show that one.",
+                    "Pinta la cara limpia debajo del maquillaje. Hace falta si tu textura de cara ya lleva maquillaje; si no, al bajar la opacidad se vería ese."));
 
         DrawMakeupExtras(work);
 
-        if (!work.TakenAsOverlay(choices))
+        if (!work.TakenAsOverlay(choices) && !whole)
         {
             Ui.Section(T("How it is taken out", "Cómo se saca"), FontAwesomeIcon.Cut);
             MakeupSlider(T("Ignore changes under", "Ignorar cambios menores de"), makeupChoices.Threshold, 0, MakeupExtract.MaxThreshold, "%.0f", v => makeupChoices = makeupChoices with { Threshold = v });
@@ -431,9 +468,16 @@ internal sealed partial class MainWindow
         ImGui.Dummy(Ui.S(0, 6));
         var busy = makeupMaking != null;
         var nothing = work.Empty && !choices.Bare && !work.HasShine && !work.HasRelief;
-        using (ImRaii.Disabled(!ready || busy || nothing || !Ws.Scan!.Equals(scan)))
-            if (Ui.Button(FontAwesomeIcon.Plus, busy ? T("Adding…", "Añadiendo…") : T("Add to my layers", "Añadir a mis capas"), true))
-                AddMakeup(work, choices, scan);
+        using (ImRaii.Disabled(!ready || busy || nothing))
+        {
+            if (Ui.Button(FontAwesomeIcon.PaintBrush, busy ? T("Adding…", "Añadiendo…") : T("Edit it here", "Editarlo aquí"), true,
+                          T("Adds it to your layers and opens the editor in this window: brushes, eraser, colours and strength, on the texture or on your face in 3D.",
+                            "Lo añade a tus capas y abre el editor en esta ventana: pinceles, borrador, colores e intensidad, en la textura o en tu cara en 3D.")))
+                AddMakeup(work, choices, scan, true);
+            ImGui.SameLine();
+            if (Ui.Button(FontAwesomeIcon.Plus, T("Add to my layers", "Añadir a mis capas")))
+                AddMakeup(work, choices, scan, false);
+        }
         Tooltip(T("Adds it as a group of layers you can edit like any other: opacity, colour, brush, eraser… Ctrl+Z takes it back.",
                   "Lo añade como un grupo de capas que puedes editar como cualquier otra: opacidad, color, pincel, borrador… Ctrl+Z lo deshace."));
     }
@@ -556,12 +600,12 @@ internal sealed partial class MainWindow
             set(Math.Clamp(value, min, max));
     }
 
-    private void AddMakeup(MakeupWork work, MakeupChoices choices, BodyScan scan)
+    private void AddMakeup(MakeupWork work, MakeupChoices choices, BodyScan scan, bool edit)
     {
         var face = MakeupImport.FaceOf(scan)!.Key;
         if (choices.Bare && Layers.Any(l => l is { Makeup: MakeupPart.Bare, Visible: true } && l.GroupKey == face))
             choices = choices with { Bare = false };
-        makeupAdding = (makeupFrom == MakeupFrom.Worn ? T("My make-up", "Mi maquillaje") : MakeupName(), choices.Strength, face);
+        makeupAdding = (makeupFrom == MakeupFrom.Worn ? T("My make-up", "Mi maquillaje") : MakeupName(), choices, face, edit);
         makeupMaking = Task.Run(() => work.Layers(choices));
     }
 
@@ -594,7 +638,7 @@ internal sealed partial class MainWindow
         List<Layer> layers;
         try
         {
-            layers = made.Result.Select(m => MakeupToLayer(m, group, adding.Name, adding.Strength)).ToList();
+            layers = made.Result.Select(m => MakeupToLayer(m, group, adding.Name, adding.Choices.Strength(m.Part))).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -610,7 +654,7 @@ internal sealed partial class MainWindow
         var key = LayerGroups.NewGroup(Layers, layers, adding.Name);
         if (Layers.All(l => LayerGroups.KeyOf(l).Length == 0 || LayerGroups.NameOf(LayerGroups.Members(Layers, LayerGroups.KeyOf(l))) != adding.Name))
             LayerGroups.Rename(layers, adding.Name);
-        if (layers[0].Makeup == MakeupPart.Bare)
+        if (layers[0].Makeup == MakeupPart.Bare || layers[0].Makeup == MakeupPart.Face && Layers.All(l => l.Makeup == MakeupPart.None || l.GroupKey != group.Key))
             Ed.AddBelow(layers);
         else
             Ed.Add(layers);
@@ -619,6 +663,12 @@ internal sealed partial class MainWindow
         openGroups.Add(key);
         SelectGroup(key, layers);
         viewKind = LayerKind.Color;
+        if (adding.Edit && makeupOpen)
+        {
+            OpenFaceEditor();
+            SelectFaceLayer(layers.FirstOrDefault(l => l.Makeup == MakeupPart.Eyes) ?? layers.LastOrDefault(l => l.Kind == LayerKind.Color) ?? layers[^1]);
+            return;
+        }
         Plugin.Notify(TF("Make-up added in {0} layer(s): change the opacity of each one in the layer list.",
                          "Maquillaje añadido en {0} capa(s): cambia la opacidad de cada una en la lista de capas.", layers.Count), false);
     }
@@ -638,7 +688,7 @@ internal sealed partial class MainWindow
             Center = new Vector2(0.5f, 0.5f),
             Size = Vector2.One,
             Channel = made.Channel,
-            Opacity = made.Part is MakeupPart.Bare or MakeupPart.Shine or MakeupPart.Relief ? 1f : strength,
+            Opacity = strength,
         };
         if (made.Part == MakeupPart.Relief)
             layer.ImagePath = MakeupFiles.Write(made.Image);
@@ -658,6 +708,7 @@ internal sealed partial class MainWindow
         MakeupPart.Lips => T("lips", "labios"),
         MakeupPart.Shine => T("shine", "brillo") + $" ({ChannelName(made.Channel)})",
         MakeupPart.Relief => T("relief", "relieve"),
+        MakeupPart.Face => T("whole face", "cara entera"),
         _ => T("make-up", "maquillaje"),
     };
 

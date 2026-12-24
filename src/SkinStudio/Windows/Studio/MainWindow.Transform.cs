@@ -46,13 +46,16 @@ internal sealed partial class MainWindow
 
     public override void PostDraw()
     {
+        if (mainPlace == null)
+            PrepareFrame();
+        showBefore = false;
+        DrawMakeupWindow();
+        viewDrawn = false;
         var place = mainPlace;
         mainPlace = null;
         if (place == null || !AnyMouseDown)
             FinishDrags();
         panelFocused = false;
-        if (place != null || makeupMaking != null)
-            DrawMakeupWindow();
         if (place is not { } main || Ws.Scan == null || Ed.Selected is not { } l)
         {
             panelWasShown = false;

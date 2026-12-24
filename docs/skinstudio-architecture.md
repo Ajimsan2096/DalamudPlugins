@@ -278,6 +278,13 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    al arrancar. Una imagen suelta con transparencia puede ser solo maquillaje o una cara recortada: `IsOverlay` mira si
    casi todo lo que pinta es piel. Una diferencia de piel mayor que `MaxApart` avisa de que es de otra disposición (las
    caras de antes de Dawntrail).
+   `MakeupChoices` lleva la intensidad de cada parte (la vista previa compone las mismas partes que luego se añaden) y
+   `Whole`, que trae la cara del mod entera como una sola capa (`MakeupPart.Face`).
+   **Editor de cara** (`MainWindow.FaceEditor.cs`): la pestaña «Editar la cara» de esa ventana. No es otro editor: usa la
+   misma vista (`DrawView`), herramientas y capas, limitadas a la cara. Como el estado de la vista y del trazo es único,
+   solo una ventana la dibuja en cada fotograma: con `FaceEditing` la principal enseña un aviso en su lugar, y
+   `viewDrawn` evita dibujarla dos veces al cambiar. `inFaceEditor` calla las anclas de la visita guiada. Se dibuja en
+   `PostDraw`, también con la ventana principal plegada (`PrepareFrame` hace entonces lo de cada fotograma).
    `Formats/ModPack` lee los mods sin instalarlos: Penumbra (`default_mod.json`, o todo en `meta.json` desde
    `FileVersion` 4, y los grupos), TexTools y archivos o carpetas con imágenes sueltas y packs dentro.
    `Formats/PackedFiles` lee 7z y RAR de una pasada (abrir los archivos de uno en uno empieza de cero cada vez) y sube el
@@ -415,7 +422,7 @@ clase, cada una con una sola responsabilidad:
 
 La ventana principal es una clase parcial repartida por responsabilidad en `Windows/Studio/` (`MainWindow.cs` estado
 y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Brushes`, `Canvas`, `Body3D`, `Transform`, `Groups`, `Mirror`, `Face`, `Material`, `Wet`,
-`Sigils`, `Makeup`). La lista de
+`Sigils`, `Makeup`, `FaceEditor`). La lista de
 capas se agrupa por piel (`LayerSections`: la piel en uso primero, las calcomanías 3D aparte; cada grupo se pliega). Las partes leen las
 capas de `Ed.Layers` y las cambian solo con `Ed.*`; la geometría que se puede probar vive en `Core/`.
 

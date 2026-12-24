@@ -1,5 +1,46 @@
 [
   {
+    "Version": "0.24.0",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "Edit the face inside the make-up window: brushes, eraser, paint layers, pictures, colours, blending and Transform, on the texture or on your head in 3D, seen as you work. “Edit it here” takes a make-up from any mod, file or your own face straight there.",
+        "One strength slider for the eyes, one for the lips and one for the rest, before adding a make-up (the preview shows it) and afterwards in the editor.",
+        "“The whole face” brings a mod's face as it is, skin included, as one layer to paint on, for when the make-up doesn't come out clean.",
+        "Hold “Before” to compare with the face as it was.",
+        "The make-up window stays open when the main window is folded."
+      ],
+      "es": [
+        "Edita la cara dentro de la ventana de maquillaje: pinceles, borrador, capas de pintura, imágenes, colores, fusión y Transformar, en la textura o en tu cabeza en 3D, viéndolo mientras trabajas. “Editarlo aquí” lleva ahí directamente el maquillaje de cualquier mod, archivo o de tu propia cara.",
+        "Un control de intensidad para los ojos, otro para los labios y otro para el resto, antes de añadir un maquillaje (se ve en la vista previa) y después en el editor.",
+        "“La cara entera” trae la cara de un mod tal cual, con su piel, como una sola capa para pintar, para cuando el maquillaje no sale limpio.",
+        "Mantén pulsado “Antes” para comparar con la cara como estaba.",
+        "La ventana de maquillaje sigue abierta al plegar la ventana principal."
+      ],
+      "de": [
+        "Bearbeite das Gesicht direkt im Make-up-Fenster: Pinsel, Radierer, Malebenen, Bilder, Farben, Mischmodi und Transformieren, auf der Textur oder auf deinem Kopf in 3D, live sichtbar. „Hier bearbeiten“ bringt ein Make-up aus jeder Mod, Datei oder deinem eigenen Gesicht direkt dorthin.",
+        "Je ein Stärkeregler für Augen, Lippen und den Rest, vor dem Hinzufügen eines Make-ups (die Vorschau zeigt es) und danach im Editor.",
+        "„Das ganze Gesicht“ bringt das Gesicht einer Mod, wie es ist, samt Haut, als eine Ebene zum Bemalen, falls sich das Make-up nicht sauber lösen lässt.",
+        "Halte „Vorher“ gedrückt, um mit dem ursprünglichen Gesicht zu vergleichen.",
+        "Das Make-up-Fenster bleibt offen, wenn das Hauptfenster eingeklappt ist."
+      ],
+      "fr": [
+        "Modifie le visage dans la fenêtre de maquillage : pinceaux, gomme, calques de peinture, images, couleurs, fusion et Transformer, sur la texture ou sur ta tête en 3D, en voyant le résultat en direct. « Le modifier ici » y amène directement le maquillage d'un mod, d'un fichier ou de ton propre visage.",
+        "Un réglage d'intensité pour les yeux, un pour les lèvres et un pour le reste, avant d'ajouter un maquillage (visible dans l'aperçu) puis dans l'éditeur.",
+        "« Le visage entier » apporte le visage d'un mod tel quel, peau comprise, en un seul calque à peindre, quand le maquillage ne s'extrait pas proprement.",
+        "Maintiens « Avant » pour comparer avec le visage d'origine.",
+        "La fenêtre de maquillage reste ouverte quand la fenêtre principale est repliée."
+      ],
+      "ja": [
+        "メイクのウィンドウ内で顔を編集できるようになりました。ブラシ、消しゴム、ペイントレイヤー、画像、色、合成、変形を、テクスチャ上または3Dの頭で、結果を見ながら使えます。「ここで編集する」で、Mod、ファイル、自分の顔のメイクをそのまま編集に進めます。",
+        "目・唇・その他それぞれの濃さスライダー。メイクを追加する前（プレビューに反映）にも、追加後のエディターでも使えます。",
+        "「顔全体」は、Modの顔を肌ごとそのまま1枚のレイヤーとして取り込みます。メイクがきれいに取り出せないときに使えます。",
+        "「変更前」を押している間、元の顔と比較できます。",
+        "メインウィンドウを折りたたんでも、メイクのウィンドウは開いたままになります。"
+      ]
+    }
+  },
+  {
     "Version": "0.23.0",
     "Date": "2026-12-24",
     "Changes": {

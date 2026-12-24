@@ -626,7 +626,7 @@ internal sealed partial class MainWindow
 
     private void UpdateDisplay(SkinGroup group, SkinTexture tex)
     {
-        if (Ws.Painter.Display(tex) is not { } img)
+        if (ShownTexture(tex) is not { } img)
             return;
         if (tex.Role == Formats.TextureRole.Mask)
         {

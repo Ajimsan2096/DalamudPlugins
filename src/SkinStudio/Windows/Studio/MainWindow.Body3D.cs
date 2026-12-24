@@ -100,7 +100,7 @@ internal sealed partial class MainWindow
                                                    "Muestra en gris un canal de la textura de máscara de la piel (donde se pintan las capas de brillo): el de la capa de brillo seleccionada o, si no, el rojo.")),
                 }, ref k, true))
                 viewKind = (LayerKind)k;
-            if (Ws.Scan != null)
+            if (Ws.Scan != null && !inFaceEditor)
                 Tut.AnchorRect("view.kind", start, ImGui.GetItemRectMax());
             return;
         }
@@ -151,7 +151,7 @@ internal sealed partial class MainWindow
             Cfg.Show3DColors = !Cfg.Show3DColors;
             plugin.SaveConfig();
         }
-        if (Ws.Scan.Face == null)
+        if (Ws.Scan.Face == null || inFaceEditor)
             return;
         ChipLine(T("Whole", "Entero") + T("Body", "Cuerpo") + T("Head", "Cabeza"));
         var part = Math.Clamp(Cfg.Show3DPart, 0, 2);
@@ -187,7 +187,7 @@ internal sealed partial class MainWindow
     {
         var scan = Ws.Scan;
         var hair = Cfg.Show3DHair;
-        var part = scan?.Face != null ? Math.Clamp(Cfg.Show3DPart, 0, 2) : 0;
+        var part = scan?.Face == null ? 0 : FaceEditing ? 2 : Math.Clamp(Cfg.Show3DPart, 0, 2);
         if (scan == null || ReferenceEquals(scan, sceneScan) && hair == sceneHair && part == scenePart)
             return;
         var fresh = !ReferenceEquals(scan, sceneScan);
@@ -343,7 +343,7 @@ internal sealed partial class MainWindow
                 frameKey = requestedKey;
             }
         }
-        var key = new ViewKey(w, h, cam, Ws.Painter.Revision, Cfg.GameNormalGreenDown, scan, Cfg.Show3DColors, sceneHair, scenePart);
+        var key = new ViewKey(w, h, cam, showBefore ? -1 : Ws.Painter.Revision, Cfg.GameNormalGreenDown, scan, Cfg.Show3DColors, sceneHair, scenePart);
         if (renderTask != null)
         {
             if (moving && !requestedMoving && requestedKey?.Camera != cam)
@@ -352,11 +352,11 @@ internal sealed partial class MainWindow
         }
         if (key == frameKey || !Ws.Painter.Ready)
             return;
-        var colors = scan.Groups.Select(g => g.Diffuse != null ? Ws.Painter.Display(g.Diffuse) : null).ToArray();
-        var normals = scan.Groups.Select(g => g.Normal != null ? Ws.Painter.Display(g.Normal) : null).ToArray();
+        var colors = scan.Groups.Select(g => g.Diffuse != null ? ShownTexture(g.Diffuse) : null).ToArray();
+        var normals = scan.Groups.Select(g => g.Normal != null ? ShownTexture(g.Normal) : null).ToArray();
         var plainNormals = scan.Groups.Select(g => g.Normal?.Image).ToArray();
-        var masks = scan.Groups.Select(g => g.Mask != null ? Ws.Painter.Display(g.Mask) : null).ToArray();
-        var paint = scan.FacePaintSkin?.Diffuse is { } paintTex && Ws.Painter.PaintedDisplay(paintTex) is { } painted ? painted : scan.FacePaint;
+        var masks = scan.Groups.Select(g => g.Mask != null ? ShownTexture(g.Mask) : null).ToArray();
+        var paint = !showBefore && scan.FacePaintSkin?.Diffuse is { } paintTex && Ws.Painter.PaintedDisplay(paintTex) is { } painted ? painted : scan.FacePaint;
         var tones = Cfg.Show3DColors ? scan.Colors : null;
         var (look, live, tinted, looks) = (sceneLook, liveView, tints, lookCache);
         var same = frame is { } shown && shown.Camera == cam && shown.Width == w && shown.Height == h && frameWrap != null;

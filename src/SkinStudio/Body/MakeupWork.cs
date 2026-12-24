@@ -32,8 +32,20 @@ public sealed record MakeupChoices
     public bool Bare { get; init; }
     public bool Shine { get; init; } = true;
     public bool Relief { get; init; } = true;
-    /// <summary>The opacity the layers get at the start; only the preview uses it here.</summary>
-    public float Strength { get; init; } = 1f;
+    /// <summary>Keep the whole face of the picture as one layer, skin included, instead of taking the make-up out of it.</summary>
+    public bool Whole { get; init; }
+    /// <summary>The opacity each part gets at the start; only the preview uses them here.</summary>
+    public float EyesStrength { get; init; } = 1f;
+    public float LipsStrength { get; init; } = 1f;
+    public float RestStrength { get; init; } = 1f;
+
+    public float Strength(MakeupPart part) => part switch
+    {
+        MakeupPart.Eyes => EyesStrength,
+        MakeupPart.Lips => LipsStrength,
+        MakeupPart.Rest or MakeupPart.Face => RestStrength,
+        _ => 1f,
+    };
 }
 
 /// <summary>The pictures of a make-up as they were read.</summary>
@@ -195,19 +207,40 @@ public sealed class MakeupWork
     public RgbaImage Preview(MakeupChoices c, bool alone)
     {
         var from = small ??= Shrink(made);
+        var whole = KeepsWhole(c);
         var bare = BareFace(c, from);
-        var colour = Colour(c, from, bare);
+        var colour = whole ? Opaque(from) : Colour(c, from, bare);
         Empty = !MakeupExtract.Covers(colour, map.Cover, FaceMap.Side);
-        if (c.Strength < 1)
-        {
-            var px = (byte[])colour.Pixels.Clone();
-            for (var i = 3; i < px.Length; i += 4)
-                px[i] = (byte)(px[i] * Math.Clamp(c.Strength, 0f, 1f) + 0.5f);
-            colour = new RgbaImage { Width = colour.Width, Height = colour.Height, Pixels = px };
-        }
-        if (alone)
-            return MakeupExtract.Over(colour, Squares(colour.Width, colour.Height));
-        return MakeupExtract.Over(colour, c.Bare || worn == null ? bare : worn);
+        var parts = whole ? new List<MakeupLayer> { new(MakeupPart.Face, colour) } : Parts(colour, c);
+        var shown = alone ? Squares(colour.Width, colour.Height) : c.Bare && !whole || worn == null ? bare : worn;
+        foreach (var part in parts)
+            shown = MakeupExtract.Over(Faded(part.Image, c.Strength(part.Part)), shown);
+        return parts.Count > 0 ? shown : MakeupExtract.Fit(shown, colour.Width, colour.Height);
+    }
+
+    public bool KeepsWhole(MakeupChoices c) => c.Whole && !TakenAsOverlay(c);
+
+    private static RgbaImage Faded(RgbaImage img, float strength)
+    {
+        if (strength >= 1)
+            return img;
+        var px = (byte[])img.Pixels.Clone();
+        for (var i = 3; i < px.Length; i += 4)
+            px[i] = (byte)(px[i] * Math.Clamp(strength, 0f, 1f) + 0.5f);
+        return new RgbaImage { Width = img.Width, Height = img.Height, Pixels = px };
+    }
+
+    /// <summary>The make-up as one layer, or one for the eyes, one for the lips and one for the rest, without the empty ones.</summary>
+    private List<MakeupLayer> Parts(RgbaImage colour, MakeupChoices c)
+    {
+        if (!MakeupExtract.Covers(colour, map.Cover, FaceMap.Side))
+            return new();
+        if (!c.ByParts || !HasParts)
+            return new() { new(MakeupPart.Rest, colour) };
+        var pieces = MakeupExtract.Split(colour, new Func<float, float, float>[] { map.Eyes, map.Lips, (u, v) => 1 - map.Eyes(u, v) - map.Lips(u, v) });
+        var parts = new[] { MakeupPart.Eyes, MakeupPart.Lips, MakeupPart.Rest }.Zip(pieces, (part, img) => new MakeupLayer(part, img))
+                                                                               .Where(p => MakeupExtract.Covers(p.Image, map.Cover, FaceMap.Side)).ToList();
+        return parts.Count > 1 ? parts : new() { new(parts.Count == 1 ? parts[0].Part : MakeupPart.Rest, colour) };
     }
 
     private static RgbaImage Shrink(RgbaImage img)
@@ -233,23 +266,18 @@ public sealed class MakeupWork
     public List<MakeupLayer> Layers(MakeupChoices c)
     {
         var result = new List<MakeupLayer>();
-        var bare = BareFace(c, made);
-        var colour = Colour(c, made, bare);
-        if (ReferenceEquals(colour, made))
-            colour = new RgbaImage { Width = made.Width, Height = made.Height, Pixels = (byte[])made.Pixels.Clone() };
-        if (MakeupExtract.Covers(colour, map.Cover, FaceMap.Side))
+        if (KeepsWhole(c))
+            result.Add(new MakeupLayer(MakeupPart.Face, Opaque(made)));
+        else
         {
-            if (c.ByParts && HasParts)
-            {
-                var pieces = MakeupExtract.Split(colour, new Func<float, float, float>[] { map.Eyes, map.Lips, (u, v) => 1 - map.Eyes(u, v) - map.Lips(u, v) });
-                var parts = new[] { MakeupPart.Eyes, MakeupPart.Lips, MakeupPart.Rest }.Zip(pieces).Where(p => MakeupExtract.Covers(p.Second, map.Cover, FaceMap.Side)).ToList();
-                result.AddRange(parts.Count > 1 ? parts.Select(p => new MakeupLayer(p.First, p.Second)) : new[] { new MakeupLayer(parts.Count == 1 ? parts[0].First : MakeupPart.Rest, colour) });
-            }
-            else
-                result.Add(new MakeupLayer(MakeupPart.Rest, colour));
+            var bare = BareFace(c, made);
+            var colour = Colour(c, made, bare);
+            if (ReferenceEquals(colour, made))
+                colour = new RgbaImage { Width = made.Width, Height = made.Height, Pixels = (byte[])made.Pixels.Clone() };
+            result = Parts(colour, c);
+            if (c.Bare && (result.Count > 0 || Wearing))
+                result.Insert(0, new MakeupLayer(MakeupPart.Bare, Opaque(bare)));
         }
-        if (c.Bare && (result.Count > 0 || Wearing))
-            result.Insert(0, new MakeupLayer(MakeupPart.Bare, Opaque(bare)));
         if (c.Shine && HasShine)
             foreach (var channel in new[] { MaskChannel.Red, MaskChannel.Green, MaskChannel.Blue })
                 if (MakeupExtract.Channel(shine!, gameMask!, channel, ShineThreshold, map.Cover, FaceMap.Side) is { } picture)

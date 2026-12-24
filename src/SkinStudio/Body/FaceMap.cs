@@ -11,6 +11,8 @@ namespace SkinStudio.Body;
 public sealed class FaceMap
 {
     public const int Side = 384;
+    /// <summary>How far eye make-up goes, for the distance between the eyes: little below them, where the blush starts.</summary>
+    private const float AboveEye = 0.36f, BelowEye = 0.18f;
 
     private readonly float[] eyes = new float[Side * Side], lips = new float[Side * Side];
 
@@ -57,7 +59,7 @@ public sealed class FaceMap
             var eye = 0f;
             if (map.HasEyes)
                 foreach (var c in centres)
-                    eye = MathF.Max(eye, p.Z < c.Z - apart ? 0 : Fall(Oval(p - c, apart * 0.52f, apart * 0.42f)));
+                    eye = MathF.Max(eye, p.Z < c.Z - apart ? 0 : Fall(Oval(p - c, apart * 0.45f, apart * (p.Y < c.Y ? BelowEye : AboveEye)), 0.3f));
             map.lips[pixel] = MathF.Max(map.lips[pixel], lip);
             map.eyes[pixel] = MathF.Max(map.eyes[pixel], eye * (1 - lip));
             known[pixel] = true;
@@ -127,9 +129,9 @@ public sealed class FaceMap
 
     private static float Oval(Vector3 d, float rx, float ry) => MathF.Sqrt(d.X * d.X / (rx * rx) + d.Y * d.Y / (ry * ry));
 
-    private static float Fall(float distance)
+    private static float Fall(float distance, float soft = 0.2f)
     {
-        var t = Math.Clamp((1.2f - distance) / 0.4f, 0f, 1f);
+        var t = Math.Clamp((1 + soft - distance) / (2 * soft), 0f, 1f);
         return t * t * (3 - 2 * t);
     }
 

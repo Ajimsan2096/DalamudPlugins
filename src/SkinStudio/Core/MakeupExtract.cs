@@ -16,6 +16,7 @@ public enum MakeupPart
     Rest,
     Shine,
     Relief,
+    Face,
 }
 
 /// <summary>

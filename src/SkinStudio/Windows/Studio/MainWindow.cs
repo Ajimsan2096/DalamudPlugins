@@ -70,6 +70,8 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     internal void ShowForTour(TourView v)
     {
+        if (v is TourView.Texture or TourView.Body)
+            makeupEditing = false;
         if (v == TourView.Texture)
             view = View.Texture;
         else if (v == TourView.Body)
@@ -78,6 +80,8 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     private void Spot(string key, Vector2 start)
     {
+        if (inFaceEditor)
+            return;
         var end = new Vector2(ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X, ImGui.GetItemRectMax().Y);
         Tut.AnchorRect(key, start, end);
     }
@@ -109,15 +113,21 @@ internal sealed partial class MainWindow : Window, IDisposable
     private static bool AnyMouseDown =>
         ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseDown(ImGuiMouseButton.Right) || ImGui.IsMouseDown(ImGuiMouseButton.Middle);
 
-    public override void Draw()
+    /// <summary>What has to be done once per frame, whether the main window or only the face editor is showing.</summary>
+    private void PrepareFrame()
     {
-        Tut.AnchorWindow(TutorialService.WindowKey);
         if (AnyMouseDown)
             Ws.Painter.Hold();
         PrepareSkins();
         PrepareStroke();
         fileDialog.Draw();
-        Shortcuts();
+    }
+
+    public override void Draw()
+    {
+        Tut.AnchorWindow(TutorialService.WindowKey);
+        PrepareFrame();
+        Shortcuts(panelFocused && !FaceEditing);
         DrawHeader();
 
         var leftWidth = S(Math.Clamp(Cfg.LeftPanelWidth, MinLeftWidth, MaxLeftWidth));
@@ -138,25 +148,34 @@ internal sealed partial class MainWindow : Window, IDisposable
         {
             if (right)
             {
-                var tabs = ImGui.GetCursorScreenPos();
-                DrawViewTabs();
-                Spot("view.tabs", tabs);
-                using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6)))
-                using (var inner = ImRaii.Child("##view", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
-                {
-                    if (inner)
-                    {
-                        if (view == View.Body)
-                            DrawBody3D();
-                        else
-                            DrawCanvas();
-                    }
-                }
-                if (Ws.Scan != null)
-                    Tut.Anchor(view == View.Body ? "view.body" : "view.canvas");
+                if (FaceEditing)
+                    DrawEditingElsewhere();
+                else
+                    DrawView();
             }
         }
         PlacePanel(viewTop);
+    }
+
+    private void DrawView()
+    {
+        viewDrawn = true;
+        var tabs = ImGui.GetCursorScreenPos();
+        DrawViewTabs();
+        Spot("view.tabs", tabs);
+        using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6)))
+        using (var inner = ImRaii.Child("##view", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
+        {
+            if (inner)
+            {
+                if (view == View.Body)
+                    DrawBody3D();
+                else
+                    DrawCanvas();
+            }
+        }
+        if (Ws.Scan != null && !inFaceEditor)
+            Tut.Anchor(view == View.Body ? "view.body" : "view.canvas");
     }
 
     private void DrawSplitter()
@@ -191,9 +210,9 @@ internal sealed partial class MainWindow : Window, IDisposable
             dl.AddCircleFilled(new Vector2(x, mid + i * S(6)), S(1.6f), ImGui.GetColorU32(color with { W = Math.Max(color.W, 0.6f) }));
     }
 
-    private void Shortcuts()
+    private void Shortcuts(bool fromPanel)
     {
-        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) && !panelFocused || ImGui.GetIO().WantTextInput ||
+        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) && !fromPanel || ImGui.GetIO().WantTextInput ||
             ImGui.IsAnyItemActive() || Ui.AnyPopupOpen)
             return;
         var io = ImGui.GetIO();

@@ -537,7 +537,7 @@ internal sealed partial class MainWindow
         return text[..Math.Max(1, lo)].TrimEnd() + "…";
     }
 
-    private void DrawProperties(Layer l)
+    private void DrawProperties(Layer l, bool toolsFirst = false)
     {
         var propsStart = ImGui.GetCursorScreenPos();
         using var id = ImRaii.PushId("props" + l.Id);
@@ -548,6 +548,8 @@ internal sealed partial class MainWindow
             Spot("left.properties", propsStart);
             return;
         }
+        if (toolsFirst)
+            DrawTools(l);
 
         var index = Ed.IndexOf(l);
         using (ImRaii.Disabled(index >= Layers.Count - 1))
@@ -730,7 +732,8 @@ internal sealed partial class MainWindow
 
         if (!l.Fixed || l.Painted && l.Kind == LayerKind.Color)
             DrawAdjust(l);
-        DrawTools(l);
+        if (!toolsFirst)
+            DrawTools(l);
 
         if (l.Fixed)
             DrawFixedPlacement(l, w);
