@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "0.22.1.0",
+    "AssemblyVersion": "0.23.0.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798032792,
+    "LastUpdate": 1798140070,
     "DownloadCount": 0,
-    "Changelog": "- Brush and eraser: hold the button down without moving and it keeps painting there, as in Photoshop: soft edges fill in, the airbrush builds up and the spray keeps spraying. You can turn it off in the brush settings."
+    "Changelog": "- Make-up: a new button takes the make-up out of a mod and adds it as layers. Soften an eye make-up that is too intense, recolour only the lips, erase parts with the brush\u2026 Eyes, lips and the rest each get their own layer, with their own opacity.\n- It opens .pmp and .ttmp2 packs, zip, RAR and 7z archives (no need to extract), loose .tex, .dds and .png textures, face paints and the mods you have in Penumbra, on or off. It can also take out the make-up you are wearing now.\n- The mod's shine and relief can come along as layers of their own.\n- Painted colour layers can now be adjusted too: hue, saturation, brightness, contrast and fades.\n- Fixed: 7z files made with 7-Zip's best settings could not be opened when importing brushes, and big 7z and RAR files took much longer than needed."
   }
 ]
