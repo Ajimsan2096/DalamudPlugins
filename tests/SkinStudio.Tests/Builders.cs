@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Text;
 using DalamudPlugins.Shared.Textures;
@@ -72,7 +73,7 @@ public static class Builders
     }
 
     public static byte[] SkinnedMdl(Vector3[] pos, Vector3[] nrm, Vector2[] uv, ushort[] idx, string material, string[] bones,
-                                    byte[] blendIndices, byte[] blendWeights, int version = 6, bool eight = false)
+                                    byte[] blendIndices, byte[] blendWeights, int version = 6, bool eight = false, (string Attribute, int Count)[]? pieces = null)
     {
         var inf = eight ? 8 : 4;
         var ms = new MemoryStream();
@@ -90,15 +91,17 @@ public static class Builders
         El(1, 8, 13, 4, 0);
         El(0xFF, 0, 0, 0, 0);
         for (var i = 6; i < 17; i++) El(0, 0, 0, 0, 0);
-        var names = "atr_dummy\0" + material + "\0";
+        pieces ??= new[] { ("atr_dummy", idx.Length) };
+        var attributes = string.Concat(pieces.Select(p => p.Attribute + "\0"));
+        var names = attributes + material + "\0";
         var boneOffsets = new List<uint>();
         foreach (var b in bones) { boneOffsets.Add((uint)Encoding.UTF8.GetByteCount(names)); names += b + "\0"; }
         var str = Encoding.UTF8.GetBytes(names);
         var padded = new byte[(str.Length + 3) / 4 * 4];
         str.CopyTo(padded, 0);
-        w.Write((ushort)(2 + bones.Length)); w.Write((ushort)0); w.Write((uint)padded.Length); w.Write(padded);
+        w.Write((ushort)(1 + pieces.Length + bones.Length)); w.Write((ushort)0); w.Write((uint)padded.Length); w.Write(padded);
         w.Write(1f);
-        w.Write((ushort)1); w.Write((ushort)1); w.Write((ushort)1); w.Write((ushort)1);
+        w.Write((ushort)1); w.Write((ushort)pieces.Length); w.Write((ushort)pieces.Length); w.Write((ushort)1);
         w.Write((ushort)bones.Length); w.Write((ushort)1); w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)0);
         w.Write((byte)1); w.Write((byte)0);
         w.Write((ushort)1);
@@ -113,13 +116,14 @@ public static class Builders
         for (var l = 0; l < 3; l++) { w.Write((ushort)0); w.Write((ushort)(l == 0 ? 1 : 0)); w.Write(new byte[56]); }
         var stride0 = 12 + inf * 2;
         w.Write((ushort)pos.Length); w.Write((ushort)0); w.Write((uint)idx.Length);
-        w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)1); w.Write((ushort)0);
+        w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)pieces.Length); w.Write((ushort)0);
         w.Write(0u);
         w.Write(0u); w.Write((uint)(pos.Length * stride0)); w.Write(0u);
         w.Write((byte)stride0); w.Write((byte)12); w.Write((byte)0); w.Write((byte)2);
-        w.Write(0u);
-        w.Write(0u); w.Write((uint)idx.Length); w.Write(1u); w.Write((ushort)0); w.Write((ushort)0);
-        w.Write((uint)"atr_dummy\0".Length);
+        for (int i = 0, at = 0; i < pieces.Length; at += pieces[i++].Attribute.Length + 1) w.Write((uint)at);
+        for (int i = 0, at = 0; i < pieces.Length; at += pieces[i++].Count)
+        { w.Write((uint)at); w.Write((uint)pieces[i].Count); w.Write(1u << i); w.Write((ushort)0); w.Write((ushort)0); }
+        w.Write((uint)attributes.Length);
         foreach (var o in boneOffsets) w.Write(o);
         if (version == 5)
         {

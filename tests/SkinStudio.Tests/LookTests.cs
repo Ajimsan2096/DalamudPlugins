@@ -69,6 +69,8 @@ public static class LookTests
               $"hair: colour, highlights and cut-out ({string.Join(",", Builders.Px(h, 0, 0))} / {string.Join(",", Builders.Px(h, 1, 0))})");
         var plain = CharacterLook.Albedo(hair, c with { Highlights = false });
         Check(Builders.Px(plain, 1, 0) is [188, 0, 0, 255], "hair: no highlights when they are off");
+        var mark = CharacterLook.Albedo(new LookMaterial { Shader = "charactertattoo.shpk", Normal = hair.Normal, OnFace = true, Rows = new Vector3[16] }, c);
+        Check(Builders.Px(mark, 0, 0) is [0, 0, 188, 255] && Builders.Px(mark, 3, 0)[3] == 0, "face markings: in their own colour, only where their shape is");
         var brows = CharacterLook.Albedo(new LookMaterial { Shader = "hair.shpk", Normal = hair.Normal, OnFace = true }, c);
         Check(Builders.Px(brows, 1, 0) is [0, 0, 188, 255], "face hair: the race feature colour where the normal's blue says");
     }

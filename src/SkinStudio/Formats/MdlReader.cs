@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Text;
 using SkinStudio.Core;
@@ -16,7 +17,22 @@ public sealed class MdlMesh
     public Vector2[]? Uvs2 { get; init; }
     public required int[] Indices { get; init; }
     public VertexSkin? Skin { get; init; }
+    /// <summary>Its pieces, as ranges of <see cref="Indices"/>, with the attributes each needs to be drawn. Empty if they can't be told apart.</summary>
+    public List<MdlPiece> Pieces { get; init; } = new();
+
+    /// <summary>The indices without the pieces that have a hidden attribute.</summary>
+    public int[] IndicesWithout(Func<string, bool> hidden)
+    {
+        if (!Pieces.Any(p => p.Attributes.Any(hidden)))
+            return Indices;
+        var keep = new List<int>();
+        foreach (var p in Pieces.Where(p => !p.Attributes.Any(hidden)))
+            keep.AddRange(Indices.AsSpan(p.Start, p.Count));
+        return keep.ToArray();
+    }
 }
+
+public sealed record MdlPiece(int Start, int Count, string[] Attributes);
 
 public sealed class MdlData
 {
@@ -94,22 +110,32 @@ public static class MdlReader
         if ((flags2 & 0x10) != 0)
             r.BaseStream.Position += 3 * 40;
 
-        var meshes = new (int VertexCount, int IndexCount, int Material, int BoneTable, uint StartIndex, uint[] VbOffset, byte[] Stride)[meshCount];
+        var meshes = new (int VertexCount, int IndexCount, int Material, int BoneTable, uint StartIndex, uint[] VbOffset, byte[] Stride, int Piece, int PieceCount)[meshCount];
         for (var m = 0; m < meshCount; m++)
         {
             int vc = r.ReadUInt16();
             r.ReadUInt16();
             var ic = (int)r.ReadUInt32();
             int mat = r.ReadUInt16();
-            r.BaseStream.Position += 4;
+            int piece = r.ReadUInt16(), pieceCount = r.ReadUInt16();
             int boneTable = r.ReadUInt16();
             var start = r.ReadUInt32();
             var vb = new[] { r.ReadUInt32(), r.ReadUInt32(), r.ReadUInt32() };
             var stride = r.ReadBytes(3);
             r.ReadByte();
-            meshes[m] = (vc, ic, mat, boneTable, start, vb, stride);
+            meshes[m] = (vc, ic, mat, boneTable, start, vb, stride, piece, pieceCount);
         }
-        r.BaseStream.Position += attributeCount * 4 + terrainShadowMeshCount * 20 + submeshCount * 16 + terrainShadowSubmeshCount * 12;
+        var attributes = new string[attributeCount];
+        for (var i = 0; i < attributeCount; i++)
+            attributes[i] = ReadString(strings, (int)r.ReadUInt32());
+        r.BaseStream.Position += terrainShadowMeshCount * 20;
+        var pieces = new (uint Start, uint Count, uint Mask)[submeshCount];
+        for (var i = 0; i < submeshCount; i++)
+        {
+            pieces[i] = (r.ReadUInt32(), r.ReadUInt32(), r.ReadUInt32());
+            r.BaseStream.Position += 4;
+        }
+        r.BaseStream.Position += terrainShadowSubmeshCount * 12;
         var materialNames = new string[materialCount];
         for (var i = 0; i < materialCount; i++)
             materialNames[i] = ReadString(strings, (int)r.ReadUInt32());
@@ -168,9 +194,26 @@ public static class MdlReader
                 if (idx[i] >= mesh.VertexCount)
                     throw new InvalidDataException("vertex index out of range");
             }
-            result.Add(new MdlMesh { MaterialIndex = mesh.Material, Positions = pos, Normals = nrm, Uvs = uv, Indices = idx, Skin = skin, Uvs2 = uv2 });
+            result.Add(new MdlMesh { MaterialIndex = mesh.Material, Positions = pos, Normals = nrm, Uvs = uv, Indices = idx, Skin = skin, Uvs2 = uv2,
+                                     Pieces = PiecesOf(mesh.StartIndex, idx.Length, pieces, mesh.Piece, mesh.PieceCount, attributes) });
         }
         return new MdlData { Meshes = result, MaterialNames = materialNames, BoneNames = boneNames };
+    }
+
+    /// <summary>The pieces of a mesh, or none unless they cover it one after another: then it is drawn whole.</summary>
+    private static List<MdlPiece> PiecesOf(uint meshStart, int meshCount, (uint Start, uint Count, uint Mask)[] all, int first, int count, string[] attributes)
+    {
+        var result = new List<MdlPiece>();
+        long at = 0;
+        for (var i = first; i < first + count; i++)
+        {
+            if (i >= all.Length || all[i].Start - (long)meshStart != at || all[i].Count % 3 != 0 || at + all[i].Count > meshCount)
+                return new();
+            var mask = all[i].Mask;
+            result.Add(new MdlPiece((int)at, (int)all[i].Count, attributes.Where((_, a) => a < 32 && (mask >> a & 1) != 0).ToArray()));
+            at += all[i].Count;
+        }
+        return at == meshCount ? result : new();
     }
 
     private static (string[] Names, ushort[][] Tables) ReadBones(BinaryReader r, byte[] strings, uint version, int boneCount, int tableCount)

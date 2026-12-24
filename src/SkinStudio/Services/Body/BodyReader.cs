@@ -17,7 +17,7 @@ internal static class BodyReader
                 if (t != null)
                     sources.TryAdd(t.GamePath.ToLowerInvariant(), t.Source);
         var poseDetails = new List<string>();
-        var (files, collection, pose, cplus, colors, paintFile) = await Plugin.Framework.RunOnFrameworkThread(() =>
+        var (files, collection, pose, cplus, colors, paintFile, extras) = await Plugin.Framework.RunOnFrameworkThread(() =>
         {
             if (!penumbra.Available)
                 throw new InvalidOperationException(Text.T("Penumbra is not loaded.", "Penumbra no está cargado."));
@@ -25,10 +25,11 @@ internal static class BodyReader
                 throw new InvalidOperationException(Text.T("Your character is not loaded.", "Tu personaje no está cargado."));
             var pose = faceWithCustomizePlus ? PoseCapture.Capture(poseDetails) : null;
             var (colors, paintFile) = PoseCapture.CaptureLook(poseDetails);
+            var extras = PoseCapture.CaptureExtras(poseDetails);
             preview.Suspend();
             var c = penumbra.PlayerCollection() ?? (Guid.Empty, "?");
             return (new GameFiles(penumbra.PlayerResources(), p => Plugin.Framework.RunOnFrameworkThread(() => penumbra.ResolvePlayer(p)).Result,
-                                  preview.Owns, sources), c, pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile);
+                                  preview.Owns, sources), c, pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile, extras);
         });
         return await Task.Run(() =>
         {
@@ -39,14 +40,14 @@ internal static class BodyReader
             var split = FaceSplit.Prepare(files, details, out splitProblem, splitFace);
             string? plainProblem = null;
             var plain = faceWithSculpt ? null : PlainFace.Over(files, split, details, out plainProblem);
-            var groups = BodyLoader.Load(plain ?? split?.Over(files) ?? files, notes, details, pose, look);
+            var groups = BodyLoader.Load(plain ?? split?.Over(files) ?? files, notes, details, pose, look, extras);
             if (split != null && plain != null && groups.All(g => g.Key != split.Key))
             {
                 plainProblem = "the game's face was not read back";
                 details.Add($"Face shape: {plainProblem}");
                 plain = null;
                 look.Clear();
-                groups = BodyLoader.Load(split.Over(files), notes, details, pose, look);
+                groups = BodyLoader.Load(split.Over(files), notes, details, pose, look, extras);
             }
             if (split != null && groups.All(g => g.Key != split.Key))
             {
@@ -55,7 +56,7 @@ internal static class BodyReader
                 split = null;
                 plain = null;
                 look.Clear();
-                groups = BodyLoader.Load(files, notes, details, pose, look);
+                groups = BodyLoader.Load(files, notes, details, pose, look, extras);
             }
             details.AddRange(look.Select(l => $"Look {l.Source} {l.MaterialGamePath} ({l.Material.Shader}{(l.Side != Core.EyeSide.Both ? $", {l.Side}" : "")}): {l.Surfaces.Sum(s => s.Indices.Length / 3)} triangles"));
             var paintGame = FacePaintSkin.GamePath(paintFile, files.Loaded, colors?.FacePaintId);

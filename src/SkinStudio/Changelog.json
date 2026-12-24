@@ -1,5 +1,31 @@
 [
   {
+    "Version": "0.25.1",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "The 3D view only shows the face markings and other optional pieces your character has on in game (facial features and the switches of a sculpt mod). Before, all of them were drawn, some as black patches over the face.",
+        "Face markings are shown in the colour you chose for them."
+      ],
+      "es": [
+        "La vista 3D solo muestra las marcas de la cara y otras piezas opcionales que tu personaje lleva activadas en el juego (rasgos faciales e interruptores de un mod de sculpt). Antes se dibujaban todas, algunas como manchas negras sobre la cara.",
+        "Las marcas de la cara se ven con el color que elegiste para ellas."
+      ],
+      "de": [
+        "Die 3D-Ansicht zeigt nur noch die Gesichtsmarkierungen und anderen optionalen Teile, die bei deinem Charakter im Spiel aktiv sind (Gesichtsmerkmale und die Schalter einer Sculpt-Mod). Vorher wurden alle gezeichnet, manche als schwarze Flecken im Gesicht.",
+        "Gesichtsmarkierungen erscheinen in der Farbe, die du für sie gewählt hast."
+      ],
+      "fr": [
+        "La vue 3D ne montre que les marques du visage et autres pièces optionnelles actives en jeu sur ton personnage (traits du visage et options d'un mod de sculpt). Avant, toutes étaient dessinées, certaines comme des taches noires sur le visage.",
+        "Les marques du visage s'affichent dans la couleur que tu as choisie pour elles."
+      ],
+      "ja": [
+        "3Dビューには、ゲーム内でキャラクターに表示されている顔の模様などのオプションパーツ（顔の特徴やスカルプトModの切り替え）だけが表示されます。以前はすべて描画され、一部は顔に黒い斑点として出ていました。",
+        "顔の模様は、選択した色で表示されます。"
+      ]
+    }
+  },
+  {
     "Version": "0.25.0",
     "Date": "2026-12-24",
     "Changes": {

@@ -57,6 +57,24 @@ public static class FaceTests
         RunModel();
         RunPose();
         RunLoad();
+        RunPieces();
+    }
+
+    private static void RunPieces()
+    {
+        var pos = Enumerable.Range(0, 12).Select(i => new Vector3(i, 1.5f, 0.1f)).ToArray();
+        var idx = Enumerable.Range(0, 12).Select(i => (ushort)i).ToArray();
+        byte[] Model(params (string, int)[] pieces) =>
+            Builders.SkinnedMdl(pos, pos.Select(_ => Vector3.UnitZ).ToArray(), new Vector2[12], idx, "/mt_c1801f0001_fac_a.mtrl", new[] { "j_kao" }, new byte[48], new byte[48], 6, false, pieces);
+        var mesh = MdlReader.Read(Model(("atr_kao", 3), ("atr_fv_a", 3), ("atr_fv_e", 3), ("atrx_horns", 3))).Meshes.Single();
+        Check(mesh.Pieces.Select(p => (p.Start, p.Attributes.Single())).SequenceEqual(new[] { (0, "atr_kao"), (3, "atr_fv_a"), (6, "atr_fv_e"), (9, "atrx_horns") }), "face pieces: read with their attributes");
+        string Shown(FaceExtras e) => string.Join(",", mesh.IndicesWithout(e.Hidden).Where((_, i) => i % 3 == 0));
+        Check(Shown(new FaceExtras { Features = 0x11 }) == "0,3,6,9", "face pieces: the features chosen are shown");
+        Check(Shown(new FaceExtras { Features = 0x01 }) == "0,3,9" && Shown(new FaceExtras()) == "0,9", "face pieces: the others are not");
+        Check(Shown(new FaceExtras { Features = 0x01, Live = new Dictionary<string, bool> { ["atr_kao"] = false, ["atr_fv_a"] = false, ["atr_fv_e"] = true, ["atrx_horns"] = false } }) == "0,6",
+              "face pieces: what the game draws now comes first, and what a hat hides stays");
+        var odd = MdlReader.Read(Model(("atr_fv_a", 3), ("atr_fv_b", 3))).Meshes.Single();
+        Check(odd.Pieces.Count == 0 && odd.IndicesWithout(_ => true).Length == 12, "face pieces: a mesh they don't cover is drawn whole");
     }
 
     private static void RunModel()

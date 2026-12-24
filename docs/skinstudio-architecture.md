@@ -74,6 +74,12 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      el reparto de lados (`FaceSplit`) se hace siempre con el modelo del mod, así la vista previa en el juego y lo
      guardado conservan el sculpt. Si la cara del juego no usa los mismos materiales de piel, se dice el motivo y se
      muestra la del mod.
+   - **Piezas opcionales de la cara** (`Core/FaceExtras.cs`): un modelo de cara trae todas las marcas, cicatrices y barbas
+     de la creación de personaje (atributos `atr_fv_a`…`g`), y un sculpt puede traer sus interruptores (`atrx_…`).
+     `MdlReader` lee las piezas de cada malla (`MdlMesh.Pieces`) y se quitan las que el juego no dibuja: manda
+     `EnabledAttributeIndexMask` del modelo del personaje (`PoseCapture.CaptureExtras`) y, si ese modelo no tiene el
+     atributo, los rasgos faciales de `Customize`. Los demás atributos no se miran: los apagan los sombreros. El informe
+     lista las piezas («Face pieces», «optional pieces»).
    - **Cada lado de la cara por separado** (`Body/FaceSplit.cs`, ajuste `SplitFaceSides`, por defecto): al leer el cuerpo,
      si los dos lados de la cara comparten la textura, se hace de ella una piel normal. `Formats/MdlSideSplitter.cs`
      reescribe el modelo: u → u/2 en el lado izquierdo del personaje (+x) y u/2 + ½ en el derecho; un vértice que usan

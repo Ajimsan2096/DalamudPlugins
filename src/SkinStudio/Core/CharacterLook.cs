@@ -52,6 +52,7 @@ public sealed class LookMaterial
         var s when s.StartsWith("iris") => "iris",
         var s when s.StartsWith("hair") => "hair",
         var s when s.StartsWith("skin") => "skin",
+        var s when s.StartsWith("charactertattoo") => "tattoo",
         _ => "character",
     };
 }
@@ -112,6 +113,7 @@ public static class CharacterLook
         var result = New(w, h);
         var o = result.Pixels;
         var kind = m.Kind;
+        var shapeInAlpha = kind == "tattoo" && HasClearParts(m.Normal);
         var eye = side == EyeSide.Right ? c.RightEye : c.LeftEye;
         for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)
@@ -139,6 +141,11 @@ public static class CharacterLook
                             alpha = n[no + 3] / 255f;
                         break;
                     }
+                    // Markings on the face: one colour, the one chosen for the facial features. The picture is only their shape.
+                    case "tattoo":
+                        color = c.Feature;
+                        alpha = n == null ? 0f : n[no + (shapeInAlpha ? 3 : 2)] / 255f;
+                        break;
                     case "skin":
                         color = d != null ? Linear(d, d0) : new Vector3(0.8f);
                         if (n != null)
@@ -166,6 +173,15 @@ public static class CharacterLook
                 o[p + 3] = alpha * 255f >= AlphaCut ? (byte)255 : (byte)0;
             }
         return result;
+    }
+
+    private static bool HasClearParts(RgbaImage? image)
+    {
+        if (image != null)
+            for (var i = 3; i < image.Pixels.Length; i += 4)
+                if (image.Pixels[i] < AlphaCut)
+                    return true;
+        return false;
     }
 
     private static Vector3? RowColor(LookMaterial m, byte[]? ix, int i0, byte[]? n, int no)

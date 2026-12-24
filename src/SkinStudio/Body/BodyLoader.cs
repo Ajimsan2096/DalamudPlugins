@@ -42,7 +42,7 @@ public static class BodyLoader
         _ => "sho",
     };
 
-    public static List<SkinGroup> Load(IGameFiles files, List<string> notes, List<string>? details = null, CharacterPose? pose = null, List<LookPart>? look = null)
+    public static List<SkinGroup> Load(IGameFiles files, List<string> notes, List<string>? details = null, CharacterPose? pose = null, List<LookPart>? look = null, FaceExtras? extras = null)
     {
         details?.Add($"Loaded models: {string.Join(", ", files.Loaded.Keys.Where(k => k.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)).OrderBy(k => k, StringComparer.Ordinal))}");
         details?.Add($"Loaded skin materials: {string.Join(", ", files.Loaded.Keys.Where(k => SkinMaterialFile.IsMatch(k)).OrderBy(k => k, StringComparer.Ordinal))}");
@@ -95,7 +95,7 @@ public static class BodyLoader
         parts.AddRange(DropCoveredJoins(joins, parts, details));
         MarkGameBodyUnderGear(baseParts, gearModels, details);
         var textures = new Dictionary<string, SkinTexture?>(StringComparer.OrdinalIgnoreCase);
-        parts.AddRange(ReadFace(files, races, pose, notes, details, look, textures));
+        parts.AddRange(ReadFace(files, races, pose, notes, details, look, textures, extras));
         if (look != null)
             look.AddRange(ReadLook(files, pose, notes, details, textures));
 
@@ -140,7 +140,7 @@ public static class BodyLoader
         new[] { "teeth", "tooth", "tongue", "mouth" }.Any(w => texture.Contains(w, StringComparison.OrdinalIgnoreCase));
 
     private static List<(SkinPart, string, MtrlData)> ReadFace(IGameFiles files, List<string> races, CharacterPose? pose, List<string> notes, List<string>? details,
-                                                               List<LookPart>? look, Dictionary<string, SkinTexture?> textures)
+                                                               List<LookPart>? look, Dictionary<string, SkinTexture?> textures, FaceExtras? extras)
     {
         details?.Add($"[{BodySlot.Face}]");
         if (FaceModelPath(files, races) is not { } faceModel)
@@ -149,7 +149,7 @@ public static class BodyLoader
             return new();
         }
         var others = look != null ? new List<(SkinPart, string, MtrlData)>() : null;
-        var found = ReadPart(files, BodySlot.Face, faceModel, notes, false, details, others);
+        var found = ReadPart(files, BodySlot.Face, faceModel, notes, false, details, others, extras);
         if (found.Count == 0 || pose == null)
         {
             if (others != null)
@@ -347,7 +347,7 @@ public static class BodyLoader
     }
 
     private static List<(SkinPart, string, MtrlData)> ReadPart(IGameFiles files, BodySlot slot, string modelGame, List<string>? notes, bool fromGear,
-                                                               List<string>? details = null, List<(SkinPart, string, MtrlData)>? others = null)
+                                                               List<string>? details = null, List<(SkinPart, string, MtrlData)>? others = null, FaceExtras? extras = null)
     {
         var result = new List<(SkinPart, string, MtrlData)>();
         var source = Source(files, modelGame);
@@ -369,6 +369,9 @@ public static class BodyLoader
             return result;
         }
         details?.Add($"  {modelGame} -> {source}: {mdl.Meshes.Count} mesh(es), materials {string.Join(", ", mdl.MaterialNames)}");
+
+        if (extras != null && mdl.Meshes.SelectMany(m => m.Pieces).SelectMany(p => p.Attributes).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList() is { Count: > 0 } known)
+            details?.Add($"    optional pieces: {string.Join(", ", known.Select(k => k + (extras.Hidden(k) ? " off" : "")))}");
 
         foreach (var byMaterial in mdl.Meshes.GroupBy(m => m.MaterialIndex))
         {
@@ -401,16 +404,19 @@ public static class BodyLoader
             }
             details?.Add($"    {name} -> {materialGame} -> {materialSource}: {mtrl.ShaderPackage}, {byMaterial.Sum(m => m.Indices.Length / 3)} triangles"
                          + (mtrl.IsSkin ? $", textures {string.Join(", ", mtrl.Textures.Select(t => $"{t.Role}={t.GamePath}"))}" : " (not skin: left out)"));
+            var shown = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Skin = m.Skin, Uvs2 = m.Uvs2,
+                                                                 Indices = extras == null ? m.Indices : m.IndicesWithout(extras.Hidden) })
+                                  .Where(x => x.Indices.Length > 0).ToList();
             if (!mtrl.IsSkin || slot == BodySlot.Other && others != null)
             {
                 if (others != null && !mtrl.ShaderPackage.Contains("occlusion", StringComparison.OrdinalIgnoreCase))
-                    others.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, FromGear = fromGear,
-                                               Surfaces = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Indices = m.Indices, Skin = m.Skin, Uvs2 = m.Uvs2 }).ToList() },
+                    if (shown.Count > 0)
+                        others.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, FromGear = fromGear,
+                                               Surfaces = shown },
                                 materialGame, mtrl));
                 continue;
             }
-            var surfaces = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Indices = m.Indices, Skin = m.Skin, Uvs2 = m.Uvs2 }).ToList();
-            result.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, Surfaces = surfaces, FromGear = fromGear }, materialGame, mtrl));
+            result.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, Surfaces = shown, FromGear = fromGear }, materialGame, mtrl));
         }
         return result;
     }
