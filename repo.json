@@ -3,7 +3,7 @@
     "Author": "Ajimsan2096",
     "Name": "LinguaBridge",
     "InternalName": "LinguaBridge",
-    "AssemblyVersion": "1.17.1.0",
+    "AssemblyVersion": "1.18.0.0",
     "Description": "Translates chat between two languages in both directions (English <-> French by default) with DeepL (best quality, free API key) or Google (no key), with automatic fallback.\n\n- Incoming messages get a translated line in the same chat tab.\n- /tr translates and sends your messages: /tr /p Hello everyone!\n- History window with one-click translated replies, and a preview that sends exactly what you checked.\n- Choose which languages to translate: every language except the ones you understand, or only a few.\n- Google works without a key and paces itself; if Google limits requests, translation pauses and resumes by itself.\n- Item links, auto-translate phrases and names are never translated.\n- Party Finder: right-click > Translate description.\n- Translate only: /lb clip translates what you copied (for Aetherphone's ChocoChat/Velvet, Discord...).\n- Works with Aetherphone's Linkpearl.\n- Setup wizard, an in-game guided tour (/lb tour) and one-time tips (all skippable), server-bar on/off switch.\n- Chat languages: English, French, Spanish, German, Italian, Portuguese, Dutch, Japanese and Russian (typed in Latin letters, as in game).\n- Interface in English, Japanese, German and French.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -36,15 +36,15 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/LinguaBridge/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/LinguaBridge/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1797979491,
+    "LastUpdate": 1798141531,
     "DownloadCount": 0,
-    "Changelog": "- New plugin icon in the plugin installer."
+    "Changelog": "- Light styles: coloured texts, icons and buttons now adapt to the background, so they can be read with a light Dalamud style too.\n- Choose the colours of this plugin's windows in the settings: the same as Dalamud, light, dark, or your own (background, fields, buttons, text and highlights)."
   },
   {
     "Author": "Ajimsan2096",
     "Name": "Mod Curator",
     "InternalName": "ModCurator",
-    "AssemblyVersion": "0.14.1.0",
+    "AssemblyVersion": "0.15.0.0",
     "Description": "Finds what makes Penumbra and Glamourer hard to maintain and fixes it: loose or misfiled mods, duplicates, noisy names, broken mod associations, pre-Dawntrail hair and more. Every change is previewed first and can be undone. Guided tours show every part and button.\n\nAlso a wardrobe of your designs with pictures (folders can use their own Penumbra collection), and how heavy your look is for Player Sync and Lightless.\n\nEnglish, Spanish, German, French and Japanese.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -74,15 +74,15 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/ModCurator/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/ModCurator/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1797979491,
+    "LastUpdate": 1798141531,
     "DownloadCount": 0,
-    "Changelog": "- New plugin icon in the plugin installer."
+    "Changelog": "- Light styles: coloured texts, icons and buttons now adapt to the background, so they can be read with a light Dalamud style too.\n- Choose the colours of this plugin's windows in the settings: the same as Dalamud, light, dark, or your own (background, fields, buttons, text and highlights)."
   },
   {
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "0.24.0.0",
+    "AssemblyVersion": "0.25.0.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798141098,
+    "LastUpdate": 1798141531,
     "DownloadCount": 0,
-    "Changelog": "- Edit the face inside the make-up window: brushes, eraser, paint layers, pictures, colours, blending and Transform, on the texture or on your head in 3D, seen as you work. \u201cEdit it here\u201d takes a make-up from any mod, file or your own face straight there.\n- One strength slider for the eyes, one for the lips and one for the rest, before adding a make-up (the preview shows it) and afterwards in the editor.\n- \u201cThe whole face\u201d brings a mod's face as it is, skin included, as one layer to paint on, for when the make-up doesn't come out clean.\n- Hold \u201cBefore\u201d to compare with the face as it was.\n- The make-up window stays open when the main window is folded."
+    "Changelog": "- Light styles: coloured texts, icons and buttons now adapt to the background, so they can be read with a light Dalamud style too.\n- Choose the colours of this plugin's windows in the settings: the same as Dalamud, light, dark, or your own (background, fields, buttons, text and highlights).\n- If you use a face sculpt mod, \u201cFace with my sculpt mod\u201d shows the game's own face instead while you work. Your mod stays on in game and in what you save."
   }
 ]
