@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.24.0</Version>
+    <Version>0.25.0</Version>
     <Description>Paint tattoos and normal-map details onto your character's skin and save them as a Penumbra mod.</Description>
     <PackageProjectUrl>https://github.com/Ajimsan2096/DalamudPlugins</PackageProjectUrl>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <Compile Include="../Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
+    <Compile Include="../Shared/Theme/*.cs" Link="Shared/Theme/%(Filename)%(Extension)" />
     <Compile Include="../Shared/Changelog/*.cs" Link="Shared/Changelog/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Localization\*.json" LogicalName="SkinStudio.Localization.%(Filename).json" />
     <EmbeddedResource Include="Changelog.json" LogicalName="SkinStudio.Changelog.json" />

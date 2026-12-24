@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -129,7 +130,7 @@ public sealed partial class MainWindow
         var clicked = ImGui.InvisibleButton($"##chip{id ?? text}", new Vector2(w, h));
         var hovered = ImGui.IsItemHovered();
         var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(p, p + new Vector2(w, h), ImGui.GetColorU32(color with { W = hovered && id != null ? 0.30f : 0.16f }), h / 2);
+        dl.AddRectFilled(p, p + new Vector2(w, h), ImGui.GetColorU32(PluginTheme.Behind(color, hovered && id != null ? 0.30f : 0.16f)), h / 2);
         var x = p.X + S(7);
         if (icon is { } i)
         {
@@ -156,7 +157,7 @@ public sealed partial class MainWindow
         var pad = new Vector2(S(7), S(1));
         var p = ImGui.GetCursorScreenPos();
         var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(p, p + size + pad * 2, ImGui.GetColorU32(color with { W = 0.20f }), S(9));
+        dl.AddRectFilled(p, p + size + pad * 2, ImGui.GetColorU32(PluginTheme.Behind(color, 0.20f)), S(9));
         dl.AddText(p + pad, ImGui.GetColorU32(color), text);
         ImGui.Dummy(size + pad * 2);
     }
@@ -202,9 +203,9 @@ public sealed partial class MainWindow
                 ImGui.SameLine();
             var color = colors != null && i < colors.Count ? colors[i] : Accent;
             var on = value == i;
-            using (ImRaii.PushColor(ImGuiCol.Button, on ? color with { W = 0.35f } : ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg])
-                       .Push(ImGuiCol.ButtonHovered, color with { W = on ? 0.45f : 0.22f })
-                       .Push(ImGuiCol.ButtonActive, color with { W = 0.55f })
+            using (ImRaii.PushColor(ImGuiCol.Button, on ? PluginTheme.Fill(color, 0.35f) : ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg])
+                       .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(color, on ? 0.45f : 0.22f))
+                       .Push(ImGuiCol.ButtonActive, PluginTheme.Fill(color, 0.55f))
                        .Push(ImGuiCol.Text, on ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Muted))
             using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, i == 0 || i == labels.Count - 1 ? rounding : 0))
             {

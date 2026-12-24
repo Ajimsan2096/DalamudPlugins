@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using Dalamud.Configuration;
@@ -19,6 +20,7 @@ public sealed class Configuration : IPluginConfiguration
     /// new install or someone who used the plugin before the changelog existed.
     /// </summary>
     public string LastChangelogVersion { get; set; } = string.Empty;
+    public ThemeSettings Theme { get; set; } = new();
 
     /// <summary>Sync plugins (Player Sync, Lightless): VRAM above this (MiB) in what you share is flagged as heavy.</summary>
     public int SyncVramLimitMb { get; set; } = 375;

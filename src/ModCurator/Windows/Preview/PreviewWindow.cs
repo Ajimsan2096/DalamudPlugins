@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,8 +22,8 @@ namespace ModCurator.Windows;
 public sealed class PreviewWindow : Window
 {
     private static readonly int[] PageSizes = { 25, 50, 100, 200 };
-    private static readonly Vector4 GreenButton = new(0.24f, 0.50f, 0.30f, 1f);
-    private static readonly Vector4 RedButton = new(0.62f, 0.22f, 0.22f, 1f);
+    private static Vector4 GreenButton => PluginTheme.Fill(new(0.24f, 0.50f, 0.30f, 1f), 1f);
+    private static Vector4 RedButton => PluginTheme.Fill(new(0.62f, 0.22f, 0.22f, 1f), 1f);
 
     private PreviewRequest? request;
     private int page;
@@ -60,7 +61,7 @@ public sealed class PreviewWindow : Window
     private static bool FlatButton(FontAwesomeIcon icon, string label, string id)
     {
         using var colors = ImRaii.PushColor(ImGuiCol.Button, ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg] with { W = 0.6f })
-            .Push(ImGuiCol.ButtonHovered, Accent with { W = 0.25f });
+            .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.25f));
         var start = ImGui.GetCursorScreenPos();
         float iconW;
         using (ImRaii.PushFont(UiBuilder.IconFont))
@@ -239,7 +240,7 @@ public sealed class PreviewWindow : Window
         using (ImRaii.Disabled(selected == 0 || busy))
         {
             var color = r.Danger ? RedButton : GreenButton;
-            using (ImRaii.PushColor(ImGuiCol.Button, color).Push(ImGuiCol.ButtonHovered, (color * 1.2f) with { W = 1f }).Push(ImGuiCol.ButtonActive, (color * 1.35f) with { W = 1f }))
+            using (ImRaii.PushColor(ImGuiCol.Button, color).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill((color * 1.2f), 1f)).Push(ImGuiCol.ButtonActive, PluginTheme.Fill((color * 1.35f), 1f)))
             {
                 var start = ImGui.GetCursorScreenPos();
                 var applied = ImGui.Button("##apply", new Vector2(applyW, ImGui.GetFrameHeight()));
@@ -381,7 +382,7 @@ public sealed class PreviewWindow : Window
                 {
                     var check = FontAwesomeIcon.Check.ToIconString();
                     var cs = ImGui.CalcTextSize(check);
-                    dl.AddText(box + (new Vector2(S(20)) - cs) / 2, 0xFF000000, check);
+                    dl.AddText(box + (new Vector2(S(20)) - cs) / 2, PluginTheme.MarkOn(tone), check);
                 }
             }
             // Name and folder.

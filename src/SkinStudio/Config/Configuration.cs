@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -18,6 +19,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool ReduceMotion { get; set; }
 
     public string LastChangelogVersion { get; set; } = string.Empty;
+    public ThemeSettings Theme { get; set; } = new();
 
     public List<Layer> Layers { get; set; } = new();
     public float LeftPanelWidth { get; set; } = DefaultLeftPanelWidth;
@@ -32,6 +34,7 @@ public sealed class Configuration : IPluginConfiguration
     public float ColourOnTopOpacity { get; set; } = 0.6f;
 
     public bool FaceWithCustomizePlus { get; set; } = true;
+    public bool FaceWithSculpt { get; set; } = true;
     public bool SplitFaceSides { get; set; } = true;
     public bool Show3DHair { get; set; } = true;
     public bool Show3DColors { get; set; } = true;

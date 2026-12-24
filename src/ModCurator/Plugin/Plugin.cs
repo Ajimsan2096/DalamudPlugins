@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -102,6 +103,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (Configuration.Language.Length == 0)
             Configuration.Language = Configuration.Spanish ? "es" : "en";
         Text.Language = Text.FromCode(Configuration.Language);
+        PluginTheme.Use(Configuration.Theme);
         Penumbra = new PenumbraIpc(PluginInterface);
         Glamourer = new GlamourerIpc(PluginInterface);
         History = new ChangeHistory(System.IO.Path.Combine(PluginInterface.ConfigDirectory.FullName, "undo-history.json"));
@@ -124,7 +126,7 @@ public sealed partial class Plugin : IDalamudPlugin
         studioWindow = new StudioWindow(this);
         windows.AddWindow(studioWindow);
         changelogWindow = new DalamudPlugins.Shared.Changelog.ChangelogWindow("Mod Curator", typeof(Plugin).Assembly, "ModCurator.Changelog.json",
-                                                                              () => Text.Code(Text.Language), () => mainWindow.IsOpen = true, UiKit.Accent);
+                                                                              () => Text.Code(Text.Language), () => mainWindow.IsOpen = true, () => UiKit.Accent);
         windows.AddWindow(changelogWindow);
         // After an update: what changed since the version last seen (all the skipped updates together). 0.13.5 was
         // the last version without a changelog.
@@ -141,20 +143,25 @@ public sealed partial class Plugin : IDalamudPlugin
         CommandManager.AddHandler(LongCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         PluginInterface.UiBuilder.Draw += Thumbnails.Tick;
         PluginInterface.UiBuilder.Draw += Studio.Tick;
-        PluginInterface.UiBuilder.Draw += windows.Draw;
-        PluginInterface.UiBuilder.Draw += Tutorial.Draw;
+        PluginInterface.UiBuilder.Draw += DrawWindows;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMain;
         PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
         ClientState.Login += OnLogin;
         Framework.Update += ProcessMoves;
     }
 
+    private void DrawWindows()
+    {
+        using var colours = PluginTheme.Push();
+        windows.Draw();
+        Tutorial.Draw();
+    }
+
     public void Dispose()
     {
         ClientState.Login -= OnLogin;
         Framework.Update -= ProcessMoves;
-        PluginInterface.UiBuilder.Draw -= windows.Draw;
-        PluginInterface.UiBuilder.Draw -= Tutorial.Draw;
+        PluginInterface.UiBuilder.Draw -= DrawWindows;
         PluginInterface.UiBuilder.Draw -= Thumbnails.Tick;
         PluginInterface.UiBuilder.Draw -= Studio.Tick;
         Studio.Dispose();

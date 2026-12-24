@@ -908,5 +908,9 @@
   "How strong it starts; the preview shows it. It can still be changed afterwards, as the opacity of its layer.": "Wie stark es anfangs ist; die Vorschau zeigt es. Später lässt es sich weiter über die Deckkraft der Ebene ändern.",
   "Edit it here": "Hier bearbeiten",
   "Adds it to your layers and opens the editor in this window: brushes, eraser, colours and strength, on the texture or on your face in 3D.": "Fügt es deinen Ebenen hinzu und öffnet den Editor in diesem Fenster: Pinsel, Radierer, Farben und Stärke, auf der Textur oder auf deinem Gesicht in 3D.",
-  "whole face": "ganzes Gesicht"
+  "whole face": "ganzes Gesicht",
+  "Face with my sculpt mod": "Gesicht mit meiner Sculpt-Mod",
+  "On: the face as your sculpt mod makes it.\nOff: the game's own face, to work on it without the sculpt. Only Body Studio's view changes: your mod stays on in game and in what you save.\nLayers placed on the body in 3D follow the shape shown.": "An: das Gesicht, wie deine Sculpt-Mod es formt.\nAus: das originale Gesicht des Spiels, um ohne den Sculpt zu arbeiten. Nur die Ansicht von Body Studio ändert sich: Deine Mod bleibt im Spiel und in dem, was du speicherst, aktiv.\nIn 3D auf dem Körper platzierte Ebenen folgen der gezeigten Form.",
+  "Shown without your mod ({0}). In game and in what you save, your face keeps it.": "Ohne deine Mod gezeigt ({0}). Im Spiel und in dem, was du speicherst, behält dein Gesicht sie.",
+  "The game's own face can't be shown with this mod. ({0})": "Das originale Gesicht des Spiels kann mit dieser Mod nicht gezeigt werden. ({0})"
 }

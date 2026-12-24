@@ -160,7 +160,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         OutOfDate = null;
         var started = DateTime.UtcNow;
         DiagLog.Info("Body Studio: reading the body");
-        BodyReader.Read(plugin.Penumbra, Preview, Scan, plugin.Configuration.FaceWithCustomizePlus, plugin.Configuration.SplitFaceSides).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
+        BodyReader.Read(plugin.Penumbra, Preview, Scan, plugin.Configuration.FaceWithCustomizePlus, plugin.Configuration.FaceWithSculpt, plugin.Configuration.SplitFaceSides).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
         {
             Scanning = false;
             if (disposed)

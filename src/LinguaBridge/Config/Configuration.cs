@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,6 +19,7 @@ public sealed class Configuration : IPluginConfiguration
     /// new install or someone who used the plugin before the changelog existed.
     /// </summary>
     public string LastChangelogVersion { get; set; } = string.Empty;
+    public ThemeSettings Theme { get; set; } = new();
 
     // --- Interface language ---
     /// <summary>Language of the plugin's own menus and messages ("en", "ja", "de", "fr"). Empty = not chosen yet

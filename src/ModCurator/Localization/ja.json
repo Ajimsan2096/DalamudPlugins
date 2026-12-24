@@ -1138,5 +1138,6 @@
  "Turns on your automation set “{0}”, which has this design, so you get it when you log in. Its folder's collection stays as your character's.": "このデザインを持つオートメーションセット「{0}」を有効にし、ログイン時に着用します。フォルダーのコレクションがキャラクターのコレクションとして残ります。",
  " Glamourer turns off “{0}”.": " Glamourer は「{0}」を無効にします。",
   "What's new": "新機能",
-  "What changed in the latest versions (also /curator changelog).": "最近のバージョンの変更点（/curator changelog でも開けます）。"
+  "What changed in the latest versions (also /curator changelog).": "最近のバージョンの変更点（/curator changelog でも開けます）。",
+ "Colours of the windows": "ウィンドウの配色"
 }

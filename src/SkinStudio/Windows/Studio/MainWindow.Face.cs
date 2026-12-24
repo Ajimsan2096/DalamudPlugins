@@ -39,8 +39,13 @@ internal sealed partial class MainWindow
 
         var model = face.Parts.FirstOrDefault()?.ModelSource ?? string.Empty;
         var sculpt = face.Parts.Any(p => !string.Equals(p.ModelSource, p.ModelGamePath, StringComparison.OrdinalIgnoreCase));
+        if (sculpt)
+            DrawFaceSculpt(scan);
         ImGui.PushTextWrapPos(ImGui.GetContentRegionAvail().X + ImGui.GetCursorPosX());
-        ImGui.TextColored(Muted, sculpt
+        ImGui.TextColored(Muted, scan.PlainFace
+            ? TF("Shown without your mod ({0}). In game and in what you save, your face keeps it.",
+                 "Se muestra sin tu mod ({0}). En el juego y en lo que guardas, tu cara lo conserva.", System.IO.Path.GetFileName(model))
+            : sculpt
             ? TF("Face model from a mod: {0}", "Modelo de cara de un mod: {0}", System.IO.Path.GetFileName(model))
             : T("Face model: the game's own.", "Modelo de cara: el del juego."));
         ImGui.PopTextWrapPos();
@@ -65,6 +70,22 @@ internal sealed partial class MainWindow
                         : T("Customize+ does not change your face: shown as it is made.", "Customize+ no cambia tu cara: se muestra tal como está hecha."));
                 break;
         }
+    }
+
+    private void DrawFaceSculpt(BodyScan scan)
+    {
+        var with = Cfg.FaceWithSculpt;
+        using (ImRaii.Disabled(Ws.Scanning))
+            if (ImGui.Checkbox(T("Face with my sculpt mod", "Cara con mi mod de sculpt"), ref with))
+            {
+                Cfg.FaceWithSculpt = with;
+                plugin.SaveConfig();
+                Ws.Rescan();
+            }
+        Tooltip(T("On: the face as your sculpt mod makes it.\nOff: the game's own face, to work on it without the sculpt. Only Body Studio's view changes: your mod stays on in game and in what you save.\nLayers placed on the body in 3D follow the shape shown.",
+                  "Activado: la cara como la hace tu mod de sculpt.\nDesactivado: la cara original del juego, para trabajar sin el sculpt. Solo cambia la vista de Body Studio: tu mod sigue puesto en el juego y en lo que guardas.\nLas capas puestas en 3D sobre el cuerpo siguen la forma que se muestra."));
+        if (scan.PlainFaceProblem is { } problem && !with)
+            Ui.Status(TF("The game's own face can't be shown with this mod. ({0})", "Con este mod no se puede mostrar la cara original del juego. ({0})", problem), StatusKind.Warning, true);
     }
 
     private void DrawFaceSides(BodyScan scan)

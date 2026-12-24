@@ -1,5 +1,27 @@
 [
   {
+    "Version": "1.18.0",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "Light styles: coloured texts, icons and buttons now adapt to the background, so they can be read with a light Dalamud style too.",
+        "Choose the colours of this plugin's windows in the settings: the same as Dalamud, light, dark, or your own (background, fields, buttons, text and highlights)."
+      ],
+      "de": [
+        "Helle Stile: Farbige Texte, Symbole und Schaltflächen passen sich jetzt dem Hintergrund an und sind auch mit einem hellen Dalamud-Stil lesbar.",
+        "Wähle in den Einstellungen die Farben der Fenster dieses Plugins: wie Dalamud, hell, dunkel oder deine eigenen (Hintergrund, Felder, Schaltflächen, Text und Hervorhebung)."
+      ],
+      "fr": [
+        "Styles clairs : les textes, icônes et boutons colorés s'adaptent maintenant au fond et restent lisibles avec un style Dalamud clair.",
+        "Choisis les couleurs des fenêtres de ce plugin dans les réglages : comme Dalamud, clair, sombre ou les tiennes (fond, champs, boutons, texte et mise en avant)."
+      ],
+      "ja": [
+        "明るいスタイル：色付きの文字・アイコン・ボタンが背景に合わせて調整され、Dalamudの明るいスタイルでも読めるようになりました。",
+        "設定でこのプラグインのウィンドウの配色を選べます。Dalamudと同じ、ライト、ダーク、または自分の配色（背景・入力欄・ボタン・文字・強調色）。"
+      ]
+    }
+  },
+  {
     "Version": "1.17.1",
     "Date": "2026-12-22",
     "Changes": {

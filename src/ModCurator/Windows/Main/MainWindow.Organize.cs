@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -247,8 +248,8 @@ public sealed partial class MainWindow
         SameLineAt(ImGui.GetContentRegionMax().X - applyW);
         using (ImRaii.Disabled(accepted == 0 || plugin.Moving))
         {
-            using (ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.20f, 0.45f, 0.25f, 1f), accepted > 0)
-                       .Push(ImGuiCol.ButtonHovered, new Vector4(0.26f, 0.56f, 0.32f, 1f), accepted > 0))
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(new Vector4(0.20f, 0.45f, 0.25f, 1f), 1f), accepted > 0)
+                       .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(new Vector4(0.26f, 0.56f, 0.32f, 1f), 1f), accepted > 0))
             {
                 if (IconTextButton(FontAwesomeIcon.Check, applyText, "apply", new Vector2(applyW, 0)))
                     PreviewMoves(T("Apply the organisation", "Aplicar la organización"),

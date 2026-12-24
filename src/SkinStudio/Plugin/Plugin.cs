@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Threading;
 using Dalamud.Bindings.ImGui;
@@ -47,6 +48,7 @@ public sealed class Plugin : IDalamudPlugin
         var saved = PluginInterface.GetPluginConfig() as Configuration;
         Configuration = saved ?? new Configuration();
         ApplyLanguage();
+        PluginTheme.Use(Configuration.Theme);
         Penumbra = new PenumbraIpc(PluginInterface);
         Glamourer = new GlamourerIpc(PluginInterface);
         Workspace = new Workspace(this);
@@ -55,7 +57,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(mainWindow);
         Tutorial = new TutorialService(this, mainWindow);
         changelogWindow = new ChangelogWindow("Body Studio", typeof(Plugin).Assembly, "SkinStudio.Changelog.json",
-                                              () => Text.Code(Text.Language), mainWindow.OpenMain, Windows.Ui.Accent);
+                                              () => Text.Code(Text.Language), mainWindow.OpenMain, () => Windows.Ui.Accent);
         windows.AddWindow(changelogWindow);
         if (changelogWindow.ShowIfUpdated(Configuration.LastChangelogVersion, usedBefore: saved != null, before: "0.12.1") is { } seen)
         {
@@ -129,6 +131,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (Volatile.Read(ref saveAt) is var at and not 0 && DateTime.UtcNow.Ticks >= at && !ImGui.IsAnyMouseDown())
             WriteConfig();
+        using var colours = PluginTheme.Push();
         windows.Draw();
         Tutorial.Draw();
     }

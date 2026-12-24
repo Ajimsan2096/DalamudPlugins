@@ -908,5 +908,9 @@
   "How strong it starts; the preview shows it. It can still be changed afterwards, as the opacity of its layer.": "最初の濃さ。プレビューに反映されます。追加後もレイヤーの不透明度として変えられます。",
   "Edit it here": "ここで編集する",
   "Adds it to your layers and opens the editor in this window: brushes, eraser, colours and strength, on the texture or on your face in 3D.": "レイヤーに追加し、このウィンドウでエディターを開きます。ブラシ、消しゴム、色、濃さを、テクスチャ上または3Dの顔で編集できます。",
-  "whole face": "顔全体"
+  "whole face": "顔全体",
+  "Face with my sculpt mod": "スカルプトModを適用した顔",
+  "On: the face as your sculpt mod makes it.\nOff: the game's own face, to work on it without the sculpt. Only Body Studio's view changes: your mod stays on in game and in what you save.\nLayers placed on the body in 3D follow the shape shown.": "オン：スカルプトModの形の顔。\nオフ：ゲーム本来の顔。スカルプトなしで作業できます。変わるのはBody Studioの表示だけで、ゲーム内と保存する内容ではModが有効なままです。\n3Dで体に配置したレイヤーは、表示中の形に沿います。",
+  "Shown without your mod ({0}). In game and in what you save, your face keeps it.": "Mod（{0}）なしで表示中です。ゲーム内と保存する内容では、顔にModが適用されたままです。",
+  "The game's own face can't be shown with this mod. ({0})": "このModではゲーム本来の顔を表示できません。（{0}）"
 }

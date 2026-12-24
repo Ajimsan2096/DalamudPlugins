@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -12,9 +13,9 @@ internal sealed class TutorialService
 {
     public const string WindowKey = "main.window";
 
-    private static readonly Vector4 Accent = Windows.Ui.Accent;
-    private static readonly Vector4 Green = Windows.Ui.Success;
-    private static readonly Vector4 Blue = new(0.6f, 0.75f, 1f, 1f);
+    private static Vector4 Accent => Windows.Ui.Accent;
+    private static Vector4 Green => Windows.Ui.Success;
+    private static Vector4 Blue => PluginTheme.On(new(0.6f, 0.75f, 1f, 1f));
 
     private readonly Plugin plugin;
     private readonly Windows.MainWindow window;
@@ -166,7 +167,7 @@ internal sealed class TutorialService
                 stepEntered = false;
             }
         ImGui.SameLine();
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.45f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.6f }))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.45f)).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.6f)))
         {
             if (!last && ImGui.Button(Text.T("Next >", "Siguiente >")))
             {
@@ -200,7 +201,7 @@ internal sealed class TutorialService
         ImGui.TextWrapped(Text.T("Take the guided tour: it shows every part of the window, step by step, from reading your body to saving your first tattoo as a mod.", "Haz la visita guiada: enseña cada parte de la ventana, paso a paso, desde leer tu cuerpo hasta guardar tu primer tatuaje como mod."));
         ImGui.Spacing();
         ImGui.Separator();
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.45f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.6f }))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.45f)).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.6f)))
             if (ImGui.Button(Text.T("Start the tour", "Empezar la visita")))
                 Start();
         ImGui.SameLine();

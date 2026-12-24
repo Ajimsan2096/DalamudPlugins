@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -400,8 +401,8 @@ internal sealed partial class MainWindow
     {
         bool clicked;
         var at = ImGui.GetCursorScreenPos();
-        using (ImRaii.PushColor(ImGuiCol.Button, Ui.Accent with { W = 0.55f }, active)
-                     .Push(ImGuiCol.ButtonHovered, Ui.Accent with { W = 0.70f }, active))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Ui.Accent, 0.55f), active)
+                     .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Ui.Accent, 0.70f), active))
             clicked = ImGui.Button("##" + id, new Vector2(size));
         using (ImRaii.PushFont(UiBuilder.IconFont))
         {

@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -77,8 +78,8 @@ public sealed class LanguagePrompt : Window
         foreach (var (code, native) in UiLanguages)
         {
             var on = code == current;
-            using (Dalamud.Interface.Utility.Raii.ImRaii.PushColor(ImGuiCol.Button, Ui.Accent with { W = 0.55f }, on)
-                         .Push(ImGuiCol.ButtonHovered, Ui.Accent with { W = 0.70f }, on)
+            using (Dalamud.Interface.Utility.Raii.ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Ui.Accent, 0.55f), on)
+                         .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Ui.Accent, 0.70f), on)
                          .Push(ImGuiCol.Text, Ui.Muted, !on))
             {
                 if (ImGui.Button($"{native}##{code}", new Vector2(width, ImGui.GetFrameHeight() * 1.3f)) && !on)

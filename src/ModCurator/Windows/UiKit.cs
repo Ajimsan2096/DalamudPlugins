@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -14,27 +15,24 @@ namespace ModCurator.Windows;
 /// </summary>
 internal static class UiKit
 {
-    public static readonly Vector4 Accent = new(0.55f, 0.66f, 1f, 1f);
-    public static readonly Vector4 Red = new(1f, 0.47f, 0.47f, 1f);
-    public static readonly Vector4 Orange = new(1f, 0.72f, 0.35f, 1f);
-    public static readonly Vector4 Blue = new(0.40f, 0.78f, 1f, 1f);
-    public static readonly Vector4 Green = new(0.45f, 0.90f, 0.55f, 1f);
-    public static readonly Vector4 Pink = new(1f, 0.55f, 0.75f, 1f);
-    public static readonly Vector4 Purple = new(0.72f, 0.58f, 1f, 1f);
-    public static readonly Vector4 Teal = new(0.35f, 0.85f, 0.80f, 1f);
-    public static readonly Vector4 Gold = new(1f, 0.82f, 0.25f, 1f);
-    public static readonly Vector4 PenumbraColor = new(0.78f, 0.62f, 1f, 1f);
-    public static readonly Vector4 GlamourerColor = new(1f, 0.62f, 0.78f, 1f);
+    public static Vector4 Accent => PluginTheme.Accent(new(0.55f, 0.66f, 1f, 1f));
+    public static Vector4 Red => PluginTheme.On(new(1f, 0.47f, 0.47f, 1f));
+    public static Vector4 Orange => PluginTheme.On(new(1f, 0.72f, 0.35f, 1f));
+    public static Vector4 Blue => PluginTheme.On(new(0.40f, 0.78f, 1f, 1f));
+    public static Vector4 Green => PluginTheme.On(new(0.45f, 0.90f, 0.55f, 1f));
+    public static Vector4 Pink => PluginTheme.On(new(1f, 0.55f, 0.75f, 1f));
+    public static Vector4 Purple => PluginTheme.On(new(0.72f, 0.58f, 1f, 1f));
+    public static Vector4 Teal => PluginTheme.On(new(0.35f, 0.85f, 0.80f, 1f));
+    public static Vector4 Gold => PluginTheme.On(new(1f, 0.82f, 0.25f, 1f));
+    public static Vector4 PenumbraColor => PluginTheme.On(new(0.78f, 0.62f, 1f, 1f));
+    public static Vector4 GlamourerColor => PluginTheme.On(new(1f, 0.62f, 0.78f, 1f));
+
+    /// <summary>For marks on their own dark spot over a picture: the same with any look.</summary>
+    public static readonly Vector4 AccentOverDark = new(0.55f, 0.66f, 1f, 1f);
+    public static readonly Vector4 GoldOverDark = new(1f, 0.82f, 0.25f, 1f);
 
     /// <summary>The text colour, dimmed: for secondary text.</summary>
-    public static Vector4 Muted
-    {
-        get
-        {
-            var t = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
-            return t with { W = t.W * 0.68f };
-        }
-    }
+    public static Vector4 Muted => PluginTheme.Muted;
 
     /// <summary>
     /// Next item on this line at <paramref name="localX"/>, an x read with GetCursorPosX. ImGui.SameLine(x) measures from
@@ -99,8 +97,8 @@ internal static class UiKit
     public static bool FlatIcon(FontAwesomeIcon icon, string id, Vector4 color, Vector2 size = default)
     {
         using var transparent = ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero)
-            .Push(ImGuiCol.ButtonHovered, color with { W = 0.20f })
-            .Push(ImGuiCol.ButtonActive, color with { W = 0.32f })
+            .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(color, 0.20f))
+            .Push(ImGuiCol.ButtonActive, PluginTheme.Fill(color, 0.32f))
             .Push(ImGuiCol.Text, color);
         using var font = ImRaii.PushFont(UiBuilder.IconFont);
         return ImGui.Button($"{icon.ToIconString()}##{id}", size);

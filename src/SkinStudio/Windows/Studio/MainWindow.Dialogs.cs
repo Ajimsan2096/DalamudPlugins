@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.IO;
 using System.Linq;
@@ -138,6 +139,7 @@ internal sealed partial class MainWindow
             Cfg.Language = li <= 0 ? string.Empty : Text.Languages[li - 1].Code;
             plugin.SaveConfig();
         }
+        PluginTheme.DrawSettings(Text.Code(Text.Language), plugin.SaveConfig);
         var still = Cfg.ReduceMotion;
         if (ImGui.Checkbox(T("Reduce motion", "Reducir el movimiento"), ref still))
         {

@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -128,7 +129,7 @@ public sealed class SetupWizard : Window
                 dl.AddCircle(c, r, muted, 0, Ui.S(2));
             var num = done ? "+" : i.ToString();
             var ns = ImGui.CalcTextSize(num);
-            dl.AddText(c - ns / 2, ImGui.GetColorU32(done || current ? new Vector4(0.05f, 0.08f, 0.12f, 1) : Ui.Muted), num);
+            dl.AddText(c - ns / 2, done || current ? PluginTheme.MarkOn(Ui.Accent, current ? 1f : 0.55f) : ImGui.GetColorU32(Ui.Muted), num);
             var label = L(StepNames[i - 1]);
             var ls = ImGui.CalcTextSize(label);
             dl.AddText(new Vector2(c.X - ls.X / 2, lineY + r + Ui.S(4)),

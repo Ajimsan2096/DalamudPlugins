@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -71,7 +72,7 @@ internal sealed partial class MainWindow
     private static Vector4 SlotColor(BodySlot slot)
     {
         var col = SlotColors[slot];
-        return new Vector4((col & 0xFF) / 255f, (col >> 8 & 0xFF) / 255f, (col >> 16 & 0xFF) / 255f, 1f);
+        return PluginTheme.On(new Vector4((col & 0xFF) / 255f, (col >> 8 & 0xFF) / 255f, (col >> 16 & 0xFF) / 255f, 1f));
     }
 
     private static string GroupLabel(SkinGroup g) =>

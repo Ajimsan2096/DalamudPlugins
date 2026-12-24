@@ -43,6 +43,7 @@ Run("Make-up: reading mods", MakeupTests.RunMods);
 Run("Groups, copy and paste, PNG, colour over relief, guides", GroupTests.Run);
 Run("Repainting only what changes", LiveTests.Run);
 Run("The brush held down", PainterTests.Run);
+Run("Colours that read on light and dark looks", ThemeTests.Run);
 Run("What's new after an update", ChangelogTests.Run);
 
 Console.WriteLine();

@@ -213,6 +213,37 @@ public static class FaceSplitTests
         RunMaterial();
         RunPaint();
         RunLayers();
+        RunPlainFace();
+    }
+
+    private static void RunPlainFace()
+    {
+        const string mod = "C:/mods/sculpt/face.mdl";
+        static Files Sculpted(byte[] sculpt, byte[] game)
+        {
+            var f = Character(game);
+            f.Data[mod] = sculpt;
+            f.LoadedMap[Model] = mod;
+            return f;
+        }
+        var game = Face(6);
+        var sculpt = Face(5, middleAtOne: true);
+        SkinGroup Main(IGameFiles f) => BodyLoader.Load(f, new List<string>()).First(g => g.IsFace && !BodyLoader.IsMouth(g.Key));
+        static bool Same(SkinGroup a, SkinGroup b) => a.Key == b.Key && a.Surfaces.Zip(b.Surfaces).All(s => s.First.Positions.SequenceEqual(s.Second.Positions) && s.First.Uvs.SequenceEqual(s.Second.Uvs));
+
+        Check(PlainFace.Over(Character(game), null, null, out var problem) == null && problem == null, "game's face: without a sculpt mod there is nothing to change");
+        var files = Sculpted(sculpt, game);
+        var shown = PlainFace.Over(files, null, null, out problem)!;
+        Check(problem == null && Same(Main(shown), Main(Character(game))) && !Same(Main(shown), Main(files)) && Main(shown).Parts[0].ModelSource == mod, "game's face: shown instead of the sculpt, on the same skin");
+
+        var split = FaceSplit.Prepare(files, null, out _)!;
+        shown = PlainFace.Over(files, split, null, out problem)!;
+        var plainSplit = FaceSplit.Prepare(Character(game), null, out _)!;
+        Check(problem == null && Main(shown).SidesSplit && Same(Main(shown), Main(plainSplit.Over(Character(game)))), "game's face: each side on its own too, so layers keep their skin");
+        Check(split.Complete(split.Textures.Keys, Array.Empty<string>())!.Model.SequenceEqual(MdlSideSplitter.Split(sculpt, new HashSet<int> { 0 })), "game's face: what is saved still has the sculpt");
+
+        var renamed = Encoding.Latin1.GetBytes(Encoding.Latin1.GetString(game).Replace("fac_a.mtrl", "fac_c.mtrl"));
+        Check(PlainFace.Over(Sculpted(sculpt, renamed), split, null, out problem) == null && problem != null, $"game's face: refused with a reason when it has another skin ({problem})");
     }
 
     private static void RunModel()

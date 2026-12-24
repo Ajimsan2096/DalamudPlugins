@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,7 +26,7 @@ public sealed class ChangelogWindow : Window
     private readonly string pluginName;
     private readonly Func<string> language;
     private readonly Action? openMain;
-    private readonly Vector4 accent;
+    private readonly Func<Vector4> accentNow;
     private readonly List<Changelog.Entry> all;
     private List<Changelog.Entry> shown = new();
     private bool afterUpdate;
@@ -35,14 +36,14 @@ public sealed class ChangelogWindow : Window
     /// <param name="resource">The embedded changelog's name ("Plugin.Changelog.json").</param>
     /// <param name="language">The interface language now ("en", "es", "de", "fr", "ja").</param>
     /// <param name="openMain">Opens the plugin's main window (a button), or null for none.</param>
-    /// <param name="accent">The plugin's accent colour.</param>
-    public ChangelogWindow(string pluginName, Assembly assembly, string resource, Func<string> language, Action? openMain, Vector4 accent)
+    /// <param name="accent">The plugin's accent colour now.</param>
+    public ChangelogWindow(string pluginName, Assembly assembly, string resource, Func<string> language, Action? openMain, Func<Vector4> accent)
         : base(pluginName + "###" + pluginName.Replace(" ", string.Empty) + "Changelog", ImGuiWindowFlags.NoCollapse)
     {
         this.pluginName = pluginName;
         this.language = language;
         this.openMain = openMain;
-        this.accent = accent;
+        accentNow = accent;
         CurrentVersion = VersionOf(assembly);
         all = Load(assembly, resource);
         Size = new Vector2(560, 480);
@@ -88,6 +89,7 @@ public sealed class ChangelogWindow : Window
     public override void Draw()
     {
         var lang = language();
+        var accent = accentNow();
         using (ImRaii.PushFont(UiBuilder.IconFont))
             ImGui.TextColored(accent, FontAwesomeIcon.Gift.ToIconString());
         ImGui.SameLine();
@@ -126,7 +128,7 @@ public sealed class ChangelogWindow : Window
             }
         }
         ImGui.Separator();
-        using (ImRaii.PushColor(ImGuiCol.Button, accent with { W = 0.55f }).Push(ImGuiCol.ButtonHovered, accent with { W = 0.75f }))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(accent, 0.55f)).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(accent, 0.75f)))
             if (ImGui.Button(Label("ok", lang)))
                 IsOpen = false;
         if (openMain != null)

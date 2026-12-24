@@ -69,6 +69,11 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      mapa UV) y saca de ahí centro, tamaño, giro y volteo. `MirrorMap.SidesShareTexture` reconoce una piel cuyos dos
      lados usan la misma parte de la textura (las caras del juego: la textura tiene media cara y el modelo la dibuja
      en las dos mitades); el panel del pincel avisa de que ahí todo lo que se pinta sale en los dos lados.
+   - **Cara sin el sculpt** (`Body/PlainFace.cs`, ajuste `FaceWithSculpt`, activado por defecto): si un mod cambia el
+     modelo de la cara, se puede leer el del juego en su lugar. Solo cambia lo que se ve y sobre lo que se pinta en 3D:
+     el reparto de lados (`FaceSplit`) se hace siempre con el modelo del mod, así la vista previa en el juego y lo
+     guardado conservan el sculpt. Si la cara del juego no usa los mismos materiales de piel, se dice el motivo y se
+     muestra la del mod.
    - **Cada lado de la cara por separado** (`Body/FaceSplit.cs`, ajuste `SplitFaceSides`, por defecto): al leer el cuerpo,
      si los dos lados de la cara comparten la textura, se hace de ella una piel normal. `Formats/MdlSideSplitter.cs`
      reescribe el modelo: u → u/2 en el lado izquierdo del personaje (+x) y u/2 + ½ en el derecho; un vértice que usan
@@ -390,6 +395,20 @@ LinguaBridge 1.16.0). `scripts/update_repo.py` copia
 los cambios en inglés de la versión publicada al campo `Changelog` de repo.json, que muestra el instalador.
 **Al subir de versión** hay que añadir su entrada en los cinco idiomas: las pruebas (`ChangelogTests`, que revisan los tres
 plugins) fallan si la versión del `.csproj` no está o le falta un idioma.
+
+### Colores (temas)
+
+Igual en los tres plugins, en `src/Shared/Theme/`. `Contrast` (sin Dalamud, con pruebas en `ThemeTests`) mide el
+contraste (WCAG) y da el color más cercano del mismo tono que se lee sobre un fondo. `PluginTheme` lo aplica al estilo
+de ImGui de ese momento:
+
+- Las paletas (`Ui`, `UiKit`) son propiedades que pasan por `PluginTheme.On`: **no guardar un color de la paleta en un
+  `static readonly`**, se quedaría con el fondo de otro momento. En el estilo oscuro de Dalamud no cambian.
+- Un botón de color con el texto normal encima usa `Fill(color, fuerza)`; una etiqueta, `Behind`; una marca sobre un
+  color, `MarkOn`.
+- Lo que se dibuja sobre un fondo oscuro fijo (la textura, la vista 3D) va dentro de `OverDark()`.
+- `Push()` pone el aspecto elegido (`ThemeSettings` en la configuración) alrededor de todas las ventanas del plugin;
+  con «Mis colores», cinco colores dan todos los de ImGui. `DrawSettings` es la elección en los ajustes.
 
 ### Mantener la lectura al día
 

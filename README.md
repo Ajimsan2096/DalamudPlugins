@@ -19,6 +19,9 @@ versiones, todos los cambios juntos), en el idioma de su interfaz; se vuelve a a
 `/lb changelog`, `/curator changelog` y `/bodystudio changelog`. El instalador de Dalamud muestra también los cambios
 de la última versión. Cada plugin tiene sus cambios en `src/<Plugin>/Changelog.json`.
 
+Los tres se leen con un **estilo claro u oscuro** de Dalamud, y en sus ajustes se pueden elegir los **colores** de sus
+ventanas: igual que Dalamud, claro, oscuro o los tuyos (fondo, campos, botones, texto y resaltado).
+
 - **LinguaBridge** — traducción de chat en tiempo real entre inglés, francés, español, alemán, italiano, portugués, neerlandés, japonés y ruso. Interfaz en inglés, japonés, alemán y francés (los idiomas del cliente global de FFXIV).
   - **Idiomas a traducir**: todos excepto los que ya entiendes (por defecto), o solo los que elijas (*Settings > Languages*). Los mensajes en tus idiomas no gastan ninguna petición.
   - **Google sin clave y sin bloqueos**: el plugin limita sus peticiones y, si Google responde "demasiadas peticiones", pausa la traducción y la reanuda solo cuando Google vuelve a responder (con DeepL o IA configurados, estos traducen mientras tanto).

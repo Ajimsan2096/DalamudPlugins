@@ -1138,5 +1138,6 @@
  "Turns on your automation set “{0}”, which has this design, so you get it when you log in. Its folder's collection stays as your character's.": "Aktiviert dein Automationsset „{0}“, das dieses Design hat, damit du es beim Einloggen trägst. Die Sammlung seines Ordners bleibt die deines Charakters.",
  " Glamourer turns off “{0}”.": " Glamourer deaktiviert „{0}“.",
   "What's new": "Neuigkeiten",
-  "What changed in the latest versions (also /curator changelog).": "Was sich in den letzten Versionen geändert hat (auch /curator changelog)."
+  "What changed in the latest versions (also /curator changelog).": "Was sich in den letzten Versionen geändert hat (auch /curator changelog).",
+ "Colours of the windows": "Farben der Fenster"
 }

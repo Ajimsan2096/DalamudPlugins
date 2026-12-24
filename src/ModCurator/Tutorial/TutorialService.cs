@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -341,7 +342,7 @@ public sealed class TutorialService
                 GoTo(tour, step - 1);
         }
         ImGui.SameLine();
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.45f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.6f }))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.45f)).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.6f)))
         {
             if (!last)
             {
@@ -409,7 +410,7 @@ public sealed class TutorialService
         ImGui.Spacing();
         ImGui.Separator();
 
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.45f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.6f }))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.45f)).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.6f)))
         {
             if (t.OfferTour != null)
             {

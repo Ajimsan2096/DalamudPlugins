@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -273,6 +274,7 @@ internal sealed partial class MainWindow
 
     private void DrawZoomControls(Vector2 origin, Vector2 avail)
     {
+        using var dark = PluginTheme.OverDark();
         var label = $"{zoom * 100:F0}%";
         var bw = Ui.IconButtonWidth(FontAwesomeIcon.SearchMinus);
         var lw = ImGui.CalcTextSize("2400%").X + ImGui.GetStyle().FramePadding.X * 2;
@@ -308,6 +310,7 @@ internal sealed partial class MainWindow
 
     private void DrawEmptyView(Vector2 origin, Vector2 avail)
     {
+        using var dark = PluginTheme.OverDark();
         var lines = Ws.Scanning
             ? new[] { T("Reading your body…", "Leyendo tu cuerpo…") }
             : new[]

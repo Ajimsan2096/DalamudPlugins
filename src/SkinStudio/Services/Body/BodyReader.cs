@@ -9,7 +9,7 @@ namespace SkinStudio.Services;
 
 internal static class BodyReader
 {
-    public static async Task<BodyScan> Read(PenumbraIpc penumbra, LivePreview preview, BodyScan? before, bool faceWithCustomizePlus, bool splitFace)
+    public static async Task<BodyScan> Read(PenumbraIpc penumbra, LivePreview preview, BodyScan? before, bool faceWithCustomizePlus, bool faceWithSculpt, bool splitFace)
     {
         var sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var g in before?.Skins ?? new())
@@ -37,12 +37,23 @@ internal static class BodyReader
             var look = new List<LookPart>();
             string? splitProblem = null;
             var split = FaceSplit.Prepare(files, details, out splitProblem, splitFace);
-            var groups = BodyLoader.Load(split?.Over(files) ?? files, notes, details, pose, look);
+            string? plainProblem = null;
+            var plain = faceWithSculpt ? null : PlainFace.Over(files, split, details, out plainProblem);
+            var groups = BodyLoader.Load(plain ?? split?.Over(files) ?? files, notes, details, pose, look);
+            if (split != null && plain != null && groups.All(g => g.Key != split.Key))
+            {
+                plainProblem = "the game's face was not read back";
+                details.Add($"Face shape: {plainProblem}");
+                plain = null;
+                look.Clear();
+                groups = BodyLoader.Load(split.Over(files), notes, details, pose, look);
+            }
             if (split != null && groups.All(g => g.Key != split.Key))
             {
                 details.Add($"Face sides: the split face was not read back ({split.Key})");
                 splitProblem = "the split face could not be read";
                 split = null;
+                plain = null;
                 look.Clear();
                 groups = BodyLoader.Load(files, notes, details, pose, look);
             }
@@ -55,7 +66,8 @@ internal static class BodyReader
             details.AddRange(groups.Select(g => $"Skin {g.Key}: {string.Join(", ", g.Parts.Select(p => $"{p.Slot} {p.ModelGamePath}"))}"));
             return new BodyScan { Groups = groups, Notes = notes, Details = details, Collection = collection.Item1, CollectionName = collection.Item2,
                                  CustomizePlus = cplus, FaceWithCustomizePlus = faceWithCustomizePlus, Look = look, Colors = colors, FacePaint = facePaint,
-                                 MainFaceKey = faceKey, FacePaintSkin = paintSkin, FaceSplit = split, FaceSplitProblem = splitProblem };
+                                 MainFaceKey = faceKey, FacePaintSkin = paintSkin, FaceSplit = split, FaceSplitProblem = splitProblem,
+                                 PlainFace = plain != null, PlainFaceProblem = plainProblem };
         });
     }
 

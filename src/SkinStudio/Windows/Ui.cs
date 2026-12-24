@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -19,24 +20,17 @@ public enum StatusKind
 
 internal static class Ui
 {
-    public static readonly Vector4 Accent = new(0.55f, 0.66f, 1f, 1f);
-    public static readonly Vector4 Success = new(0.45f, 0.90f, 0.55f, 1f);
-    public static readonly Vector4 Warning = new(1f, 0.72f, 0.35f, 1f);
-    public static readonly Vector4 Danger = new(1f, 0.47f, 0.47f, 1f);
-    public static readonly Vector4 Ink = new(1f, 0.58f, 0.78f, 1f);
-    public static readonly Vector4 Relief = new(0.40f, 0.85f, 0.85f, 1f);
-    public static readonly Vector4 Shine = new(1f, 0.84f, 0.40f, 1f);
+    public static Vector4 Accent => PluginTheme.Accent(new(0.55f, 0.66f, 1f, 1f));
+    public static Vector4 Success => PluginTheme.On(new(0.45f, 0.90f, 0.55f, 1f));
+    public static Vector4 Warning => PluginTheme.On(new(1f, 0.72f, 0.35f, 1f));
+    public static Vector4 Danger => PluginTheme.On(new(1f, 0.47f, 0.47f, 1f));
+    public static Vector4 Ink => PluginTheme.On(new(1f, 0.58f, 0.78f, 1f));
+    public static Vector4 Relief => PluginTheme.On(new(0.40f, 0.85f, 0.85f, 1f));
+    public static Vector4 Shine => PluginTheme.On(new(1f, 0.84f, 0.40f, 1f));
     public const uint HandleColor = 0xFFFFD27F;
     public const uint OffBodyColor = 0xFF3FA0FF;
 
-    public static Vector4 Muted
-    {
-        get
-        {
-            var t = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
-            return t with { W = t.W * 0.68f };
-        }
-    }
+    public static Vector4 Muted => PluginTheme.Muted;
 
     public static float S(float px) => px * ImGuiHelpers.GlobalScale;
 
@@ -159,8 +153,8 @@ internal static class Ui
     {
         bool clicked;
         using (ImRaii.PushId(id))
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }, active)
-                     .Push(ImGuiCol.ButtonHovered, Accent with { W = 0.70f }, active)
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f), active)
+                     .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.70f), active)
                      .Push(ImGuiCol.Text, color ?? Vector4.Zero, color != null))
             clicked = ImGuiComponents.IconButton(icon);
         Tooltip(tooltip);
@@ -172,8 +166,8 @@ internal static class Ui
         var c = color ?? Accent;
         bool clicked;
         using (ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero)
-                     .Push(ImGuiCol.ButtonHovered, c with { W = 0.22f })
-                     .Push(ImGuiCol.ButtonActive, c with { W = 0.35f })
+                     .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(c, 0.22f))
+                     .Push(ImGuiCol.ButtonActive, PluginTheme.Fill(c, 0.35f))
                      .Push(ImGuiCol.Text, color ?? Vector4.Zero, color != null))
         using (ImRaii.PushId(id))
             clicked = ImGuiComponents.IconButton(icon);
@@ -188,9 +182,9 @@ internal static class Ui
         var c = tint ?? Accent;
         var coloured = primary || tint != null;
         bool clicked;
-        using (ImRaii.PushColor(ImGuiCol.Button, c with { W = primary ? 0.55f : 0.25f }, coloured)
-                     .Push(ImGuiCol.ButtonHovered, c with { W = primary ? 0.75f : 0.40f }, coloured)
-                     .Push(ImGuiCol.ButtonActive, c with { W = 0.90f }, coloured))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(c, primary ? 0.55f : 0.25f), coloured)
+                     .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(c, primary ? 0.75f : 0.40f), coloured)
+                     .Push(ImGuiCol.ButtonActive, PluginTheme.Fill(c, 0.90f), coloured))
             clicked = ImGuiComponents.IconButtonWithText(icon, text);
         if (tooltip != null)
             Tooltip(tooltip);
@@ -201,7 +195,7 @@ internal static class Ui
     public static bool IconButtonWithState(FontAwesomeIcon icon, string text, bool on, string tooltip)
     {
         bool clicked;
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }, on).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.70f }, on))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f), on).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.70f), on))
             clicked = ImGuiComponents.IconButtonWithText(icon, text);
         Tooltip(tooltip);
         return clicked;
@@ -227,8 +221,8 @@ internal static class Ui
             }
             var on = i == selected;
             bool clicked;
-            using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }, on)
-                         .Push(ImGuiCol.ButtonHovered, Accent with { W = 0.65f }, on)
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f), on)
+                         .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.65f), on)
                          .Push(ImGuiCol.Text, Muted, !on))
             {
                 clicked = items[i].Icon is { } icon
@@ -253,7 +247,7 @@ internal static class Ui
         var size = ImGui.CalcTextSize(text) + new Vector2(iconW, 0);
         var pos = ImGui.GetCursorScreenPos();
         var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(pos, pos + size + pad * 2, ImGui.GetColorU32(color with { W = 0.16f }), S(4));
+        dl.AddRectFilled(pos, pos + size + pad * 2, ImGui.GetColorU32(PluginTheme.Behind(color, 0.16f)), S(4));
         if (icon is { } i)
         {
             using (ImRaii.PushFont(UiBuilder.IconFont))
@@ -274,9 +268,9 @@ internal static class Ui
         var pos = ImGui.GetCursorScreenPos();
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
-        var c = on ? color : color with { W = 0.45f };
+        var c = on ? color : color with { W = PluginTheme.Light ? 0.70f : 0.45f };
         var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(color with { W = hovered ? 0.30f : on ? 0.16f : 0.06f }), S(4));
+        dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(PluginTheme.Behind(color, hovered ? 0.30f : on ? 0.16f : 0.06f)), S(4));
         using (ImRaii.PushFont(UiBuilder.IconFont))
             dl.AddText(pos + pad, ImGui.GetColorU32(c), icon.ToIconString());
         dl.AddText(pos + pad + new Vector2(iconW, 0), ImGui.GetColorU32(c), text);
@@ -326,6 +320,7 @@ internal static class Ui
         var size = ImGui.CalcTextSize(text);
         var pad = S(6, 3);
         dl.AddRectFilled(pos - pad, pos + size + pad, 0xB0101010, S(4));
+        using var dark = PluginTheme.OverDark();
         dl.AddText(pos, ImGui.GetColorU32(color ?? Muted with { W = 1f }), text);
     }
 

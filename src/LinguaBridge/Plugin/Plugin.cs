@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -77,6 +78,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Translator.Google.Paused += OnGooglePaused;
         Translator.Google.Resumed += OnGoogleResumed;
 
+        PluginTheme.Use(Configuration.Theme);
         Tutorial = new TutorialService(this);
         mainWindow = new MainWindow(this);
         configWindow = new ConfigWindow(this);
@@ -87,7 +89,7 @@ public sealed partial class Plugin : IDalamudPlugin
         windowSystem.AddWindow(setupWizard);
         windowSystem.AddWindow(languagePrompt);
         changelogWindow = new DalamudPlugins.Shared.Changelog.ChangelogWindow("LinguaBridge", typeof(Plugin).Assembly, "LinguaBridge.Changelog.json",
-                                                                              () => Loc.Current, () => mainWindow.IsOpen = true, Ui.Accent);
+                                                                              () => Loc.Current, () => mainWindow.IsOpen = true, () => Ui.Accent);
         windowSystem.AddWindow(changelogWindow);
         // After an update: what changed since the version last seen (all the skipped updates together). 1.16.0 was
         // the last version without a changelog.
@@ -109,8 +111,7 @@ public sealed partial class Plugin : IDalamudPlugin
                             "Without a channel it goes to your current chat channel."),
         });
 
-        PluginInterface.UiBuilder.Draw += windowSystem.Draw;
-        PluginInterface.UiBuilder.Draw += Tutorial.Draw;
+        PluginInterface.UiBuilder.Draw += DrawWindows;
         PluginInterface.UiBuilder.Draw += FlushClipboard;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
@@ -125,12 +126,18 @@ public sealed partial class Plugin : IDalamudPlugin
             languagePrompt.IsOpen = true; // existing install updated to a version with translations: ask once
     }
 
+    private void DrawWindows()
+    {
+        using var colours = PluginTheme.Push();
+        windowSystem.Draw();
+        Tutorial.Draw();
+    }
+
     public void Dispose()
     {
         ChatGui.ChatMessage -= OnChatMessage;
         ContextMenu.OnMenuOpened -= OnContextMenuOpened;
-        PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
-        PluginInterface.UiBuilder.Draw -= Tutorial.Draw;
+        PluginInterface.UiBuilder.Draw -= DrawWindows;
         PluginInterface.UiBuilder.Draw -= FlushClipboard;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;

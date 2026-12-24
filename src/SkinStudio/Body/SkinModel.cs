@@ -104,4 +104,7 @@ public sealed class BodyScan
     public List<SkinGroup> Skins => FacePaintSkin == null ? Groups : Groups.Append(FacePaintSkin).ToList();
     public bool CustomizePlus { get; init; }
     public bool FaceWithCustomizePlus { get; init; }
+    /// <summary>A sculpt mod changes the face's model, but the game's own is shown (<see cref="PlainFace"/>).</summary>
+    public bool PlainFace { get; init; }
+    public string? PlainFaceProblem { get; init; }
 }

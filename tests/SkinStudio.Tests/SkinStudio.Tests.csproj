@@ -22,6 +22,7 @@
     <Compile Include="../../src/SkinStudio/Services/Storage/PaintStore.cs" Link="Plugin/Services/PaintStore.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/MaskStore.cs" Link="Plugin/Services/MaskStore.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ModFolder.cs" Link="Plugin/Services/ModFolder.cs" />
+    <Compile Include="../../src/Shared/Theme/Contrast.cs" Link="Shared/Theme/Contrast.cs" />
     <Compile Include="../../src/Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
     <Compile Include="../../src/Shared/Changelog/Changelog.cs" Link="Shared/Changelog/Changelog.cs" />
     <Reference Include="Newtonsoft.Json" HintPath="$(DalamudLibPath)Newtonsoft.Json.dll" Private="true" />

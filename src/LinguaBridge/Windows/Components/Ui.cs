@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -27,27 +28,20 @@ public enum StatusKind
 internal static class Ui
 {
     // ---------------------------------------------------------------- colour tokens
-    // Chosen for contrast on dark ImGui themes (all >= 4.5:1 on the default window background).
+    // Chosen on dark ImGui themes; PluginTheme turns each into one that reads on the background there is.
 
     /// <summary>Brand / primary actions / outgoing messages.</summary>
-    public static readonly Vector4 Accent = new(0.40f, 0.78f, 1f, 1f);
+    public static Vector4 Accent => PluginTheme.Accent(new(0.40f, 0.78f, 1f, 1f));
     /// <summary>Incoming messages.</summary>
-    public static readonly Vector4 Incoming = new(1f, 0.80f, 0.45f, 1f);
-    public static readonly Vector4 Success = new(0.45f, 0.90f, 0.55f, 1f);
-    public static readonly Vector4 Warning = new(1f, 0.72f, 0.35f, 1f);
-    public static readonly Vector4 Danger = new(1f, 0.47f, 0.47f, 1f);
+    public static Vector4 Incoming => PluginTheme.On(new(1f, 0.80f, 0.45f, 1f));
+    public static Vector4 Success => PluginTheme.On(new(0.45f, 0.90f, 0.55f, 1f));
+    public static Vector4 Warning => PluginTheme.On(new(1f, 0.72f, 0.35f, 1f));
+    public static Vector4 Danger => PluginTheme.On(new(1f, 0.47f, 0.47f, 1f));
     /// <summary>Learning-language line.</summary>
-    public static readonly Vector4 Learning = new(0.60f, 0.92f, 0.62f, 1f);
+    public static Vector4 Learning => PluginTheme.On(new(0.60f, 0.92f, 0.62f, 1f));
 
     /// <summary>Secondary text. Brighter than ImGui's TextDisabled, which is too faint for text people must read.</summary>
-    public static Vector4 Muted
-    {
-        get
-        {
-            var t = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
-            return t with { W = t.W * 0.68f };
-        }
-    }
+    public static Vector4 Muted => PluginTheme.Muted;
 
     // ---------------------------------------------------------------- sizes
 
@@ -185,8 +179,8 @@ internal static class Ui
     {
         bool clicked;
         using (ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero)
-                     .Push(ImGuiCol.ButtonHovered, (hoverColor ?? Accent) with { W = 0.22f })
-                     .Push(ImGuiCol.ButtonActive, (hoverColor ?? Accent) with { W = 0.35f }))
+                     .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill((hoverColor ?? Accent), 0.22f))
+                     .Push(ImGuiCol.ButtonActive, PluginTheme.Fill((hoverColor ?? Accent), 0.35f)))
             clicked = IconButton(id, icon, tooltip);
         return clicked;
     }
@@ -206,9 +200,9 @@ internal static class Ui
     public static bool Button(FontAwesomeIcon icon, string text, bool primary = false, string? tooltip = null)
     {
         bool clicked;
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }, primary)
-                     .Push(ImGuiCol.ButtonHovered, Accent with { W = 0.75f }, primary)
-                     .Push(ImGuiCol.ButtonActive, Accent with { W = 0.90f }, primary))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f), primary)
+                     .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.75f), primary)
+                     .Push(ImGuiCol.ButtonActive, PluginTheme.Fill(Accent, 0.90f), primary))
             clicked = ImGuiComponents.IconButtonWithText(icon, text);
         if (tooltip != null)
             Tooltip(tooltip);
@@ -233,8 +227,8 @@ internal static class Ui
             if (i > 0)
                 ImGui.SameLine();
             var on = i == selected;
-            using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }, on)
-                         .Push(ImGuiCol.ButtonHovered, Accent with { W = 0.65f }, on)
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f), on)
+                         .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.65f), on)
                          .Push(ImGuiCol.Text, Muted, !on))
             {
                 if (ImGui.Button(labels[i]) && !on)
@@ -258,7 +252,7 @@ internal static class Ui
         var pad = S(6, 1);
         var pos = ImGui.GetCursorScreenPos();
         var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(pos, pos + size + pad * 2, ImGui.GetColorU32(color with { W = 0.16f }), S(4));
+        dl.AddRectFilled(pos, pos + size + pad * 2, ImGui.GetColorU32(PluginTheme.Behind(color, 0.16f)), S(4));
         dl.AddText(pos + pad, ImGui.GetColorU32(color), text);
         ImGui.Dummy(size + pad * 2);
         if (tooltip != null)

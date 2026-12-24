@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,8 +20,8 @@ namespace ModCurator.Windows;
 /// </summary>
 public sealed partial class MainWindow
 {
-    private static readonly Vector4 WearColor = new(0.28f, 0.52f, 0.33f, 1f);
-    private static readonly Vector4 WearHover = new(0.34f, 0.62f, 0.40f, 1f);
+    private static Vector4 WearColor => PluginTheme.Fill(new(0.28f, 0.52f, 0.33f, 1f), 1f);
+    private static Vector4 WearHover => PluginTheme.Fill(new(0.34f, 0.62f, 0.40f, 1f), 1f);
 
     /// <summary>Value of <see cref="Configuration.WardrobeFolder"/> that shows the favourites.</summary>
     private const string FavoritesKey = "★";
@@ -720,7 +721,7 @@ public sealed partial class MainWindow
                 var cs = ImGui.CalcTextSize(check);
                 var cp = p + new Vector2(S(6), size.Y - cs.Y - S(6));
                 dl.AddCircleFilled(cp + cs / 2, cs.X * 0.62f, 0xC0000000);
-                dl.AddText(cp, ImGui.GetColorU32(Accent), check);
+                dl.AddText(cp, ImGui.GetColorU32(AccentOverDark), check);
             }
         }
         else if (trying || current)
@@ -733,7 +734,7 @@ public sealed partial class MainWindow
             var ls = ImGui.CalcTextSize(label);
             var lp = new Vector2(p.X + (size.X - ls.X) / 2 - S(8), p.Y + size.Y - ls.Y - S(12));
             dl.AddRectFilled(lp, lp + ls + new Vector2(S(16), S(6)), ImGui.GetColorU32(Green with { W = 0.85f }), S(10));
-            dl.AddText(lp + new Vector2(S(8), S(3)), 0xFF000000, label);
+            dl.AddText(lp + new Vector2(S(8), S(3)), PluginTheme.MarkOn(Green), label);
         }
 
         // Star, outdated mark and issues over the picture
@@ -743,7 +744,7 @@ public sealed partial class MainWindow
         // A dark dot behind the star keeps it readable over light pictures.
         dl.AddCircleFilled(p + new Vector2(S(5), S(4)) + new Vector2(ImGui.GetTextLineHeight() / 2), ImGui.GetTextLineHeight() * 0.72f, 0x70000000);
         using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(fav ? Gold : Muted with { W = 0.85f }, FontAwesomeIcon.Star.ToIconString());
+            ImGui.TextColored(fav ? GoldOverDark : new Vector4(1, 1, 1, 0.6f), FontAwesomeIcon.Star.ToIconString());
         if (ImGui.IsItemClicked())
             ToggleFavorite(d.Id);
         Tooltip(fav ? T("Favourite (shown first). Click to remove it.", "Favorito (sale primero). Clic para quitarlo.")
@@ -836,7 +837,7 @@ public sealed partial class MainWindow
     {
         var danger = icon == FontAwesomeIcon.Trash;
         var bg = ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg];
-        using var colors = ImRaii.PushColor(ImGuiCol.Button, bg with { W = 0.8f })
+        using var colors = ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(bg, 0.8f))
             .Push(ImGuiCol.ButtonHovered, danger ? Red with { W = 0.35f } : Accent with { W = 0.30f })
             .Push(ImGuiCol.ButtonActive, danger ? Red with { W = 0.5f } : Accent with { W = 0.45f });
         using var font = ImRaii.PushFont(UiBuilder.IconFont);

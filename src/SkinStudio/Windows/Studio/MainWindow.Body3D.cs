@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -312,7 +313,8 @@ internal sealed partial class MainWindow
             var pos = origin + new Vector2(avail.X - tw - S(10), S(8));
             dl.AddRectFilled(pos - Ui.S(6, 3), pos + new Vector2(tw, ImGui.GetTextLineHeight()) + Ui.S(6, 3), 0xB0101010, S(4));
             ImGui.SetCursorScreenPos(pos);
-            Ui.Status(text, StatusKind.Busy);
+            using (PluginTheme.OverDark())
+                Ui.Status(text, StatusKind.Busy);
         }
         var line = ImGui.GetTextLineHeight() + S(10);
         var twoLines = Painting || Layers.Any(l => l.Visible && l.Mode == PlacementMode.Projected);

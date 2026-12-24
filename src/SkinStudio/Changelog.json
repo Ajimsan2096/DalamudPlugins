@@ -1,5 +1,36 @@
 [
   {
+    "Version": "0.25.0",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "Light styles: coloured texts, icons and buttons now adapt to the background, so they can be read with a light Dalamud style too.",
+        "Choose the colours of this plugin's windows in the settings: the same as Dalamud, light, dark, or your own (background, fields, buttons, text and highlights).",
+        "If you use a face sculpt mod, “Face with my sculpt mod” shows the game's own face instead while you work. Your mod stays on in game and in what you save."
+      ],
+      "es": [
+        "Estilos claros: los textos, iconos y botones de colores ahora se adaptan al fondo, así también se leen con un estilo claro de Dalamud.",
+        "Elige los colores de las ventanas de este plugin en los ajustes: igual que Dalamud, claro, oscuro o los tuyos (fondo, campos, botones, texto y resaltado).",
+        "Si usas un mod de sculpt de cara, “Cara con mi mod de sculpt” permite ver la cara original del juego mientras trabajas. Tu mod sigue puesto en el juego y en lo que guardas."
+      ],
+      "de": [
+        "Helle Stile: Farbige Texte, Symbole und Schaltflächen passen sich jetzt dem Hintergrund an und sind auch mit einem hellen Dalamud-Stil lesbar.",
+        "Wähle in den Einstellungen die Farben der Fenster dieses Plugins: wie Dalamud, hell, dunkel oder deine eigenen (Hintergrund, Felder, Schaltflächen, Text und Hervorhebung).",
+        "Wenn du eine Gesichts-Sculpt-Mod nutzt, kannst du mit „Gesicht mit meiner Sculpt-Mod“ beim Arbeiten das originale Gesicht des Spiels anzeigen. Deine Mod bleibt im Spiel und in dem, was du speicherst, aktiv."
+      ],
+      "fr": [
+        "Styles clairs : les textes, icônes et boutons colorés s'adaptent maintenant au fond et restent lisibles avec un style Dalamud clair.",
+        "Choisis les couleurs des fenêtres de ce plugin dans les réglages : comme Dalamud, clair, sombre ou les tiennes (fond, champs, boutons, texte et mise en avant).",
+        "Si tu utilises un mod de sculpt de visage, « Visage avec mon mod de sculpt » permet d'afficher le visage d'origine du jeu pendant que tu travailles. Ton mod reste actif en jeu et dans ce que tu enregistres."
+      ],
+      "ja": [
+        "明るいスタイル：色付きの文字・アイコン・ボタンが背景に合わせて調整され、Dalamudの明るいスタイルでも読めるようになりました。",
+        "設定でこのプラグインのウィンドウの配色を選べます。Dalamudと同じ、ライト、ダーク、または自分の配色（背景・入力欄・ボタン・文字・強調色）。",
+        "顔のスカルプトModを使っている場合、「スカルプトModを適用した顔」をオフにすると、作業中にゲーム本来の顔を表示できます。ゲーム内と保存する内容ではModが有効なままです。"
+      ]
+    }
+  },
+  {
     "Version": "0.24.0",
     "Date": "2026-12-24",
     "Changes": {
