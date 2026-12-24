@@ -176,6 +176,9 @@ public sealed class Layer
 
     public bool Painted { get; set; }
 
+    /// <summary>What this layer is in an imported make-up.</summary>
+    public MakeupPart Makeup { get; set; }
+
     [JsonIgnore]
     public bool NeedsPicture => Kind != LayerKind.Material;
 

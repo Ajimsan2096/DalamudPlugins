@@ -13,7 +13,7 @@ public static class LayerLook
     private static readonly HashSet<string> Unseen = new()
     {
         nameof(Layer.Id), nameof(Layer.Name), nameof(Layer.ImagePath), nameof(Layer.ImageError), nameof(Layer.LinkId), nameof(Layer.LinkName),
-        nameof(Layer.GroupId), nameof(Layer.PaintValue), nameof(Layer.Image), nameof(Layer.Mask), nameof(Layer.InkRelief),
+        nameof(Layer.GroupId), nameof(Layer.PaintValue), nameof(Layer.Image), nameof(Layer.Mask), nameof(Layer.InkRelief), nameof(Layer.Makeup),
     };
 
     private static readonly PropertyInfo[] Properties =

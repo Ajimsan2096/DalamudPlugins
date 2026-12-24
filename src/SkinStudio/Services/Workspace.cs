@@ -59,6 +59,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         plugin.Glamourer.AppearanceChanged += OnAppearanceChanged;
         Masks.RemoveOrphans(Layers);
         Paintings.RemoveOrphans(Layers);
+        MakeupFiles.RemoveOrphans(Layers);
         _ = Pictures.LoadAll(Layers.ToList());
     }
 

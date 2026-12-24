@@ -197,6 +197,16 @@ internal static class Ui
         return clicked;
     }
 
+    /// <summary>A button that stays lit while what it opened is shown.</summary>
+    public static bool IconButtonWithState(FontAwesomeIcon icon, string text, bool on, string tooltip)
+    {
+        bool clicked;
+        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }, on).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.70f }, on))
+            clicked = ImGuiComponents.IconButtonWithText(icon, text);
+        Tooltip(tooltip);
+        return clicked;
+    }
+
     public static float ButtonWidth(FontAwesomeIcon icon, string text) => ImGuiComponents.GetIconButtonWithTextWidth(icon, text);
 
     public static bool Segmented(string id, (FontAwesomeIcon? Icon, string Label, string? Tip)[] items, ref int selected, bool small = false)

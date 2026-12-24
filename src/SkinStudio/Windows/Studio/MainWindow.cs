@@ -40,6 +40,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         DisposeBody3D();
         DisposeBrushPreview();
         DisposeSigils();
+        DisposeMakeup();
     }
 
     private Workspace Ws => plugin.Workspace;

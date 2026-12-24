@@ -264,6 +264,26 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    `sigils/cybersigil_NNN.png` de la carpeta del plugin y se añade como una capa de imagen normal. Como *cicatriz* la
    capa reemplaza su color por el de cicatriz (`TintMode.Replace`, 60 %) y levanta las líneas en el relieve
    (`InkRelief` 1,2 desde `Detail`).
+   **Maquillaje** (`MainWindow.Makeup.cs`, su propia ventana; `Services/Body/MakeupImport.cs`, abrir y preparar en
+   segundo plano): los mods de maquillaje cambian la textura entera y opaca de la cara, así que el maquillaje se saca
+   comparándola con la misma cara sin él (la del juego sin mods, `GameFace`; la que llevas; o un archivo).
+   `Core/MakeupExtract.Colour` da a cada píxel la opacidad mínima con la que el maquillaje sobre la cara limpia vuelve a
+   dar la cara maquillada; `MatchTone` iguala antes el tono de piel (mediana por canal) y el umbral se mide sobre la
+   media de los vecinos, para no tomar el ruido de la compresión por maquillaje. `Split` lo reparte en ojos, labios y
+   resto con los mapas de `Body/FaceMap` (los ojos desde la malla del iris, los labios desde el alfa del normal map) sin
+   cambiar el conjunto. `Body/MakeupWork` lo pone en la disposición de la cara que se lleva (repetido si los lados están
+   separados) y da las capas: si la cara ya lleva maquillaje, una «cara limpia» opaca va debajo de todas
+   (`ProjectEditor.AddBelow`) para que bajar la opacidad lo quite de verdad. Son capas pintadas normales (`Layer.Makeup`
+   dice qué parte son); el relieve es una capa de imagen guardada en `makeup/` de la carpeta del plugin, que se limpia
+   al arrancar. Una imagen suelta con transparencia puede ser solo maquillaje o una cara recortada: `IsOverlay` mira si
+   casi todo lo que pinta es piel. Una diferencia de piel mayor que `MaxApart` avisa de que es de otra disposición (las
+   caras de antes de Dawntrail).
+   `Formats/ModPack` lee los mods sin instalarlos: Penumbra (`default_mod.json`, o todo en `meta.json` desde
+   `FileVersion` 4, y los grupos), TexTools y archivos o carpetas con imágenes sueltas y packs dentro.
+   `Formats/PackedFiles` lee 7z y RAR de una pasada (abrir los archivos de uno en uno empieza de cero cada vez) y sube el
+   límite de diccionario de SharpCompress, que deja fuera los 7z normales de 64 MB. `Body/MakeupFinder` encuentra en ellos
+   las texturas de cara (también con una ruta propia que solo nombra el material) y las pinturas faciales, junta las
+   caras de una misma opción y deja al final las fotos (su tamaño no es potencia de dos).
    **Pintar en 3D sin cortes** (`Core/SurfacePaint.cs`): en la vista 3D, el pincel y el borrador sobre una capa
    plana (`SurfacePaints`: ni repetida, ni la pintura facial, ni una cara con los dos lados en la misma textura)
    pintan en el cuerpo, no en el punto de la textura bajo el ratón. Cada pincelada es un `SurfaceDab` (punto, normal,
@@ -395,7 +415,7 @@ clase, cada una con una sola responsabilidad:
 
 La ventana principal es una clase parcial repartida por responsabilidad en `Windows/Studio/` (`MainWindow.cs` estado
 y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Brushes`, `Canvas`, `Body3D`, `Transform`, `Groups`, `Mirror`, `Face`, `Material`, `Wet`,
-`Sigils`). La lista de
+`Sigils`, `Makeup`). La lista de
 capas se agrupa por piel (`LayerSections`: la piel en uso primero, las calcomanías 3D aparte; cada grupo se pliega). Las partes leen las
 capas de `Ed.Layers` y las cambian solo con `Ed.*`; la geometría que se puede probar vive en `Core/`.
 

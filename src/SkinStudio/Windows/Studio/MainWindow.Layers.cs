@@ -224,6 +224,12 @@ internal sealed partial class MainWindow
                          "{0} diseños de cybersigilism ya hechos (líneas afiladas y espinosas), como tatuaje o como cicatriz levantada.", Sigils.Count)))
             ImGui.OpenPopup(SigilPopup);
         DrawSigilPopup(group);
+        SameLineIfFits(FontAwesomeIcon.Magic, T("Make-up", "Maquillaje"));
+        if (AddButton(FontAwesomeIcon.Magic, T("Make-up", "Maquillaje"), Ui.Ink, noBody ?? (MakeupImport.FaceOf(Ws.Scan) == null ? T("Your face was not read.", "No se ha leído tu cara.") : null),
+                      T("Takes the make-up out of a mod (.pmp, .ttmp2, zip, RAR, 7z), of loose face textures or of the face you are wearing, and adds it as layers: soften it, recolour it, erase parts…",
+                        "Saca el maquillaje de un mod (.pmp, .ttmp2, zip, RAR, 7z), de texturas de cara sueltas o de la cara que llevas, y lo añade como capas: suavízalo, cambia su color, borra partes…"),
+                      "left.addMakeup"))
+            OpenMakeup();
     }
 
     private bool AddButton(FontAwesomeIcon icon, string label, Vector4 tint, string? problem, string tip, string? anchor = null, bool primary = false)
@@ -722,7 +728,7 @@ internal sealed partial class MainWindow
         }
         Spot("left.properties", propsStart);
 
-        if (!l.Fixed)
+        if (!l.Fixed || l.Painted && l.Kind == LayerKind.Color)
             DrawAdjust(l);
         DrawTools(l);
 

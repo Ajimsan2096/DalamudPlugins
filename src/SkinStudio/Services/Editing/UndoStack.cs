@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 
 namespace SkinStudio.Services;
@@ -48,8 +49,13 @@ internal sealed class UndoStack
             undo.Add(pending);
             if (undo.Count > Limit)
                 undo.RemoveAt(0);
-            while (undo.Count > 1 && (PaintedCopies(undo) > MaxPaintedCopies || PaintedBytes(undo) > MaxPaintedBytes))
+            while (undo.Count > 1)
+            {
+                var copies = OldPictures(undo, current);
+                if (copies.Count <= MaxPaintedCopies && copies.Sum(i => (long)i.Pixels.Length) <= MaxPaintedBytes)
+                    break;
                 undo.RemoveAt(0);
+            }
             redo.Clear();
         }
         pending = null;
@@ -65,12 +71,13 @@ internal sealed class UndoStack
         return Copy(state);
     }
 
-    private static long PaintedBytes(List<List<Layer>> steps) =>
-        steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null).Select(l => l.Image!).Distinct(ReferenceEqualityComparer.Instance)
-             .Sum(i => (long)((DalamudPlugins.Shared.Textures.RgbaImage)i!).Pixels.Length);
-
-    private static int PaintedCopies(List<List<Layer>> steps) =>
-        steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null).Select(l => l.Image!).Distinct(ReferenceEqualityComparer.Instance).Count();
+    /// <summary>The painted pictures only the history keeps: those the project still shows cost nothing more.</summary>
+    private static List<RgbaImage> OldPictures(List<List<Layer>> steps, List<Layer> current)
+    {
+        var used = current.Where(l => l.Image != null).Select(l => l.Image!).ToHashSet<RgbaImage>(ReferenceEqualityComparer.Instance);
+        return steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null && !used.Contains(l.Image)).Select(l => l.Image!)
+                    .Distinct<RgbaImage>(ReferenceEqualityComparer.Instance).ToList();
+    }
 
     private static List<Layer> Copy(List<Layer> layers) => layers.Select(l => l.Snapshot()).ToList();
 

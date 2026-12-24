@@ -1,5 +1,46 @@
 [
   {
+    "Version": "0.23.0",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "Make-up: a new button takes the make-up out of a mod and adds it as layers. Soften an eye make-up that is too intense, recolour only the lips, erase parts with the brush… Eyes, lips and the rest each get their own layer, with their own opacity.",
+        "It opens .pmp and .ttmp2 packs, zip, RAR and 7z archives (no need to extract), loose .tex, .dds and .png textures, face paints and the mods you have in Penumbra, on or off. It can also take out the make-up you are wearing now.",
+        "The mod's shine and relief can come along as layers of their own.",
+        "Painted colour layers can now be adjusted too: hue, saturation, brightness, contrast and fades.",
+        "Fixed: 7z files made with 7-Zip's best settings could not be opened when importing brushes, and big 7z and RAR files took much longer than needed."
+      ],
+      "es": [
+        "Maquillaje: un botón nuevo saca el maquillaje de un mod y lo añade como capas. Suaviza un maquillaje de ojos demasiado intenso, cambia el color solo de los labios, borra partes con el pincel… Los ojos, los labios y el resto van cada uno en su capa, con su propia opacidad.",
+        "Abre packs .pmp y .ttmp2, archivos zip, RAR y 7z (sin extraer), texturas sueltas .tex, .dds y .png, pinturas faciales y los mods que tienes en Penumbra, activados o no. También puede sacar el maquillaje que llevas puesto ahora.",
+        "El brillo y el relieve del mod pueden venir también, en sus propias capas.",
+        "Las capas de color pintadas ahora también se pueden ajustar: tono, saturación, brillo, contraste y desvanecidos.",
+        "Arreglado: los archivos 7z hechos con los mejores ajustes de 7-Zip no se podían abrir al importar pinceles, y los 7z y RAR grandes tardaban mucho más de lo necesario."
+      ],
+      "de": [
+        "Make-up: Eine neue Schaltfläche holt das Make-up aus einer Mod und fügt es als Ebenen hinzu. Schwäche ein zu intensives Augen-Make-up ab, färbe nur die Lippen um, radiere Teile weg… Augen, Lippen und der Rest bekommen je eine eigene Ebene mit eigener Deckkraft.",
+        "Öffnet .pmp- und .ttmp2-Pakete, zip-, RAR- und 7z-Archive (ohne Entpacken), lose .tex-, .dds- und .png-Texturen, Gesichtsbemalungen und die Mods in deinem Penumbra, ob aktiviert oder nicht. Auch das Make-up, das du gerade trägst, lässt sich herausholen.",
+        "Glanz und Relief der Mod können als eigene Ebenen mitkommen.",
+        "Gemalte Farbebenen lassen sich jetzt ebenfalls anpassen: Farbton, Sättigung, Helligkeit, Kontrast und Verläufe.",
+        "Behoben: Mit den besten 7-Zip-Einstellungen erstellte 7z-Dateien ließen sich beim Importieren von Pinseln nicht öffnen, und große 7z- und RAR-Dateien dauerten viel länger als nötig."
+      ],
+      "fr": [
+        "Maquillage : un nouveau bouton extrait le maquillage d'un mod et l'ajoute en calques. Adoucis un maquillage des yeux trop intense, change seulement la couleur des lèvres, efface des parties au pinceau… Les yeux, les lèvres et le reste ont chacun leur calque, avec leur propre opacité.",
+        "Ouvre les packs .pmp et .ttmp2, les archives zip, RAR et 7z (sans extraire), les textures isolées .tex, .dds et .png, les peintures faciales et les mods de ton Penumbra, activés ou non. Peut aussi extraire le maquillage que tu portes.",
+        "La brillance et le relief du mod peuvent suivre, dans leurs propres calques.",
+        "Les calques de couleur peints peuvent maintenant être ajustés aussi : teinte, saturation, luminosité, contraste et fondus.",
+        "Corrigé : les fichiers 7z créés avec les meilleurs réglages de 7-Zip ne s'ouvraient pas à l'import de pinceaux, et les gros 7z et RAR prenaient bien plus de temps que nécessaire."
+      ],
+      "ja": [
+        "メイク：新しいボタンで、Modからメイクを取り出してレイヤーとして追加できます。濃すぎるアイメイクを薄くする、唇だけ色を変える、ブラシで一部を消すなどが可能です。目・唇・その他はそれぞれ別のレイヤーになり、不透明度も個別に変えられます。",
+        ".pmpと.ttmp2、zip・RAR・7zアーカイブ（展開不要）、単体の.tex・.dds・.pngテクスチャ、フェイスペイント、PenumbraにあるMod（有効・無効を問わず）を開けます。今のメイクを取り出すこともできます。",
+        "Modのツヤと凹凸も、それぞれのレイヤーとして追加できます。",
+        "塗ったカラーレイヤーも調整できるようになりました：色相、彩度、明るさ、コントラスト、フェード。",
+        "修正：7-Zipの最高設定で作られた7zファイルがブラシの読み込みで開けない問題と、大きな7z・RARファイルに必要以上に時間がかかる問題を直しました。"
+      ]
+    }
+  },
+  {
     "Version": "0.22.1",
     "Date": "2026-12-23",
     "Changes": {

@@ -104,21 +104,12 @@ public static class BrushImport
                 return await Procreate(data, label, decode, problems);
         }
         var files = new List<(string Key, byte[] Data)>();
-        using (var archive = SharpCompress.Archives.ArchiveFactory.OpenArchive(new MemoryStream(data)))
+        foreach (var (key, packed) in Formats.PackedFiles.Read(new MemoryStream(data), key =>
+                     !Path.GetFileName(key).StartsWith("._", StringComparison.Ordinal) && Path.GetExtension(key).ToLowerInvariant() is var ext && (Extensions.Contains(ext) || ext.Length == 0)))
         {
-            foreach (var e in archive.Entries)
-            {
-                if (e.IsDirectory || e.Key is not { } key || key.Contains("__MACOSX", StringComparison.Ordinal) ||
-                    Path.GetFileName(key).StartsWith("._", StringComparison.Ordinal))
-                    continue;
-                var ext = Path.GetExtension(key).ToLowerInvariant();
-                if (!Extensions.Contains(ext) && ext.Length > 0)
-                    continue;
-                using var s = e.OpenEntryStream();
-                using var m = new MemoryStream();
-                s.CopyTo(m);
-                files.Add((key, m.ToArray()));
-            }
+            using var m = new MemoryStream();
+            packed.CopyTo(m);
+            files.Add((key, m.ToArray()));
         }
         var hasBrushes = files.Any(f => !PictureExtensions.Contains(Path.GetExtension(f.Key).ToLowerInvariant()));
         foreach (var (key, bytes) in files)

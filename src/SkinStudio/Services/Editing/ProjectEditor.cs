@@ -102,6 +102,17 @@ internal sealed class ProjectEditor
         End();
     }
 
+    /// <summary>Adds layers under all the others.</summary>
+    public void AddBelow(IReadOnlyList<Layer> added)
+    {
+        if (added.Count == 0)
+            return;
+        Begin();
+        layers.InsertRange(0, added);
+        SelectedId = added[^1].Id;
+        End();
+    }
+
     public void Add(Layer layer) => Add(new[] { layer });
 
     public void Swap(IEnumerable<Layer> removed, IEnumerable<Layer> added)

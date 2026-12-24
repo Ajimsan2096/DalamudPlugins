@@ -51,6 +51,8 @@ internal sealed partial class MainWindow
         if (place == null || !AnyMouseDown)
             FinishDrags();
         panelFocused = false;
+        if (place != null || makeupMaking != null)
+            DrawMakeupWindow();
         if (place is not { } main || Ws.Scan == null || Ed.Selected is not { } l)
         {
             panelWasShown = false;
