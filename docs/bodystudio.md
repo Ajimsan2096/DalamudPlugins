@@ -100,7 +100,8 @@ shows on both sides. The *Face paint · one side* skin (and the *Only this side 
 on your face paint instead, where each side has its own place.
 
 > [!NOTE]
-> Face paint is colour only. You need to have a face paint selected and, to see the colours as they are, its colour set to white.
+> You need to have a face paint selected. The game draws it all in one colour, your face paint colour, whatever colours you paint
+> with. For other colours, paint on the skin of the face.
 
 **Make-up**: takes the make-up from a mod and adds it as separate layers for eyes, lips and the rest, so you can soften it, change
 its colour or erase parts. It accepts `.pmp`, `.ttmp2`, zip, RAR or 7z without extracting, loose textures, face paints, your

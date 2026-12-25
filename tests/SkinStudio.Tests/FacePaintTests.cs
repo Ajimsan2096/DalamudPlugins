@@ -50,8 +50,8 @@ internal static class FacePaintTests
         var sent = FacePaintSkin.ForGame(canvas);
         Check(sent.Pixels.Take(4).All(b => b == 255) && sent.Pixels.Skip(4).All(b => b == 0) && canvas.Pixels[4] == 255,
               "face paint: the game gets nothing in any channel where there is no paint, and the canvas stays as it was");
-        var soft = FacePaintSkin.ForGame(Builders.Solid(2, 2, 255, 100, 0, 128));
-        Check(Builders.Px(soft, 0, 0) is [128, 50, 0, 128], "face paint: soft paint is sent as soft in its colour too");
+        var soft = FacePaintSkin.ForGame(Builders.Solid(2, 2, 0, 255, 0, 128));
+        Check(Builders.Px(soft, 0, 0) is [128, 128, 128, 128], "face paint: any colour, green too, is sent as shape, as soft as it is painted");
 
         var face = Face();
         var skin = FacePaintSkin.Build(face, Decal, Decal, Builders.Solid(16, 16, 255, 255, 255, 0), null)!;

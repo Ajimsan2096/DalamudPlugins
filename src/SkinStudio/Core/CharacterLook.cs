@@ -297,10 +297,9 @@ public static class CharacterLook
                         var cover = pp[po + 3] / 255f * c.FacePaint.W;
                         if (cover <= 0)
                             continue;
-                        var col = Linear(pp, po) * tint;
                         var o = (y * w + x) * 4;
                         var under = Linear(dst, o);
-                        var mixed = Vector3.Lerp(under, col, cover);
+                        var mixed = Vector3.Lerp(under, tint, cover);
                         dst[o] = ToSrgb(mixed.X);
                         dst[o + 1] = ToSrgb(mixed.Y);
                         dst[o + 2] = ToSrgb(mixed.Z);

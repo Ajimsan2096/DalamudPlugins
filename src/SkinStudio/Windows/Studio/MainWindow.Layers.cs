@@ -104,7 +104,7 @@ internal sealed partial class MainWindow
             foreach (var g in scan.Skins)
                 DrawSkinRow(g, g == current);
             if (current?.Diffuse is { Overlay: true })
-                DrawFacePaintSkinNote(scan);
+                DrawFacePaintSkinNote();
             DrawFaceShape(scan);
             var fromGear = scan.Groups.SelectMany(g => g.Parts).Where(p => p.FromGear).Select(p => SlotName(p.Slot)).Distinct().ToList();
             if (fromGear.Count > 0)
@@ -333,8 +333,8 @@ internal sealed partial class MainWindow
         if (ImGui.Selectable("##skin", selected, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetFrameHeight())))
             selectedGroup = g.Key;
         Tooltip((g.Diffuse is { Overlay: true }
-                    ? T("Your face paint, where each side of the face has its own place: what you paint here shows on one side only (colour only). ",
-                        "Tu pintura facial, donde cada lado de la cara tiene su sitio: lo que pintes aquí sale solo en un lado (solo color). ")
+                    ? T("Your face paint, where each side of the face has its own place: what you paint here shows on one side only (in your face paint colour). ",
+                        "Tu pintura facial, donde cada lado de la cara tiene su sitio: lo que pintes aquí sale solo en un lado (con tu color de pintura facial). ")
                     : string.Empty) +
                 (g.Diffuse != null ? T("Colour: ", "Color: ") + g.Diffuse.GamePath + "\n" : string.Empty) +
                 (g.Normal != null ? T("Normal map: ", "Normal map: ") + g.Normal.GamePath + "\n" : string.Empty) +
@@ -1363,21 +1363,20 @@ internal sealed partial class MainWindow
         using (ImRaii.Disabled(scan.FacePaintSkin == null && !one))
             if (ImGui.Checkbox(T("Only this side of the face", "Solo este lado de la cara"), ref one))
                 Edit(() => l.OneSide = one);
-        Tooltip(T("The face's texture holds half the face and the game draws it on both halves, so whatever is painted on it shows on both sides. On: this layer goes into your face paint instead, where each side has its own place. Colour only (no relief); it needs a face paint chosen in your character's looks.",
-                  "La textura de la cara tiene media cara y el juego la dibuja en las dos mitades, así que lo que se pinta en ella sale en los dos lados. Activado: esta capa va a tu pintura facial, donde cada lado tiene su sitio. Solo color (sin relieve); hace falta tener una pintura facial elegida en el aspecto de tu personaje."));
+        Tooltip(T("The face's texture holds half the face and the game draws it on both halves, so whatever is painted on it shows on both sides. On: this layer goes into your face paint instead, where each side has its own place. It all shows in your face paint colour, with no relief; it needs a face paint chosen in your character's looks.",
+                  "La textura de la cara tiene media cara y el juego la dibuja en las dos mitades, así que lo que se pinta en ella sale en los dos lados. Activado: esta capa va a tu pintura facial, donde cada lado tiene su sitio. Todo sale con tu color de pintura facial y sin relieve; hace falta tener una pintura facial elegida en el aspecto de tu personaje."));
         if (scan.FacePaintSkin == null)
             Ui.Hint(T("Choose any face paint for your character (Glamourer or the aesthetician) and read your body again: Body Studio paints over it.",
                       "Elige cualquier pintura facial para tu personaje (Glamourer o el esteticista) y vuelve a leer tu cuerpo: Body Studio pinta encima."));
         else if (one)
-            DrawFacePaintColourNote(scan);
+            DrawFacePaintColourNote();
     }
 
-    private void DrawFacePaintColourNote(BodyScan scan)
+    private void DrawFacePaintColourNote()
     {
-        if (scan.Colors is { } c && !FacePaintSkin.ColourIsWhite(c.FacePaint))
-            Ui.Callout(FontAwesomeIcon.Palette, Ui.Warning, T("Face paint colour", "Color de la pintura facial"),
-                       T("The game tints the face paint with your face paint colour. Set it to white in Glamourer to see these colours as painted (and read your body again).",
-                         "El juego tiñe la pintura facial con tu color de pintura facial. Ponlo en blanco en Glamourer para ver estos colores tal como los pintas (y vuelve a leer tu cuerpo)."));
+        Ui.Callout(FontAwesomeIcon.Palette, Ui.Warning, T("Face paint colour", "Color de la pintura facial"),
+                   T("The game draws face paint in one colour only, your face paint colour (change it in Glamourer), whatever colours you use here. For other colours, paint on the skin of the face.",
+                     "El juego dibuja la pintura facial en un solo color, tu color de pintura facial (se cambia en Glamourer), uses los colores que uses aquí. Para otros colores, pinta en la piel de la cara."));
     }
 
     private void DrawInkRelief(Layer l)
@@ -1418,10 +1417,10 @@ internal sealed partial class MainWindow
                   "Bajo: apenas se nota, como un tatuaje curado. Alto: profundo y muy marcado. Míralo en la vista Normal map."));
     }
 
-    private void DrawFacePaintSkinNote(BodyScan scan)
+    private void DrawFacePaintSkinNote()
     {
         Ui.Hint(T("Face paint: paint or place pictures on one side of the face only. It goes into your face paint's texture (what it had stays under it) and every character wearing this face paint in this collection shows it too. Flipping the face paint in game swaps the sides.",
                   "Pintura facial: pinta o pon imágenes en un solo lado de la cara. Va a la textura de tu pintura facial (lo que tenía se queda debajo), y cualquier personaje con esta pintura facial en esta colección también lo verá. Invertir la pintura facial en el juego cambia los lados."));
-        DrawFacePaintColourNote(scan);
+        DrawFacePaintColourNote();
     }
 }

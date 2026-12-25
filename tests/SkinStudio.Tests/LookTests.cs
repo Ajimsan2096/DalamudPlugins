@@ -104,6 +104,8 @@ public static class LookTests
         var painted = CharacterLook.Skin(color, null, c, true, paint, new[] { face });
         Check(Builders.Px(painted, 1, 4) is [255, 0, 0, 255] && Builders.Px(painted, 6, 4) is [255, 0, 0, 255],
               $"face paint: laid by the second coordinates, in its colour ({string.Join(",", Builders.Px(painted, 6, 4))})");
+        var green = CharacterLook.Skin(color, null, c, true, Builders.Solid(8, 8, 0, 255, 0), new[] { face });
+        Check(Builders.Px(green, 1, 4) is [255, 0, 0, 255], "face paint: whatever colour it is painted with, it shows in the face paint colour, as in game");
         var flipped = CharacterLook.Skin(color, null, c with { FacePaintScaleU = -1, FacePaintOffsetU = 1 }, true, paint, new[] { face });
         Check(Builders.Px(flipped, 4, 4) is [128, 128, 128, 255], "face paint: flipped by the game's offset and scale");
         var opaque = Image(8, 8, (x, _) => (x < 4 ? (byte)255 : (byte)0, x < 4 ? (byte)255 : (byte)0, x < 4 ? (byte)255 : (byte)0, 255));

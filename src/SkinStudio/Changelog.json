@@ -1,5 +1,36 @@
 [
   {
+    "Version": "0.29.2",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "“Face paint · one side”: everything you paint now shows in game. Greens, blues and dark colours came out faint or not at all, and erased what was under them.",
+        "The game draws face paint in one colour only, your face paint colour. The 3D view now shows it that way, and Body Studio says so. For other colours, paint on the skin of the face.",
+        "If you saved a mod with a face paint layer, save it again."
+      ],
+      "es": [
+        "«Pintura facial · un lado»: todo lo que pintas sale ya en el juego. Los verdes, azules y colores oscuros salían débiles o no salían, y borraban lo que tenían debajo.",
+        "El juego dibuja la pintura facial en un solo color, tu color de pintura facial. La vista 3D ahora la muestra así y Body Studio lo avisa. Para otros colores, pinta en la piel de la cara.",
+        "Si guardaste un mod con una capa de pintura facial, guárdalo otra vez."
+      ],
+      "de": [
+        "„Gesichtsbemalung · eine Seite“: Alles, was du malst, erscheint jetzt im Spiel. Grün, Blau und dunkle Farben kamen schwach oder gar nicht an und löschten, was darunter lag.",
+        "Das Spiel zeichnet Gesichtsbemalung nur in einer Farbe, deiner Farbe der Gesichtsbemalung. Die 3D-Ansicht zeigt sie jetzt so, und Body Studio weist darauf hin. Für andere Farben male auf der Haut des Gesichts.",
+        "Wenn du eine Mod mit einer Ebene auf der Gesichtsbemalung gespeichert hast, speichere sie noch einmal."
+      ],
+      "fr": [
+        "« Peinture faciale · un côté » : tout ce que tu peins apparaît maintenant en jeu. Les verts, les bleus et les couleurs sombres étaient faibles ou absents, et effaçaient ce qu'il y avait dessous.",
+        "Le jeu dessine la peinture faciale en une seule couleur, ta couleur de peinture faciale. La vue 3D la montre maintenant ainsi, et Body Studio te le dit. Pour d'autres couleurs, peins sur la peau du visage.",
+        "Si tu as enregistré un mod avec un calque de peinture faciale, enregistre-le à nouveau."
+      ],
+      "ja": [
+        "「フェイスペイント・片側」：塗ったものがすべてゲーム内に表示されるようになりました。これまでは緑・青・暗い色が薄くなるか表示されず、下にあるものを消していました。",
+        "ゲームはフェイスペイントを1色（フェイスペイントの色）だけで描きます。3Dビューでも同じように表示され、Body Studioがお知らせします。ほかの色を使うには、顔のスキンに塗ってください。",
+        "フェイスペイントのレイヤーを含むMODを保存していた場合は、もう一度保存してください。"
+      ]
+    }
+  },
+  {
     "Version": "0.29.1",
     "Date": "2026-12-25",
     "Changes": {

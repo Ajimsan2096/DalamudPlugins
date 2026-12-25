@@ -408,7 +408,7 @@ internal sealed partial class MainWindow
         {
             if (group.Key != scan.MainFaceKey || ReferenceEquals(paint, scan.FacePaint) || paint == null)
                 return color;
-            tones = new CharacterColors { Skin = Vector3.One, LipOpacity = 0, FacePaint = Vector4.One,
+            tones = new CharacterColors { Skin = Vector3.One, LipOpacity = 0, FacePaint = scan.Colors is { FacePaint.W: > 0 } c ? c.FacePaint : Vector4.One,
                                           FacePaintScaleU = scan.Colors?.FacePaintScaleU ?? 1f, FacePaintOffsetU = scan.Colors?.FacePaintOffsetU ?? 0f };
         }
         if (glows && tones.LipOpacity > 0)

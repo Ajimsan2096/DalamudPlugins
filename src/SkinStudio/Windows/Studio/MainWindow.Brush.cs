@@ -193,8 +193,8 @@ internal sealed partial class MainWindow
                     SetFaceSides(true);
             }
             if (SidesShared(l) && Ws.Scan?.FacePaintSkin != null && l.Kind == LayerKind.Color)
-                Ui.Hint(T("For colour on one side only, choose the skin “Face paint · one side” and paint there.",
-                          "Para color en un solo lado, elige la piel “Pintura facial · un lado” y pinta ahí."));
+                Ui.Hint(T("To paint on one side only, choose the skin “Face paint · one side” and paint there: it shows in your face paint colour.",
+                          "Para pintar en un solo lado, elige la piel “Pintura facial · un lado” y pinta ahí: sale con tu color de pintura facial."));
             else if (Cfg.BrushMirror && l.Mode == PlacementMode.Uv && !l.Fixed)
                 Ui.Hint(T("Mirror strokes: the faint circle shows where the other side is painted. It only paints this layer, so the other side has to be on it too.",
                         "Trazos en espejo: el círculo tenue muestra dónde se pinta el otro lado. Solo pinta esta capa, así que el otro lado también tiene que estar en ella."));
