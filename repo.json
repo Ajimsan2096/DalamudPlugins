@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "0.29.0.0",
+    "AssemblyVersion": "0.29.1.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798212978,
+    "LastUpdate": 1798214661,
     "DownloadCount": 0,
-    "Changelog": "- Take a design to another body: after changing body (Bibo+, Gen3, TBSE, the game's own\u2026), read it and press \u201cBring them to this body\u201d, over the list of layers. Each layer goes to the same place, though the new texture is laid out in another way. It works between female and male bodies and between races too.\n- Pictures stay pictures when they only have to be moved, turned or resized. The rest is painted again on the new texture with its relief, what you erased and its colours. One Ctrl+Z takes it all back.\n- \u201cMade for another body\u2026\u201d, next to \u201cFill\u201d, puts an overlay made for another body in its place on yours.\n- Body Studio has to have read a body once to know it. It keeps the last 16 on your computer, and their models never go into your mods.\n- When two bodies share the same texture layout, the layers simply stay in their place, with no warning."
+    "Changelog": "- Turning on or painting a layer on \u201cFace paint \u00b7 one side\u201d no longer darkens the whole face in game. If you saved a mod with one, save it again."
   }
 ]
