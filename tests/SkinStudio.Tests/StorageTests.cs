@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SkinStudio.Body;
@@ -192,6 +193,17 @@ public static class StorageTests
         var opened = ProjectFile.Load(there);
         Check(opened.Layers.Single().Name == "shown" && File.Exists(opened.Layers[0].ImagePath) && opened.Layers[0].Mask != null && opened.Body?.Model == "c0201" && !Text(there).Contains("guide"), "share: and opens somewhere else");
         Check(ProjectFile.Load(mod).Layers.Count == 3, "share: the mod in Penumbra keeps them all");
+
+        // Penumbra's compression and antivirus programs open a mod's files right after they are written.
+        var texture = Path.Combine(mod, "chara", "a.tex");
+        var taken = new FileStream(texture, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var packing = Task.Run(() => PmpFile.Write(mod, pmp, true));
+        var waited = !packing.Wait(500);
+        taken.Dispose();
+        packing.Wait();
+        using (var zip = ZipFile.OpenRead(pmp))
+        using (var packed = new StreamReader(zip.GetEntry("chara/a.tex")!.Open()))
+            Check(waited && packed.ReadToEnd() == "texture", "share: a file that is taken is waited for, and goes in whole");
 
         Directory.Delete(Path.Combine(mod, ProjectFile.Folder), true);
         var failed = false;

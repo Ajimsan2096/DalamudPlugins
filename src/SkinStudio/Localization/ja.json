@@ -1072,5 +1072,6 @@
   "See your body from one side, or the face up close. Dragging turns it too.": "体を一方向から、または顔を間近で見ます。ドラッグでも回せます。",
   "The whole body": "体全体",
   "Double-click on the view does it too.": "ビューのダブルクリックでもできます。",
-  "+ and − also change it.": "+ と − でも変更できます。"
+  "+ and − also change it.": "+ と − でも変更できます。",
+  "The mod was saved, but its .pmp could not be made: {0}": "Modは保存しましたが、.pmpを作成できませんでした: {0}"
 }

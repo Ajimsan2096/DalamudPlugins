@@ -164,7 +164,28 @@ internal sealed class ModExporter
                 ["Website"] = string.Empty,
                 ["ModTags"] = new JArray("Body Studio"),
             });
-            SetStatus(Text.T("Loading it in Penumbra…", "Cargándolo en Penumbra…"), progress: 0.88f);
+            // Before Penumbra has it: a new mod's files are taken by its compression right after.
+            string? unpacked = null;
+            if (!string.IsNullOrWhiteSpace(cfg.PmpFolder))
+            {
+                SetStatus(Text.T("Packing the .pmp…", "Empaquetando el .pmp…"), progress: 0.86f);
+                try
+                {
+                    var pmp = Path.Combine(cfg.PmpFolder, folderName + ".pmp");
+                    await Task.Run(() =>
+                    {
+                        Directory.CreateDirectory(cfg.PmpFolder);
+                        PmpFile.Write(dir, pmp, cfg.PmpWithLayers);
+                    });
+                }
+                catch (Exception ex)
+                {
+                    DiagLog.Warning(ex, "Body Studio: the .pmp could not be made");
+                    unpacked = Text.TF("The mod was saved, but its .pmp could not be made: {0}", "El mod se guardó, pero no se pudo crear su .pmp: {0}", ex.Message);
+                }
+            }
+
+            SetStatus(Text.T("Loading it in Penumbra…", "Cargándolo en Penumbra…"), progress: 0.95f);
             var message = await Plugin.Framework.RunOnFrameworkThread(() =>
             {
                 scan?.Saved(new SavedMod(folderName, layers.Select(l => l.Id).ToHashSet()));
@@ -185,15 +206,9 @@ internal sealed class ModExporter
                 return null;
             });
 
-            if (!string.IsNullOrWhiteSpace(cfg.PmpFolder))
-            {
-                SetStatus(Text.T("Packing the .pmp…", "Empaquetando el .pmp…"), progress: 0.94f);
-                Directory.CreateDirectory(cfg.PmpFolder);
-                var pmp = Path.Combine(cfg.PmpFolder, folderName + ".pmp");
-                await Task.Run(() => PmpFile.Write(dir, pmp, cfg.PmpWithLayers));
-            }
-
             DiagLog.Info($"Body Studio: saved '{folderName}'{(message != null ? ": " + message : string.Empty)}");
+            if (unpacked != null)
+                message = message == null ? unpacked : $"{message} {unpacked}";
             SetStatus(message ?? Text.TF("Saved as “{0}” ({1}).", "Guardado como “{0}” ({1}).", folderName, TextureWeight.Text(bytes)), message != null, 1f);
             Plugin.Notify(status!, message != null);
         }

@@ -1072,5 +1072,6 @@
   "See your body from one side, or the face up close. Dragging turns it too.": "Voir ton corps d'un côté, ou le visage de près. Glisser le fait aussi tourner.",
   "The whole body": "Le corps entier",
   "Double-click on the view does it too.": "Un double-clic sur la vue le fait aussi.",
-  "+ and − also change it.": "+ et − la changent aussi."
+  "+ and − also change it.": "+ et − la changent aussi.",
+  "The mod was saved, but its .pmp could not be made: {0}": "Le mod a été enregistré, mais son .pmp n'a pas pu être créé : {0}"
 }

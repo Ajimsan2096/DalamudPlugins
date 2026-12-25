@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Threading;
 using DalamudPlugins.Shared.Security;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -16,6 +17,8 @@ namespace SkinStudio.Services;
 /// </summary>
 internal static class PmpFile
 {
+    private const int Tries = 15, TryAgainMs = 200;
+
     public static void Write(string modDir, string pmp, bool withLayers) => AtomicFile.Write(pmp, pack =>
     {
         modDir = Path.GetFullPath(modDir);
@@ -23,10 +26,31 @@ internal static class PmpFile
         var project = Path.Combine(modDir, ProjectFile.Folder) + Path.DirectorySeparatorChar;
         foreach (var file in Directory.EnumerateFiles(modDir, "*", SearchOption.AllDirectories))
             if (!file.StartsWith(project, StringComparison.OrdinalIgnoreCase))
-                zip.CreateEntryFromFile(file, Path.GetRelativePath(modDir, file).Replace('\\', '/'), CompressionLevel.Optimal);
+                Add(zip, file, Path.GetRelativePath(modDir, file).Replace('\\', '/'));
         if (withLayers)
             AddLayers(zip, project);
     });
+
+    private static void Add(ZipArchive zip, string file, string name)
+    {
+        using var from = Open(file);
+        using var to = zip.CreateEntry(name, CompressionLevel.Optimal).Open();
+        from.CopyTo(to);
+    }
+
+    /// <summary>Opens a file that others may have open too. One that is taken, by an antivirus for example, is waited for a moment.</summary>
+    private static FileStream Open(string file)
+    {
+        for (var tries = 1; ; tries++)
+            try
+            {
+                return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            }
+            catch (IOException ex) when (tries < Tries && ex is not (FileNotFoundException or DirectoryNotFoundException))
+            {
+                Thread.Sleep(TryAgainMs);
+            }
+    }
 
     private static void AddLayers(ZipArchive zip, string project)
     {
@@ -44,7 +68,7 @@ internal static class PmpFile
         }
         json["Layers"] = shown;
         foreach (var name in files.Where(f => File.Exists(project + f)))
-            zip.CreateEntryFromFile(project + name, $"{ProjectFile.Folder}/{name}", CompressionLevel.Optimal);
+            Add(zip, project + name, $"{ProjectFile.Folder}/{name}");
         using var text = new StreamWriter(zip.CreateEntry($"{ProjectFile.Folder}/{ProjectFile.File}", CompressionLevel.Optimal).Open());
         text.Write(json.ToString(Formatting.Indented));
     }

@@ -4,19 +4,24 @@
     "Date": "2026-12-25",
     "Changes": {
       "en": [
-        "Skin that glows no longer gets bright specks in its creases, between the toes or around the nails when the brightness is high. They came from the compression of saved mods: save yours again to remove them."
+        "Skin that glows no longer gets bright specks in its creases, between the toes or around the nails when the brightness is high. They came from the compression of saved mods: save yours again to remove them.",
+        "Saving a new mod with its .pmp no longer fails because Penumbra is using the files. If the .pmp can't be made, the mod is loaded all the same and the message says so."
       ],
       "es": [
-        "La piel que brilla ya no tiene motas de luz en los pliegues, entre los dedos o alrededor de las uñas cuando subes la luminosidad. Venían de la compresión de los mods guardados: vuelve a guardar el tuyo para quitarlas."
+        "La piel que brilla ya no tiene motas de luz en los pliegues, entre los dedos o alrededor de las uñas cuando subes la luminosidad. Venían de la compresión de los mods guardados: vuelve a guardar el tuyo para quitarlas.",
+        "Guardar un mod nuevo con su .pmp ya no falla porque Penumbra esté usando los archivos. Si no se puede crear el .pmp, el mod se carga igualmente y el mensaje lo dice."
       ],
       "de": [
-        "Leuchtende Haut bekommt bei hoher Helligkeit keine hellen Punkte mehr in Falten, zwischen den Zehen oder um die Nägel. Sie kamen von der Komprimierung gespeicherter Mods: Speichere deinen erneut, um sie zu entfernen."
+        "Leuchtende Haut bekommt bei hoher Helligkeit keine hellen Punkte mehr in Falten, zwischen den Zehen oder um die Nägel. Sie kamen von der Komprimierung gespeicherter Mods: Speichere deinen erneut, um sie zu entfernen.",
+        "Das Speichern eines neuen Mods mit .pmp schlägt nicht mehr fehl, weil Penumbra die Dateien benutzt. Kann die .pmp nicht erstellt werden, wird der Mod trotzdem geladen und die Meldung sagt es."
       ],
       "fr": [
-        "La peau lumineuse n'a plus de points brillants dans les plis, entre les orteils ou autour des ongles quand la luminosité est forte. Ils venaient de la compression des mods enregistrés : enregistre à nouveau le tien pour les enlever."
+        "La peau lumineuse n'a plus de points brillants dans les plis, entre les orteils ou autour des ongles quand la luminosité est forte. Ils venaient de la compression des mods enregistrés : enregistre à nouveau le tien pour les enlever.",
+        "Enregistrer un nouveau mod avec son .pmp n'échoue plus parce que Penumbra utilise les fichiers. Si le .pmp ne peut pas être créé, le mod est chargé quand même et le message le dit."
       ],
       "ja": [
-        "光る肌の明るさを上げたときに、しわや足の指の間、爪のまわりに出ていた明るい点が出なくなりました。原因は保存したModの圧縮でした。消すには、Modをもう一度保存してください。"
+        "光る肌の明るさを上げたときに、しわや足の指の間、爪のまわりに出ていた明るい点が出なくなりました。原因は保存したModの圧縮でした。消すには、Modをもう一度保存してください。",
+        "新しいModを.pmpと一緒に保存するとき、Penumbraがファイルを使用中で失敗することがなくなりました。.pmpを作成できない場合も、Modは読み込まれ、メッセージで知らせます。"
       ]
     }
   },

@@ -285,7 +285,9 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      piel y de qué raza) y, de cada imagen, solo el nombre de su copia (`{id}.png`): nunca una ruta del ordenador. Al
      abrir, solo se leen imágenes de la carpeta del proyecto, diga lo que diga el archivo.
    - **El `.pmp`** (`PmpFile`) lleva solo el mod terminado. Con `Cfg.PmpWithLayers`, también un proyecto con las capas
-     visibles que no son guías. La carpeta del mod en Penumbra las conserva todas.
+     visibles que no son guías. La carpeta del mod en Penumbra las conserva todas. Se empaqueta **antes** de `AddMod`:
+     Penumbra compacta los archivos de un mod nuevo en cuanto lo añade (`UseFileSystemCompression`, activado de serie) y
+     entonces no se pueden leer. Si el `.pmp` falla, el mod se carga igual y el mensaje solo habla del `.pmp`.
    - **Capas sin guardar** (`UnsavedStore`): antes de que otro proyecto las reemplace se copian en `unsaved/` de la
      carpeta de configuración, con el mismo formato (*Proyecto → Recuperar capas sin guardar*). `Cfg.LayersKept` dice si
      ya están guardadas; al arrancar se conservan las últimas `UnsavedStore.Copies`.
