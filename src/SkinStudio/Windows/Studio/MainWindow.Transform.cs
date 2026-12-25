@@ -21,11 +21,6 @@ internal sealed partial class MainWindow
     private enum Knob { Turn, Size, Thickness, Bend }
 
     private const float Deg = MathF.PI / 180f;
-    private const float PanelWidth = 236f;
-
-    private (Vector2 Pos, Vector2 Size, float ViewTop, bool InGame)? mainPlace;
-    private bool mainFocused, mainWasFocused, panelFocused, panelWasShown;
-    private Vector2 panelSize;
 
     private (Guid Id, Vector2 Size, float Depth) sizeStart;
 
@@ -38,13 +33,6 @@ internal sealed partial class MainWindow
     private Task<RgbaImage[]>? paintedTask;
     private bool paintedUnsaved;
 
-    private void PlacePanel(float viewTop)
-    {
-        var inGame = ImGui.GetWindowViewport().ID == ImGui.GetMainViewport().ID;
-        mainPlace = (ImGui.GetWindowPos(), ImGui.GetWindowSize(), viewTop, inGame);
-        mainFocused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
-    }
-
     public override void PostDraw()
     {
         if (mainPlace == null)
@@ -56,68 +44,11 @@ internal sealed partial class MainWindow
         mainPlace = null;
         if (place == null || !AnyMouseDown)
             FinishDrags();
-        panelFocused = false;
-        if (place is not { } main || Ws.Scan == null || Ed.Selected is not { } l)
-        {
-            panelWasShown = false;
-            FlushPainted();
-            return;
-        }
         FlushPainted();
-        DrawTransformPanel(l, main.Pos, main.Size, main.ViewTop, main.InGame);
-    }
-
-    private void DrawTransformPanel(Layer l, Vector2 mainPos, Vector2 mainSize, float viewTop, bool inGame)
-    {
-        var open = Cfg.TransformBarOpen;
-        var width = open ? S(PanelWidth) : ImGui.GetFrameHeight() * 1.2f + S(12);
-        var gap = S(4);
-        var at = new Vector2(mainPos.X + mainSize.X + gap, viewTop);
-        if (inGame)
-        {
-            var screen = ImGui.GetMainViewport();
-            var end = screen.WorkPos + screen.WorkSize;
-            if (at.X + width > end.X)
-            {
-                at.X = mainPos.X - gap - width;
-                if (at.X < screen.WorkPos.X)
-                    at = new Vector2(MathF.Min(mainPos.X + mainSize.X, end.X) - width - S(8), viewTop + S(40));
-            }
-            at.Y = MathF.Max(screen.WorkPos.Y, MathF.Min(at.Y, end.Y - panelSize.Y));
-        }
-        ImGui.SetNextWindowPos(at);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(width, 0), new Vector2(width, float.MaxValue));
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, open ? Ui.S(10, 8) : Ui.S(6, 6))
-                                .Push(ImGuiStyleVar.WindowRounding, S(8))
-                                .Push(ImGuiStyleVar.WindowMinSize, Vector2.One)
-                                .Push(ImGuiStyleVar.FrameRounding, S(5))
-                                .Push(ImGuiStyleVar.GrabRounding, S(5))
-                                .Push(ImGuiStyleVar.ItemSpacing, Ui.S(6, 5));
-        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoCollapse |
-                                       ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoScrollbar |
-                                       ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoDocking;
-        if (ImGui.Begin("Body Studio transform###SkinStudioTransform", flags))
-        {
-            if (open)
-                TransformControls(l);
-            else if (ToolButton("tfOpen", FontAwesomeIcon.ObjectGroup, T("Transform the selected layer: move, turn, size, thin and bend it.",
-                                                                         "Transformar la capa seleccionada: moverla, girarla, cambiar su tamaño, afinarla y doblarla."),
-                                MathF.Round(ImGui.GetFrameHeight() * 1.2f)))
-                SetTransformBar(true);
-        }
-        panelSize = ImGui.GetWindowSize();
-        panelFocused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
-        if ((mainFocused && !mainWasFocused || !panelWasShown) && !Ui.AnyPopupOpen)
-            ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
-        ImGui.End();
-        mainWasFocused = mainFocused;
-        panelWasShown = true;
-    }
-
-    private void SetTransformBar(bool open)
-    {
-        Cfg.TransformBarOpen = open;
-        plugin.SaveConfig();
+        if (place != null || makeupOpen)
+            DrawPanels(place);
+        if (place == null)
+            mainFocused = false;
     }
 
     private void TransformControls(Layer l)
@@ -131,25 +62,14 @@ internal sealed partial class MainWindow
         var onBody = l.Mode == PlacementMode.Projected;
         var fine = ImGui.GetIO().KeyShift;
         var full = ImGui.GetContentRegionAvail().X;
-        var left = ImGui.GetCursorScreenPos().X;
 
-        ImGui.AlignTextToFramePadding();
-        Ui.Icon(FontAwesomeIcon.ObjectGroup, Ui.Accent);
-        ImGui.SameLine();
-        ImGui.TextUnformatted(T("Transform", "Transformar"));
-        RightAlign(left, full, Ui.IconButtonWidth(FontAwesomeIcon.ChevronLeft));
-        if (Ui.GhostButton("tfClose", FontAwesomeIcon.ChevronLeft, T("Hide the transform panel", "Ocultar el panel de transformar")))
-            SetTransformBar(false);
-        if (l.Name.Length > 0)
-            ImGui.TextColored(Muted, Fit(l.Name, full));
-        ImGui.Separator();
-
+        ImGui.Dummy(Ui.S(0, 2));
         using (ImRaii.Disabled(fixedLayer || problem != null))
         {
-            var gap = S(4);
-            var b = MathF.Floor((full - gap * 4 - S(14)) / 5);
+            var gap = S(3);
+            var b = MathF.Round(ImGui.GetFrameHeight() * 1.15f);
             var top = ImGui.GetCursorScreenPos();
-            Vector2 Cell(int col, int row) => top + new Vector2(col * (b + gap) + (col > 2 ? S(14) : 0), row * (b + gap));
+            Vector2 Cell(int col, int row) => top + new Vector2(col * (b + gap), row * (b + gap));
             var moveTip = onBody || painted
                 ? T(" 1 cm (Shift: 1 mm). Held: keeps moving.", " 1 cm (Mayús: 1 mm). Mantenido: sigue moviéndose.")
                 : T(" 8 texels (Shift: 1). Held: keeps moving.", " 8 téxeles (Mayús: 1). Mantenido: sigue moviéndose.");
@@ -164,20 +84,23 @@ internal sealed partial class MainWindow
             Move("tfDown", FontAwesomeIcon.ArrowDown, T("Move down", "Mover abajo"), 1, 1, new Vector2(0, 1));
             Move("tfRight", FontAwesomeIcon.ArrowRight, T("Move right", "Mover a la derecha"), 2, 1, new Vector2(1, 0));
 
-            ImGui.SetCursorScreenPos(Cell(3, 0));
-            if (ToolButton("tfFlipH", FontAwesomeIcon.ArrowsAltH, T("Flip left to right (mirror)", "Voltear de izquierda a derecha (espejo)"), b, active: painted ? session?.Flip == true : l.Mirror))
-                Transform(l, TransformOp.FlipH, Vector2.Zero, false);
-            ImGui.SetCursorScreenPos(Cell(4, 0));
-            if (ToolButton("tfFlipV", FontAwesomeIcon.ArrowsAltV, T("Flip upside down", "Voltear de arriba abajo"), b))
-                Transform(l, TransformOp.FlipV, Vector2.Zero, false);
-            ImGui.SetCursorScreenPos(Cell(3, 1));
-            if (ToolButton("tfQuarter", FontAwesomeIcon.SyncAlt, T("Turn 90° to the right", "Girar 90° a la derecha"), b))
-                Transform(l, TransformOp.Turn, new Vector2(90, 0), false);
-            ImGui.SetCursorScreenPos(Cell(4, 1));
-            if (ToolButton("tfStraight", FontAwesomeIcon.GripLines, painted ? T("Straighten: back to its first turn", "Enderezar: vuelve a su giro del principio") : onBody ? T("Straighten: no rotation, upright", "Enderezar: sin giro, derecha") : T("Straighten: no rotation", "Enderezar: sin giro"), b))
-                Transform(l, TransformOp.Straighten, Vector2.Zero, false);
+            var from = (b + gap) * 3 + S(8);
+            var wide = MathF.Floor((full - from - gap) / 2);
+            void Act(string id, FontAwesomeIcon icon, string text, string tip, int col, int row, bool active, TransformOp op, Vector2 d)
+            {
+                ImGui.SetCursorScreenPos(top + new Vector2(from + col * (wide + gap), row * (b + gap)));
+                if (LabelButton(id, icon, text, tip, new Vector2(wide, b), active))
+                    Transform(l, op, d, false);
+            }
+            Act("tfFlipH", FontAwesomeIcon.ArrowsAltH, T("Flip H", "Voltear H"), T("Flip left to right (mirror)", "Voltear de izquierda a derecha (espejo)"), 0, 0,
+                painted ? session?.Flip == true : l.Mirror, TransformOp.FlipH, Vector2.Zero);
+            Act("tfFlipV", FontAwesomeIcon.ArrowsAltV, T("Flip V", "Voltear V"), T("Flip upside down", "Voltear de arriba abajo"), 1, 0, false, TransformOp.FlipV, Vector2.Zero);
+            Act("tfQuarter", FontAwesomeIcon.RedoAlt, "90°", T("Turn 90° to the right", "Girar 90° a la derecha"), 0, 1, false, TransformOp.Turn, new Vector2(90, 0));
+            Act("tfStraight", FontAwesomeIcon.GripLines, T("Straighten", "Enderezar"),
+                painted ? T("Straighten: back to its first turn", "Enderezar: vuelve a su giro del principio") : onBody ? T("Straighten: no rotation, upright", "Enderezar: sin giro, derecha") : T("Straighten: no rotation", "Enderezar: sin giro"),
+                1, 1, false, TransformOp.Straighten, Vector2.Zero);
             ImGui.SetCursorScreenPos(top);
-            ImGui.Dummy(new Vector2(full, b * 2 + gap + S(2)));
+            ImGui.Dummy(new Vector2(full, b * 2 + gap + S(4)));
 
             var hold = T(" − and +: small steps (Shift: smaller). Ctrl+click the slider: type it.", " − y +: pasos pequeños (Mayús: más pequeños). Ctrl+clic en el deslizador: escribirlo.");
             KnobRow(l, Knob.Turn, FontAwesomeIcon.RedoAlt, T("Rotation", "Rotación"), T("Turns it around its middle.", "La gira alrededor de su centro.") + hold,
@@ -189,27 +112,24 @@ internal sealed partial class MainWindow
                      : T("Bigger or smaller, keeping its shape: its length, as a part of the texture.", "Más grande o más pequeña, sin cambiar su forma: su largo, como parte de la textura.")) + hold,
                     min, max, format, ImGuiSliderFlags.Logarithmic, painted ? 100f : null, fine);
 
-            ImGui.Spacing();
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(Ui.Accent, T("Shape", "Forma"));
             var across = painted ? session?.Across == true : l.IsTall;
-            var side = MathF.Round(ImGui.GetFrameHeight());
-            RightAlign(left, full, side * 2 + S(3));
-            if (ToolButton("tfLong", FontAwesomeIcon.ArrowsAltH, painted
-                    ? T("Shrink and bend it along its longest way", "Encoger y doblar a lo largo de su lado más largo")
-                    : T("Its width is its length: that side bends, and its height shrinks", "Su ancho es su largo: ese lado se dobla y su alto se encoge"), side, active: !across) && across)
-                SetAcross(l, false);
-            ImGui.SameLine(0, S(3));
-            if (ToolButton("tfTall", FontAwesomeIcon.ArrowsAltV, painted
-                    ? T("Shrink and bend it the other way, across", "Encoger y doblar en el otro sentido, a lo ancho")
-                    : T("Its height is its length: that side bends, and its width shrinks", "Su alto es su largo: ese lado se dobla y su ancho se encoge"), side, active: across) && !across)
-                SetAcross(l, true);
+            var way = across ? 1 : 0;
+            if (Choice(T("Long side", "Lado largo"), "tfAcross", new (FontAwesomeIcon?, string, string?)[]
+                {
+                    (FontAwesomeIcon.ArrowsAltH, T("Width", "Ancho"), painted
+                        ? T("Shrink and bend it along its longest way", "Encoger y doblar a lo largo de su lado más largo")
+                        : T("Its width is its length: that side bends, and its height shrinks", "Su ancho es su largo: ese lado se dobla y su alto se encoge")),
+                    (FontAwesomeIcon.ArrowsAltV, T("Height", "Alto"), painted
+                        ? T("Shrink and bend it the other way, across", "Encoger y doblar en el otro sentido, a lo ancho")
+                        : T("Its height is its length: that side bends, and its width shrinks", "Su alto es su largo: ese lado se dobla y su ancho se encoge")),
+                }, ref way))
+                SetAcross(l, way == 1);
             using (ImRaii.Disabled(!painted && l.Image == null))
-                KnobRow(l, Knob.Thickness, FontAwesomeIcon.CompressAlt, T("Shrink", "Encoger"),
+                KnobRow(l, Knob.Thickness, FontAwesomeIcon.CompressAlt, T("Thickness", "Grosor"),
                         T("Below 100% it gets thinner, above it thicker; its length stays. 100% is its own proportions.",
                           "Por debajo del 100% se hace más fina y por encima más gruesa; su largo no cambia. 100% son sus propias proporciones.") + hold,
                         10f, 400f, "%.0f%%", ImGuiSliderFlags.Logarithmic, 100f, fine);
-            KnobRow(l, Knob.Bend, FontAwesomeIcon.BezierCurve, T("Bend", "Doblar"),
+            KnobRow(l, Knob.Bend, FontAwesomeIcon.Rainbow, T("Bend", "Doblar"),
                     T("Curves it into an arc, to one side or the other; its middle stays where it is.", "La curva en forma de arco, hacia un lado o hacia el otro; su centro se queda donde está.") + hold,
                     -300f, 300f, "%.0f°", ImGuiSliderFlags.None, 0f, fine);
         }
@@ -224,44 +144,52 @@ internal sealed partial class MainWindow
             : painted ? T("Moves what is painted on the body, with the layers painted with it (a scar's colour, relief and shine).",
                           "Mueve lo pintado sobre el cuerpo, junto con las capas pintadas con ella (el color, el relieve y el brillo de una cicatriz).")
             : null;
-        if (note == null)
-            return;
-        ImGui.Separator();
-        using (ImRaii.TextWrapPos(ImGui.GetCursorPosX() + full))
-            ImGui.TextColored(fixedLayer || problem != null ? Ui.Warning : Muted, note);
+        if (note != null)
+            Ui.Status(note, fixedLayer || problem != null ? StatusKind.Warning : StatusKind.Info, true);
     }
 
-    private static void RightAlign(float left, float full, float width)
+    private bool LabelButton(string id, FontAwesomeIcon icon, string text, string tooltip, Vector2 size, bool active)
     {
-        ImGui.SameLine();
-        ImGui.SetCursorScreenPos(new Vector2(left + full - width, ImGui.GetCursorScreenPos().Y));
+        var at = ImGui.GetCursorScreenPos();
+        bool clicked;
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Ui.Accent, 0.55f), active)
+                     .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Ui.Accent, 0.70f), active))
+            clicked = ImGui.Button("##" + id, size);
+        var dl = ImGui.GetWindowDrawList();
+        var iconW = Ui.IconWidth(icon);
+        var gap = S(5);
+        var label = Fit(text, MathF.Max(S(10), size.X - iconW - gap - S(8)));
+        var x = at.X + (size.X - iconW - gap - ImGui.CalcTextSize(label).X) / 2;
+        var y = at.Y + (size.Y - ImGui.GetTextLineHeight()) / 2;
+        var colour = ImGui.GetColorU32(ImGuiCol.Text);
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+            dl.AddText(new Vector2(x, y), colour, icon.ToIconString());
+        dl.AddText(new Vector2(x + iconW + gap, y), colour, label);
+        Tooltip(tooltip);
+        return clicked;
     }
 
+    /// <summary>One line: the name, a step less, the slider, a step more and, when it was changed, the way back.</summary>
     private void KnobRow(Layer l, Knob knob, FontAwesomeIcon icon, string label, string tip, float min, float max, string format,
                          ImGuiSliderFlags flags, float? neutral, bool fine)
     {
         using var id = ImRaii.PushId((int)knob);
-        var left = ImGui.GetCursorScreenPos().X;
         var full = ImGui.GetContentRegionAvail().X;
         var value = KnobValue(l, knob);
+        var b = MathF.Round(ImGui.GetFrameHeight());
+        var gap = S(3);
+        var column = MathF.Floor(full * 0.33f);
+        var x = ImGui.GetCursorPosX();
         ImGui.AlignTextToFramePadding();
         Ui.Icon(icon, Muted);
-        ImGui.SameLine();
-        ImGui.TextUnformatted(label);
+        LineAt(x + S(25));
+        ImGui.TextUnformatted(Fit(label, column - S(28)));
         Tooltip(tip);
-        if (neutral is { } zero && MathF.Abs(value - zero) >= 0.5f)
-        {
-            RightAlign(left, full, Ui.IconButtonWidth(FontAwesomeIcon.UndoAlt));
-            if (Ui.GhostButton("reset", FontAwesomeIcon.UndoAlt, T("Back to how it was", "Volver a como estaba")))
-                KnobStep(l, knob, zero);
-        }
-
-        var b = MathF.Round(ImGui.GetFrameHeight());
-        var gap = S(4);
+        LineAt(x + column);
         if (ToolButton("less", FontAwesomeIcon.Minus, tip, b, repeat: true))
             KnobStep(l, knob, Stepped(-1));
         ImGui.SameLine(0, gap);
-        ImGui.SetNextItemWidth(full - (b + gap) * 2);
+        ImGui.SetNextItemWidth(full - column - (b + gap) * 3);
         value = KnobValue(l, knob);
         var changed = ImGui.SliderFloat("##value", ref value, min, max, format, flags | ImGuiSliderFlags.AlwaysClamp | ImGuiSliderFlags.NoRoundToFormat);
         var ended = ImGui.IsItemDeactivatedAfterEdit();
@@ -285,6 +213,12 @@ internal sealed partial class MainWindow
         ImGui.SameLine(0, gap);
         if (ToolButton("more", FontAwesomeIcon.Plus, tip, b, repeat: true))
             KnobStep(l, knob, Stepped(1));
+        if (neutral is { } zero && MathF.Abs(value - zero) >= 0.5f)
+        {
+            ImGui.SameLine(0, gap);
+            if (Ui.GhostButton("reset", FontAwesomeIcon.UndoAlt, T("Back to how it was", "Volver a como estaba")))
+                KnobStep(l, knob, zero);
+        }
 
         float Stepped(int way) => knob switch
         {

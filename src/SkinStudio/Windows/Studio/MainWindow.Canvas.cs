@@ -156,7 +156,7 @@ internal sealed partial class MainWindow
         ImGui.PopClipRect();
 
         ImGui.SetCursorScreenPos(origin + new Vector2(S(8), S(8)));
-        DrawWireControls(group);
+        DrawWireControls(group, avail.X - S(150));
         ImGui.NewLine();
         DrawZoomControls(origin, avail);
 
@@ -167,68 +167,30 @@ internal sealed partial class MainWindow
             ? Ed.Selected is not { Image: not null, Mode: PlacementMode.Uv } painted || painted.GroupKey != group.Key
             ? T("Choose a layer of this skin to paint on it · V: back to moving", "Elige una capa de esta piel para pintar en ella · V: volver a mover")
             : T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
-            : T("Wheel: zoom · Right/middle drag: move the view · Drag a layer: move (Alt: no snapping) · Corners: size (Shift: free, Ctrl: centre) · Circle: turn · Double-click: fit",
-                "Rueda: zoom · Arrastrar con derecho/central: mover la vista · Arrastrar una capa: moverla (Alt: sin ajustar) · Esquinas: tamaño (Mayús: libre, Ctrl: centro) · Círculo: girar · Doble clic: encajar");
-        Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - ImGui.GetTextLineHeight() - S(8)), Fit(help, avail.X - S(24)));
+            : T("Drag a layer: move (Alt: no snapping) · Corners: size (Shift: free, Ctrl: centre) · Circle: turn · Wheel: zoom · Right/middle drag: move the view · Double-click: fit",
+                "Arrastrar una capa: moverla (Alt: sin ajustar) · Esquinas: tamaño (Mayús: libre, Ctrl: centro) · Círculo: girar · Rueda: zoom · Arrastrar con derecho/central: mover la vista · Doble clic: encajar");
+        ShowViewHelp(dl, origin, avail, help);
     }
 
-    private void DrawWireControls(SkinGroup group)
+    /// <summary>Which colour is which part, over the texture: a click hides or shows its lines.</summary>
+    private void DrawWireControls(SkinGroup group, float room)
     {
-        var on = Cfg.ShowWireframe;
-        if (Ui.ChipToggle("wireAll", T("Grid", "Malla"), Ui.Ink, on,
-                          T("Show or hide the UV layout over the texture (G). Right-click: how strong it shows.",
-                            "Muestra u oculta el mapa UV sobre la textura (G). Clic derecho: con qué intensidad se ve.")))
-            ToggleWire();
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
-            ImGui.OpenPopup("wireOpacity");
-        using (var popup = ImRaii.Popup("wireOpacity"))
-            if (popup)
-            {
-                var opacity = Cfg.WireOpacity;
-                ImGui.SetNextItemWidth(S(160));
-                if (ImGui.SliderFloat(T("Grid strength", "Intensidad de la malla"), ref opacity, 0.1f, 1f, "%.2f"))
-                    Cfg.WireOpacity = opacity;
-                if (ImGui.IsItemDeactivatedAfterEdit())
-                    plugin.SaveConfig();
-            }
-        if (viewKind != LayerKind.Color && group.Diffuse != null)
-        {
-            ImGui.SameLine(0, S(4));
-            if (Ui.ChipToggle("colourTop", T("Colour on top", "Color encima"), Ui.Ink, Cfg.ColourOnTop,
-                              T("Show what the colour layers paint on this skin over its relief or shine, to trace it (a tattoo, a photo of a wound, a scar's colour). Only in this window. Right-click: how strong it shows.",
-                                "Muestra lo que pintan las capas de color en esta piel encima de su relieve o brillo, para calcarlo (un tatuaje, la foto de una herida, el color de una cicatriz). Solo en esta ventana. Clic derecho: con qué intensidad se ve.")))
-            {
-                Cfg.ColourOnTop = !Cfg.ColourOnTop;
-                plugin.SaveConfig();
-            }
-            if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
-                ImGui.OpenPopup("colourTopOpacity");
-            using var popup = ImRaii.Popup("colourTopOpacity");
-            if (popup)
-            {
-                var opacity = Cfg.ColourOnTopOpacity;
-                ImGui.SetNextItemWidth(S(160));
-                if (ImGui.SliderFloat(T("Colour strength", "Intensidad del color"), ref opacity, 0.1f, 1f, "%.2f"))
-                    Cfg.ColourOnTopOpacity = opacity;
-                if (ImGui.IsItemDeactivatedAfterEdit())
-                    plugin.SaveConfig();
-            }
-        }
-        if (!on)
+        if (!Cfg.ShowWireframe)
             return;
+        using var dark = PluginTheme.OverDark();
+        var pad = S(3);
+        var from = ImGui.GetCursorScreenPos();
+        var size = new Vector2(group.Slots.Sum(s => ImGui.CalcTextSize(SlotName(s)).X + Ui.IconWidth(FontAwesomeIcon.CheckSquare) + S(4 + 12 + 4)) - S(4), ImGui.GetTextLineHeight() + S(2));
+        // In a narrow window they are only in the “Show” menu.
+        if (size.X > room)
+            return;
+        ImGui.GetWindowDrawList().AddRectFilled(from - new Vector2(pad), from + size + new Vector2(pad), 0xD0101010, S(5));
         foreach (var slot in group.Slots)
         {
-            ImGui.SameLine(0, S(4));
-            var shown = !Cfg.HiddenWireSlots.Contains(slot);
-            if (Ui.ChipToggle("wire" + slot, SlotName(slot), SlotColor(slot), shown,
+            if (Ui.ChipToggle("wire" + slot, SlotName(slot), SlotColor(slot), !Cfg.HiddenWireSlots.Contains(slot),
                               T("Click to show or hide this part's lines.", "Haz clic para mostrar u ocultar las líneas de esta parte.")))
-            {
-                if (shown)
-                    Cfg.HiddenWireSlots.Add(slot);
-                else
-                    Cfg.HiddenWireSlots.Remove(slot);
-                plugin.SaveConfig();
-            }
+                ToggleSlot(slot);
+            ImGui.SameLine(0, S(4));
         }
     }
 
@@ -316,8 +278,7 @@ internal sealed partial class MainWindow
             : new[]
             {
                 T("Start by reading your body", "Empieza leyendo tu cuerpo"),
-                T("Take off your gear (or wear your body mod's smallclothes),", "Quítate el equipo (o ponte la ropa interior de tu mod de cuerpo)"),
-                T("then press “Read my body” at the top.", "y pulsa “Leer mi cuerpo” arriba."),
+                T("Take off your gear first (or wear your body mod's smallclothes), so all of it is seen.", "Antes quítate el equipo (o ponte la ropa interior de tu mod de cuerpo), para que se vea entero."),
             };
         var icon = Ws.Scanning ? FontAwesomeIcon.HourglassHalf : FontAwesomeIcon.Child;
         var dl = ImGui.GetWindowDrawList();
@@ -335,6 +296,13 @@ internal sealed partial class MainWindow
             dl.AddText(new Vector2(origin.X + (avail.X - size.X) / 2, y), ImGui.GetColorU32(i == 0 ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Muted), lines[i]);
             y += ImGui.GetTextLineHeightWithSpacing();
         }
+        if (Ws.Scanning)
+            return;
+        var read = T("Read my body", "Leer mi cuerpo");
+        ImGui.SetCursorScreenPos(new Vector2(origin.X + (avail.X - Ui.ButtonWidth(FontAwesomeIcon.Sync, read)) / 2, y + S(8)));
+        using (ImRaii.Disabled(!plugin.Penumbra.Available))
+            if (Ui.Button(FontAwesomeIcon.Sync, read, true))
+                Ws.Rescan();
     }
 
     private void PrunePictures()

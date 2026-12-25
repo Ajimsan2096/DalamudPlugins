@@ -75,109 +75,6 @@ internal sealed partial class MainWindow
         frameWrap = null;
     }
 
-    private void DrawViewTabs()
-    {
-        var v = (int)view;
-        if (Ui.Segmented("view", new (FontAwesomeIcon?, string, string?)[]
-            {
-                (FontAwesomeIcon.Image, T("Texture", "Textura"), T("The skin texture with its UV layout: place layers flat on it (Tab switches).",
-                                                                   "La textura de la piel con su mapa UV: coloca capas planas sobre ella (Tab cambia).")),
-                (FontAwesomeIcon.Cube, T("Body (3D)", "Cuerpo (3D)"), T("Your body in 3D: click on it to place layers like stickers, and see the result from every side (Tab switches).",
-                                                                       "Tu cuerpo en 3D: haz clic en él para poner capas como calcomanías y ver el resultado desde todos los lados (Tab cambia).")),
-            }, ref v))
-            view = (View)v;
-        ImGui.SameLine();
-        ImGui.TextColored(Muted, "|");
-        ImGui.SameLine();
-        if (view == View.Texture)
-        {
-            var start = ImGui.GetCursorScreenPos();
-            var k = (int)viewKind;
-            if (Ui.Segmented("kind", new (FontAwesomeIcon?, string, string?)[]
-                {
-                    (null, T("Colour", "Color"), T("Show the skin's colour texture (where pictures are painted).", "Muestra la textura de color de la piel (donde se pintan las imágenes).")),
-                    (null, T("Normal map", "Normal map"), T("Show the skin's normal map (where relief layers are painted).", "Muestra el normal map de la piel (donde se pintan las capas de relieve).")),
-                    (null, T("Shine", "Brillo"), T("Show one channel of the skin's mask texture in grey (where shine layers are painted): the selected shine layer's channel, else red.",
-                                                   "Muestra en gris un canal de la textura de máscara de la piel (donde se pintan las capas de brillo): el de la capa de brillo seleccionada o, si no, el rojo.")),
-                }, ref k, true))
-                viewKind = (LayerKind)k;
-            if (Ws.Scan != null && !inFaceEditor)
-                Tut.AnchorRect("view.kind", start, ImGui.GetItemRectMax());
-            return;
-        }
-        foreach (var (label, yaw, icon) in new[]
-                 {
-                     (T("Front", "Delante"), 0f, FontAwesomeIcon.User), (T("Back", "Detrás"), MathF.PI, FontAwesomeIcon.UserAlt),
-                     (T("Left", "Izquierda"), -MathF.PI / 2, FontAwesomeIcon.ArrowLeft), (T("Right", "Derecha"), MathF.PI / 2, FontAwesomeIcon.ArrowRight),
-                 })
-        {
-            if (Ui.GhostButton("cam" + label, icon, label))
-            {
-                cam.Yaw = yaw;
-                cam.Pitch = 0;
-            }
-            ImGui.SameLine();
-        }
-        if (Ui.GhostButton("camReset", FontAwesomeIcon.Expand, T("Reset view: the whole body (double-click does it too)", "Restablecer vista: el cuerpo entero (también con doble clic)")))
-            ResetCamera();
-        if (Ws.Scan?.Face != null)
-        {
-            ImGui.SameLine();
-            if (Ui.GhostButton("camFace", FontAwesomeIcon.SearchPlus, T("The face up close", "La cara de cerca")))
-                FocusFace();
-        }
-        if (Ws.Scan == null)
-            return;
-        ImGui.SameLine();
-        ImGui.TextColored(Muted, "|");
-        if (Ws.Scan.Look.Any(l => l.Source != LookSource.Face))
-        {
-            ChipLine(T("Hair", "Pelo"));
-            if (Ui.ChipToggle("look3dHair", T("Hair", "Pelo"), Ui.Ink, Cfg.Show3DHair,
-                              T("Show your hair, tail and ears (hide them to see and paint the skin under them).",
-                                "Muestra tu pelo, cola y orejas (ocúltalos para ver y pintar la piel que tapan).")))
-            {
-                Cfg.Show3DHair = !Cfg.Show3DHair;
-                plugin.SaveConfig();
-            }
-        }
-        ChipLine(T("Colours", "Colores"));
-        if (Ui.ChipToggle("look3dColors", T("Colours", "Colores"), Ui.Ink, Cfg.Show3DColors,
-                          Ws.Scan.Colors == null
-                              ? T("Your character's colours could not be read: read the body again with your character drawn.",
-                                  "No se pudieron leer los colores de tu personaje: vuelve a leer el cuerpo con tu personaje visible.")
-                              : T("Colour the 3D view like the game: your skin tone, lips, face paint, eye and hair colours. Off: the textures as they are.",
-                                  "Colorea la vista 3D como el juego: tu tono de piel, labios, pintura facial y color de ojos y pelo. Desactivado: las texturas tal cual.")))
-        {
-            Cfg.Show3DColors = !Cfg.Show3DColors;
-            plugin.SaveConfig();
-        }
-        if (Ws.Scan.Face == null || inFaceEditor)
-            return;
-        ChipLine(T("Whole", "Entero") + T("Body", "Cuerpo") + T("Head", "Cabeza"));
-        var part = Math.Clamp(Cfg.Show3DPart, 0, 2);
-        if (Ui.Segmented("look3dPart", new (FontAwesomeIcon?, string, string?)[]
-            {
-                (null, T("Whole", "Entero"), T("Your whole character.", "Tu personaje entero.")),
-                (null, T("Body", "Cuerpo"), T("The body without the head: paint the neck and chest without the chin or hair in the way.",
-                                              "El cuerpo sin la cabeza: pinta el cuello y el pecho sin la barbilla ni el pelo en medio.")),
-                (null, T("Head", "Cabeza"), T("The head alone, close up: paint the face without the body in the way.",
-                                              "La cabeza sola, de cerca: pinta la cara sin el cuerpo en medio.")),
-            }, ref part, true))
-        {
-            Cfg.Show3DPart = part;
-            plugin.SaveConfig();
-        }
-    }
-
-    private static void ChipLine(string text)
-    {
-        ImGui.SameLine();
-        var need = ImGui.CalcTextSize(text).X + ImGui.GetTextLineHeight() + S(20);
-        if (ImGui.GetContentRegionAvail().X < need)
-            ImGui.NewLine();
-    }
-
     private void ResetCamera()
     {
         if (scene != null)
@@ -302,6 +199,7 @@ internal sealed partial class MainWindow
             dl.AddPolyline(ref points[0], points.Length, color, ImDrawFlags.Closed, thickness);
         }
 
+        DrawCameraControls(origin, avail);
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##body3d", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
         HandleInput3D(origin, avail, scale, w, h);
@@ -310,22 +208,20 @@ internal sealed partial class MainWindow
         {
             var text = T("drawing…", "dibujando…");
             var tw = ImGui.CalcTextSize(text).X + ImGui.GetTextLineHeight() + S(8);
-            var pos = origin + new Vector2(avail.X - tw - S(10), S(8));
+            var pos = origin + new Vector2(S(14), S(10));
             dl.AddRectFilled(pos - Ui.S(6, 3), pos + new Vector2(tw, ImGui.GetTextLineHeight()) + Ui.S(6, 3), 0xB0101010, S(4));
             ImGui.SetCursorScreenPos(pos);
             using (PluginTheme.OverDark())
                 Ui.Status(text, StatusKind.Busy);
         }
-        var line = ImGui.GetTextLineHeight() + S(10);
-        var twoLines = Painting || Layers.Any(l => l.Visible && l.Mode == PlacementMode.Projected);
-        Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line * (twoLines ? 2 : 1)), Fit(T("Drag: turn · Right/middle drag: move · Wheel: zoom · Double-click: reset",
-                                                                              "Arrastrar: girar · Arrastrar con derecho/central: mover · Rueda: zoom · Doble clic: restablecer"), avail.X - S(24)));
-        if (!twoLines)
-            return;
-        Ui.OverlayText(dl, origin + new Vector2(S(10), avail.Y - line), Fit(Painting
-            ? T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
-            : T("Layers on the body: drag inside the box to move (Alt: without sticking to the skin) · Arrows: nudge (Ctrl: tilt) · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · Shift+drag: turn the view",
-                "Capas sobre el cuerpo: arrastra dentro del recuadro para moverla (Alt: sin pegarla a la piel) · Flechas: mover poco a poco (Ctrl: inclinar) · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · Mayús+arrastrar: girar la vista"), avail.X - S(24)));
+        ShowViewHelp(dl, origin, avail, Painting
+            ? T("Paint over the selected layer · [ ]: brush size · Right drag: move the view · Wheel: zoom · V: back to moving",
+                "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · Arrastrar con derecho: mover la vista · Rueda: zoom · V: volver a mover")
+            : Ed.Selected is { Visible: true, Mode: PlacementMode.Projected }
+                ? T("Drag: move the layer · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · Arrows: nudge (Ctrl: tilt) · Shift+drag: turn the view",
+                    "Arrastrar: mover la capa · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · Flechas: poco a poco (Ctrl: inclinar) · Mayús+arrastrar: girar la vista")
+                : T("Drag: turn · Right/middle drag: move · Wheel: zoom · Double-click: reset",
+                    "Arrastrar: girar · Arrastrar con derecho/central: mover · Rueda: zoom · Doble clic: restablecer"));
     }
 
     private void RequestRender(int w, int h, int pixels, bool moving)

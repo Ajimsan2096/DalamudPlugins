@@ -135,10 +135,9 @@ internal sealed partial class MainWindow
     private void MirrorStrokeToggle()
     {
         var on = Cfg.BrushMirror;
-        if (Ui.IconButton("mirrorStroke", FontAwesomeIcon.ArrowsAltH,
+        if (Ui.IconButtonWithState(FontAwesomeIcon.ArrowsAltH, T("Mirror", "Espejo"), on,
                           T("Mirror strokes (M): the brush and the eraser also paint the same spot on the other side of the body (left ↔ right), on the texture and in 3D.",
-                            "Trazos en espejo (M): el pincel y el borrador pintan también el mismo sitio en el otro lado del cuerpo (izquierda ↔ derecha), en la textura y en 3D."),
-                          on))
+                            "Trazos en espejo (M): el pincel y el borrador pintan también el mismo sitio en el otro lado del cuerpo (izquierda ↔ derecha), en la textura y en 3D.")))
         {
             Cfg.BrushMirror = !on;
             plugin.SaveConfig();
@@ -147,18 +146,24 @@ internal sealed partial class MainWindow
 
     private void DrawOtherSide(Layer l)
     {
-        if (Ui.Button(FontAwesomeIcon.ExchangeAlt, T("To the other side", "Al otro lado")))
+        if (l.Mode == PlacementMode.Projected)
+        {
+            var symmetric = l.Symmetric;
+            if (ImGui.Checkbox(T("Both sides (mirrored)", "Ambos lados (en espejo)"), ref symmetric))
+                Edit(() => l.Symmetric = symmetric);
+            Tooltip(T("Also paints its mirror image on the other side of the body (left ↔ right), with the same picture, settings and erased parts. Its outline shows faintly in the 3D view.",
+                      "Pinta también su imagen en espejo en el otro lado del cuerpo (izquierda ↔ derecha), con la misma imagen, ajustes y partes borradas. Su contorno se ve tenue en la vista 3D."));
+        }
+        if (Ui.Button(FontAwesomeIcon.ExchangeAlt, T("Move there", "Mover allí")))
             MirrorToOtherSide(l, copy: false);
         Tooltip(T("Moves it to the same spot on the other side of the body (left ↔ right), mirrored.",
                   "La lleva al mismo sitio en el otro lado del cuerpo (izquierda ↔ derecha), en espejo."));
-        ImGui.SameLine();
-        if (Ui.Button(FontAwesomeIcon.Clone, T("Copy to the other side", "Copiar al otro lado")))
+        var copy = T("Copy there", "Copiar allí");
+        Ui.Flow(Ui.ButtonWidth(FontAwesomeIcon.Clone, copy));
+        if (Ui.Button(FontAwesomeIcon.Clone, copy))
             MirrorToOtherSide(l, copy: true);
-        Tooltip(l.Mode == PlacementMode.Projected
-            ? T("Adds a mirrored copy at the same spot on the other side of the body, as a layer of its own. (“Both sides” below keeps both sides the same instead.)",
-                "Añade una copia en espejo en el mismo sitio del otro lado del cuerpo, como capa aparte. (“Ambos lados”, abajo, mantiene en cambio los dos lados iguales.)")
-            : T("Adds a mirrored copy at the same spot on the other side of the body, as a layer of its own.",
-                "Añade una copia en espejo en el mismo sitio del otro lado del cuerpo, como capa aparte."));
+        Tooltip(T("Adds a mirrored copy at the same spot on the other side of the body, as a layer of its own.",
+                  "Añade una copia en espejo en el mismo sitio del otro lado del cuerpo, como capa aparte."));
     }
 
     private void MirrorToOtherSide(Layer l, bool copy)

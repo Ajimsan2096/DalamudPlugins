@@ -36,25 +36,7 @@ internal sealed partial class MainWindow
 
     private void DrawMaterialProperties(Layer l)
     {
-        var index = Ed.IndexOf(l);
-        using (ImRaii.Disabled(index >= Layers.Count - 1))
-            if (Ui.GhostButton("up", FontAwesomeIcon.ArrowUp, T("Move up", "Subir")))
-                Ed.Shift(l, +1);
-        ImGui.SameLine();
-        using (ImRaii.Disabled(index <= 0))
-            if (Ui.GhostButton("down", FontAwesomeIcon.ArrowDown, T("Move down", "Bajar")))
-                Ed.Shift(l, -1);
-        ImGui.SameLine();
-        if (Ui.GhostButton("del", FontAwesomeIcon.Trash, T("Delete (Del)", "Borrar (Supr)"), Ui.Danger))
-        {
-            DeleteLayer(l);
-            return;
-        }
-
-        DrawOtherBody(l);
-        NameEdit(l.Name, v => l.Name = v);
-
-        Ui.Section(T("Skin material", "Material de la piel"), FontAwesomeIcon.Tint);
+        Ui.Section(T("Skin material", "Material de la piel"), FontAwesomeIcon.Tint, true);
         var finish = (int)l.Finish;
         if (Ui.Segmented("finish", new (FontAwesomeIcon?, string, string?)[]
             {

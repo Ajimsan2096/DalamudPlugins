@@ -72,7 +72,7 @@ internal sealed partial class MainWindow
         if (!on || l.Glow <= 0)
             return;
 
-        using var indent = ImRaii.PushIndent(S(6));
+        using var indent = ImRaii.PushIndent(S(16));
         if (blocked != null)
             Ui.Status(blocked, StatusKind.Warning, true);
         var from = (int)l.GlowFrom;
@@ -82,7 +82,7 @@ internal sealed partial class MainWindow
                                                  "Todo lo que pinta la capa emite luz, sea del color que sea. Para tatuajes y para lo que pintas.")),
                 (null, T("Light parts", "Partes claras"), T("Light by how light the picture is: white gives off all of it, black none. For pictures with outlines and shadows.",
                                                           "Luz según lo clara que es la imagen: el blanco la emite entera y el negro nada. Para imágenes con contornos y sombras.")),
-            }, ref from, true))
+            }, ref from))
             Edit(() => l.GlowFrom = (GlowSource)from);
         SliderEdit(T("Amount of light", "Cantidad de luz"), l.Glow, 0.02f, 1f, "%.2f", v => l.Glow = Math.Clamp(v, 0.02f, 1f));
         Tooltip(T("How much light this layer gives off, next to the others on the same skin. The layer's opacity counts too.",
@@ -94,8 +94,7 @@ internal sealed partial class MainWindow
                   "No pinta la imagen en la piel: solo se ve la luz, que destaca a oscuras."));
 
         var colour = l.GlowColour;
-        ImGui.SetNextItemWidth(FieldWidth);
-        if (ImGui.ColorEdit3(T("Light colour", "Color de la luz"), ref colour))
+        if (ImGui.ColorEdit3(Field(T("Light colour", "Color de la luz")), ref colour))
             foreach (var x in SameLight(l))
                 x.GlowColour = colour;
         TrackEdit();

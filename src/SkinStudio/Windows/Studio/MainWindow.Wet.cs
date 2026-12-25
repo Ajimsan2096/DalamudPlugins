@@ -15,7 +15,6 @@ namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
-    private const string WetPopup = "##wetSkin";
     private string wetShine = "v1";
     private string wetDrops = string.Empty;
     private bool wetRepeat;
@@ -40,30 +39,27 @@ internal sealed partial class MainWindow
             wetDrops = string.Empty;
         }
         wetError = null;
-        ImGui.OpenPopup(WetPopup);
+        Open(Panel.Wet);
     }
 
-    private void DrawWetSkinPopup(SkinGroup? group)
+    private void DrawWetSkin(SkinGroup? group)
     {
-        ImGui.SetNextWindowSize(new Vector2(S(430), 0));
-        using var popup = ImRaii.Popup(WetPopup);
-        if (!popup || group == null)
+        if (group == null)
+        {
+            Ui.Hint(T("Read your body first.", "Primero lee tu cuerpo."));
             return;
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + S(410));
-        Ui.Icon(FontAwesomeIcon.Tint, Ui.Shine);
-        ImGui.SameLine();
-        ImGui.TextUnformatted(T("Wet skin", "Piel mojada"));
-        ImGui.Dummy(Ui.S(0, 4));
+        }
+        ImGui.PushTextWrapPos(0);
+        ImGui.TextColored(Muted, TF("It is added to the skin in hand: {0}", "Se añade a la piel en uso: {0}", GroupLabel(group)));
+        ImGui.Dummy(Ui.S(0, 2));
 
         var finish = wetFinish is { } f ? (int)f + 1 : 0;
-        ImGui.TextUnformatted(T("Material", "Material"));
-        ImGui.SameLine();
-        if (Ui.Segmented("wetFinish", new (FontAwesomeIcon?, string, string?)[]
+        if (Choice(T("Material", "Material"), "wetFinish", new (FontAwesomeIcon?, string, string?)[]
             {
                 (null, T("None", "Ninguno"), T("Leave the skin's material as it is.", "Deja el material de la piel como está.")),
                 (FontAwesomeIcon.Tint, T("Wet", "Mojado"), FinishTip(FinishKind.Wet)),
                 (FontAwesomeIcon.Flask, T("Oily", "Aceitoso"), FinishTip(FinishKind.Oily)),
-            }, ref finish, true))
+            }, ref finish))
             wetFinish = finish == 0 ? null : (FinishKind)(finish - 1);
         if (wetFinish != null && group.Materials.Count == 0)
             Ui.Status(T("No material of this skin could be read: the material is left out.", "No se pudo leer ningún material de esta piel: se omite el material."), StatusKind.Warning, true);
@@ -74,16 +70,14 @@ internal sealed partial class MainWindow
         var drops = WetSkin.Patterns.Where(p => p.Kind == WetSkin.PatternKind.Drops).ToArray();
 
         var shineIndex = Array.FindIndex(shines, p => p.Id == wetShine) + 1;
-        ImGui.SetNextItemWidth(S(240));
         var names = new[] { T("None", "Ninguno") }.Concat(shines.Select(PatternName)).ToArray();
-        if (ImGui.Combo(T("Pattern", "Patrón"), ref shineIndex, names, names.Length))
+        if (ImGui.Combo(Field(T("Pattern", "Patrón")), ref shineIndex, names, names.Length))
             wetShine = shineIndex == 0 ? string.Empty : shines[shineIndex - 1].Id;
         Ui.Hint(T("Exactly like the mod Drenched: a pattern alone, with no drips in relief and no material (those two are extras). V6 is only drops; in the other patterns the drops sit among the streaks.",
                   "Exactamente como el mod Drenched: solo un patrón, sin gotas en relieve y sin material (esos dos son extras). V6 son solo gotas; en los otros patrones las gotas quedan entre los regueros."));
         var dropIndex = Array.FindIndex(drops, p => p.Id == wetDrops) + 1;
         var dropNames = new[] { T("None", "Ninguno") }.Concat(drops.Select(PatternName)).ToArray();
-        ImGui.SetNextItemWidth(S(240));
-        if (ImGui.Combo(T("Drips in relief", "Gotas en relieve"), ref dropIndex, dropNames, dropNames.Length))
+        if (ImGui.Combo(Field(T("Drips in relief", "Gotas en relieve")), ref dropIndex, dropNames, dropNames.Length))
             wetDrops = dropIndex == 0 ? string.Empty : drops[dropIndex - 1].Id;
         Tooltip(T("Also raises the drips on the skin's normal map, so they catch the light. Optional.",
                   "También levanta las gotas en el normal map de la piel, para que cojan la luz. Opcional."));
@@ -188,7 +182,8 @@ internal sealed partial class MainWindow
                 Ed.Swap(replaced, added);
                 foreach (var layer in added.Where(l => l.ImagePath.Length > 0))
                     _ = Ws.Pictures.Load(layer);
-                tool = Tool.Move;
+                SetTool(Tool.Move);
+                Close(Panel.Wet);
             });
         }
         catch (Exception ex)
@@ -224,21 +219,14 @@ internal sealed partial class MainWindow
         WetDarken = WetSkin.DarkenFor(p),
     };
 
-    private void DrawFixedPlacement(Layer l, float w)
+    private void DrawFixedPlacement(Layer l)
     {
-        if (l.Painted)
-            return;
-        var start = ImGui.GetCursorScreenPos();
-        Ui.Section(l.Tiled ? T("Repeated over the body", "Repetido por el cuerpo") : T("Placement", "Colocación"), l.Tiled ? FontAwesomeIcon.Cube : FontAwesomeIcon.BorderAll);
         if (l.Tiled)
         {
             Ui.Hint(T("The picture repeats over the whole skin in 3D, its bottom always towards the feet, with no seams between parts. Use the eraser and brush to choose where it shows.",
                       "La imagen se repite por toda la piel en 3D, con su parte de abajo siempre hacia los pies y sin costuras entre partes. Usa el borrador y el pincel para elegir dónde se ve."));
-            var cm = l.TileSize * 100f;
-            ImGui.SetNextItemWidth(w);
-            if (ImGui.SliderFloat(T("Repeat size (cm)", "Tamaño de repetición (cm)"), ref cm, Layer.TileSizeMin * 100f, Layer.TileSizeMax * 100f, "%.0f", ImGuiSliderFlags.Logarithmic))
-                l.TileSize = Math.Clamp(cm / 100f, Layer.TileSizeMin, Layer.TileSizeMax);
-            TrackEdit();
+            SliderEdit(T("Repeat size (cm)", "Tamaño de repetición (cm)"), l.TileSize * 100f, Layer.TileSizeMin * 100f, Layer.TileSizeMax * 100f, "%.0f",
+                       v => l.TileSize = Math.Clamp(v / 100f, Layer.TileSizeMin, Layer.TileSizeMax), ImGuiSliderFlags.Logarithmic);
             Tooltip(T("Width of one repeat of the picture on the body. Smaller: finer, denser drops.",
                       "Ancho de una repetición de la imagen sobre el cuerpo. Más pequeño: gotas más finas y densas."));
         }
@@ -248,12 +236,7 @@ internal sealed partial class MainWindow
         if (WetSkin.Find(l.PatternId) != null)
             ImGui.TextColored(Muted, TF("Pattern: {0}", "Patrón: {0}", WetSkin.Credit));
         if (l.PatternId.Length == 0)
-        {
-            var tiled = l.Tiled;
-            if (ImGui.Checkbox(T("Repeat over the body in 3D", "Repetir por el cuerpo en 3D"), ref tiled))
-                Edit(() => SetTiled(l, tiled));
-        }
-        Spot("left.placement", start);
+            DrawTiledOption(l);
     }
 
     private static void SetTiled(Layer l, bool tiled)

@@ -20,15 +20,17 @@ internal sealed partial class MainWindow : Window, IDisposable
     private string? selectedGroup;
     private bool scannedOnce;
 
-    private const float MinLeftWidth = 300f, MaxLeftWidth = 640f;
+    private const float MinLayersWidth = 230f, MaxLayersWidth = 560f, MinInspectorWidth = 280f, MaxInspectorWidth = 560f, MinViewWidth = 340f;
 
-    private bool openSettings, openSave;
+    /// <summary>What the mouse does in the view now, for the line at the bottom, and where the view starts.</summary>
+    private string viewHelp = string.Empty;
+    private float viewLeft;
 
     public MainWindow(Plugin plugin) : base("Body Studio###SkinStudioMain")
     {
         this.plugin = plugin;
-        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(900, 560), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
-        Size = new Vector2(1250, 780);
+        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(980, 580), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
+        Size = new Vector2(1360, 820);
         SizeCondition = ImGuiCond.FirstUseEver;
         Ws.Settling += SettlePainted;
     }
@@ -50,12 +52,31 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     private static float S(float px) => Ui.S(px);
 
-    private static float FieldWidth => Math.Max(S(110), ImGui.GetContentRegionAvail().X * 0.58f);
+
+    /// <summary>Puts the name of a control at its left, or over it when it is long, leaves the rest of the line to the control and gives its id.</summary>
+    private static string Field(string label, float reserve = 0)
+    {
+        var column = MathF.Floor(ImGui.GetContentRegionAvail().X * 0.42f);
+        ImGui.AlignTextToFramePadding();
+        var x = ImGui.GetCursorPosX();
+        ImGui.TextUnformatted(label);
+        if (ImGui.CalcTextSize(label).X <= column - S(6))
+            LineAt(x + column);
+        ImGui.SetNextItemWidth(reserve > 0 ? -reserve : -1);
+        return "##" + label;
+    }
+
+    /// <summary>Goes on in the same line at a place of the window; unlike SameLine's own offset, also inside a group.</summary>
+    private static void LineAt(float x)
+    {
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(x);
+    }
 
     public void OpenSettings()
     {
         OpenMain();
-        openSettings = true;
+        Open(Panel.Settings);
     }
 
     public void OpenMain()
@@ -68,8 +89,9 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     internal bool BodyViewShown => view == View.Body;
 
-    internal void ShowForTour(TourView v)
+    internal void ShowForTour(TourView v, string? anchor)
     {
+        ShowInspector(anchor);
         if (v is TourView.Texture or TourView.Body)
             makeupEditing = false;
         if (v == TourView.Texture)
@@ -127,26 +149,29 @@ internal sealed partial class MainWindow : Window, IDisposable
     {
         Tut.AnchorWindow(TutorialService.WindowKey);
         PrepareFrame();
-        Shortcuts(panelFocused && !FaceEditing);
+        Shortcuts();
         DrawHeader();
 
-        var leftWidth = S(Math.Clamp(Cfg.LeftPanelWidth, MinLeftWidth, MaxLeftWidth));
-        leftWidth = Math.Min(leftWidth, Math.Max(S(MinLeftWidth), ImGui.GetContentRegionAvail().X - S(360)));
-        using (ImRaii.PushColor(ImGuiCol.ChildBg, ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg] with { W = 0.30f }))
-        using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6)))
-        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Ui.S(8, 8)))
-        using (var left = ImRaii.Child("##left", new Vector2(leftWidth, 0), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
+        // The view keeps enough room: the side panels give way when the window is narrow.
+        var room = ImGui.GetContentRegionAvail();
+        var height = room.Y - StatusBarHeight - ImGui.GetStyle().ItemSpacing.Y;
+        var layers = S(Math.Clamp(Cfg.LayersPanelWidth, MinLayersWidth, MaxLayersWidth));
+        var inspector = S(Math.Clamp(Cfg.InspectorWidth, MinInspectorWidth, MaxInspectorWidth));
+        var over = layers + inspector + S(SplitterWidth) * 2 + S(MinViewWidth) - room.X;
+        if (over > 0)
         {
-            if (left)
-                DrawLeft();
+            var less = Math.Min(over, inspector - S(MinInspectorWidth));
+            inspector -= less;
+            layers = Math.Max(S(MinLayersWidth), layers - (over - less));
         }
-        ImGui.SameLine(0, 0);
-        DrawSplitter();
-        ImGui.SameLine(0, 0);
-        var viewTop = ImGui.GetCursorScreenPos().Y;
-        using (var right = ImRaii.Child("##canvas", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
+
+        SidePanel("##left", new Vector2(layers, height), DrawLeft);
+        DrawSplitter("splitLeft", height, () => Cfg.LayersPanelWidth, v => Cfg.LayersPanelWidth = v, Configuration.DefaultLayersWidth, MinLayersWidth, MaxLayersWidth, 1);
+        viewLeft = ImGui.GetCursorScreenPos().X;
+        viewHelp = string.Empty;
+        using (var middle = ImRaii.Child("##canvas", new Vector2(room.X - layers - inspector - S(SplitterWidth) * 2, height), false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
         {
-            if (right)
+            if (middle)
             {
                 if (FaceEditing)
                     DrawEditingElsewhere();
@@ -154,15 +179,29 @@ internal sealed partial class MainWindow : Window, IDisposable
                     DrawView();
             }
         }
-        PlacePanel(viewTop);
+        ImGui.SameLine(0, 0);
+        DrawSplitter("splitRight", height, () => Cfg.InspectorWidth, v => Cfg.InspectorWidth = v, Configuration.DefaultInspectorWidth, MinInspectorWidth, MaxInspectorWidth, -1);
+        SidePanel("##inspector", new Vector2(0, height), DrawInspector);
+        DrawStatusBar();
+
+        mainPlace = (ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        mainFocused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+    }
+
+    private static void SidePanel(string id, Vector2 size, Action content)
+    {
+        using (ImRaii.PushColor(ImGuiCol.ChildBg, ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg] with { W = 0.30f }))
+        using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6)))
+        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Ui.S(8, 8)))
+        using (var panel = ImRaii.Child(id, size, false, ImGuiWindowFlags.AlwaysUseWindowPadding))
+            if (panel)
+                content();
     }
 
     private void DrawView()
     {
         viewDrawn = true;
-        var tabs = ImGui.GetCursorScreenPos();
-        DrawViewTabs();
-        Spot("view.tabs", tabs);
+        DrawViewBar();
         using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6)))
         using (var inner = ImRaii.Child("##view", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
         {
@@ -178,23 +217,25 @@ internal sealed partial class MainWindow : Window, IDisposable
             Tut.Anchor(view == View.Body ? "view.body" : "view.canvas");
     }
 
-    private void DrawSplitter()
+    private const float SplitterWidth = 8f;
+
+    private void DrawSplitter(string id, float height, Func<float> get, Action<float> set, float normal, float min, float max, int way)
     {
-        var width = S(8);
-        var height = ImGui.GetContentRegionAvail().Y;
+        ImGui.SameLine(0, 0);
+        var width = S(SplitterWidth);
         var pos = ImGui.GetCursorScreenPos();
-        ImGui.InvisibleButton("##splitter", new Vector2(width, Math.Max(height, 1)));
+        ImGui.InvisibleButton("##" + id, new Vector2(width, Math.Max(height, 1)));
         var hovered = ImGui.IsItemHovered();
         var active = ImGui.IsItemActive();
         if (hovered || active)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
         if (active && ImGui.GetIO().MouseDelta.X != 0)
-            Cfg.LeftPanelWidth = Math.Clamp(Cfg.LeftPanelWidth + ImGui.GetIO().MouseDelta.X / ImGuiHelpers.GlobalScale, MinLeftWidth, MaxLeftWidth);
+            set(Math.Clamp(get() + way * ImGui.GetIO().MouseDelta.X / ImGuiHelpers.GlobalScale, min, max));
         if (ImGui.IsItemDeactivated())
             plugin.SaveConfig();
         if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
         {
-            Cfg.LeftPanelWidth = Configuration.DefaultLeftPanelWidth;
+            set(normal);
             plugin.SaveConfig();
         }
         if (hovered && !active)
@@ -208,11 +249,12 @@ internal sealed partial class MainWindow : Window, IDisposable
             dl.AddLine(new Vector2(x, pos.Y + S(4)), new Vector2(x, pos.Y + height - S(4)), ImGui.GetColorU32(color), S(2));
         for (var i = -1; i <= 1; i++)
             dl.AddCircleFilled(new Vector2(x, mid + i * S(6)), S(1.6f), ImGui.GetColorU32(color with { W = Math.Max(color.W, 0.6f) }));
+        ImGui.SameLine(0, 0);
     }
 
-    private void Shortcuts(bool fromPanel)
+    private void Shortcuts()
     {
-        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) && !fromPanel || ImGui.GetIO().WantTextInput ||
+        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) || ImGui.GetIO().WantTextInput ||
             ImGui.IsAnyItemActive() || Ui.AnyPopupOpen)
             return;
         var io = ImGui.GetIO();
@@ -228,7 +270,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             if (plugin.Exporter.Blocker is { } blocker)
                 Plugin.Notify(blocker, true);
             else
-                openSave = true;
+                Open(Panel.Save);
         }
         else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.C, false))
             CopySelection();

@@ -114,7 +114,7 @@ internal sealed class TutorialService
         {
             stepEntered = true;
             window.IsOpen = true;
-            window.ShowForTour(s.View);
+            window.ShowForTour(s.View, s.Anchor);
         }
 
         var exact = window.IsOpen ? Find(s.Anchor) : null;
@@ -184,7 +184,7 @@ internal sealed class TutorialService
             if (ImGui.Button(skip))
                 End();
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(Text.T("Close the tour. Start it again any time with the graduation cap at the top, the settings or /bodystudio tour.", "Cierra la visita. Vuelve a empezarla cuando quieras con el birrete de arriba, los ajustes o /bodystudio tour."));
+                ImGui.SetTooltip(Text.T("Close the tour. Start it again any time from the help menu (the question mark) or with /bodystudio tour.", "Cierra la visita. Vuelve a empezarla cuando quieras desde el menú de ayuda (el signo de interrogación) o con /bodystudio tour."));
         }
         Finish();
     }
@@ -212,7 +212,7 @@ internal sealed class TutorialService
             plugin.SaveConfig();
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Text.T("Start it later with the graduation cap at the top, the settings or /bodystudio tour.", "Empiézala más tarde con el birrete de arriba, los ajustes o /bodystudio tour."));
+            ImGui.SetTooltip(Text.T("Start it later from the help menu (the question mark) or with /bodystudio tour.", "Empiézala más tarde desde el menú de ayuda (el signo de interrogación) o con /bodystudio tour."));
         Finish();
     }
 

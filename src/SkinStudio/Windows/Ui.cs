@@ -18,7 +18,7 @@ public enum StatusKind
     Error,
 }
 
-internal static class Ui
+internal static partial class Ui
 {
     public static Vector4 Accent => PluginTheme.Accent(new(0.55f, 0.66f, 1f, 1f));
     public static Vector4 Success => PluginTheme.On(new(0.45f, 0.90f, 0.55f, 1f));
@@ -61,10 +61,28 @@ internal static class Ui
 
     public static bool AnyPopupOpen => ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
 
+    private static string helpText = string.Empty;
+    private static double helpSince;
+    private static int helpFrame;
+
+    /// <summary>Help for the last item: after a moment, so it doesn't get in the way of a click, and never wider than it is easy to read.</summary>
     public static void Tooltip(string text)
     {
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(text);
+        if (text.Length == 0 || !ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            return;
+        var now = ImGui.GetTime();
+        var frame = ImGui.GetFrameCount();
+        if (text != helpText || frame - helpFrame > 1)
+            (helpText, helpSince) = (text, now);
+        helpFrame = frame;
+        if (now - helpSince < 0.35 || ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            return;
+        using var look = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, S(9, 7)).Push(ImGuiStyleVar.WindowRounding, S(5));
+        ImGui.BeginTooltip();
+        ImGui.PushTextWrapPos(S(400));
+        ImGui.TextUnformatted(text);
+        ImGui.PopTextWrapPos();
+        ImGui.EndTooltip();
     }
 
     public static void Section(string title, FontAwesomeIcon icon, bool first = false, string? right = null)

@@ -287,7 +287,7 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
 7. **Pincel y capas de pintura** (`Core/Brush.cs`, `Windows/Studio/MainWindow.Brush.cs`). Puntas (`BrushTip`):
    redondo, aerógrafo (se acumula según el flujo), lápiz (borde duro), spray (motas) y tiza (grano). En una imagen
    añadida, el borrador oculta y el pincel recupera (máscara, `MaskStroke`). Una **capa de pintura**
-   (`Layer.Painted`, botón *Pintar*) es un lienzo en blanco sobre toda la textura de una piel (color y brillo:
+   (`Layer.Painted`, *Añadir › Pintar a mano*) es un lienzo en blanco sobre toda la textura de una piel (color y brillo:
    transparente; relieve: mapa de alturas gris opaco, `FromHeight`): el pincel pinta color, levanta o hunde, o pinta
    brillo (`PaintStroke`) y el borrador quita pintura. Cada trazo trabaja sobre una copia nueva de la imagen, así
    deshacer la recupera (`UndoStack.Same` compara la copia); `Services/Storage/PaintStore.cs` la guarda como
@@ -298,18 +298,17 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    El brillo pintado nuevo pinta piel mojada (`MaskPaint.Wet`, con el brillo y el oscurecido de Drenched): solo el rojo
    apenas se nota en el juego. El pincel más fino es de 0,5 px de pantalla (con zoom, más fino aún) y nunca menos de
    `PaintStroke.MinRadius` (0,75 píxeles del lienzo), así una línea fina no deja huecos.
-   **Cicatriz** (menú *Pintar*): tres capas pintadas a la vez (`Layer.LinkId`): relieve levantado, color propio
+   **Cicatriz** (menú *Añadir*): tres capas pintadas a la vez (`Layer.LinkId`): relieve levantado, color propio
    (`Layer.PaintValue`, rosa pálido al 45 %) y un brillo leve (mojado al 50 %, sin oscurecer). Un trazo sobre una
    pinta todas las visibles de la misma piel con el mismo id, cada una con su pintura (`PaintedWith`); el relieve se
    pinta siempre redondeado (dureza ≤ 0,3), porque un borde duro levanta un escalón que se ve como un contorno. Una
    copia (`Layer.Clone`) no hereda el enlace.
-   **Panel de transformar** (`Windows/Studio/MainWindow.Transform.cs`): una ventana propia pegada por fuera al borde
-   derecho de la principal (`PostDraw`; si no cabe en la pantalla, a la izquierda, y si tampoco, sobre el borde de la
-   vista) para la capa seleccionada, en la textura y en 3D. Botones para mover (plana: `Center`, 8 téxeles; en el
+   **Mover y transformar** (`Windows/Studio/MainWindow.Transform.cs`, `TransformControls`): en la pestaña *Colocación* del
+   inspector, para la capa seleccionada, en la textura y en 3D. Botones para mover (plana: `Center`, 8 téxeles; en el
    cuerpo: `Nudge3D` 1 cm), voltear (`Mirror`; de arriba abajo = espejo + 180°), girar 90° y enderezar; y un deslizador
    con − y + (`KnobRow`) por cada valor (`Knob`): rotación, tamaño (el largo), encoger (el grosor frente a las
    proporciones propias) y doblar. Arrastrar un deslizador es un solo deshacer; los botones seguidos también
-   (`Ed.Burst`). Mayús da pasos finos. Se oculta con la flecha (`Cfg.TransformBarOpen`) y queda un botón para abrirlo.
+   (`Ed.Burst`). Mayús da pasos finos.
    **Doblar** (`Core/Bender.cs`, `Layer.Bend`): la línea del medio de la imagen pasa a ser un arco del mismo largo, con su
    centro quieto. `Projection.Map` deshace el arco antes de leer la imagen, así que vale igual para capas planas, en el
    cuerpo y envueltas, en la vista y al guardar; `ToSkinTangent` gira el relieve con él. Se dobla el ancho o el alto
@@ -424,7 +423,7 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    oscura apenas cambia) o *Un color* (el tinte sustituye el color y solo queda la forma: negro o rojo puros).
    **Solidez** (`Layer.Solidity`, 1–8): la cobertura pasa a 1 − (1 − a)^solidez, así un trazo tenue se vuelve pleno y
    lo transparente sigue transparente.
-   **Preparadas** (menú *Pintar*): brillo mojado (Drenched), lustroso (brillo sin oscurecer), satinado (0,5), mate
+   **Preparadas** (menú *Añadir*): brillo mojado (Drenched), lustroso (brillo sin oscurecer), satinado (0,5), mate
    (sube el verde, la rugosidad), resplandor (color claro en trama con el aerógrafo que además emite luz; solo el color
    donde el juego no la permite) y cicatriz.
    **Trazos en espejo** (`Cfg.BrushMirror`, botón ↔ o M): cada trazo tiene una segunda línea en el mismo sitio del
@@ -553,7 +552,16 @@ clase, cada una con una sola responsabilidad:
 
 La ventana principal es una clase parcial repartida por responsabilidad en `Windows/Studio/` (`MainWindow.cs` estado
 y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Brushes`, `Canvas`, `Body3D`, `Transform`, `Groups`, `Mirror`, `OtherBody`, `Face`, `Material`, `Wet`,
-`Sigils`, `Makeup`, `FaceEditor`). La lista de
+`Sigils`, `Makeup`, `FaceEditor`, `AddMenu`, `ViewBar`, `Inspector`, `Placement`, `Panels`).
+
+**Reparto de la ventana**: cabecera (proyecto entero, `DrawHeader`), izquierda (pieles, *Añadir* y capas, `DrawLeft`), centro
+(barra de la vista y lienzo, `DrawViewBar`), derecha (la capa o el grupo seleccionado, en pestañas, `DrawInspector`) y línea de
+estado (`DrawStatusBar`; cada vista deja su ayuda del ratón en `viewHelp`). La herramienta y la pestaña *Pincel* van juntas
+(`SetTool`). Las ventanas pequeñas (guardar, ajustes, sigilos…) son un `Panel`: se abren con `Open`, las dibuja `DrawPanels`
+y Esc las cierra. Piezas comunes en `Windows/Ui.Controls.cs`: `MenuButton`, `Menu`, `MenuRow`, `Tabs`, `Fold`, `Flow`. En los
+paneles la etiqueta va a la izquierda y el control a la derecha (`Field`).
+
+La lista de
 capas se agrupa por piel (`LayerSections`: la piel en uso primero, las calcomanías 3D aparte; cada grupo se pliega). Las partes leen las
 capas de `Ed.Layers` y las cambian solo con `Ed.*`; la geometría que se puede probar vive en `Core/`.
 

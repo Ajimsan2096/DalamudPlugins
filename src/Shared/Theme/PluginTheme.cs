@@ -135,15 +135,16 @@ public static class PluginTheme
     }
 
     /// <summary>The choice of colours, for the settings of a plugin.</summary>
-    public static void DrawSettings(string language, Action save)
+    public static void DrawSettings(string language, Action save, Func<string, string>? labelAtLeft = null)
     {
         using var id = Dalamud.Interface.Utility.Raii.ImRaii.PushId("pluginTheme");
         string L(string key) => Labels[key].TryGetValue(language, out var text) ? text : Labels[key]["en"];
 
         var names = new[] { L("dalamud"), L("light"), L("dark"), L("own") };
         var mode = (int)settings.Mode;
-        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        if (ImGui.Combo(L("look"), ref mode, names, names.Length))
+        if (labelAtLeft == null)
+            ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+        if (ImGui.Combo(labelAtLeft?.Invoke(L("look")) ?? L("look"), ref mode, names, names.Length))
         {
             if ((ThemeMode)mode == ThemeMode.Own && !settings.Chosen)
                 StartFromNow();

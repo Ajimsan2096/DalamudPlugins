@@ -13,37 +13,31 @@ namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
-    private bool saveShown;
+    private bool saveFocus;
+    private int settingsTab;
     private (string Name, string Root, string Folder, bool Existing)? saveTarget;
 
-    private void DrawSavePopup()
+    private void DrawSave()
     {
-        ImGui.SetNextWindowSizeConstraints(new Vector2(S(380), 0), new Vector2(S(520), float.MaxValue));
-        if (!ImGui.BeginPopup("##save"))
-        {
-            if (saveShown)
-                plugin.SaveConfig();
-            saveShown = false;
-            return;
-        }
-        saveShown = true;
-        Ui.Section(T("Save as a Penumbra mod", "Guardar como mod de Penumbra"), FontAwesomeIcon.Save, true);
-        var w = S(260);
+        Ui.Section(T("Name", "Nombre"), FontAwesomeIcon.Tag, true);
         var name = Cfg.ModName;
-        ImGui.SetNextItemWidth(w);
-        if (ImGui.IsWindowAppearing())
-        {
+        var id = Field(T("Mod name", "Nombre del mod"));
+        if (saveFocus)
             ImGui.SetKeyboardFocusHere();
-            saveTarget = null;
-        }
-        if (ImGui.InputTextWithHint(T("Name", "Nombre"), T("My skin", "Mi piel"), ref name, 100))
+        saveFocus = false;
+        if (ImGui.InputTextWithHint(id, T("My skin", "Mi piel"), ref name, 100))
             Cfg.ModName = name;
         var enter = ImGui.IsItemDeactivated() && EnterPressed();
         var author = Cfg.ModAuthor;
-        ImGui.SetNextItemWidth(w);
-        if (ImGui.InputTextWithHint(T("Author", "Autor"), T("optional", "opcional"), ref author, 100))
+        if (ImGui.InputTextWithHint(Field(T("Author", "Autor")), T("optional", "opcional"), ref author, 100))
             Cfg.ModAuthor = author;
         enter |= ImGui.IsItemDeactivated() && EnterPressed();
+        DrawSaveTarget();
+
+        Ui.Section(T("Size of the textures", "Tamaño de las texturas"), FontAwesomeIcon.Expand);
+        DrawTextureSize();
+
+        Ui.Section(T("When it is saved", "Al guardar"), FontAwesomeIcon.Check);
         var enable = Cfg.EnableAfterSave;
         if (ImGui.Checkbox(T("Enable it in my collection, above my other mods", "Activarlo en mi colección, por encima de mis otros mods"), ref enable))
             Cfg.EnableAfterSave = enable;
@@ -54,14 +48,17 @@ internal sealed partial class MainWindow
         {
             using (ImRaii.PushIndent(S(24)))
             {
-                ImGui.TextColored(Ui.Muted, Cfg.PmpFolder);
+                var change = T("Change folder…", "Cambiar carpeta…");
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(Ui.Muted, Fit(Cfg.PmpFolder, ImGui.GetContentRegionAvail().X - PlainButtonWidth(change) - S(12)));
+                Tooltip(Cfg.PmpFolder);
                 ImGui.SameLine();
-                if (ImGui.SmallButton(T("Change…", "Cambiar…")))
+                if (ImGui.Button(change))
                     fileDialog.OpenFolderDialog(T("Folder for the .pmp", "Carpeta para el .pmp"), (ok, folder) =>
                     {
                         if (ok)
                             Cfg.PmpFolder = folder;
-                        openSave = true;
+                        panelsRaised.Add(Panel.Save);
                     }, Cfg.PmpFolder, true);
                 var layersToo = Cfg.PmpWithLayers;
                 if (ImGui.Checkbox(T("With my layers, so it can be opened and changed", "Con mis capas, para que se pueda abrir y cambiar"), ref layersToo))
@@ -70,31 +67,32 @@ internal sealed partial class MainWindow
                              "Desactivado: el archivo solo lleva el mod terminado. Activado: lleva también tus capas visibles con sus imágenes originales, y cualquiera a quien se lo des puede abrirlas en Body Studio (tú también, en otro ordenador). Las guías y las capas ocultas nunca se incluyen."));
             }
         }
-        ImGui.Spacing();
-        ImGui.TextUnformatted(T("Size of the textures", "Tamaño de las texturas"));
-        DrawTextureSize();
-        ImGui.Spacing();
         var hidden = Layers.Count(l => !l.Visible);
         if (hidden > 0)
-            Ui.Status(TF("{0} hidden layer(s) will not be painted.", "{0} capa(s) oculta(s) no se pintarán.", hidden), StatusKind.Warning);
+            Ui.Status(TF("{0} hidden layer(s) will not be painted.", "{0} capa(s) oculta(s) no se pintarán.", hidden), StatusKind.Warning, true);
         var broken = Layers.Count(l => l.Visible && l.NeedsPicture && l.Image == null);
         if (broken > 0)
-            Ui.Status(TF("{0} layer(s) without a picture will not be painted.", "{0} capa(s) sin imagen no se pintarán.", broken), StatusKind.Warning);
-        DrawSaveTarget();
-        ImGui.Spacing();
+            Ui.Status(TF("{0} layer(s) without a picture will not be painted.", "{0} capa(s) sin imagen no se pintarán.", broken), StatusKind.Warning, true);
+
         var saving = plugin.Exporter.Saving;
+        var blocker = plugin.Exporter.Blocker;
+        if (blocker != null && !saving)
+            Ui.Status(blocker, StatusKind.Warning, true);
+        var saveText = T("Save", "Guardar");
+        var cancel = T("Cancel", "Cancelar");
+        PanelFooter(Ui.ButtonWidth(FontAwesomeIcon.Save, saveText) + ImGui.GetStyle().ItemSpacing.X + PlainButtonWidth(cancel));
         bool save;
-        using (ImRaii.Disabled(saving))
-            save = Ui.Button(FontAwesomeIcon.Save, T("Save", "Guardar"), true, T("Enter saves too.", "Enter también guarda."));
-        if (!saving && (save || enter || EnterPressed() && !ImGui.GetIO().WantTextInput))
+        using (ImRaii.Disabled(saving || blocker != null))
+            save = Ui.Button(FontAwesomeIcon.Save, saveText, true, T("Enter saves too.", "Enter también guarda."));
+        var focused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+        if (!saving && blocker == null && (save || enter || focused && EnterPressed() && !ImGui.GetIO().WantTextInput))
         {
             _ = plugin.Exporter.Save();
-            ImGui.CloseCurrentPopup();
+            Close(Panel.Save);
         }
         ImGui.SameLine();
-        if (ImGui.Button(T("Cancel", "Cancelar")))
-            ImGui.CloseCurrentPopup();
-        ImGui.EndPopup();
+        if (ImGui.Button(cancel))
+            Close(Panel.Save);
     }
 
     private static bool EnterPressed() => ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false);
@@ -135,20 +133,40 @@ internal sealed partial class MainWindow
         }
     }
 
-    private void DrawSettingsPopup()
+    private void DrawSettings()
     {
-        if (!ImGui.BeginPopup("##settings"))
-            return;
-        Ui.Section(T("Interface", "Interfaz"), FontAwesomeIcon.Language, true);
+        Ui.Tabs("settings", new[]
+        {
+            (T("General", "General"), T("Language, colours and motion.", "Idioma, colores y movimiento."), false),
+            (T("Views", "Vistas"), T("How the texture and the body are shown and how layers move on them.", "Cómo se ven la textura y el cuerpo, y cómo se mueven las capas en ellos."), false),
+            (T("Textures", "Texturas"), T("The size of what is painted and the normal maps.", "El tamaño de lo que se pinta y los normal maps."), false),
+        }, ref settingsTab);
+        ImGui.Dummy(Ui.S(0, 2));
+        switch (settingsTab)
+        {
+            case 0:
+                DrawGeneralSettings();
+                break;
+            case 1:
+                DrawViewSettings();
+                break;
+            default:
+                DrawTextureSettings();
+                break;
+        }
+        ImGui.Dummy(Ui.S(0, 4));
+    }
+
+    private void DrawGeneralSettings()
+    {
         var langs = new[] { T("Same as Dalamud", "Igual que Dalamud") }.Concat(Text.Languages.Select(l => l.Name)).ToArray();
         var li = Cfg.Language.Length == 0 ? 0 : Array.FindIndex(Text.Languages, l => l.Code == Cfg.Language) + 1;
-        ImGui.SetNextItemWidth(Math.Max(S(180), langs.Max(l => ImGui.CalcTextSize(l).X) + ImGui.GetFrameHeight() + ImGui.GetStyle().FramePadding.X * 2));
-        if (ImGui.Combo(T("Language", "Idioma"), ref li, langs, langs.Length))
+        if (ImGui.Combo(Field(T("Language", "Idioma")), ref li, langs, langs.Length))
         {
             Cfg.Language = li <= 0 ? string.Empty : Text.Languages[li - 1].Code;
             plugin.SaveConfig();
         }
-        PluginTheme.DrawSettings(Text.Code(Text.Language), plugin.SaveConfig);
+        PluginTheme.DrawSettings(Text.Code(Text.Language), plugin.SaveConfig, label => Field(label));
         var still = Cfg.ReduceMotion;
         if (ImGui.Checkbox(T("Reduce motion", "Reducir el movimiento"), ref still))
         {
@@ -157,27 +175,30 @@ internal sealed partial class MainWindow
         }
         Ui.Tooltip(T("Busy signs stop spinning and the tour's highlight stops pulsing.",
                      "Los indicadores de trabajo dejan de girar y el resaltado del tour deja de parpadear."));
+    }
 
-        Ui.Section(T("Texture view", "Vista de textura"), FontAwesomeIcon.Image);
-        var wire = Cfg.ShowWireframe;
-        if (ImGui.Checkbox(T("Show the UV layout on the texture", "Mostrar el mapa UV sobre la textura"), ref wire))
+    private void DrawViewSettings()
+    {
+        Ui.Section(T("Texture view", "Vista de textura"), FontAwesomeIcon.Image, true);
+        DrawGridOptions();
+        DrawSnapOption();
+        Ui.Section(T("3D view", "Vista 3D"), FontAwesomeIcon.Cube);
+        DrawLookOptions();
+        Ui.Section(T("Panels", "Paneles"), FontAwesomeIcon.Columns);
+        if (Ui.Button(FontAwesomeIcon.Undo, T("Panels back to their size", "Paneles a su tamaño original"),
+                      tooltip: T("Drag the lines between the panels to make them wider or narrower.", "Arrastra las líneas entre los paneles para ensancharlos o estrecharlos.")))
         {
-            Cfg.ShowWireframe = wire;
+            Cfg.LayersPanelWidth = Configuration.DefaultLayersWidth;
+            Cfg.InspectorWidth = Configuration.DefaultInspectorWidth;
             plugin.SaveConfig();
         }
-        var snap = Cfg.Snap;
-        if (ImGui.Checkbox(T("Snap layers into place on the texture", "Ajustar las capas a su sitio en la textura"), ref snap))
-        {
-            Cfg.Snap = snap;
-            plugin.SaveConfig();
-        }
-        Ui.Tooltip(T("While dragging on the flat texture, layers snap to the texture's edges and centre and to other layers. Hold Alt to drag freely.",
-                     "Al arrastrar sobre la textura plana, las capas se ajustan a los bordes y al centro de la textura y a otras capas. Mantén Alt para moverlas libremente."));
+    }
 
-        Ui.Section(T("Quality", "Calidad"), FontAwesomeIcon.Expand);
-        ImGui.TextUnformatted(T("Size of the textures", "Tamaño de las texturas"));
-        Ui.Tooltip(T("New paint layers are made at this size too.", "Las capas de pintura nuevas también se crean a este tamaño."));
+    private void DrawTextureSettings()
+    {
+        Ui.Section(T("Size of the textures", "Tamaño de las texturas"), FontAwesomeIcon.Expand, true);
         DrawTextureSize();
+        Ui.Hint(T("New paint layers are made at this size too.", "Las capas de pintura nuevas también se crean a este tamaño."));
 
         Ui.Section(T("Normal maps", "Normal maps"), FontAwesomeIcon.Mountain);
         var down = Cfg.GameNormalGreenDown;
@@ -189,29 +210,6 @@ internal sealed partial class MainWindow
         }
         Ui.Tooltip(T("Leave this on unless relief from projected normal maps looks upside down in game.",
                      "Déjalo activado salvo que el relieve de los normal maps proyectados se vea al revés en el juego."));
-
-        Ui.Section(T("Help", "Ayuda"), FontAwesomeIcon.GraduationCap);
-        if (Ui.Button(FontAwesomeIcon.Play, T("Start the guided tour", "Empezar la visita guiada")))
-        {
-            ImGui.CloseCurrentPopup();
-            Tut.Start();
-        }
-        ImGui.SameLine();
-        if (Ui.Button(FontAwesomeIcon.Gift, T("What's new", "Novedades")))
-        {
-            ImGui.CloseCurrentPopup();
-            plugin.ShowChangelog();
-        }
-        Ui.Tooltip(T("What changed in the latest versions (also /bodystudio changelog).", "Qué ha cambiado en las últimas versiones (también /bodystudio changelog)."));
-        ImGui.SameLine();
-        if (Ui.Button(FontAwesomeIcon.Keyboard, T("Shortcuts", "Atajos")))
-            ImGui.OpenPopup("##keys");
-        if (ImGui.BeginPopup("##keys"))
-        {
-            DrawShortcutTable();
-            ImGui.EndPopup();
-        }
-        ImGui.EndPopup();
     }
 
     private static void DrawShortcutTable()

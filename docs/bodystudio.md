@@ -5,7 +5,7 @@
 Put tattoos, freckles, make-up or relief (normal maps: scars, muscles…) on your character's skin without Photoshop or a 3D
 program. Interface in English, Spanish, German, French and Japanese. It used to be called *Skin Studio*.
 
-**Contents:** [Commands and shortcuts](#commands-and-shortcuts) · [How it works](#how-it-works) ·
+**Contents:** [Commands and shortcuts](#commands-and-shortcuts) · [The window](#the-window) · [How it works](#how-it-works) ·
 [Placing layers](#placing-layers) · [Brushes](#brushes-and-eraser) · [Face and make-up](#face-and-make-up) ·
 [Sigils](#sigils-cybersigilism) · [Relief and shine](#relief-and-shine) · [Wet skin](#wet-and-oiled-skin) ·
 [Layers and groups](#layers-and-groups) · [Saving](#saving-and-sharing)
@@ -34,16 +34,27 @@ program. Interface in English, Spanish, German, French and Japanese. It used to 
 | [ and ] | Brush size |
 | M | Mirrored strokes |
 
+## The window
+
+- **Top**: read your body, *Project* (new, open, recover, save, export), undo and redo, live preview, help (the question mark),
+  settings and *Save as mod*.
+- **Left**: the skins, the *Add* button and the layers, with their buttons under the list. Right-click a layer for everything you
+  can do with it.
+- **Middle**: the texture or your body in 3D. Over it, the tools (*Move*, *Brush*, *Eraser*), *Before* (hold it to see your skin
+  without your layers) and *Show* (grid, hair, colours, snapping).
+- **Right**: everything about the selected layer, in tabs: *Look*, *Adjust*, *Placement* and *Brush*.
+- **Bottom**: the collection in use, warnings, and what the mouse does in the view.
+
 ## How it works
 
 - **It reads the body you are wearing now** in Penumbra (the game's or a body mod) and shows the skin texture with its UV map:
   torso, hands, legs and feet at once.
 - **Live preview** on your character, with a temporary Penumbra mod: nothing gets installed.
-- **Size of the textures** (when saving, or in *Settings › Quality*): *Sharp* paints small textures (the face, many normal maps)
+- **Size of the textures** (when saving, or in *Settings › Textures*): *Sharp* paints small textures (the face, many normal maps)
   enlarged up to 4096 so tattoos don't look blurry; *Balanced* doubles them once and weighs much less; *Original* leaves them as
   they are. Each one shows what the mod would weigh.
 - If you change mods in your collection or your look with Glamourer after reading the body, the status bar offers to read it again.
-- Drag the bar next to the canvas to widen the left panel.
+- Drag the lines between the panels to make them wider or narrower.
 
 ## Placing layers
 
@@ -64,16 +75,16 @@ texture or on the body, and switches from one to the other without losing its pl
 - *Both sides* also paints them mirrored on the other side of the body.
 - *Wrap around* goes around the arm, leg or waist like a band and continues behind it. Its width goes around; rotate it 90° to run
   it lengthwise.
-- *To the other side* / *Copy to the other side* take a tattoo to the same spot on the other side.
+- *Move there* / *Copy there*, under *Other side of the body*, take a tattoo to the same spot on the other side.
 
-**Transform panel**, outside the window, attached to its right
+**Move, turn and resize**, in the *Placement* tab
 
-- Move, flip and straighten with buttons. With sliders: rotate, resize, **shrink** (thinner or thicker without changing the length)
+- Move, flip and straighten with buttons. With sliders: rotate, resize, **thickness** (thinner or thicker without changing the length)
   and **bend** into an arc, for pictures and painted layers alike. Use − and + or Shift for fine steps.
 - With a painted layer (scar, glow, shine, paint) they move, rotate and scale what you painted on the body, without cuts at the
   texture seams and with a scar's colour, relief and shine together.
 
-**Picture adjustments** for each tattoo, without another program: hue, saturation, brightness and contrast, soft edges, fading in
+**Picture adjustments** (the *Adjust* tab) for each tattoo, without another program: hue, saturation, brightness and contrast, soft edges, fading in
 any direction, removing a background colour (white, black or the flat blue of a normal map) and aged ink.
 
 ## Brushes and eraser
@@ -86,7 +97,7 @@ picture. What you erase is saved with the layer and inside the mod.
 - **Settings**: size from 0.1 px, softness, strength and *Taper*. Brushes thinner than a pixel paint a fainter one-pixel line, for
   scars and fine stitches. *Taper* narrows each stroke to a point at both ends, like a cut.
 - **Ready-made *Scar* layer**: it comes with its brush set up (*Fine scar*: colour, size, softness and taper already chosen). In the
-  brush panel, one click changes it to *Wide scar* or *Fresh cut* (sunken and dark red).
+  *Brush* tab, one click changes it to *Wide scar* or *Fresh cut* (sunken and dark red).
 - **Mirrored strokes** (M): the brush and the eraser paint the same spot on the other side of the body at the same time.
 
 ## Face and make-up
@@ -109,8 +120,8 @@ the layers, on the texture or in 3D, seeing it right away.
 
 ## Sigils (cybersigilism)
 
-200 ready-made designs of sharp, thorny lines (spines, gothic crosses, wings, bracelets, crescents, spirals) under the *Sigils*
-button. One click adds them as a black ink tattoo or as a pale pink **scar** raised in the relief, and they move, rotate and scale
+200 ready-made designs of sharp, thorny lines (spines, gothic crosses, wings, bracelets, crescents, spirals) under *Add ›
+Sigils*. One click adds them as a black ink tattoo or as a pale pink **scar** raised in the relief, and they move, rotate and scale
 like any picture.
 
 ## Relief and shine
@@ -124,12 +135,12 @@ like any picture.
 - **Shine**: layers that paint the skin's mask texture.
 - **Gives off light**: any colour layer (a tattoo, a sigil, what you paint) can make the skin glow in game, also in the dark.
   Choose the colour and how bright it is, whether all of the picture glows or only its light parts, and whether its ink is painted
-  too. *Glow*, in the *Paint* menu, starts one to paint with the airbrush. Some limits come from the game:
+  too. *Glow*, in the *Add* menu, starts one to paint with the airbrush. Some limits come from the game:
   - each skin has a single colour of light (body and face can have different ones);
   - a Hrothgar's skin can't glow, because the game uses that place for the fur;
   - a face that glows loses the lipstick from the character editor, so paint the lips here.
-- **Colour on top**: the *Normal map* and *Shine* views show what the colour layers paint (a tattoo, a photo of a wound, the
-  colour of the scar) so you can trace it while painting the relief (right-click: strength).
+- **Colour on top**: the *Relief* and *Shine* views show what the colour layers paint (a tattoo, a photo of a wound, the
+  colour of the scar) so you can trace it while painting the relief (its strength is in *Show*).
 - **Guide to trace over**: a picture can show in every view of the window without ever being painted on the skin or the mod.
 
 ## Wet and oiled skin
@@ -151,7 +162,7 @@ like any picture.
   it on its own. For a scar it also shows its colour, and one brush stroke paints the whole group.
 - **Grouping**: drag a layer onto the group's row or use the right-click menu (*Put in a group* → a group or *New group*). *Take out
   of the group* removes it; *Ungroup* separates them all.
-- **Copy and paste** (Ctrl+C / Ctrl+V, right-click or the paste button above the list): into another project, on another character
+- **Copy and paste** (Ctrl+C / Ctrl+V, right-click or “…” under the list): into another project, on another character
   or after reading another body. If that one is laid out in another way, bring them to it as below.
 
 ## Taking a design to another body
@@ -194,8 +205,8 @@ ends up somewhere else on another. Body Studio puts it back in its place:
 ## In-game help
 
 - **Guided tour**, step by step through the whole window, in English and Spanish. It is offered the first time, and you can start
-  it again with the graduation cap, from the settings or with `/bodystudio tour`.
-- **What's new** after each update, also in *Settings › Help › What's new*.
+  it again from the help menu (the question mark) or with `/bodystudio tour`.
+- **What's new** after each update, also in the help menu.
 
 ## Code
 

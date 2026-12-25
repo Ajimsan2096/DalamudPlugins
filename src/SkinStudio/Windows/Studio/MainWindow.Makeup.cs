@@ -490,8 +490,7 @@ internal sealed partial class MainWindow
             Ui.Chip(T("Face paint", "Pintura facial"), Ui.Ink, FontAwesomeIcon.PaintBrush);
         else if (look.Colours.Count > 1)
         {
-            ImGui.SetNextItemWidth(FieldWidth);
-            using var combo = ImRaii.Combo(T("Made for", "Hecho para"), string.Join(", ", colour.Faces.Select(FaceName)));
+            using var combo = ImRaii.Combo(Field(T("Made for", "Hecho para")), string.Join(", ", colour.Faces.Select(FaceName)));
             if (!combo)
                 return;
             for (var i = 0; i < look.Colours.Count; i++)
@@ -533,8 +532,7 @@ internal sealed partial class MainWindow
             if (all.Count == 0)
                 return;
             string Called(MakeupPiece p) => p.File.Option.Length > 0 ? p.File.Option : Path.GetFileNameWithoutExtension(p.File.Name);
-            ImGui.SetNextItemWidth(FieldWidth);
-            using (var combo = ImRaii.Combo(label, now == null ? T("None", "Ninguno") : Called(now)))
+            using (var combo = ImRaii.Combo(Field(label), now == null ? T("None", "Ninguno") : Called(now)))
                 if (combo)
                 {
                     if (ImGui.Selectable(T("None", "Ninguno"), now == null))
@@ -595,8 +593,7 @@ internal sealed partial class MainWindow
 
     private static void MakeupSlider(string label, float value, float min, float max, string format, Action<float> set)
     {
-        ImGui.SetNextItemWidth(FieldWidth);
-        if (ImGui.SliderFloat(label, ref value, min, max, format))
+        if (ImGui.SliderFloat(Field(label), ref value, min, max, format))
             set(Math.Clamp(value, min, max));
     }
 

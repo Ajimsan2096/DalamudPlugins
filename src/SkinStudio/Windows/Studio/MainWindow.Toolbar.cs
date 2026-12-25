@@ -13,6 +13,9 @@ namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
+    private const string ProjectMenu = "##project", PreviewMenu = "##previewOptions", HelpMenu = "##help";
+
+    /// <summary>What concerns the whole project, from reading the body at the left to saving the mod at the right.</summary>
     private void DrawHeader()
     {
         var penumbra = plugin.Penumbra.Available;
@@ -21,86 +24,123 @@ internal sealed partial class MainWindow
             if (Ui.Button(FontAwesomeIcon.Sync, Ws.Scan == null ? T("Read my body", "Leer mi cuerpo") : T("Read again", "Volver a leer"), firstRead))
                 Ws.Rescan();
         Tut.Anchor("header.read");
-        Ui.Tooltip(T("Reads the body your character shows now: take off your gear (or wear your body mod's smallclothes) to get the whole body. Read again after changing body mod or skin textures.",
+        Ui.Tooltip((Ws.OutOfDate is { } outOfDate ? outOfDate + "\n\n" : string.Empty) +
+                   T("Reads the body your character shows now: take off your gear (or wear your body mod's smallclothes) to get the whole body. Read again after changing body mod or skin textures.",
                      "Lee el cuerpo que tu personaje muestra ahora: quítate el equipo (o ponte la ropa interior de tu mod de cuerpo) para tener el cuerpo entero. Vuelve a leerlo al cambiar de mod de cuerpo o de texturas de piel."));
         ImGui.SameLine();
-        if (Ui.Button(FontAwesomeIcon.FolderOpen, T("Project", "Proyecto")))
-            ImGui.OpenPopup("##project");
+        if (Ui.MenuButton("projectMenu", FontAwesomeIcon.FolderOpen, T("Project", "Proyecto"),
+                          T("Start a new project, open one saved in a mod, recover layers or export the design.",
+                            "Empieza un proyecto nuevo, abre uno guardado en un mod, recupera capas o exporta el diseño.")))
+            ImGui.OpenPopup(ProjectMenu);
         Tut.Anchor("header.project");
-        Ui.Tooltip(T("Start a new project, or open one saved in a mod to keep working on it.",
-                     "Empieza un proyecto nuevo, o abre uno guardado en un mod para seguir con él."));
-        DrawProjectPopups();
+        DrawProjectMenu();
 
-        ImGui.SameLine();
-        ImGui.TextColored(Ui.Muted, "|");
-        ImGui.SameLine();
-        var liveStart = ImGui.GetCursorScreenPos();
-        var live = Cfg.LivePreview;
-        if (ImGui.Checkbox(T("Live preview", "Vista previa"), ref live))
-            Ws.SetLivePreview(live);
-        Ui.Tooltip(T("Shows the result on your character with a temporary Penumbra mod. Nothing is installed; it goes away when you turn this off or close the game. Sync plugins may share it while it is on.",
-                     "Muestra el resultado en tu personaje con un mod temporal de Penumbra. No se instala nada; se quita al desactivar esto o cerrar el juego. Los plugins de sincronización pueden compartirlo mientras está activo."));
-        ImGui.SameLine();
-        if (Ws.Preview.Active)
-        {
-            Ui.Chip(T("on", "activa"), Ui.Success, FontAwesomeIcon.Eye, T("The preview is on your character now.", "La vista previa está ahora en tu personaje."));
-            ImGui.SameLine();
-        }
-        using (ImRaii.Disabled(!Cfg.LivePreview))
-        {
-            var sizes = new[] { T("Full size", "Tamaño completo"), T("Half size", "Mitad"), T("Quarter size", "Un cuarto") };
-            ImGui.SetNextItemWidth(sizes.Max(x => ImGui.CalcTextSize(x).X) + ImGui.GetFrameHeight() + ImGui.GetStyle().FramePadding.X * 2);
-            var idx = Cfg.PreviewDivisor switch { 1 => 0, 4 => 2, _ => 1 };
-            if (ImGui.Combo("##previewSize", ref idx, sizes, sizes.Length))
-            {
-                Cfg.PreviewDivisor = idx switch { 0 => 1, 2 => 4, _ => 2 };
-                plugin.SaveConfig();
-                Ws.Painter.MarkDirty();
-            }
-        }
-        Tut.AnchorRect("header.live", liveStart, ImGui.GetItemRectMax());
-        Ui.Tooltip(T("Size of the preview textures: smaller ones update faster. The saved mod is always full size.",
-                     "Tamaño de las texturas de la vista previa: las pequeñas se actualizan antes. El mod guardado siempre va a tamaño completo."));
+        Ui.Divider();
+        DrawUndoRedo();
+        Ui.Divider();
+        DrawLivePreview();
 
         var saveText = T("Save as mod", "Guardar como mod");
-        var iconW = Ui.IconButtonWidth(FontAwesomeIcon.GraduationCap);
+        var help = Ui.MenuButtonWidth(FontAwesomeIcon.Question, string.Empty);
         var spacing = ImGui.GetStyle().ItemSpacing.X;
-        Ui.AlignRight(iconW * 2 + spacing * 2 + Ui.ButtonWidth(FontAwesomeIcon.Save, saveText));
-        if (Ui.IconButton("tour", FontAwesomeIcon.GraduationCap, T("Guided tour: every part of Body Studio, step by step.", "Visita guiada: cada parte de Body Studio, paso a paso.")))
-            Tut.Start();
+        Ui.AlignRight(help + Ui.IconButtonWidth(FontAwesomeIcon.Cog) + spacing * 2 + Ui.ButtonWidth(FontAwesomeIcon.Save, saveText));
+        if (Ui.MenuButton("helpMenu", FontAwesomeIcon.Question, string.Empty, T("Help: guided tour, shortcuts, what's new and the report for problems.",
+                                                                               "Ayuda: visita guiada, atajos, novedades y el informe para problemas.")))
+            ImGui.OpenPopup(HelpMenu);
+        Tut.Anchor("header.help");
+        DrawHelpMenu();
         ImGui.SameLine();
-        if (Ui.IconButton("settings", FontAwesomeIcon.Cog, T("Settings", "Ajustes")) || openSettings)
-        {
-            openSettings = false;
-            ImGui.OpenPopup("##settings");
-        }
+        if (Ui.IconButton("settings", FontAwesomeIcon.Cog, T("Settings", "Ajustes"), panels.Contains(Panel.Settings)))
+            Toggle(Panel.Settings);
         Tut.Anchor("header.settings");
         ImGui.SameLine();
         var blocker = plugin.Exporter.Blocker;
         using (ImRaii.Disabled(blocker != null))
-            openSave |= Ui.Button(FontAwesomeIcon.Save, saveText, true);
-        if (openSave)
-        {
-            openSave = false;
-            ImGui.OpenPopup("##save");
-        }
+            if (Ui.Button(FontAwesomeIcon.Save, saveText, true))
+                Open(Panel.Save);
         Tut.Anchor("header.save");
         Ui.Tooltip(blocker ?? T("Save the result as a Penumbra mod (Ctrl+S).", "Guarda el resultado como mod de Penumbra (Ctrl+S)."));
-        DrawSavePopup();
-        DrawSettingsPopup();
 
-        DrawStatusLine(penumbra);
-        ImGui.Dummy(Ui.S(0, 2));
+        if (!penumbra)
+            Ui.Callout(FontAwesomeIcon.TimesCircle, Ui.Danger, T("Penumbra is not loaded", "Penumbra no está cargado"),
+                       T("Body Studio needs it to read your body, for the live preview and to save.", "Body Studio lo necesita para leer tu cuerpo, para la vista previa y para guardar."));
+        ImGui.Dummy(Ui.S(0, 1));
     }
 
-    private void DrawCopyReport()
+    private void Toggle(Panel p)
     {
+        if (panels.Contains(p))
+            Close(p);
+        else
+            Open(p);
+    }
+
+    private void DrawUndoRedo()
+    {
+        using (ImRaii.Disabled(!Ed.CanUndo))
+            if (Ui.IconButton("undo", FontAwesomeIcon.Undo, T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)")))
+                Ed.Undo();
+        ImGui.SameLine(0, S(3));
+        using (ImRaii.Disabled(!Ed.CanRedo))
+            if (Ui.IconButton("redo", FontAwesomeIcon.Redo, T("Redo (Ctrl+Y)", "Rehacer (Ctrl+Y)")))
+                Ed.Redo();
+    }
+
+    private void DrawLivePreview()
+    {
+        var start = ImGui.GetCursorScreenPos();
+        var on = Cfg.LivePreview;
+        if (Ui.IconButtonWithState(on ? FontAwesomeIcon.Eye : FontAwesomeIcon.EyeSlash, T("Live preview", "Vista previa"), on,
+                                   (Ws.Preview.Active ? T("The preview is on your character now.", "La vista previa está ahora en tu personaje.") + "\n\n" : string.Empty) +
+                                   T("Shows the result on your character with a temporary Penumbra mod. Nothing is installed; it goes away when you turn this off or close the game. Sync plugins may share it while it is on.",
+                                     "Muestra el resultado en tu personaje con un mod temporal de Penumbra. No se instala nada; se quita al desactivar esto o cerrar el juego. Los plugins de sincronización pueden compartirlo mientras está activo.")))
+            Ws.SetLivePreview(!on);
+        ImGui.SameLine(0, S(1));
+        if (Ui.MenuButton("previewMenu", null, string.Empty, T("Size of the preview", "Tamaño de la vista previa"), lit: on))
+            ImGui.OpenPopup(PreviewMenu);
+        Tut.AnchorRect("header.live", start, ImGui.GetItemRectMax());
+        using var popup = Ui.Menu(PreviewMenu);
+        if (!popup)
+            return;
+        Ui.MenuTitle(T("Size of the preview textures", "Tamaño de las texturas de la vista previa"));
+        foreach (var (divisor, label, tip) in new[]
+                 {
+                     (1, T("Full size", "Tamaño completo"), T("As sharp as the saved mod, the slowest to update.", "Tan nítida como el mod guardado; la más lenta en actualizarse.")),
+                     (2, T("Half size", "Mitad"), T("A good balance while you work.", "Un buen equilibrio mientras trabajas.")),
+                     (4, T("Quarter size", "Un cuarto"), T("The fastest to update.", "La más rápida en actualizarse.")),
+                 })
+        {
+            if (ImGui.RadioButton(label, Cfg.PreviewDivisor == divisor))
+            {
+                Cfg.PreviewDivisor = divisor;
+                plugin.SaveConfig();
+                Ws.Painter.MarkDirty();
+            }
+            Tooltip(tip);
+        }
+        ImGui.Separator();
+        ImGui.TextColored(Muted, T("The saved mod is always full size.", "El mod guardado siempre va a tamaño completo."));
+    }
+
+    private void DrawHelpMenu()
+    {
+        using var popup = Ui.Menu(HelpMenu);
+        if (!popup)
+            return;
+        if (Ui.MenuRow(FontAwesomeIcon.GraduationCap, T("Guided tour", "Visita guiada"), T("Every part of Body Studio, step by step.", "Cada parte de Body Studio, paso a paso."), Ui.Accent))
+            Tut.Start();
+        if (Ui.MenuRow(FontAwesomeIcon.Keyboard, T("Keyboard shortcuts", "Atajos de teclado"), T("Every key and what it does.", "Todas las teclas y lo que hacen."), Ui.Accent))
+            Open(Panel.Shortcuts);
+        if (Ui.MenuRow(FontAwesomeIcon.Gift, T("What's new", "Novedades"),
+                       T("What changed in the latest versions (also /bodystudio changelog).", "Qué ha cambiado en las últimas versiones (también /bodystudio changelog)."), Ui.Accent))
+            plugin.ShowChangelog();
+        ImGui.Separator();
         var problems = DiagLog.Count(DiagLog.Level.Warning);
-        if (Ui.GhostButton("copyDetails", FontAwesomeIcon.Clipboard,
-                           T("Copy a full report for problems: versions, your body's files and materials, each layer, the preview and saving, your settings and the latest messages. Paste it when you report a problem. Your Windows user name is left out.",
-                             "Copiar un informe completo para problemas: versiones, los archivos y materiales de tu cuerpo, cada capa, la vista previa y el guardado, tus ajustes y los últimos mensajes. Pégalo al informar de un problema. Tu nombre de usuario de Windows no se incluye.") +
-                           (problems > 0 ? "\n" + TF("{0} warning(s) or error(s) recorded.", "{0} aviso(s) o error(es) registrados.", problems) : string.Empty),
-                           problems > 0 ? Ui.Warning : null))
+        if (Ui.MenuRow(FontAwesomeIcon.Clipboard, T("Copy the report for problems", "Copiar el informe para problemas"),
+                       T("Copy a full report for problems: versions, your body's files and materials, each layer, the preview and saving, your settings and the latest messages. Paste it when you report a problem. Your Windows user name is left out.",
+                         "Copiar un informe completo para problemas: versiones, los archivos y materiales de tu cuerpo, cada capa, la vista previa y el guardado, tus ajustes y los últimos mensajes. Pégalo al informar de un problema. Tu nombre de usuario de Windows no se incluye.") +
+                       (problems > 0 ? "\n" + TF("{0} warning(s) or error(s) recorded.", "{0} aviso(s) o error(es) registrados.", problems) : string.Empty),
+                       problems > 0 ? Ui.Warning : Ui.Accent))
             CopyReport(plugin);
     }
 
@@ -120,63 +160,68 @@ internal sealed partial class MainWindow
                         "Informe copiado: pégalo donde informes del problema. También se guarda como skinstudio-report.txt en la carpeta de ajustes de Body Studio."), false);
     }
 
-    private void DrawStatusLine(bool penumbra)
+    private static float StatusBarHeight => ImGui.GetTextLineHeight() + S(8);
+
+    /// <summary>The line at the bottom: at the left what was read and what is being done, at the right what the mouse does in the view.</summary>
+    private void DrawStatusBar()
     {
-        if (!penumbra)
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + S(1));
+        var start = ImGui.GetCursorScreenPos();
+        var any = false;
+        void Next()
         {
-            Ui.Status(T("Penumbra is not loaded: Body Studio needs it to read your body and to preview and save.",
-                        "Penumbra no está cargado: Body Studio lo necesita para leer tu cuerpo, la vista previa y guardar."), StatusKind.Error);
-            return;
+            if (any)
+                ImGui.SameLine();
+            any = true;
         }
-        var shown = Ws.Scan != null || Ws.ScanError != null || Ws.Scanning;
+
         if (Ws.Scanning)
+        {
+            Next();
             Ui.Status(T("Reading your body…", "Leyendo tu cuerpo…"), StatusKind.Busy);
+        }
         else if (Ws.ScanError != null)
         {
+            Next();
             Ui.Status(Ws.ScanError, StatusKind.Error);
-            ImGui.SameLine();
-            DrawCopyReport();
         }
         else if (Ws.Scan is { } scan)
         {
-            var statusStart = ImGui.GetCursorScreenPos();
+            Next();
             Ui.Chip(scan.CollectionName, Ui.Accent, FontAwesomeIcon.LayerGroup, T("The Penumbra collection your character uses: the preview and the saved mod go there.",
                                                                                    "La colección de Penumbra que usa tu personaje: la vista previa y el mod guardado van ahí."));
-            ImGui.SameLine();
-            Ui.Chip(TF("{0} skin(s)", "{0} piel(es)", scan.Groups.Count), Ui.Accent, FontAwesomeIcon.User);
             if (scan.Notes.Count > 0)
             {
-                ImGui.SameLine();
+                Next();
                 Ui.Chip(TF("{0} file(s) could not be read", "{0} archivo(s) no se pudieron leer", scan.Notes.Count), Ui.Warning, FontAwesomeIcon.ExclamationTriangle,
                         string.Join("\n", scan.Notes.Take(15)));
             }
             if (Ws.OutOfDate is { } outOfDate)
             {
-                ImGui.SameLine();
+                Next();
                 Ui.Chip(T("Read again?", "¿Volver a leer?"), Ui.Warning, FontAwesomeIcon.Sync,
                         outOfDate + "\n" + T("If your body, skin or face changed, press “Read again” so the preview and the saved mod use it.",
                                              "Si tu cuerpo, piel o cara cambiaron, pulsa “Volver a leer” para que la vista previa y el mod guardado los usen."));
             }
             if (Ws.Painter.Dropped.Count > 0)
             {
-                ImGui.SameLine();
+                Next();
                 Ui.Chip(TF("{0} layer(s) left out", "{0} capa(s) sin pintar", Ws.Painter.Dropped.Values.Sum()), Ui.Warning, FontAwesomeIcon.ExclamationTriangle,
                         TF("A texture takes at most {0} layers: the topmost ones past that are not painted. Merge some pictures into one, or hide the layers you don't need.",
                            "Una textura admite como mucho {0} capas: las de más arriba a partir de ahí no se pintan. Une algunas imágenes en una u oculta las capas que no necesites.",
                            Baker.MaxLayers) + "\n\n" +
                         string.Join("\n", Ws.Painter.Dropped.Select(d => $"{Path.GetFileName(d.Key)}: {d.Value}")));
             }
-            ImGui.SameLine();
-            DrawCopyReport();
-            Tut.AnchorRect("header.status", statusStart, ImGui.GetItemRectMax());
         }
+        if (any)
+            Tut.AnchorRect("header.status", start, ImGui.GetItemRectMax());
 
         var exporter = plugin.Exporter;
         if (exporter.Saving && exporter.Status != null)
         {
             Next();
             ImGui.ProgressBar(exporter.Progress, new Vector2(S(90), ImGui.GetTextLineHeight()), string.Empty);
-            ImGui.SameLine();
+            Next();
             Ui.Status(exporter.Status, StatusKind.Busy);
         }
         else if (exporter.Status != null)
@@ -200,10 +245,15 @@ internal sealed partial class MainWindow
             Ui.Status(T("painting…", "pintando…"), StatusKind.Busy);
         }
 
-        void Next()
-        {
-            if (shown)
-                ImGui.SameLine();
-        }
+        if (viewHelp.Length == 0 || Ws.Scan == null || FaceEditing)
+            return;
+        // Aligned with the view, unless what is at the left reaches further.
+        var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
+        var from = Math.Max(viewLeft, (any ? ImGui.GetItemRectMax().X : start.X) + S(16));
+        if (right - from < S(120))
+            return;
+        ImGui.GetWindowDrawList().AddText(new Vector2(from, start.Y + S(1)), ImGui.GetColorU32(Muted), Fit(viewHelp, right - from));
+        if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(new Vector2(from, start.Y), new Vector2(right, start.Y + StatusBarHeight)))
+            ImGui.SetTooltip(viewHelp.Replace(" · ", "\n"));
     }
 }

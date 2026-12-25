@@ -120,7 +120,7 @@ internal sealed partial class MainWindow
         dl.AddText(new Vector2(x, y), textColour, name);
         dl.AddText(new Vector2(x + ImGui.CalcTextSize(name).X + S(6), y), ImGui.GetColorU32(Muted), count);
         var hovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && ImGui.IsMouseHoveringRect(rowMin, rowMax);
-        if ((hovered || selected) && !ImGui.IsMouseDragging(ImGuiMouseButton.Left))
+        if (hovered && !ImGui.IsMouseDragging(ImGuiMouseButton.Left))
         {
             ImGui.SameLine();
             ImGui.SetCursorScreenPos(new Vector2(rowMax.X - trashW, rowMin.Y));
@@ -166,54 +166,70 @@ internal sealed partial class MainWindow
 
     private void GroupRowMenu(string key, List<Layer> members)
     {
+        using var look = Ui.MenuLook();
         if (!ImGui.BeginPopupContextItem("##groupMenu"))
             return;
+        Ui.CloseOnEscape();
         SelectGroup(key, members);
-        var anyVisible = members.Any(l => l.Visible);
-        if (ImGui.MenuItem(anyVisible ? T("Hide", "Ocultar") : T("Show", "Mostrar")))
-            afterLayerList = () => Edit(() => members.ForEach(l => l.Visible = !anyVisible));
-        if (ImGui.MenuItem(T("Copy", "Copiar"), "Ctrl+C"))
-            CopyLayers(members);
-        if (members.Any(l => l.NeedsPicture) && ImGui.MenuItem(T("Duplicate", "Duplicar"), "Ctrl+D"))
-            afterLayerList = DuplicateSelection;
-        if (members.Any(l => l.Image != null) && ImGui.MenuItem(T("Save as PNG…", "Guardar como PNG…")))
-            ExportLayers(members, LayerGroups.NameOf(members));
-        if (ImGui.MenuItem(T("Ungroup (paint each layer on its own)", "Desagrupar (pintar cada capa por separado)")))
-            afterLayerList = () =>
-            {
-                Edit(() => LayerGroups.Ungroup(members));
-                selectedLink = null;
-            };
-        ImGui.Separator();
-        using (ImRaii.PushColor(ImGuiCol.Text, Ui.Danger))
-            if (ImGui.MenuItem(T("Delete the group", "Borrar el grupo"), T("Del", "Supr")))
-                afterLayerList = () => DeleteGroup(members);
+        GroupMenuItems(members);
         ImGui.EndPopup();
+    }
+
+    private void GroupMenuItems(List<Layer> members)
+    {
+        var anyVisible = members.Any(l => l.Visible);
+        if (Ui.MenuRow(anyVisible ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye, anyVisible ? T("Hide", "Ocultar") : T("Show", "Mostrar"), T("Show or hide the whole group.", "Muestra u oculta todo el grupo."), Ui.Accent))
+            afterLayerList = () => Edit(() => members.ForEach(l => l.Visible = !anyVisible));
+        ImGui.Separator();
+        if (Ui.MenuRow(FontAwesomeIcon.Copy, T("Copy", "Copiar"), T("Copy the group (Ctrl+C): paste it (Ctrl+V) in another project, on another character or after reading another body.",
+                                                                    "Copiar el grupo (Ctrl+C): pégalo (Ctrl+V) en otro proyecto, en otro personaje o tras leer otro cuerpo."), Ui.Accent, "Ctrl+C"))
+            CopyLayers(members);
+        if (members.Any(l => l.NeedsPicture) && Ui.MenuRow(FontAwesomeIcon.Clone, T("Duplicate", "Duplicar"), T("A second group just like it.", "Un segundo grupo igual."), Ui.Accent, "Ctrl+D"))
+            afterLayerList = DuplicateSelection;
+        if (Ui.MenuRow(FontAwesomeIcon.Unlink, T("Ungroup", "Desagrupar"), T("Ungroup: each layer is painted on its own again.", "Desagrupar: cada capa vuelve a pintarse por separado."), Ui.Accent))
+            afterLayerList = () => Ungroup(members);
+        if (members.Any(l => l.Image != null) &&
+            Ui.MenuRow(FontAwesomeIcon.FileExport, T("Save as PNG…", "Guardar como PNG…"), T("Save as PNG pictures (one per layer, with a transparent background): the relief as a normal map with only the scar, to use on another body or in another program.",
+                                                                                              "Guardar como imágenes PNG (una por capa, con el fondo transparente): el relieve como normal map solo con la cicatriz, para usarlo en otro cuerpo o en otro programa."), Ui.Accent))
+            ExportLayers(members, LayerGroups.NameOf(members));
+        ImGui.Separator();
+        if (Ui.MenuRow(FontAwesomeIcon.Trash, T("Delete the group", "Borrar el grupo"), T("Delete the whole group. Ctrl+Z brings it back.", "Borrar todo el grupo. Ctrl+Z lo recupera."), Ui.Danger, T("Del", "Supr")))
+            afterLayerList = () => DeleteGroup(members);
+    }
+
+    private void Ungroup(List<Layer> members)
+    {
+        Edit(() => LayerGroups.Ungroup(members));
+        selectedLink = null;
+    }
+
+    private void GroupAlone(Layer l)
+    {
+        var key = string.Empty;
+        Edit(() => key = LayerGroups.NewGroup(Layers, new[] { l }, T("Group", "Grupo")));
+        SelectGroup(key, new[] { l });
+        openGroups.Add(key);
     }
 
     private void LayerGroupMenuItems(Layer l)
     {
         if (LayerGroups.KeyOf(l).Length > 0 && LayerGroups.Rows(Layers).Any(r => r.IsGroup && r.Layers.Contains(l)))
         {
-            if (ImGui.MenuItem(T("Take out of the group", "Sacar del grupo")))
+            if (Ui.MenuRow(FontAwesomeIcon.SignOutAlt, T("Take out of the group", "Sacar del grupo"), string.Empty, Ui.Accent))
                 afterLayerList = () => Edit(() => LayerGroups.Leave(l));
             return;
         }
-        if (!ImGui.BeginMenu(T("Put in a group", "Meter en un grupo")))
+        if (!Ui.SubMenu(FontAwesomeIcon.FolderPlus, T("Put in a group", "Meter en un grupo")))
             return;
-        if (ImGui.MenuItem(T("New group", "Grupo nuevo")))
-            afterLayerList = () =>
-            {
-                string key = string.Empty;
-                Edit(() => key = LayerGroups.NewGroup(Layers, new[] { l }, T("Group", "Grupo")));
-                SelectGroup(key, new[] { l });
-                openGroups.Add(key);
-            };
+        if (Ui.MenuRow(FontAwesomeIcon.Plus, T("New group", "Grupo nuevo"), string.Empty, Ui.Accent))
+            afterLayerList = () => GroupAlone(l);
         var groups = LayerGroups.Rows(Layers.Reverse().ToList()).Where(r => r.IsGroup).ToList();
         if (groups.Count > 0)
             ImGui.Separator();
         foreach (var g in groups)
-            if (ImGui.MenuItem(LayerGroups.NameOf(g.Layers) + "##" + g.Key))
+        {
+            using var id = ImRaii.PushId(g.Key!);
+            if (Ui.MenuRow(FontAwesomeIcon.Folder, LayerGroups.NameOf(g.Layers), string.Empty))
             {
                 var members = LayerGroups.Members(Layers, g.Key!);
                 afterLayerList = () =>
@@ -222,6 +238,7 @@ internal sealed partial class MainWindow
                     openGroups.Add(g.Key!);
                 };
             }
+        }
         ImGui.EndMenu();
     }
 
@@ -236,42 +253,14 @@ internal sealed partial class MainWindow
         return c.Painted || c.Tint != Vector4.One ? c.Tint : null;
     }
 
-    private void DrawGroupProperties(List<Layer> members)
+    private void DrawGroupLook(List<Layer> members, bool together)
     {
-        var key = LayerGroups.KeyOf(members[0]);
-        using var id = ImRaii.PushId("groupProps" + key);
-        var propsStart = ImGui.GetCursorScreenPos();
-        Ui.Section(T("Selected group", "Grupo seleccionado"), FontAwesomeIcon.LayerGroup, right: members.Count.ToString());
-        if (Ui.GhostButton("copy", FontAwesomeIcon.Copy, T("Copy the group (Ctrl+C): paste it (Ctrl+V) in another project, on another character or after reading another body.",
-                                                          "Copiar el grupo (Ctrl+C): pégalo (Ctrl+V) en otro proyecto, en otro personaje o tras leer otro cuerpo.")))
-            CopyLayers(members);
-        ImGui.SameLine();
-        if (Ui.GhostButton("png", FontAwesomeIcon.FileExport, T("Save as PNG pictures (one per layer, with a transparent background): the relief as a normal map with only the scar, to use on another body or in another program.",
-                                                               "Guardar como imágenes PNG (una por capa, con el fondo transparente): el relieve como normal map solo con la cicatriz, para usarlo en otro cuerpo o en otro programa.")))
-            ExportLayers(members, LayerGroups.NameOf(members));
-        ImGui.SameLine();
-        if (Ui.GhostButton("ungroup", FontAwesomeIcon.Unlink, T("Ungroup: each layer is painted on its own again.", "Desagrupar: cada capa vuelve a pintarse por separado.")))
-        {
-            Edit(() => LayerGroups.Ungroup(members));
-            selectedLink = null;
-            return;
-        }
-        ImGui.SameLine();
-        if (Ui.GhostButton("del", FontAwesomeIcon.Trash, T("Delete the whole group", "Borrar todo el grupo"), Ui.Danger))
-        {
-            DeleteGroup(members);
-            return;
-        }
-
-        NameEdit(LayerGroups.NameOf(members), v => LayerGroups.Rename(members, v));
-
-        var together = LayerGroups.PaintedTogether(members);
+        var start = ImGui.GetCursorScreenPos();
         if (together && members.FirstOrDefault(l => l.Kind == LayerKind.Color && l.Painted && l.LinkId.Length > 0) is { } colour)
         {
             var c = GroupColour(members) ?? Vector4.One;
             var rgb = new Vector3(c.X, c.Y, c.Z);
-            ImGui.SetNextItemWidth(FieldWidth);
-            if (ImGui.ColorEdit3(T("Colour", "Color"), ref rgb))
+            if (ImGui.ColorEdit3(Field(T("Colour", "Color")), ref rgb, ImGuiColorEditFlags.DisplayHex))
             {
                 colour.TintMode = TintMode.Replace;
                 colour.Tint = new Vector4(rgb, 1f);
@@ -283,14 +272,11 @@ internal sealed partial class MainWindow
                       "El color de todo el grupo: lo que ya está pintado y lo que el pincel pinte después."));
         }
 
-        ImGui.Dummy(Ui.S(0, 2));
-        ImGui.TextColored(Muted, T("Its layers", "Sus capas"));
+        Ui.Section(T("Its layers", "Sus capas"), FontAwesomeIcon.LayerGroup);
         foreach (var m in members.AsEnumerable().Reverse())
             DrawGroupMember(m);
 
-        Spot("left.properties", propsStart);
-        if (Primary(members) is { NeedsPicture: true } primary)
-            DrawTools(primary);
+        Spot("inspector.look", start);
     }
 
     private void DrawGroupMember(Layer m)
@@ -313,7 +299,7 @@ internal sealed partial class MainWindow
             selectedLink = null;
             openGroups.Add(LayerGroups.KeyOf(m));
         }
-        using var indent = ImRaii.PushIndent(S(28));
+        using var indent = ImRaii.PushIndent(S(20));
         switch (m.Kind)
         {
             case LayerKind.Normal:

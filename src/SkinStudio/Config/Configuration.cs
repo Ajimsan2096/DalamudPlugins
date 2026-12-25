@@ -10,7 +10,7 @@ namespace SkinStudio;
 [Serializable]
 public sealed class Configuration : IPluginConfiguration
 {
-    public const float DefaultLeftPanelWidth = 360f;
+    public const float DefaultLayersWidth = 290f, DefaultInspectorWidth = 330f;
 
     public int Version { get; set; } = 1;
 
@@ -22,7 +22,8 @@ public sealed class Configuration : IPluginConfiguration
     public ThemeSettings Theme { get; set; } = new();
 
     public List<Layer> Layers { get; set; } = new();
-    public float LeftPanelWidth { get; set; } = DefaultLeftPanelWidth;
+    public float LayersPanelWidth { get; set; } = DefaultLayersWidth;
+    public float InspectorWidth { get; set; } = DefaultInspectorWidth;
 
     public bool LivePreview { get; set; } = true;
     public int PreviewDivisor { get; set; } = 2;
@@ -53,7 +54,6 @@ public sealed class Configuration : IPluginConfiguration
     public float BrushShine { get; set; } = 1f;
     public bool BrushMirror { get; set; }
     public bool Snap { get; set; } = true;
-    public bool TransformBarOpen { get; set; } = true;
 
     public TextureSize TextureSize { get; set; } = TextureSize.Sharp;
     /// <summary>What it was until 0.26, only read: settings of then keep the size they had.</summary>

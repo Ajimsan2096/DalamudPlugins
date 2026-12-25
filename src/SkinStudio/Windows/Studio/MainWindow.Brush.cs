@@ -69,148 +69,134 @@ internal sealed partial class MainWindow
         _ => T("Round with the softness you choose: the all-purpose brush.", "Redondo con la suavidad que elijas: el pincel para todo."),
     };
 
-    private void DrawTools(Layer l)
+    private void DrawBrush(Layer l)
     {
-        var toolsStart = ImGui.GetCursorScreenPos();
-        Ui.Section(T("Eraser and brush", "Borrador y pincel"), FontAwesomeIcon.PaintBrush,
-                   right: !l.Painted && l.Mask is { IsFull: false } ? T("· part hidden", "· parte oculta") : null);
-        ToolButton(Tool.Move, FontAwesomeIcon.ArrowsAlt, T("Move and place (V)", "Mover y colocar (V)"));
-        ImGui.SameLine();
-        ToolButton(Tool.Brush, FontAwesomeIcon.PaintBrush, l.Painted
-            ? T("Brush (B): paints on this layer.", "Pincel (B): pinta en esta capa.")
-            : T("Brush (B): brings back what the eraser hid. To paint freely, add a paint layer (the brush button above the layers).",
-                "Pincel (B): recupera lo que ocultó el borrador. Para pintar libremente, añade una capa de pintura (el botón del pincel encima de las capas)."));
-        ImGui.SameLine();
-        ToolButton(Tool.Erase, FontAwesomeIcon.Eraser, l.Painted
-            ? T("Eraser (E): takes away what you painted.", "Borrador (E): quita lo que pintaste.")
-            : T("Eraser (E): hides part of the picture. Nothing is lost: the brush brings it back.",
-                "Borrador (E): oculta parte de la imagen. No se pierde nada: el pincel la recupera."));
-        ImGui.SameLine();
-        MirrorStrokeToggle();
-        if (!l.Painted && l.Mask is { } m && !m.IsFull)
-        {
-            ImGui.SameLine();
-            if (Ui.Button(FontAwesomeIcon.Undo, T("Show all again", "Mostrar todo")))
-                Edit(() => l.Mask = null);
-            Tooltip(T("Brings back everything the eraser hid on this layer.", "Recupera todo lo que el borrador ocultó en esta capa."));
-        }
-        if (tool == Tool.Brush && !l.Painted && (l.Mask == null || l.Mask.IsFull))
-            Ui.Hint(T("Nothing is hidden on this picture, so the brush has nothing to bring back. To paint, add a paint layer with the brush button above the layers.",
-                      "No hay nada oculto en esta imagen, así que el pincel no tiene nada que recuperar. Para pintar, añade una capa de pintura con el botón del pincel encima de las capas."));
-
-        if (tool != Tool.Move)
-        {
-            var targets = PaintedWith(l);
-            if (targets.All(x => !x.Visible))
-                Ui.Callout(FontAwesomeIcon.EyeSlash, Ui.Warning, null, () =>
-                {
-                    ImGui.TextWrapped(T("This layer is hidden: what you paint on it doesn't show.", "Esta capa está oculta: lo que pintes en ella no se ve."));
-                    if (ImGui.SmallButton(T("Show", "Mostrar")))
-                        Edit(() => targets.ForEach(x => x.Visible = true));
-                });
-            var w = FieldWidth;
-            if (tool == Tool.Brush && l.Painted)
-                DrawPaintValue(l, w);
-            if (l.Painted && l.LinkId.Length > 0 && (PaintedTogether(l).Count > 1 || l.Kind == LayerKind.Color && Ws.Group(l.GroupKey) is { Diffuse.Overlay: true }))
-                DrawScarBrushes(l);
-            var tip = (int)Cfg.BrushTip;
-            var tips = Enum.GetValues<BrushTip>();
-            if (Ui.Segmented("tip", tips.Select(t => ((FontAwesomeIcon?)null, TipName(t), (string?)TipHelp(t))).ToArray(), ref tip, true))
-            {
-                Cfg.BrushTip = (BrushTip)tip;
-                plugin.SaveConfig();
-            }
-            if (Cfg.BrushTip == BrushTip.Image)
-                DrawStampPicker();
-            DrawStrokePreview(ImGui.GetContentRegionAvail().X);
-            var size = Cfg.BrushSize;
-            ImGui.SetNextItemWidth(w);
-            if (ImGui.SliderFloat(T("Brush size", "Tamaño del pincel"), ref size, MinBrushSize, 300f, size < 1 ? "%.2f px" : size < 10 ? "%.1f px" : "%.0f px", ImGuiSliderFlags.Logarithmic))
-                Cfg.BrushSize = size;
-            if (ImGui.IsItemDeactivatedAfterEdit())
-                plugin.SaveConfig();
-            Tooltip(T("[ and ] also change it.", "[ y ] también lo cambian."));
-            if (Cfg.BrushTip is BrushTip.Round or BrushTip.Chalk)
-            {
-                var soft = Cfg.BrushSoftness;
-                ImGui.SetNextItemWidth(w);
-                if (ImGui.SliderFloat(T("Softness", "Suavidad"), ref soft, 0f, 1f, "%.2f"))
-                    Cfg.BrushSoftness = soft;
-                if (ImGui.IsItemDeactivatedAfterEdit())
-                    plugin.SaveConfig();
-                Tooltip(T("0: a hard edge. 1: fades from the centre out.", "0: borde duro. 1: se difumina desde el centro."));
-            }
-            if (Cfg.BrushTip == BrushTip.Airbrush)
-            {
-                var flow = Cfg.BrushFlow;
-                ImGui.SetNextItemWidth(w);
-                if (ImGui.SliderFloat(T("Flow", "Flujo"), ref flow, 0.02f, 1f, "%.2f", ImGuiSliderFlags.Logarithmic))
-                    Cfg.BrushFlow = flow;
-                if (ImGui.IsItemDeactivatedAfterEdit())
-                    plugin.SaveConfig();
-                Tooltip(T("How much each pass adds: low builds up slowly as you go over the same spot.",
-                          "Cuánto añade cada pasada: bajo se acumula poco a poco al pasar por el mismo sitio."));
-            }
-            if (CurrentStamp is { } stampNow)
-                DrawStampSettings(stampNow, w);
-            if (l.Painted && !(Cfg.BrushTip == BrushTip.Image && CurrentStamp is { Loaded: true }))
-            {
-                var taper = Cfg.BrushTaper * 100f;
-                ImGui.SetNextItemWidth(w);
-                if (ImGui.SliderFloat(T("Taper", "Afinar puntas"), ref taper, 0f, 50f, "%.0f %%"))
-                    Cfg.BrushTaper = taper / 100f;
-                if (ImGui.IsItemDeactivatedAfterEdit())
-                    plugin.SaveConfig();
-                Tooltip(T("How much of each stroke narrows to a point at both ends, like a cut or a scar. It is applied when you lift the brush. 0: the same width all along.",
-                          "Cuánto de cada trazo se estrecha hasta acabar en punta por los dos extremos, como un corte o una cicatriz. Se aplica al levantar el pincel. 0: el mismo ancho en todo el trazo."));
-            }
-            var hold = Cfg.BrushHold;
-            if (ImGui.Checkbox(T("Keep painting while held", "Seguir pintando al mantener pulsado"), ref hold))
-            {
-                Cfg.BrushHold = hold;
-                plugin.SaveConfig();
-            }
-            Tooltip(T("With the button down and the mouse still, the brush keeps adding paint there, up to its strength: soft edges fill in, the airbrush builds up and the spray keeps spraying.",
-                      "Con el botón pulsado y el ratón quieto, el pincel sigue echando pintura ahí, hasta su fuerza: los bordes suaves se rellenan, el aerógrafo se acumula y el spray sigue echando motas."));
-            var strength = Cfg.BrushStrength;
-            ImGui.SetNextItemWidth(w);
-            if (ImGui.SliderFloat(T("Strength", "Fuerza"), ref strength, 0.05f, 1f, "%.2f"))
-                Cfg.BrushStrength = strength;
-            if (ImGui.IsItemDeactivatedAfterEdit())
-                plugin.SaveConfig();
-            Tooltip(l.Painted
-                ? T("How much one stroke paints or erases (its opacity). Going over the same spot in one stroke doesn't add up; a new stroke does.",
-                    "Cuánto pinta o borra cada trazo (su opacidad). Pasar por el mismo sitio en un trazo no suma; un trazo nuevo sí.")
-                : T("How much one stroke erases or brings back. Lower it to fade parts of the tattoo little by little.",
-                    "Cuánto borra o recupera cada trazo. Bájala para ir desvaneciendo partes del tatuaje poco a poco."));
-            if (SidesShared(l))
-            {
-                Ui.Callout(FontAwesomeIcon.InfoCircle, Ui.Accent, T("Both sides share this texture", "Los dos lados comparten esta textura"),
-                           T("The game draws this skin's texture on both halves (its texture holds only one half), so whatever you paint shows on both sides, with or without mirror strokes.",
-                             "El juego dibuja la textura de esta piel en las dos mitades (su textura solo tiene una mitad), así que lo que pintes se ve en los dos lados, con o sin trazos en espejo."));
-                if (!Cfg.SplitFaceSides && l.GroupKey == Ws.Scan?.MainFaceKey && !Ws.Scanning &&
-                    Ui.Button(FontAwesomeIcon.Columns, T("Paint each side on its own", "Pintar cada lado por separado"), true))
-                    SetFaceSides(true);
-            }
-            if (SidesShared(l) && Ws.Scan?.FacePaintSkin != null && l.Kind == LayerKind.Color)
-                Ui.Hint(T("For colour on one side only, choose the skin “Face paint · one side” and paint there.",
-                          "Para color en un solo lado, elige la piel “Pintura facial · un lado” y pinta ahí."));
-            else if (Cfg.BrushMirror && l.Mode == PlacementMode.Uv && !l.Fixed)
-                Ui.Hint(T("Mirror strokes: the faint circle shows where the other side is painted. It only paints this layer, so the other side has to be on it too.",
-                        "Trazos en espejo: el círculo tenue muestra dónde se pinta el otro lado. Solo pinta esta capa, así que el otro lado también tiene que estar en ella."));
-        }
-        Spot("left.tools", toolsStart);
+        var start = ImGui.GetCursorScreenPos();
+        DrawBrushContents(l);
+        Spot("inspector.brush", start);
     }
 
-    private void DrawPaintValue(Layer l, float w)
+    private void DrawBrushContents(Layer l)
+    {
+        var hidden = !l.Painted && l.Mask is { IsFull: false };
+        if (tool == Tool.Move)
+        {
+            Ui.Hint(T("Pick the brush or the eraser over the view to paint on this layer.", "Coge el pincel o el borrador, encima de la vista, para pintar en esta capa."));
+            if (Ui.Button(FontAwesomeIcon.PaintBrush, T("Pick the brush", "Coger el pincel"), l.Painted))
+                SetTool(Tool.Brush);
+            Ui.Flow(Ui.ButtonWidth(FontAwesomeIcon.Eraser, T("Pick the eraser", "Coger el borrador")));
+            if (Ui.Button(FontAwesomeIcon.Eraser, T("Pick the eraser", "Coger el borrador"), !l.Painted))
+                SetTool(Tool.Erase);
+            DrawShowAllAgain(l, hidden);
+            return;
+        }
+
+        var targets = PaintedWith(l);
+        if (targets.All(x => !x.Visible))
+            Ui.Callout(FontAwesomeIcon.EyeSlash, Ui.Warning, null, () =>
+            {
+                ImGui.TextWrapped(T("This layer is hidden: what you paint on it doesn't show.", "Esta capa está oculta: lo que pintes en ella no se ve."));
+                if (ImGui.SmallButton(T("Show", "Mostrar")))
+                    Edit(() => targets.ForEach(x => x.Visible = true));
+            });
+        if (tool == Tool.Brush && !l.Painted && !hidden)
+            Ui.Hint(T("Nothing is hidden on this picture, so the brush has nothing to bring back. To paint, add a layer to paint by hand with “Add”.",
+                      "No hay nada oculto en esta imagen, así que el pincel no tiene nada que recuperar. Para pintar, añade una capa para pintar a mano con “Añadir”."));
+        else if (!l.Painted)
+            Ui.Hint(tool == Tool.Erase
+                ? T("The eraser hides parts of the picture; the brush brings them back.", "El borrador oculta partes de la imagen; el pincel las recupera.")
+                : T("The brush brings back what the eraser hid.", "El pincel recupera lo que ocultó el borrador."));
+        DrawShowAllAgain(l, hidden);
+
+        if (l.Painted && l.LinkId.Length > 0 && (PaintedTogether(l).Count > 1 || l.Kind == LayerKind.Color && Ws.Group(l.GroupKey) is { Diffuse.Overlay: true }))
+            DrawScarBrushes(l);
+        if (tool == Tool.Brush && l.Painted)
+            DrawPaintValue(l);
+
+        Ui.Section(T("Tip", "Punta"), FontAwesomeIcon.PaintBrush);
+        var tip = (int)Cfg.BrushTip;
+        var tips = Enum.GetValues<BrushTip>();
+        if (Ui.Segmented("tip", tips.Select(t => ((FontAwesomeIcon?)null, TipName(t), (string?)TipHelp(t))).ToArray(), ref tip, true))
+        {
+            Cfg.BrushTip = (BrushTip)tip;
+            plugin.SaveConfig();
+        }
+        if (Cfg.BrushTip == BrushTip.Image)
+            DrawStampPicker();
+        DrawStrokePreview(ImGui.GetContentRegionAvail().X);
+
+        Ui.Section(T("Stroke", "Trazo"), FontAwesomeIcon.SlidersH);
+        ImGui.BeginGroup();
+        Field(T("Brush size", "Tamaño del pincel"));
+        BrushSizeSlider(-1);
+        ImGui.EndGroup();
+        Tooltip(T("[ and ] also change it.", "[ y ] también lo cambian."));
+        BrushSlider(T("Strength", "Fuerza"), l.Painted
+            ? T("How much one stroke paints or erases (its opacity). Going over the same spot in one stroke doesn't add up; a new stroke does.",
+                "Cuánto pinta o borra cada trazo (su opacidad). Pasar por el mismo sitio en un trazo no suma; un trazo nuevo sí.")
+            : T("How much one stroke erases or brings back. Lower it to fade parts of the tattoo little by little.",
+                "Cuánto borra o recupera cada trazo. Bájala para ir desvaneciendo partes del tatuaje poco a poco."),
+            Cfg.BrushStrength, 0.05f, 1f, "%.2f", v => Cfg.BrushStrength = v);
+        if (Cfg.BrushTip is BrushTip.Round or BrushTip.Chalk)
+            BrushSlider(T("Softness", "Suavidad"), T("0: a hard edge. 1: fades from the centre out.", "0: borde duro. 1: se difumina desde el centro."),
+                        Cfg.BrushSoftness, 0f, 1f, "%.2f", v => Cfg.BrushSoftness = v);
+        if (Cfg.BrushTip == BrushTip.Airbrush)
+            BrushSlider(T("Flow", "Flujo"), T("How much each pass adds: low builds up slowly as you go over the same spot.",
+                                              "Cuánto añade cada pasada: bajo se acumula poco a poco al pasar por el mismo sitio."),
+                        Cfg.BrushFlow, 0.02f, 1f, "%.2f", v => Cfg.BrushFlow = v, ImGuiSliderFlags.Logarithmic);
+        if (l.Painted && !(Cfg.BrushTip == BrushTip.Image && CurrentStamp is { Loaded: true }))
+            BrushSlider(T("Taper", "Afinar puntas"), T("How much of each stroke narrows to a point at both ends, like a cut or a scar. It is applied when you lift the brush. 0: the same width all along.",
+                                                       "Cuánto de cada trazo se estrecha hasta acabar en punta por los dos extremos, como un corte o una cicatriz. Se aplica al levantar el pincel. 0: el mismo ancho en todo el trazo."),
+                        Cfg.BrushTaper * 100f, 0f, 50f, "%.0f %%", v => Cfg.BrushTaper = v / 100f);
+        var hold = Cfg.BrushHold;
+        if (ImGui.Checkbox(T("Keep painting while held", "Seguir pintando al mantener pulsado"), ref hold))
+        {
+            Cfg.BrushHold = hold;
+            plugin.SaveConfig();
+        }
+        Tooltip(T("With the button down and the mouse still, the brush keeps adding paint there, up to its strength: soft edges fill in, the airbrush builds up and the spray keeps spraying.",
+                  "Con el botón pulsado y el ratón quieto, el pincel sigue echando pintura ahí, hasta su fuerza: los bordes suaves se rellenan, el aerógrafo se acumula y el spray sigue echando motas."));
+        if (CurrentStamp is { } stampNow)
+            DrawStampSettings(stampNow);
+        DrawSharedSides(l);
+    }
+
+    private void DrawShowAllAgain(Layer l, bool hidden)
+    {
+        if (!hidden)
+            return;
+        if (Ui.Button(FontAwesomeIcon.Undo, T("Show all again", "Mostrar todo")))
+            Edit(() => l.Mask = null);
+        Tooltip(T("Brings back everything the eraser hid on this layer.", "Recupera todo lo que el borrador ocultó en esta capa."));
+    }
+
+    private void DrawSharedSides(Layer l)
+    {
+        if (SidesShared(l))
+        {
+            Ui.Callout(FontAwesomeIcon.InfoCircle, Ui.Accent, T("Both sides share this texture", "Los dos lados comparten esta textura"),
+                       T("The game draws this skin's texture on both halves (its texture holds only one half), so whatever you paint shows on both sides, with or without mirror strokes.",
+                         "El juego dibuja la textura de esta piel en las dos mitades (su textura solo tiene una mitad), así que lo que pintes se ve en los dos lados, con o sin trazos en espejo."));
+            if (!Cfg.SplitFaceSides && l.GroupKey == Ws.Scan?.MainFaceKey && !Ws.Scanning &&
+                Ui.Button(FontAwesomeIcon.Columns, T("Paint each side on its own", "Pintar cada lado por separado"), true))
+                SetFaceSides(true);
+        }
+        if (SidesShared(l) && Ws.Scan?.FacePaintSkin != null && l.Kind == LayerKind.Color)
+            Ui.Hint(T("For colour on one side only, choose the skin “Face paint · one side” and paint there.",
+                      "Para color en un solo lado, elige la piel “Pintura facial · un lado” y pinta ahí."));
+        else if (Cfg.BrushMirror && l.Mode == PlacementMode.Uv && !l.Fixed)
+            Ui.Hint(T("Mirror strokes: the faint circle shows where the other side is painted. It only paints this layer, so the other side has to be on it too.",
+                    "Trazos en espejo: el círculo tenue muestra dónde se pinta el otro lado. Solo pinta esta capa, así que el otro lado también tiene que estar en ella."));
+    }
+
+    private void DrawPaintValue(Layer l)
     {
         switch (l.Kind)
         {
             case LayerKind.Color:
             {
                 var c = l.PaintValue ?? Cfg.BrushColor;
-                ImGui.SetNextItemWidth(w);
-                if (ImGui.ColorEdit4(T("Colour", "Color"), ref c, ImGuiColorEditFlags.AlphaPreviewHalf | ImGuiColorEditFlags.AlphaBar))
+                if (ImGui.ColorEdit4(Field(T("Colour", "Color")), ref c, ImGuiColorEditFlags.DisplayHex | ImGuiColorEditFlags.AlphaPreviewHalf | ImGuiColorEditFlags.AlphaBar))
                     SetPaintValue(l, c);
                 TrackPaintValue(l);
                 Tooltip(T("The colour the brush paints. Alt+click on the layer picks a colour from it.",
@@ -220,11 +206,11 @@ internal sealed partial class MainWindow
             case LayerKind.Normal:
             {
                 var raise = Cfg.BrushRaises ? 0 : 1;
-                if (Ui.Segmented("raise", new (FontAwesomeIcon?, string, string?)[]
+                if (Choice(T("Relief", "Relieve"), "raise", new (FontAwesomeIcon?, string, string?)[]
                     {
                         (FontAwesomeIcon.ArrowUp, T("Raise", "Levantar"), T("Paints bumps: scars, veins, muscles, welts.", "Pinta bultos: cicatrices, venas, músculos, ronchas.")),
                         (FontAwesomeIcon.ArrowDown, T("Sink", "Hundir"), T("Paints dents: cuts, wrinkles, engraved lines.", "Pinta hendiduras: cortes, arrugas, líneas grabadas.")),
-                    }, ref raise, true))
+                    }, ref raise))
                 {
                     Cfg.BrushRaises = raise == 0;
                     plugin.SaveConfig();
@@ -234,8 +220,7 @@ internal sealed partial class MainWindow
             default:
             {
                 var v = l.PaintValue?.X ?? Cfg.BrushShine;
-                ImGui.SetNextItemWidth(w);
-                if (ImGui.SliderFloat(T("Value", "Valor"), ref v, 0f, 1f, "%.2f"))
+                if (ImGui.SliderFloat(Field(T("Value", "Valor")), ref v, 0f, 1f, "%.2f"))
                     SetPaintValue(l, new Vector4(v, v, v, 1));
                 TrackPaintValue(l);
                 Tooltip(T("What the brush paints on the channel: 1 high (usually shinier), 0 low (usually matte).",
@@ -263,20 +248,14 @@ internal sealed partial class MainWindow
             plugin.SaveConfig();
     }
 
-    private void ToolButton(Tool t, FontAwesomeIcon icon, string tip)
-    {
-        if (Ui.IconButton("tool" + (int)t, icon, tip, tool == t))
-            tool = t;
-    }
-
     private void BrushShortcuts()
     {
         if (ImGui.IsKeyPressed(ImGuiKey.V))
-            tool = Tool.Move;
+            SetTool(Tool.Move);
         else if (ImGui.IsKeyPressed(ImGuiKey.E) && Ed.Selected is { NeedsPicture: true })
-            tool = Tool.Erase;
+            SetTool(Tool.Erase);
         else if (ImGui.IsKeyPressed(ImGuiKey.B) && Ed.Selected is { NeedsPicture: true })
-            tool = Tool.Brush;
+            SetTool(Tool.Brush);
         else if (ImGui.IsKeyPressed(ImGuiKey.M, false))
         {
             Cfg.BrushMirror = !Cfg.BrushMirror;

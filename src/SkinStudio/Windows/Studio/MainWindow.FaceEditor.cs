@@ -81,11 +81,10 @@ internal sealed partial class MainWindow
         inFaceEditor = true;
         try
         {
-            Shortcuts(panelFocused);
+            Shortcuts();
             if (CurrentGroup is not { } shown || !IsFaceSkin(shown))
                 selectedGroup = MakeupImport.FaceOf(scan)!.Key;
             DrawEditorBar();
-            var viewTop = ImGui.GetCursorScreenPos().Y;
             var side = S(360);
             var gap = ImGui.GetStyle().ItemSpacing.X;
             var room = ImGui.GetContentRegionAvail().X;
@@ -102,7 +101,8 @@ internal sealed partial class MainWindow
             using (var right = ImRaii.Child("##feSide", Vector2.Zero, false, ImGuiWindowFlags.AlwaysUseWindowPadding))
                 if (right)
                     DrawEditorSide(scan);
-            PlacePanel(viewTop);
+            if (ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
+                mainFocused = true;
         }
         finally
         {
@@ -112,35 +112,20 @@ internal sealed partial class MainWindow
 
     private void DrawEditorBar()
     {
-        ImGui.SameLine();
-        ImGui.TextColored(Muted, "|");
-        ImGui.SameLine();
-        using (ImRaii.Disabled(!Ed.CanUndo))
-            if (Ui.GhostButton("feUndo", FontAwesomeIcon.Undo, T("Undo (Ctrl+Z)", "Deshacer (Ctrl+Z)")))
-                Ed.Undo();
-        ImGui.SameLine();
-        using (ImRaii.Disabled(!Ed.CanRedo))
-            if (Ui.GhostButton("feRedo", FontAwesomeIcon.Redo, T("Redo (Ctrl+Y)", "Rehacer (Ctrl+Y)")))
-                Ed.Redo();
-        ImGui.SameLine();
-        Ui.Button(FontAwesomeIcon.EyeSlash, T("Before", "Antes"));
-        showBefore = ImGui.IsItemActive();
-        Tooltip(T("Hold it down to see the face as it was, without your layers.", "Mantenlo pulsado para ver la cara como estaba, sin tus capas."));
+        Ui.Divider();
+        DrawUndoRedo();
         ImGui.SameLine();
         var live = Cfg.LivePreview;
-        if (ImGui.Checkbox(T("On my character", "En mi personaje"), ref live))
-            Ws.SetLivePreview(live);
-        Tooltip(T("Shows it on your character in the game too, a moment after each change. Nothing is installed.",
-                  "Lo muestra también en tu personaje dentro del juego, un momento después de cada cambio. No se instala nada."));
+        if (Ui.IconButtonWithState(live ? FontAwesomeIcon.Eye : FontAwesomeIcon.EyeSlash, T("Live preview", "Vista previa"), live,
+                                   T("Shows it on your character in the game too, a moment after each change. Nothing is installed.",
+                                     "Lo muestra también en tu personaje dentro del juego, un momento después de cada cambio. No se instala nada.")))
+            Ws.SetLivePreview(!live);
         var save = T("Save as mod", "Guardar como mod");
         var blocker = plugin.Exporter.Blocker;
         Ui.AlignRight(Ui.ButtonWidth(FontAwesomeIcon.Save, save));
         using (ImRaii.Disabled(blocker != null))
             if (Ui.Button(FontAwesomeIcon.Save, save, true))
-            {
-                openSave = true;
-                OpenMain();
-            }
+                Open(Panel.Save);
         Tooltip(blocker ?? T("Save the result as a Penumbra mod (Ctrl+S).", "Guarda el resultado como mod de Penumbra (Ctrl+S)."));
     }
 
@@ -159,10 +144,13 @@ internal sealed partial class MainWindow
         DrawMakeupStrengths(keys, skins.Count <= 1);
         DrawEditorLayers(OnFace);
 
+        ImGui.Dummy(Ui.S(0, 6));
+        ImGui.Separator();
+        ImGui.Dummy(Ui.S(0, 4));
         if (SelectedGroupMembers() is { } group && group.Any(OnFace))
-            DrawGroupProperties(group);
+            DrawGroupInspector(group);
         else if (Ed.Selected is { } sel && OnFace(sel))
-            DrawProperties(sel, true);
+            DrawLayerInspector(sel);
         else if (Layers.Any(OnFace))
             Ui.Hint(T("Choose a layer to paint, erase or recolour it.", "Elige una capa para pintarla, borrarla o cambiar su color."));
     }
@@ -187,7 +175,7 @@ internal sealed partial class MainWindow
                     SelectFaceLayer(l);
                     viewKind = l.Kind == LayerKind.Material ? viewKind : l.Kind;
                     if (tool == Tool.Move)
-                        tool = Tool.Erase;
+                        SetTool(Tool.Erase);
                 }
                 ImGui.SameLine();
                 using var hidden = ImRaii.PushColor(ImGuiCol.Text, Muted, !l.Visible);
@@ -208,24 +196,13 @@ internal sealed partial class MainWindow
     {
         var group = CurrentGroup;
         Ui.Section(T("Layers", "Capas"), FontAwesomeIcon.LayerGroup);
-        if (AddButton(FontAwesomeIcon.PaintBrush, T("Paint", "Pintar"), Ui.Ink, null,
-                      T("A blank layer over the whole face to paint on with the brush: colour, relief or shine.", "Una capa en blanco sobre toda la cara para pintar con el pincel: color, relieve o brillo.")))
-            ImGui.OpenPopup("##newPaint");
-        DrawNewPaintPopup(group);
-        SameLineIfFits(FontAwesomeIcon.Image, T("Picture", "Imagen"));
-        if (AddButton(FontAwesomeIcon.Image, T("Picture", "Imagen"), Ui.Ink, null,
-                      T("Add a picture to the face: a tattoo, freckles, an eyeliner… PNG with transparency works best.", "Añade una imagen a la cara: un tatuaje, pecas, un delineado… Mejor un PNG con transparencia.")))
-            AddLayer(LayerKind.Color);
-        SameLineIfFits(FontAwesomeIcon.Magic, T("Make-up", "Maquillaje"));
-        if (AddButton(FontAwesomeIcon.Magic, T("Make-up", "Maquillaje"), Ui.Ink, null,
-                      T("Take the make-up out of a mod, a file or your own face.", "Saca el maquillaje de un mod, de un archivo o de tu propia cara.")))
-            makeupEditing = false;
+        DrawAddButton(group, ImGui.GetContentRegionAvail().X);
 
         var sections = LayerSections(group).Select(s => s with { Layers = s.Layers.Where(onFace).ToList() }).Where(s => s.Layers.Count > 0).ToList();
         if (sections.Count == 0)
         {
-            Ui.Hint(T("Nothing on your face yet. “Paint” starts from your face as it is; “Make-up” brings one from a mod, a file or the one you are wearing.",
-                      "Todavía no hay nada en tu cara. “Pintar” empieza desde tu cara tal como está; “Maquillaje” trae uno de un mod, de un archivo o el que llevas puesto."));
+            Ui.Hint(T("Nothing on your face yet. “Add” has blank layers to paint on your face as it is, and make-up from a mod, a file or the one you are wearing.",
+                      "Todavía no hay nada en tu cara. En “Añadir” tienes capas en blanco para pintar sobre tu cara tal como está, y maquillaje de un mod, de un archivo o el que llevas puesto."));
             return;
         }
         var rows = sections.Sum(x => RowCount(x) + (sections.Count > 1 ? 1 : 0));
@@ -238,11 +215,8 @@ internal sealed partial class MainWindow
                 foreach (var section in sections)
                     if (sections.Count == 1 || DrawSectionHeader(section))
                         DrawSectionRows(section);
-                if (afterLayerList is { } act)
-                {
-                    afterLayerList = null;
-                    act();
-                }
             }
+        DrawLayerActions();
+        RunAfterList();
     }
 }

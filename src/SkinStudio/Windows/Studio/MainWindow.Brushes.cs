@@ -19,7 +19,6 @@ namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
-    private const string BrushPickerPopup = "##brushPicker";
     private string brushFilter = string.Empty;
     private string? brushNotice;
     private bool brushNoticeBad;
@@ -57,7 +56,7 @@ internal sealed partial class MainWindow
         var side = S(40);
         var pos = ImGui.GetCursorScreenPos();
         if (ImGui.InvisibleButton("##tipNow", new Vector2(side, side)))
-            ImGui.OpenPopup(BrushPickerPopup);
+            Open(Panel.Brushes);
         DrawThumb(ImGui.GetWindowDrawList(), stamp, pos, side, ImGui.IsItemHovered());
         Tooltip(T("Choose another brush", "Elegir otro pincel"));
         ImGui.SameLine();
@@ -66,10 +65,9 @@ internal sealed partial class MainWindow
             ImGui.TextUnformatted(stamp.Name);
             using (ImRaii.PushColor(ImGuiCol.Text, Ui.Muted))
                 ImGui.TextUnformatted(stamp.Pack.Length > 0 && stamp.Pack != Path.GetFileNameWithoutExtension(stamp.Source) ? $"{stamp.Pack} · {stamp.Source}" : stamp.Source);
-            if (Ui.Button(FontAwesomeIcon.ThLarge, T("Brushes…", "Pinceles…")))
-                ImGui.OpenPopup(BrushPickerPopup);
+            if (Ui.Button(FontAwesomeIcon.ThLarge, T("Brush library…", "Biblioteca de pinceles…")))
+                Open(Panel.Brushes);
         }
-        DrawBrushPicker();
         DrawBrushNotice();
     }
 
@@ -186,12 +184,8 @@ internal sealed partial class MainWindow
         return false;
     }
 
-    private void DrawBrushPicker()
+    private void DrawBrushLibrary()
     {
-        ImGui.SetNextWindowSizeConstraints(Ui.S(520, 300), Ui.S(900, 760));
-        using var popup = ImRaii.Popup(BrushPickerPopup);
-        if (!popup)
-            return;
         var lib = Ws.Brushes;
         var packs = lib.Packs();
         if (brushPack != null && packs.All(p => p.Pack != brushPack))
@@ -204,7 +198,7 @@ internal sealed partial class MainWindow
         ImportBrushesButton();
         DrawBrushNotice();
 
-        var listH = S(400);
+        var listH = Math.Max(S(120), ImGui.GetContentRegionAvail().Y - ImGui.GetFrameHeightWithSpacing() * 2);
         using (var left = ImRaii.Child("##packs", new Vector2(S(190), listH), true))
         {
             if (left)
@@ -259,8 +253,7 @@ internal sealed partial class MainWindow
                             .OrderBy(t => t.Pack, StringComparer.CurrentCultureIgnoreCase).ToList();
         var side = S(56);
         var gap = S(4);
-        var gridW = S(480);
-        using (var right = ImRaii.Child("##tips", new Vector2(gridW, listH), true))
+        using (var right = ImRaii.Child("##tips", new Vector2(0, listH), true))
         {
             if (right)
             {
@@ -295,7 +288,6 @@ internal sealed partial class MainWindow
                             Cfg.BrushStampId = t.Id;
                             Cfg.BrushTip = BrushTip.Image;
                             plugin.SaveConfig();
-                            ImGui.CloseCurrentPopup();
                         }
                     }
                     var dl = ImGui.GetWindowDrawList();
@@ -379,15 +371,14 @@ internal sealed partial class MainWindow
             }
     }
 
-    private void DrawStampSettings(BrushStamp t, float w)
+    private void DrawStampSettings(BrushStamp t)
     {
-        if (!ImGui.CollapsingHeader(T("Brush settings", "Ajustes del pincel") + "##stampSettings"))
+        if (!Fold("stamp", FontAwesomeIcon.SlidersH, T("Brush settings", "Ajustes del pincel")))
             return;
         var changed = false;
         void Slider(string label, string help, float value, float min, float max, string format, Action<float> set, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
         {
-            ImGui.SetNextItemWidth(w);
-            if (ImGui.SliderFloat(label, ref value, min, max, format, flags))
+            if (ImGui.SliderFloat(Field(label), ref value, min, max, format, flags))
                 set(value);
             changed |= ImGui.IsItemDeactivatedAfterEdit();
             Tooltip(help);
@@ -404,7 +395,7 @@ internal sealed partial class MainWindow
         }
         Tooltip(T("The tip turns with the direction you paint in: chains, braids, stitches and lace follow the line.",
                   "La punta gira con la dirección en la que pintas: cadenas, trenzas, puntadas y encaje siguen la línea."));
-        ImGui.SameLine();
+        Ui.Flow(ImGui.GetFrameHeight() + S(4) + ImGui.CalcTextSize(T("Random flip", "Volteo al azar")).X);
         var flip = t.FlipJitter;
         if (ImGui.Checkbox(T("Random flip", "Volteo al azar"), ref flip))
         {
@@ -419,8 +410,7 @@ internal sealed partial class MainWindow
         Slider(T("Scatter", "Dispersión"), T("Throws each print off the line, across it, up to this many tip sizes.", "Aparta cada impresión de la línea, a los lados, hasta estos tamaños de punta."),
                t.Scatter, 0f, 2f, "%.2f", v => t.Scatter = v);
         var count = t.Count;
-        ImGui.SetNextItemWidth(w);
-        if (ImGui.SliderInt(T("Count", "Cantidad"), ref count, 1, 16))
+        if (ImGui.SliderInt(Field(T("Count", "Cantidad")), ref count, 1, 16))
             t.Count = count;
         changed |= ImGui.IsItemDeactivatedAfterEdit();
         Tooltip(T("Prints laid at each step; with scatter, a spray of them (stars, dust, freckles).", "Impresiones en cada paso; con dispersión, una lluvia de ellas (estrellas, polvo, pecas)."));

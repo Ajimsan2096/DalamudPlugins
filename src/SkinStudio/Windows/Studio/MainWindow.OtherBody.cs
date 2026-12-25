@@ -62,7 +62,7 @@ internal sealed partial class MainWindow
                 var skins = l.Kind == LayerKind.Color ? scan.Skins : scan.Groups;
                 var labels = skins.Select(GroupLabel).ToArray();
                 var chosen = -1;
-                ImGui.SetNextItemWidth(FieldWidth);
+                ImGui.SetNextItemWidth(-S(8));
                 if (ImGui.Combo("##otherSkin", ref chosen, labels, labels.Length) && chosen >= 0)
                     Edit(() =>
                     {

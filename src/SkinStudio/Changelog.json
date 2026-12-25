@@ -1,5 +1,56 @@
 [
   {
+    "Version": "0.30.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "The whole window is new: what you paint on is at the left, your body in the middle, and everything about the selected layer at the right, in tabs (Look, Adjust, Placement, Brush).",
+        "One “Add” button for everything: pictures, relief and shine from a file, sigils, wet skin, make-up, blank layers to paint by hand and ready-made effects such as scars or glow.",
+        "Move, Brush and Eraser are over the view with their name, next to the brush size. “Before” shows your skin without your layers while you hold it, and “Show” chooses what the view shows.",
+        "The transform panel is now the Placement tab, with named buttons. The exact numbers and the tilt open only when you need them.",
+        "Saving, settings, new project, sigils, wet skin, brushes and shortcuts have their own small windows, which close with Esc.",
+        "Right-click a layer or a group for everything you can do with it. The list's own buttons are under it.",
+        "The line at the bottom says what the mouse does, and help (tour, shortcuts, what's new, report) is under the question mark."
+      ],
+      "es": [
+        "La ventana entera es nueva: a la izquierda, dónde pintas; en el centro, tu cuerpo; y a la derecha, todo lo de la capa seleccionada, en pestañas (Aspecto, Ajustes, Colocación, Pincel).",
+        "Un solo botón «Añadir» para todo: imágenes, relieve y brillo desde un archivo, sigilos, piel mojada, maquillaje, capas en blanco para pintar a mano y efectos preparados como cicatrices o resplandor.",
+        "Mover, Pincel y Borrador están encima de la vista, con su nombre y junto al tamaño del pincel. «Antes» enseña tu piel sin tus capas mientras lo mantienes pulsado, y en «Mostrar» eliges lo que muestra la vista.",
+        "El panel de transformar es ahora la pestaña Colocación, con botones con nombre. Los números exactos y la inclinación se abren solo cuando los necesitas.",
+        "Guardar, ajustes, proyecto nuevo, sigilos, piel mojada, pinceles y atajos tienen su propia ventana pequeña, que se cierra con Esc.",
+        "Clic derecho en una capa o un grupo para todo lo que puedes hacer con él. Los botones de la lista están debajo de ella.",
+        "La línea de abajo dice qué hace el ratón, y la ayuda (visita, atajos, novedades, informe) está en el signo de interrogación."
+      ],
+      "de": [
+        "Das ganze Fenster ist neu: links, worauf du malst, in der Mitte dein Körper und rechts alles zur ausgewählten Ebene, in Reitern (Aussehen, Anpassen, Platzierung, Pinsel).",
+        "Ein einziger Knopf „Hinzufügen“ für alles: Bilder, Relief und Glanz aus einer Datei, Sigillen, nasse Haut, Make-up, leere Ebenen zum Bemalen und fertige Effekte wie Narben oder Leuchten.",
+        "Verschieben, Pinsel und Radierer stehen mit Namen über der Ansicht, neben der Pinselgröße. „Vorher“ zeigt deine Haut ohne deine Ebenen, solange du es gedrückt hältst, und unter „Einblenden“ wählst du, was die Ansicht zeigt.",
+        "Der Transformieren-Bereich ist jetzt der Reiter Platzierung, mit benannten Knöpfen. Genaue Werte und Neigung öffnen sich nur bei Bedarf.",
+        "Speichern, Einstellungen, neues Projekt, Sigillen, nasse Haut, Pinsel und Tastenkürzel haben eigene kleine Fenster, die sich mit Esc schließen.",
+        "Rechtsklick auf eine Ebene oder Gruppe zeigt alles, was damit möglich ist. Die Knöpfe der Liste stehen darunter.",
+        "Die Zeile unten sagt, was die Maus tut, und die Hilfe (Tour, Tastenkürzel, Neuigkeiten, Bericht) steckt im Fragezeichen."
+      ],
+      "fr": [
+        "Toute la fenêtre est nouvelle : à gauche, ce sur quoi tu peins ; au centre, ton corps ; à droite, tout ce qui concerne le calque sélectionné, dans des onglets (Aspect, Ajuster, Placement, Pinceau).",
+        "Un seul bouton « Ajouter » pour tout : images, relief et brillance depuis un fichier, sigils, peau mouillée, maquillage, calques vides à peindre à la main et effets prêts à l'emploi comme les cicatrices ou la lueur.",
+        "Déplacer, Pinceau et Gomme sont au-dessus de la vue avec leur nom, à côté de la taille du pinceau. « Avant » montre ta peau sans tes calques tant que tu le maintiens, et « Afficher » permet de choisir ce que la vue montre.",
+        "Le panneau de transformation est maintenant l'onglet Placement, avec des boutons nommés. Les valeurs exactes et l'inclinaison ne s'ouvrent que si tu en as besoin.",
+        "Enregistrer, réglages, nouveau projet, sigils, peau mouillée, pinceaux et raccourcis ont leur propre petite fenêtre, qui se ferme avec Échap.",
+        "Clic droit sur un calque ou un groupe pour tout ce que tu peux en faire. Les boutons de la liste sont en dessous.",
+        "La ligne du bas dit ce que fait la souris, et l'aide (visite, raccourcis, nouveautés, rapport) est sous le point d'interrogation."
+      ],
+      "ja": [
+        "ウィンドウ全体が新しくなりました。左に描く対象、中央に体、右に選択したレイヤーのすべてがタブ（見た目、調整、配置、ブラシ）で並びます。",
+        "「追加」ボタン1つですべてを追加できます：ファイルからの画像・凹凸・ツヤ、シジル、濡れ肌、メイク、手描き用の空のレイヤー、傷跡やグローなどの用意されたエフェクト。",
+        "移動、ブラシ、消しゴムは名前付きでビューの上にあり、隣にブラシサイズがあります。「変更前」を押している間はレイヤーなしの肌が表示され、「表示」でビューの表示内容を選べます。",
+        "変形パネルは「配置」タブになり、ボタンに名前が付きました。数値指定と傾きは必要なときだけ開けます。",
+        "保存、設定、新規プロジェクト、シジル、濡れ肌、ブラシ、ショートカットは、Escで閉じる小さなウィンドウになりました。",
+        "レイヤーやグループを右クリックすると、できることがすべて表示されます。リストのボタンはリストの下にあります。",
+        "下の行にマウス操作が表示され、ヘルプ（ツアー、ショートカット、更新内容、レポート）は「？」にあります。"
+      ]
+    }
+  },
+  {
     "Version": "0.29.1",
     "Date": "2026-12-25",
     "Changes": {

@@ -16,7 +16,6 @@ namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
-    private const string SigilPopup = "##sigils";
     private const int SigilThumb = 96;
     private const int SigilHeight = 1024, SigilMaxWidth = 2048;
 
@@ -46,15 +45,14 @@ internal sealed partial class MainWindow
         return wrap;
     }
 
-    private void DrawSigilPopup(SkinGroup? group)
+    private void DrawSigils(SkinGroup? group)
     {
-        ImGui.SetNextWindowSize(new Vector2(S(560), S(520)));
-        using var popup = ImRaii.Popup(SigilPopup);
-        if (!popup || group == null)
+        if (group == null)
+        {
+            Ui.Hint(T("Read your body first.", "Primero lee tu cuerpo."));
             return;
-        Ui.Icon(FontAwesomeIcon.Cross, Ui.Ink);
-        ImGui.SameLine();
-        ImGui.TextUnformatted(TF("Cybersigilism · {0} designs", "Cybersigilism · {0} diseños", Sigils.Count));
+        }
+        ImGui.TextColored(Muted, TF("Cybersigilism · {0} designs", "Cybersigilism · {0} diseños", Sigils.Count) + " · " + T("click one to add it", "haz clic en uno para añadirlo"));
         var hasRelief = group.TextureFor(LayerKind.Normal) != null;
         Ui.Segmented("sigilAs", new (FontAwesomeIcon?, string, string?)[]
         {
@@ -85,7 +83,7 @@ internal sealed partial class MainWindow
             if (ImGui.InvisibleButton($"##sigil{i}", new Vector2(cell)))
             {
                 AddSigil(group, i, sigilAs == 1);
-                ImGui.CloseCurrentPopup();
+                Close(Panel.Sigils);
             }
             var hovered = ImGui.IsItemHovered();
             if (!ImGui.IsItemVisible())
@@ -150,6 +148,6 @@ internal sealed partial class MainWindow
             PlaceOnBody(layer);
         Ed.Add(layer);
         _ = Ws.Pictures.Load(layer);
-        tool = Tool.Move;
+        SetTool(Tool.Move);
     }
 }
