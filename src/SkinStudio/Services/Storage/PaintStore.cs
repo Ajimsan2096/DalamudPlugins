@@ -40,7 +40,7 @@ internal sealed class PaintStore
             }
             catch (Exception ex)
             {
-                DiagLog.Warning(ex, $"Body Studio: could not save the painting of {l.Name}");
+                DiagLog.Warning(ex, $"Body Studio: could not save the painting of the layer {l.Id}");
             }
         }
     }

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Console test runner for LinguaBridge's game-independent code (what may be sent to the chat, the translation
+       engines with a fake server, the settings file, redaction of logs).
+       It compiles the plugin sources directly, with Stubs.cs standing in for the Dalamud-only Plugin class.
+       Run: dotnet run -c Release with the project tests/LinguaBridge.Tests   (needs DALAMUD_HOME, like the plugin build) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS0436;CA1416</NoWarn>
+    <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(DALAMUD_HOME)</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(HOME)/.xlcore/dalamud/Hooks/dev/</DalamudLibPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/LinguaBridge/Chat/ChatText.cs" Link="Plugin/Chat/ChatText.cs" />
+    <Compile Include="../../src/LinguaBridge/Chat/ConversationLog.cs" Link="Plugin/Chat/ConversationLog.cs" />
+    <Compile Include="../../src/LinguaBridge/Chat/OutgoingCommand.cs" Link="Plugin/Chat/OutgoingCommand.cs" />
+    <Compile Include="../../src/LinguaBridge/Config/*.cs" Link="Plugin/Config/%(Filename)%(Extension)" />
+    <Compile Include="../../src/LinguaBridge/Localization/Loc.cs" Link="Plugin/Localization/Loc.cs" />
+    <Compile Include="../../src/LinguaBridge/Translation/**/*.cs" Link="Plugin/Translation/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../src/Shared/Theme/ThemeSettings.cs" Link="Shared/Theme/ThemeSettings.cs" />
+    <Compile Include="../../src/Shared/Security/*.cs" Exclude="../../src/Shared/Security/SafeLog.cs" Link="Shared/Security/%(Filename)%(Extension)" />
+    <Reference Include="Dalamud" HintPath="$(DalamudLibPath)Dalamud.dll" Private="true" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(DalamudLibPath)Newtonsoft.Json.dll" Private="true" />
+  </ItemGroup>
+</Project>

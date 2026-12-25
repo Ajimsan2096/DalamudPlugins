@@ -326,6 +326,23 @@ public static class LiveTests
             var read = new Layer { Id = layer.Id };
             masks.Load(read);
             Check(read.Mask != null && Same(read.Mask.Alpha, layer.Mask!.Alpha), "saving in the background: and the last mask");
+
+            // A stroke that starts while the save of the one before is still waiting for it.
+            var next = new Layer { Painted = true, Image = Noise(64, 32, false) };
+            paintings.Name(new[] { next });
+            using var first = new ManualResetEventSlim();
+            using var second = new ManualResetEventSlim();
+            queue.Run(() => first.Wait());
+            saver.Save(new[] { next });
+            queue.Run(() => { second.Wait(); new PaintStroke(next.Image!, new BrushSettings(BrushTip.Round, 1f, 1f), Vector4.One, false).To(new(0.5f), new(0.2f)); });
+            saver.Save(new[] { next });
+            first.Set();
+            Thread.Sleep(200);
+            second.Set();
+            saver.Done.Wait();
+            queue.Wait();
+            SkinStudio.Formats.TexWriter.Write(expected, next.Image!);
+            Check(File.ReadAllBytes(next.ImagePath).AsSpan().SequenceEqual(File.ReadAllBytes(expected)), "saving in the background: a stroke painted while it waits is saved too");
         }
         finally
         {

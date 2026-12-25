@@ -113,7 +113,7 @@
  "Check usage": "Verbrauch prüfen",
  "Retry used-up keys": "Aufgebrauchte Schlüssel erneut versuchen",
  "Keys that ran out are skipped for a few hours. Use this after your monthly quota resets.": "Aufgebrauchte Schlüssel werden einige Stunden übersprungen. Nutze dies, nachdem dein Monatskontingent zurückgesetzt wurde.",
- "Free plan: 500,000 characters/month per account (deepl.com > API > \"DeepL API Free\"). Keys are stored in plain text in your Dalamud plugin config folder.": "Kostenloser Tarif: 500.000 Zeichen/Monat pro Konto (deepl.com > API > „DeepL API Free“). Schlüssel werden im Klartext in deinem Dalamud-Pluginkonfigurationsordner gespeichert.",
+ "Free plan: 500,000 characters/month per account (deepl.com > API > \"DeepL API Free\"). Keys are stored encrypted in your Dalamud plugin config folder: they only work on this PC and Windows account.": "Kostenloser Plan: 500.000 Zeichen/Monat pro Konto (deepl.com > API > \"DeepL API Free\"). Die Schlüssel werden verschlüsselt in deinem Dalamud-Plugin-Konfigurationsordner gespeichert: Sie funktionieren nur auf diesem PC und mit diesem Windows-Konto.",
  "DeepL options": "DeepL-Optionen",
  "British English output (instead of American)": "Britisches Englisch ausgeben (statt amerikanischem)",
  "Use Google automatically if DeepL fails": "Automatisch Google nutzen, wenn DeepL ausfällt",
@@ -223,7 +223,7 @@
  "0.2-0.4 keeps translations faithful. Higher = freer, more creative wording.": "0,2-0,4 hält Übersetzungen genau. Höher = freier, kreativer formuliert.",
  "{target} is replaced by the target language. Keep the [[xx]] output rule.": "{target} wird durch die Zielsprache ersetzt. Behalte die Ausgaberegel [[xx]] bei.",
  "Reset prompt": "Prompt zurücksetzen",
- "Messages (yours and your partners') are sent to the provider you pick. Free plans may store them or use them for training; check each provider's terms. A local model (Ollama / LM Studio) keeps everything on your PC. Keys are stored in plain text in your plugin config.": "Nachrichten (deine und die deiner Partner) werden an den gewählten Anbieter gesendet. Kostenlose Tarife können sie speichern oder zum Training nutzen; prüfe die Bedingungen jedes Anbieters. Ein lokales Modell (Ollama / LM Studio) behält alles auf deinem PC. Schlüssel werden im Klartext in deiner Pluginkonfiguration gespeichert.",
+ "Messages (yours and your partners') are sent to the provider you pick. Free plans may store them or use them for training; check each provider's terms. A local model (Ollama / LM Studio) keeps everything on your PC. Keys are stored encrypted in your plugin config.": "Nachrichten (deine und die deiner Partner) werden an den gewählten Anbieter gesendet. Kostenlose Tarife können sie speichern oder zum Training nutzen; prüfe die Bedingungen jedes Anbieters. Ein lokales Modell (Ollama / LM Studio) behält alles auf deinem PC. Schlüssel werden verschlüsselt in deiner Pluginkonfiguration gespeichert.",
  "Glossary": "Glossar",
  "Status: {0}": "Status: {0}",
  "Import recommended terms": "Empfohlene Begriffe importieren",
@@ -570,6 +570,13 @@
  "Debug": "Debug",
  "System messages": "Systemmeldungen",
  "Notice": "Hinweis",
-  "What's new": "Neuigkeiten",
-  "What changed in the latest versions (also /lb changelog).": "Was sich in den letzten Versionen geändert hat (auch /lb changelog)."
+ "What's new": "Neuigkeiten",
+ "What changed in the latest versions (also /lb changelog).": "Was sich in den letzten Versionen geändert hat (auch /lb changelog).",
+ "Use an address that starts with https://. Plain http:// is only allowed for this PC or your own network.": "Verwende eine Adresse, die mit https:// beginnt. Einfaches http:// ist nur für diesen PC oder dein eigenes Netzwerk erlaubt.",
+ "Your saved API keys could not be read (they only work on the PC and Windows account where they were saved). Paste them again in /lb config.": "Deine gespeicherten API-Schlüssel konnten nicht gelesen werden (sie funktionieren nur auf dem PC und mit dem Windows-Konto, auf dem sie gespeichert wurden). Füge sie in /lb config erneut ein.",
+ "To be translated, messages are sent over the internet to the service you choose in the next step (Google, DeepL or an AI provider): the ones you write, and the ones other players write in the channels you tick. Received chat is not sent anywhere until you finish or close this setup.": "Zum Übersetzen werden Nachrichten über das Internet an den Dienst gesendet, den du im nächsten Schritt wählst (Google, DeepL oder ein KI-Anbieter): die, die du schreibst, und die, die andere Spieler in den angekreuzten Kanälen schreiben. Empfangener Chat wird erst gesendet, wenn du diese Einrichtung abschließt oder schließt.",
+ "Tells are private conversations: untick them if you do not want them sent to the translation service.": "Tells sind private Gespräche: Entferne das Häkchen, wenn sie nicht an den Übersetzungsdienst gesendet werden sollen.",
+ "the answer was not a translation": "die Antwort war keine Übersetzung",
+ "unexpected answer": "unerwartete Antwort",
+ "address not allowed: use https:// (http:// only for this PC or your own network)": "Adresse nicht erlaubt: https:// verwenden (http:// nur für diesen PC oder dein eigenes Netzwerk)"
 }

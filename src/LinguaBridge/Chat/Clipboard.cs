@@ -10,6 +10,7 @@ namespace LinguaBridge.Chat;
 internal static partial class Clipboard
 {
     private const uint UnicodeText = 13; // CF_UNICODETEXT
+    private const ulong MaxChars = 1_000_000;
 
     public static string? GetText()
     {
@@ -32,7 +33,11 @@ internal static partial class Clipboard
                             return null;
                         try
                         {
-                            return Marshal.PtrToStringUni(pointer);
+                            // Bounded by the size of the block: another program may have left the text without its final zero.
+                            var length = (int)Math.Min((ulong)GlobalSize(handle) / 2, MaxChars);
+                            var text = Marshal.PtrToStringUni(pointer, length);
+                            var end = text.IndexOf('\0');
+                            return end < 0 ? text : text[..end];
                         }
                         finally
                         {
@@ -68,6 +73,9 @@ internal static partial class Clipboard
 
     [LibraryImport("user32.dll", SetLastError = true)]
     private static partial IntPtr GetClipboardData(uint format);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial nuint GlobalSize(IntPtr memory);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial IntPtr GlobalLock(IntPtr memory);

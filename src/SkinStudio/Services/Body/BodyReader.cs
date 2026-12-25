@@ -81,7 +81,7 @@ internal static class BodyReader
             preview.Suspend();
             aside.Take(collection.Item1, on.Where(m => own.Folders.Contains(m.Folder)));
             return (new GameFiles(penumbra.PlayerResources(), p => Plugin.Framework.RunOnFrameworkThread(() => penumbra.ResolvePlayer(p)).Result,
-                                  file => preview.Owns(file) || own.Holds(file), sources), pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile, extras);
+                                  file => preview.Owns(file) || own.Holds(file), sources, penumbra.ModDirectory()), pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile, extras);
         });
         return await Task.Run(() =>
         {

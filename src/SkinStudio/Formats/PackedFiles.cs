@@ -51,7 +51,7 @@ public sealed class Spool : IDisposable
     private readonly FileStream file = new(Path.Combine(Path.GetTempPath(), $"bodystudio-{Guid.NewGuid():N}.tmp"), FileMode.CreateNew, FileAccess.ReadWrite,
                                            FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
 
-    public (long Start, long Length) Add(Stream data, long max)
+    public (long Start, long Length) Add(Stream data, long max, UnpackBudget budget)
     {
         lock (file)
         {
@@ -63,6 +63,7 @@ public sealed class Spool : IDisposable
             {
                 if (file.Position - start + n > max)
                     throw new InvalidDataException("the file is too big");
+                budget.Take(n);
                 file.Write(buffer, 0, n);
             }
             return (start, file.Position - start);

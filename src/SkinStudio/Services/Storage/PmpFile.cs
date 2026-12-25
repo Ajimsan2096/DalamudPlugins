@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using DalamudPlugins.Shared.Security;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SkinStudio.Core;
@@ -15,10 +16,10 @@ namespace SkinStudio.Services;
 /// </summary>
 internal static class PmpFile
 {
-    public static void Write(string modDir, string pmp, bool withLayers) => SafeFile.Write(pmp, tmp =>
+    public static void Write(string modDir, string pmp, bool withLayers) => AtomicFile.Write(pmp, pack =>
     {
         modDir = Path.GetFullPath(modDir);
-        using var zip = ZipFile.Open(tmp, ZipArchiveMode.Create);
+        using var zip = new ZipArchive(pack, ZipArchiveMode.Create, true);
         var project = Path.Combine(modDir, ProjectFile.Folder) + Path.DirectorySeparatorChar;
         foreach (var file in Directory.EnumerateFiles(modDir, "*", SearchOption.AllDirectories))
             if (!file.StartsWith(project, StringComparison.OrdinalIgnoreCase))
@@ -38,8 +39,8 @@ internal static class PmpFile
                 continue;
             shown.Add(token.DeepClone());
             files.Add(ProjectFile.MaskName(layer.Id));
-            if (layer.ImagePath.Length > 0)
-                files.Add(ProjectFile.PictureName(layer.ImagePath));
+            if (ProjectFile.PictureName(layer.ImagePath) is { Length: > 0 } picture)
+                files.Add(picture);
         }
         json["Layers"] = shown;
         foreach (var name in files.Where(f => File.Exists(project + f)))

@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -287,7 +288,7 @@ public sealed class Wardrobe
                 }
                 Directory.CreateDirectory(deletedDir);
                 var copy = Path.Combine(deletedDir, $"{d.Id}-{DateTime.Now:yyyyMMdd-HHmmss}.json");
-                File.WriteAllText(copy, json.ToString(Formatting.Indented));
+                AtomicFile.WriteAllText(copy, json.ToString(Formatting.Indented));
                 var ec = plugin.Glamourer.Delete(d.Id);
                 if (ec != 0)
                 {
@@ -324,7 +325,8 @@ public sealed class Wardrobe
         {
             try
             {
-                if (!File.Exists(it.From))
+                // Only the copies Mod Curator made: the path comes from a file on disk (undo-history.json).
+                if (!SafePath.IsInside(deletedDir, it.From) || !File.Exists(it.From))
                 {
                     error ??= T("The copy of a deleted design is missing.", "Falta la copia de un diseño borrado.");
                     continue;

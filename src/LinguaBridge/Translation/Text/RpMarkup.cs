@@ -18,7 +18,7 @@ public static partial class RpMarkup
     private const char BracketOpen = '\u0010', BracketClose = '\u0011';
 
     // "OOC" may already be wrapped as a protected term (\u0002OOC\u0003).
-    [GeneratedRegex(@"\(\(\s*(.+?)\s*\)\)|\[\s*(\u0002?OOC\u0003?(?![A-Za-z]).*?)\]", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\(\(\s*(\S(?:.*?\S)??)\s*\)\)|\[\s*(\u0002?OOC\u0003?(?![A-Za-z]).*?)\]", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex OocRegex();
 
     [GeneratedRegex(@"\*{1,2}([^*]+?)\*{1,2}", RegexOptions.CultureInvariant)]

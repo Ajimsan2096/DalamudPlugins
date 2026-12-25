@@ -90,6 +90,9 @@ public sealed partial class ConfigWindow : Window
 
     public override void OnOpen() => plugin.Tutorial.ShowTip(TourContent.OfferSettingsTour);
 
+    /// <summary>Keys are hidden again for the next time (someone may be streaming by then).</summary>
+    public override void OnClose() => showKey = false;
+
     public override void PreDraw() => WindowName = L("LinguaBridge Settings") + "###LinguaBridgeConfig";
 
     public override void Draw()

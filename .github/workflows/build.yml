@@ -4,31 +4,40 @@ on:
   push:
     branches: [main]
     paths: ["src/**", "tests/**", "scripts/**", ".github/workflows/build.yml"]
+  pull_request:
   workflow_dispatch:
 
+# Nothing can write to the repository unless its job says so.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: build-plugins
+  group: build-plugins-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
   cancel-in-progress: false
 
+# Actions are pinned to a commit: a tag like "v4" can be moved to other code, a commit can't.
 jobs:
+  # Runs code from others (NuGet packages, Dalamud), so it can't write to the repository.
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       DALAMUD_HOME: ${{ github.workspace }}/.dalamud/
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: "10.0.x"
 
       - name: Download Dalamud
         run: |
           mkdir -p "$DALAMUD_HOME"
-          curl -sSfL https://goatcorp.github.io/dalamud-distrib/latest.zip -o dalamud.zip
+          curl -sSfL --proto '=https' --proto-redir '=https' https://goatcorp.github.io/dalamud-distrib/latest.zip -o dalamud.zip
+          # It changes with every Dalamud release, so it can't be pinned; this leaves on record which one was used.
+          echo "Dalamud: \`$(sha256sum dalamud.zip | cut -d' ' -f1)\`" >> "$GITHUB_STEP_SUMMARY"
           unzip -q dalamud.zip -d "$DALAMUD_HOME"
           rm dalamud.zip
 
@@ -37,10 +46,17 @@ jobs:
           python3 scripts/check_localization.py
           python3 scripts/check_plugin_text.py
 
+      # Locked: exactly the packages, with the hashes, of each packages.lock.json.
+      - name: Restore
+        run: |
+          for proj in src/*/*.csproj; do
+            dotnet restore "$proj" --locked-mode
+          done
+
       - name: Build
         run: |
           for proj in src/*/*.csproj; do
-            dotnet build "$proj" -c Release
+            dotnet build "$proj" -c Release --no-restore
           done
 
       - name: Test
@@ -50,7 +66,33 @@ jobs:
           done
 
       - name: Update repo.json
-        run: python3 scripts/update_repo.py
+        run: |
+          python3 scripts/update_repo.py
+          { echo; echo '```'; sha256sum plugins/*/latest.zip; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: plugins
+          path: |
+            plugins
+            repo.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job that can write: it commits what the other one built and runs nothing else.
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: plugins
 
       - name: Commit
         run: |

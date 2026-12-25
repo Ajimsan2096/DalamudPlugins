@@ -45,6 +45,9 @@ public static class Wireframe
         var sign = area > 0 ? 1f : -1f;
         int x0 = (int)MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X))), x1 = (int)MathF.Ceiling(MathF.Max(a.X, MathF.Max(b.X, c.X)));
         int y0 = (int)MathF.Floor(MathF.Min(a.Y, MathF.Min(b.Y, c.Y))), y1 = (int)MathF.Ceiling(MathF.Max(a.Y, MathF.Max(b.Y, c.Y)));
+        // Long slivers go round the texture many times: skipped, they are damaged and would take forever.
+        if ((x1 - x0 + 1L) * (y1 - y0 + 1L) > 4L * size * size)
+            return;
         for (var y = y0; y <= y1; y++)
             for (var x = x0; x <= x1; x++)
             {

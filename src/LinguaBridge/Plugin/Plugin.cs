@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Concurrent;
@@ -39,12 +40,15 @@ public sealed partial class Plugin : IDalamudPlugin
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
-    [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] private static IPluginLog DalamudLog { get; set; } = null!;
     [PluginService] internal static ICondition Condition { get; private set; } = null!;
     [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
     [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
     [PluginService] internal static IContextMenu ContextMenu { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
+
+    /// <summary>Every line goes through the redactor: people paste this log in public.</summary>
+    internal static SafeLog Log { get; } = new(() => DalamudLog);
 
     public Configuration Configuration { get; }
     public TranslationService Translator { get; }
@@ -69,8 +73,14 @@ public sealed partial class Plugin : IDalamudPlugin
         history = new TranslationHistory(() => Configuration.HistorySize);
         Loc.SetLanguage(string.IsNullOrEmpty(Configuration.UiLanguage) ? Loc.Detect(PluginInterface.UiLanguage) : Configuration.UiLanguage);
         Translator = new TranslationService(() => Configuration);
-        if (Configuration.Migrate())
+        Redactor.SetSecrets(Configuration.Secrets());
+        // Keys saved by an older version in plain text: saved again right away, now encrypted.
+        if (Configuration.Migrate() | SecretConverter.TakePlainTextRead())
             PluginInterface.SavePluginConfig(Configuration);
+        if (SecretConverter.TakeUnreadable())
+            _ = Framework.RunOnFrameworkThread(() => ChatGui.PrintError(
+                L("Your saved API keys could not be read (they only work on the PC and Windows account where they " +
+                  "were saved). Paste them again in /lb config."), Tag));
         Translator.FallbackUsed += OnFallbackUsed;
         Translator.DeepL.KeyUnavailable += OnDeepLKeyUnavailable;
         Translator.DeepL.SaveRequested += OnGlossarySaved;
@@ -158,6 +168,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public void SaveConfig()
     {
         Ui.ReduceMotion = Configuration.ReduceMotion;
+        Redactor.SetSecrets(Configuration.Secrets());
         PluginInterface.SavePluginConfig(Configuration);
         UpdateDtr();
     }
@@ -205,7 +216,15 @@ public sealed partial class Plugin : IDalamudPlugin
     /// <summary>Changes whenever the history changes (to scroll to new messages).</summary>
     public long HistoryVersion => history.Version;
 
-    public void ClearHistory() => history.Clear();
+    /// <summary>
+    /// Forgets every message: the list, the lines remembered as context, and the translations kept in memory.
+    /// </summary>
+    public void ClearHistory()
+    {
+        history.Clear();
+        conversations.Clear();
+        Translator.ClearCache();
+    }
 
     private void AddHistory(HistoryEntry entry) => history.Add(entry);
 

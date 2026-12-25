@@ -22,6 +22,19 @@ public static class TexReader
             start = 80;
         if (w == 0 || h == 0 || w > 16384 || h > 16384)
             throw new InvalidDataException($"bad size {w}x{h}");
+        // The size written in the file has to be backed by its data before any memory is set aside for it.
+        var blocks = (long)((w + 3) / 4) * ((h + 3) / 4);
+        var needed = format switch
+        {
+            0x1450 or 0x1451 => (long)w * h * 4,
+            0x1440 or 0x1441 => (long)w * h * 2,
+            0x1130 or 0x1131 => (long)w * h,
+            0x3420 or 0x6120 => blocks * 8,
+            0x3430 or 0x3431 or 0x6230 or 0x6432 => blocks * 16,
+            _ => throw new NotSupportedException($"texture format 0x{format:X4} is not supported"),
+        };
+        if (b.Length - start < needed)
+            throw new InvalidDataException("truncated texture");
         var px = new byte[w * h * 4];
         var src = b.AsSpan(start);
         switch (format)

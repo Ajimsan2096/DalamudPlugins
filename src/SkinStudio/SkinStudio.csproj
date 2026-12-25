@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <Compile Include="../Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
+    <Compile Include="../Shared/Security/*.cs" Link="Shared/Security/%(Filename)%(Extension)" />
     <Compile Include="../Shared/Theme/*.cs" Link="Shared/Theme/%(Filename)%(Extension)" />
     <Compile Include="../Shared/Changelog/*.cs" Link="Shared/Changelog/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Localization\*.json" LogicalName="SkinStudio.Localization.%(Filename).json" />

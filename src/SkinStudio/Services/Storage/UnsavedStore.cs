@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using DalamudPlugins.Shared.Security;
 using Newtonsoft.Json.Linq;
 using SkinStudio.Body;
 using SkinStudio.Core;
@@ -63,7 +64,7 @@ internal sealed class UnsavedStore
                 name = $"{stamp}-{n}";
             var tmp = Path.Combine(root, name + ".tmp");
             ProjectWriter.Write(tmp, layers, body);
-            SafeFile.WriteText(Path.Combine(tmp, "meta.json"), new JObject { ["Name"] = project.Name, ["Author"] = author, ["SavedIn"] = project.Folder }.ToString());
+            AtomicFile.WriteAllText(Path.Combine(tmp, "meta.json"), new JObject { ["Name"] = project.Name, ["Author"] = author, ["SavedIn"] = project.Folder }.ToString());
             Directory.Move(tmp, Path.Combine(root, name));
             DiagLog.Info($"Body Studio: {layers.Count} layer(s) that were not saved are kept in {name}");
             return true;

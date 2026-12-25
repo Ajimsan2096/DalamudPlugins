@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using LinguaBridge.Chat;
 using static LinguaBridge.Localization.Loc;
 
 namespace LinguaBridge.Translation;
@@ -37,6 +38,9 @@ public sealed class TranslationService : IDisposable
     private static readonly string[] AllCodes = Languages.All.Select(l => l.Code).ToArray();
 
     private readonly Func<Configuration> config;
+    /// <summary>Largest answer read from a server; a translation is a few kilobytes.</summary>
+    private const int MaxAnswerBytes = 4 * 1024 * 1024;
+
     private readonly HttpClient http;
     private readonly SemaphoreSlim concurrency = new(3);
     private readonly CancellationTokenSource lifetime = new();
@@ -66,9 +70,11 @@ public sealed class TranslationService : IDisposable
     {
         this.config = config;
         // No global timeout: each engine sets its own (Google / DeepL 10 s, AI 30 s).
-        http = handler == null ? new HttpClient() : new HttpClient(handler);
+        // No cookies (nothing to follow the user with) and no redirects (a message must not end up at another address).
+        http = new HttpClient(handler ?? new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
         http.Timeout = Timeout.InfiniteTimeSpan;
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("LinguaBridge-Dalamud/1.16");
+        http.MaxResponseContentBufferSize = MaxAnswerBytes;
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("LinguaBridge-Dalamud/" + (typeof(TranslationService).Assembly.GetName().Version?.ToString(3) ?? "1"));
         DeepL = new DeepLTranslator(http, config);
         Google = new GoogleTranslator(http, () => GoogleInUse, lifetime.Token);
         Llm = new LlmTranslator(http, config);
@@ -362,11 +368,12 @@ public sealed class TranslationService : IDisposable
                 var name = r.Engine ?? current.Name;
                 if (i > 0)
                     name += " " + L("(fallback)");
-                return (r, name);
+                // Everything an engine returns is shown, copied or sent: no control characters, whatever it is for.
+                return (r with { Text = ChatText.StripControls(r.Text, keepLines: true) }, name);
             }
-            catch (Exception ex) when (!ct.IsCancellationRequested && i < chain.Count - 1 &&
-                                       ex is TranslationException or HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (!ct.IsCancellationRequested && i < chain.Count - 1)
             {
+                // Any failure, also an answer nobody expected: the next engine translates this message.
                 last = ex;
                 // A Google pause is announced once by itself; no extra "backup engine" notice for every message.
                 if (ex is not EnginePausedException)

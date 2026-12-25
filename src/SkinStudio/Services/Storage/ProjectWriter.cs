@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using DalamudPlugins.Shared.Security;
 using Newtonsoft.Json;
 using SkinStudio.Body;
 using SkinStudio.Core;
@@ -27,7 +28,7 @@ internal static class ProjectWriter
         {
             if (l.Mask is { IsFull: false } mask)
             {
-                SafeFile.WriteBytes(Path.Combine(dir, ProjectFile.MaskName(l.Id)), mask.ToBytes());
+                AtomicFile.WriteAllBytes(Path.Combine(dir, ProjectFile.MaskName(l.Id)), mask.ToBytes());
                 keep.Add(ProjectFile.MaskName(l.Id));
             }
             if (l.ImagePath.Length == 0 && l.Image == null)
@@ -42,8 +43,8 @@ internal static class ProjectWriter
             }
             keep.Add(l.ImagePath);
         }
-        SafeFile.WriteText(Path.Combine(dir, ProjectFile.File),
-                           JsonConvert.SerializeObject(new { ProjectFile.Version, Body = body, Layers = layers }, Formatting.Indented));
+        AtomicFile.WriteAllText(Path.Combine(dir, ProjectFile.File),
+                                JsonConvert.SerializeObject(new { ProjectFile.Version, Body = body, Layers = layers }, Formatting.Indented));
         Tidy(dir, keep, inUse);
         return missing;
     }
@@ -58,7 +59,7 @@ internal static class ProjectWriter
                 var copy = $"{l.Id:N}{Path.GetExtension(l.ImagePath)}";
                 var target = Path.Combine(dir, copy);
                 if (!string.Equals(Path.GetFullPath(l.ImagePath), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
-                    SafeFile.Write(target, tmp => File.Copy(l.ImagePath, tmp, true));
+                    Copy(l.ImagePath, target);
                 return copy;
             }
             if (l.Image == null)
@@ -70,10 +71,16 @@ internal static class ProjectWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            DiagLog.Warning(ex, $"Body Studio: could not keep the picture of {l.Name} with the project");
+            DiagLog.Warning(ex, $"Body Studio: could not keep the picture of the layer {l.Id} with the project");
             return null;
         }
     }
+
+    private static void Copy(string from, string to) => AtomicFile.Write(to, s =>
+    {
+        using var picture = File.OpenRead(from);
+        picture.CopyTo(s);
+    });
 
     private static void Tidy(string dir, HashSet<string> keep, IEnumerable<string>? inUse)
     {

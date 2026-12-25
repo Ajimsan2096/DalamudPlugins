@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,11 +13,13 @@ internal sealed class GameFiles : IGameFiles
     private readonly Func<string, string> resolve;
     private readonly Func<string, bool> ours;
     private readonly IReadOnlyDictionary<string, string> before;
+    private readonly string modRoot;
 
     public GameFiles(Dictionary<string, HashSet<string>>? resources, Func<string, string> resolve,
-                     Func<string, bool>? ours = null, IReadOnlyDictionary<string, string>? before = null)
+                     Func<string, bool>? ours = null, IReadOnlyDictionary<string, string>? before = null, string modRoot = "")
     {
         this.resolve = resolve;
+        this.modRoot = modRoot;
         this.ours = ours ?? (_ => false);
         this.before = before ?? new Dictionary<string, string>();
         if (resources == null)
@@ -40,8 +43,14 @@ internal sealed class GameFiles : IGameFiles
     /// <summary>A file of ours that still covers one nobody knows, or null when everything under ours was found.</summary>
     public string? Covering { get; private set; }
 
+    /// <summary>
+    /// The file in use for a game path. A material of a mod can name anything as its "texture", also a file of this
+    /// computer or of a server: nothing but a path of the game's kind is looked for.
+    /// </summary>
     public string Resolve(string gamePath)
     {
+        if (!SafePath.IsRelative(gamePath))
+            return string.Empty;
         try
         {
             var r = resolve(gamePath);
@@ -61,6 +70,11 @@ internal sealed class GameFiles : IGameFiles
 
     public byte[]? Read(string source)
     {
+        if (string.IsNullOrEmpty(source))
+            return null;
+        // Files on another computer only when the user keeps the mods there: opening them sends it their credentials.
+        if (SafePath.IsNetworkOrDevice(source) && !SafePath.IsInside(modRoot, source))
+            return null;
         if (Path.IsPathRooted(source))
             return File.Exists(source) ? File.ReadAllBytes(source) : null;
         try

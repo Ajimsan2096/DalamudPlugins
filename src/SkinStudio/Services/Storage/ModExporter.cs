@@ -128,7 +128,7 @@ internal sealed class ModExporter
             if (face != null)
                 File.WriteAllBytes(mod.Stage(face.ModelGamePath), face.Model);
             foreach (var lost in ProjectWriter.Write(dir, layers, cfg.LayersBody, layers.Select(l => l.ImagePath)))
-                DiagLog.Warning($"Body Studio: the picture of '{lost.Name}' is not there and could not be kept with the project");
+                DiagLog.Warning($"Body Studio: the picture of the layer {lost.Id} is not there and could not be kept with the project");
             mod.Commit(new JObject
             {
                 ["FileVersion"] = 3,

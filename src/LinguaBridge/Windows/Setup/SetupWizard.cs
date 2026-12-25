@@ -220,6 +220,10 @@ public sealed class SetupWizard : Window
         ImGui.TextUnformatted(L("Welcome to LinguaBridge!"));
         Ui.Hint(L("It translates chat between two languages, in both directions, and lets you send your own " +
                 "messages already translated."));
+        Ui.Callout(FontAwesomeIcon.ShieldAlt, Ui.Warning, L("Privacy"),
+                   L("To be translated, messages are sent over the internet to the service you choose in the next step (Google, DeepL " +
+                     "or an AI provider): the ones you write, and the ones other players write in the channels you tick. " +
+                     "Received chat is not sent anywhere until you finish or close this setup."));
 
         Ui.Section(L("Plugin language"), FontAwesomeIcon.Language,
                    help: L("Language of these menus, tips and messages. It does not change the languages your chat is translated between."));
@@ -397,6 +401,7 @@ public sealed class SetupWizard : Window
                     else cfg.Channels.Remove(t);
                 }
         }
+        Ui.Hint(L("Tells are private conversations: untick them if you do not want them sent to the translation service."));
 
         Ui.Section(L("Where translations appear"), FontAwesomeIcon.Eye);
         var same = cfg.PrintInSameChannel;

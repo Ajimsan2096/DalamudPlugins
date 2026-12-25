@@ -1,53 +1,121 @@
-# DalamudPlugins
+<p align="center">
+  <img src="docs/images/header.webp" alt="Dalamud Plugins: three plugins for FINAL FANTASY XIV" width="100%">
+</p>
 
-Plugins de Dalamud para FFXIV.
+<p align="center">
+  <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Frepo.json&query=%24%5B0%5D.DalamudApiLevel&label=Dalamud%20API&color=3048BF&style=flat-square" alt="Dalamud API level">
+  <a href="https://github.com/Ajimsan2096/DalamudPlugins/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Ajimsan2096/DalamudPlugins/build.yml?branch=main&label=build&style=flat-square" alt="Build status"></a>
+  <img src="https://img.shields.io/github/last-commit/Ajimsan2096/DalamudPlugins?label=updated&color=6F2B60&style=flat-square" alt="Last update">
+</p>
 
-## Instalación
+<p align="center">
+  <a href="#installation"><b>Installation</b></a> ·
+  <a href="#linguabridge"><b>LinguaBridge</b></a> ·
+  <a href="#mod-curator"><b>Mod Curator</b></a> ·
+  <a href="#body-studio"><b>Body Studio</b></a>
+</p>
 
-1. `/xlsettings` → **Experimental** → **Custom Plugin Repositories**.
-2. Añade esta URL y guarda:
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <a href="#linguabridge"><img src="src/LinguaBridge/images/icon.png" alt="" width="110"></a><br>
+      <a href="#linguabridge"><b>LinguaBridge</b></a><br>
+      Translates the game chat in real time<br><br>
+      <code>/lb</code><br>
+      <img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Fsrc%2FLinguaBridge%2FLinguaBridge.csproj&query=%2F%2FVersion&label=&prefix=v&color=3048BF&style=flat-square" alt="LinguaBridge version">
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="#mod-curator"><img src="src/ModCurator/images/icon.png" alt="" width="110"></a><br>
+      <a href="#mod-curator"><b>Mod Curator</b></a><br>
+      Tidies your Penumbra mods and Glamourer designs<br><br>
+      <code>/curator</code><br>
+      <img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Fsrc%2FModCurator%2FModCurator.csproj&query=%2F%2FVersion&label=&prefix=v&color=11756C&style=flat-square" alt="Mod Curator version">
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="#body-studio"><img src="src/SkinStudio/images/icon.png" alt="" width="110"></a><br>
+      <a href="#body-studio"><b>Body Studio</b></a><br>
+      Paints tattoos, scars and make-up on your character<br><br>
+      <code>/bodystudio</code><br>
+      <img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Fsrc%2FSkinStudio%2FSkinStudio.csproj&query=%2F%2FVersion&label=&prefix=v&color=6F2B60&style=flat-square" alt="Body Studio version">
+    </td>
+  </tr>
+</table>
+
+## Installation
+
+1. In game, open `/xlsettings` → **Experimental** → **Custom Plugin Repositories**.
+2. Add this URL and save:
 
    ```
    https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/repo.json
    ```
-3. Instala desde `/xlplugins`.
+3. Open `/xlplugins`, look for the plugin and install it.
 
-## Plugins
+> [!TIP]
+> All three plugins have an in-game guided tour, which you can skip: `/lb tour`, `/curator tour` and `/bodystudio tour`.
 
-Los tres plugins muestran, después de cada actualización, una ventana con las **novedades** (si te saltaste varias
-versiones, todos los cambios juntos), en el idioma de su interfaz; se vuelve a abrir desde sus ajustes o con
-`/lb changelog`, `/curator changelog` y `/bodystudio changelog`. El instalador de Dalamud muestra también los cambios
-de la última versión. Cada plugin tiene sus cambios en `src/<Plugin>/Changelog.json`.
+## LinguaBridge
 
-Los tres se leen con un **estilo claro u oscuro** de Dalamud, y en sus ajustes se pueden elegir los **colores** de sus
-ventanas: igual que Dalamud, claro, oscuro o los tuyos (fondo, campos, botones, texto y resaltado).
+<p><img src="docs/images/linguabridge.webp" alt="LinguaBridge: messages in French and Japanese with their translation below, in the same chat" width="100%"></p>
 
-- **LinguaBridge** — traducción de chat en tiempo real entre inglés, francés, español, alemán, italiano, portugués, neerlandés, japonés y ruso. Interfaz en inglés, japonés, alemán y francés (los idiomas del cliente global de FFXIV).
-  - **Idiomas a traducir**: todos excepto los que ya entiendes (por defecto), o solo los que elijas (*Settings > Languages*). Los mensajes en tus idiomas no gastan ninguna petición.
-  - **Google sin clave y sin bloqueos**: el plugin limita sus peticiones y, si Google responde "demasiadas peticiones", pausa la traducción y la reanuda solo cuando Google vuelve a responder (con DeepL o IA configurados, estos traducen mientras tanto).
-  - `/lb clip` (o el modo *Translate only* de la ventana `/lb`): traduce lo que hayas copiado y copia la traducción, sin enviar nada. Útil para ChocoChat y Velvet de Aetherphone, Discord, webs...
-  - **Tutorial guiado** dentro del juego: burbujas que resaltan cada parte de la ventana `/lb` y de los ajustes (`/lb tour`, `/lb tour settings`), y consejos breves la primera vez que usas una función. Se puede saltar en cualquier momento o desactivar por completo (*Settings > Help* o `/lb tips off`).
-  - Compatible con **Linkpearl** de Aetherphone: las traducciones aparecen allí también, y `/tr /p ...` o `/tr /t Nombre@Mundo ...` funcionan desde su compositor. Si ocultas canales del chat del juego en Linkpearl, activa *Chat > Translate messages other plugins hid from the chat log*.
+Every message in another language gets its translation in the same chat tab, and you reply in yours.
 
-- **Mod Curator** (`/curator`): lee el estado de **Penumbra** y **Glamourer** y te ayuda a mantenerlos ordenados, con una explicación y un arreglo para cada cosa que encuentra. Interfaz en español, inglés, alemán, francés y japonés (*Ajustes → Idioma*).
-  - **Solo cambia lo que apruebas**: usa las APIs oficiales (IPC) de los dos plugins y lee sus archivos sin modificarlos (salvo los diseños de Glamourer al ordenarlos, ver abajo). Cada cambio se ve antes en una **ventana de vista previa** con la lista completa (paginada, con filtro, marcar/desmarcar uno a uno, por página o todos, y destino editable): mover o renombrar mods en la lista de Penumbra, dividir carpetas grandes, desactivar mods tapados por otros y convertir pelo pre-Dawntrail. Todo se puede deshacer desde el menú *Deshacer* (abajo a la derecha), cada tipo por separado (movimientos, renombrados, mods desactivados), y el historial se guarda: sigue ahí después de reiniciar el juego.
-  - **Mods**: mods sueltos en la raíz (con una carpeta sugerida según lo que cambia: Hair, Face, Body, Gear/Head…, Accessories, Animations, VFX, UI…), mods en una carpeta de otro tipo, duplicados (archivos idénticos byte a byte; los recolores del mismo objeto no cuentan), nombres con versiones/extensiones/"copy" (botón *Renombrar* con el nombre limpio), mods que no están activados en ninguna colección, mods de pelo/cara/cuerpo para razas que no juegas, pelo de antes de Dawntrail (ver abajo), escalado de raza (RSP) escondido en mods que no son de cuerpo, mods vacíos o rotos, conflictos con la misma prioridad y mods tapados por otros (todos sus archivos los pisan mods con más prioridad) (botón *Desactivar*).
-  - **Pelo pre-Dawntrail**: no se fía del nombre de los archivos. Mira dentro de cada máscara de pelo (`_s`) con su propio lector de texturas (BC1–BC5, BC7 y sin comprimir): si el alfa ya es casi todo blanco es de Dawntrail y no avisa. Si es de Endwalker, *Arreglar pelo* aplica la conversión de la guía (parte A3/A4) con el brillo que elijas (Soft, Matte o Natural), guarda antes los originales, recarga el mod y se puede restaurar desde *Herramientas → Copias del pelo*. Si alguna textura no se pudo leer, el aviso dice por qué y *Volver a comprobar* la reintenta; la primera textura BC7 de cada sesión se compara con la lectura de Penumbra por seguridad.
-  - **Carpetas y colecciones**: carpetas demasiado anidadas, de un solo mod o enormes (botón *Dividir en subcarpetas*: por pieza de equipo —Head, Body, Hands, Legs, Feet, Accessories, Outfits— o por tipo, y por raza si todo es del mismo tipo; una carpeta de accesorios se divide en Earrings, Necklaces, Bracelets y Rings). La pieza de cada mod sale de qué piezas toca, no de cuántos archivos tiene cada una: un mod con dos piezas o más (abrigo + pantalón + botas, top + braguita, top + collar) va a *Outfits*, y si ya está en la subcarpeta de otra pieza se propone moverlo a la correcta. Las carpetas pequeñas también se revisan: un mod suelto al lado de la subcarpeta de su tipo se propone meterlo dentro, y una carpeta mediana que mezcla tipos (8 mods o más, ajustable) se marca con su propuesta de división. En *Ajustes* se eligen también desde cuántos mods una carpeta es "muy grande" y qué porcentaje cuenta como "casi todo del mismo tipo". También avisa de la misma carpeta con mayúsculas distintas, colecciones con nombre genérico o que nada usa, mods de apariencia en Base cuando tu personaje usa Base, herencias largas.
-  - **Glamourer**: diseños sin carpeta, con nombre por defecto o repetido, asociaciones a mods que ya no existen o a opciones renombradas, colores de pelo avanzados que pisan el color normal, automatizaciones con diseños borrados.
-  - **Ordenar diseños** (arriba en la pestaña *Diseños*, siempre visible, y botones de cada aviso): lo mismo que con Penumbra, para los diseños. Distingue el tipo de cada diseño por lo que aplica (solo ropa, solo apariencia, solo pelo, look completo o solo mods) y su raza, **aprende tus carpetas** (la de ropa, la de cada personaje o raza…) y propone dónde va cada diseño suelto o cada diseño de una raza metido en la carpeta de otra; si no tienes carpeta para un tipo usa *Outfits*, *Appearance*, *Full looks*, *Hair* o *Mod sets* (nombres editables en *Ajustes → Carpetas de diseños de Glamourer*). El panel muestra a qué carpeta va cada tipo (tuya o por defecto), las carpetas de raza que ha aprendido y el tipo de cada diseño en la lista. También renombra diseños con nombre por defecto o repetido y quita asociaciones a mods que ya no existen. Todo pasa por la vista previa y se deshace por separado desde el menú *Deshacer* (movimientos, renombrados y asociaciones de diseños).
-    - Nombres y asociaciones se cambian **en vivo** por la API de Glamourer cuando tu versión la tiene (`UpdateDesign`).
-    - Glamourer no permite mover diseños de carpeta por su API, así que para moverlos Mod Curator **cierra Glamourer un momento** (`/xldisableplugintemp`), copia los archivos afectados a `glamourer-backups` en la carpeta de configuración de Mod Curator, edita los diseños (formato nuevo con la carpeta dentro del diseño y formato antiguo `sort_order.json`) y lo vuelve a abrir. Si no pudiera cerrarlo o abrirlo solo, te lo dice y continúa en cuanto lo hagas tú en `/xlplugins`.
-  - **Ordenar automáticamente** (pestaña *Ordenar*): aprende para qué usas cada una de tus carpetas (por lo que hay dentro) y coloca los mods en ellas; solo crea las carpetas que faltan. Antes de cambiar nada muestra el árbol de carpetas tal como quedaría (carpetas nuevas, cuántos mods entran y salen, carpetas que quedarían vacías) y la lista de movimientos: puedes aceptar o rechazar cada uno o una carpeta entera, cambiar su destino o excluir un mod para siempre. Respeta tus subcarpetas, solo mueve un mod "de una carpeta de otro tipo" si cambia de familia (personaje, equipo o animaciones/emotes/VFX/sonido: un VFX de emote en *Animations/Emotes* se queda), reconoce los emotes (*Animations/Emotes* o *VFX/Emotes*), separa los VFX en *Skills* (skills de un job, que reconoce por el nombre: AST, BLM, Paladin, 占星…), *Teleport*, *Class swaps* y efectos generales (alas, nieve, pasos…), coloca el pelo, la cara y el cuerpo en la subcarpeta de su raza según los archivos que cambia (entiende nombres como *Aura*, *Miqote*, *Viera F* u *OmniRace* para los de varias razas), no toca `_Archive` y deja sin marcar los movimientos que chocarían con otro mod del mismo nombre. Los movimientos se aplican poco a poco para no congelar el juego y se pueden deshacer.
-  - **Pestaña Mods**: tabla con columnas ordenables y ocultables (carpeta, cambios, tamaño, autor, carpeta sugerida y si está activo en tu colección, con casilla para activarlo o desactivarlo ahí mismo); clic en un autor para ver solo sus mods.
-  - **Vestidor**: selección con Ctrl/Mayús+clic, arrastrar tarjetas a una carpeta (o *Mover a…*), comparar dos diseños lado a lado, diseño aleatorio y collage PNG de las fotos mostradas (se guarda en *Imágenes › Mod Curator*).
-  - **Carpetas del Vestidor vinculadas a una colección de Penumbra** (clic derecho en una carpeta): para quien tiene una colección por personaje o concepto. Las fotos de los diseños de esa carpeta (y sus subcarpetas) se hacen con los mods de esa colección, sin cambiar tu colección de forma permanente: Mod Curator pone sus ajustes como temporales en tu colección mientras se hacen las fotos y los quita al terminar. También crea una subcarpeta ya vinculada por cada colección que elijas y propone repartir los diseños en la carpeta de la colección cuyos mods cambian más piezas de su ropa (vista previa y deshacer). Las fotos hechas con otra colección se marcan para repetirlas, y *Ordenar diseños* no toca las carpetas vinculadas. Al ponerte o probarte un diseño de una carpeta vinculada, tu personaje pasa también a esa colección en Penumbra (para que se vean sus mods); un diseño de una carpeta sin vínculo, *Volver al equipo del juego* y *Volver a mi aspecto* le devuelven la que tenía (se puede desactivar en Ajustes › Vestidor). Las fotos de diseños sin vínculo se hacen con la colección propia del personaje, aunque en ese momento lleve puesta otra. Con clic derecho en una tarjeta, *Ponérmelo automáticamente* activa el set de automatización de Glamourer que ya tiene ese diseño (con un set por look) o, si ninguno lo tiene, lo pone en el set activado (Glamourer se cierra un momento y se guarda una copia), para que te lo pongas al entrar, con la colección de su carpeta.
-  - **Lo que compartes** (*Herramientas*): Player Sync y Lightless (sucesores de Mare) envían a los demás los archivos con mods que lleva tu personaje. Mod Curator mide cuánto pesa lo que llevas ahora (memoria de texturas, triángulos y tamaño de descarga) frente a límites ajustables, y qué mods pesan más para revisarlos.
-  - **Pestaña Carpetas**: cada carpeta con sus mods (directos y con subcarpetas), los tipos que contiene, lo que ocupa en disco y sus avisos; ordenable por árbol, mods, tamaño o avisos, y con *Ver mods* para abrirla en la pestaña Mods.
-  - **Recuerda el análisis**: guarda lo que leyó de cada mod, así al reiniciar el juego o actualizar el plugin el primer análisis solo vuelve a leer los mods que cambiaron (y no repasa los duplicados) y los resultados están en unos segundos. Ese primer análisis se hace siempre, aunque el análisis automático esté desactivado.
-  - **En tiempo real**: se vuelve a analizar solo al instalar, mover o cambiar mods y al editar diseños o colecciones; al instalar un mod nuevo te avisa de dónde iría y si es un duplicado.
-  - Pestaña **Guía** con una guía corta (carpetas, nombres, colecciones, prioridades, diseños, mantenimiento).
-  - **Visitas guiadas** dentro del juego, en los cinco idiomas: burbujas que resaltan cada parte de la ventana y explican cada botón, paso a paso. Una visita de toda la ventana (se ofrece la primera vez que abres `/curator`) y una por sección (Pendientes, Mods, Carpetas, Colecciones, Vestidor, Diseños, Herramientas, Ajustes), que se ofrece la primera vez que entras en ella o se empieza con el birrete junto al título de la sección. Consejos breves la primera vez que ves una vista previa o aplicas un cambio. Todo se puede saltar en cualquier momento (*Saltar visita*, *Ahora no*, *Desactivar consejos*) y se vuelve a empezar desde *Ajustes → Visitas guiadas y consejos*, la pestaña *Guía* o el chat: `/curator tour`, `/curator tour wardrobe` (o `mods`, `folders`, `designs`…), `/curator tips on|off`.
-  - Código: [docs/modcurator-architecture.md](docs/modcurator-architecture.md) (mapa de carpetas y reglas); pruebas sin el juego en `tests/ModCurator.Tests`.
+- **Nine languages**: English, French, Spanish, German, Italian, Portuguese, Dutch, Japanese and Russian.
+- **Works without a key** using Google. It also supports DeepL and AI models, and switches engine if one fails.
+- **Write translated**: `/tr /p Hello!` translates the message and sends it to your party.
+- **Translate what you copy** with `/lb clip`, without sending anything: handy for Discord or websites.
+- **You choose what gets translated**: everything except the languages you understand, or only the ones you pick.
+- **Works with Linkpearl** from Aetherphone.
 
-- **Body Studio** (`/bodystudio`; antes *Skin Studio*, `/skinstudio` y `/skin` siguen funcionando): pon tatuajes, pecas, maquillaje o relieve (normal maps: cicatrices, músculos…) en la piel de tu personaje sin Photoshop ni un programa 3D. Lee el cuerpo que llevas ahora en Penumbra (el del juego o un mod de cuerpo), muestra la textura de la piel con su mapa UV (torso, manos, piernas y pies a la vez) y la **cara** de tu personaje (su modelo, también el de un mod de sculpt, en 3D y como textura plana, con la forma de tus cambios de **Customize+** o sin ellos; en 3D se ve como en el juego: tus ojos, pestañas, piercings, pelo, tono de piel, labios y pintura facial) y colocas cada imagen con el ratón: mover, escalar, girar, opacidad, tinte, modo de fusión y espejo. Los normal maps se mezclan con el relieve propio de la piel, no se pegan encima. **Texturas nítidas**: las texturas pequeñas (la cara, muchos normal maps) se pintan ampliadas hasta 4096 para que los tatuajes no se vean borrosos. **Vista previa en vivo** en tu personaje (mod temporal de Penumbra, no se instala nada) y **Guardar como mod**: un mod normal de Penumbra con texturas BC7, activado por encima de tus mods, y si quieres un `.pmp` para compartir (solo el mod terminado, o también con tus capas para que se pueda editar). Deshacer con Ctrl+Z. Interfaz en inglés, español, alemán, francés y japonés. **Maquillaje**: saca el maquillaje de un mod (`.pmp`, `.ttmp2`, zip, RAR o 7z sin extraer, texturas sueltas, pinturas faciales, tus mods de Penumbra o el que llevas puesto) y lo añade como capas separadas de ojos, labios y resto, para suavizarlo, cambiar su color o borrar partes; en la misma ventana se edita la cara (de cualquier origen) con los pinceles, el borrador y las capas, en la textura o en 3D, viéndolo al momento. **Vista 3D del cuerpo**: gíralo, acércalo y pon capas directamente sobre él con un clic, como calcomanías que pasan de una parte a otra sin cortes; arrástralas por la piel y cambia su tamaño o gíralas con las asas (o Ctrl/Alt+rueda); con *Ambos lados* se pintan también en espejo en el otro lado del cuerpo; con “Envolver” la capa rodea el brazo, la pierna o la cintura como una banda y sigue por detrás (su ancho da la vuelta; gírala 90° para que vaya a lo largo). Cada capa puede ir plana sobre la textura o sobre el cuerpo, y se pasa de una a otra sin perder el sitio. Sobre la textura las capas se **ajustan solas** a los bordes, al centro y a otras capas (Alt para moverlas libremente), y “Llenar la textura” encaja un overlay completo. **Borrador y pincel** sobre cada capa, en la textura o directamente sobre el cuerpo en 3D: ocultan o recuperan partes del tatuaje sin tocar la imagen original (en 3D pintan la piel que hay bajo el pincel en todas las piezas de la textura que toca, así una cicatriz que cruza el centro del pecho o baja del torso a la cintura no se corta en la unión) (tamaño desde 0.1 px —los pinceles más finos que un píxel pintan una línea de un píxel más tenue, para cicatrices y costuras finas—, suavidad, fuerza y *Afinar puntas*, que estrecha cada trazo hasta acabar en punta por los dos extremos, como un corte; E, B, V y [ ] como atajos). **Un solo lado de la cara**: la textura de la cara tiene media cara y el juego la dibuja en las dos mitades, así que lo que se pinta en ella sale en los dos lados; la piel *Pintura facial · un lado* (y la casilla *Solo este lado de la cara* de las calcomanías en la cara) pinta en cambio en tu pintura facial, donde cada lado tiene su sitio: solo color, hace falta tener una pintura facial elegida y, para ver los colores tal cual, su color en blanco. La capa preparada *Cicatriz* viene con su pincel listo (*Cicatriz fina*: color, tamaño, suavidad y puntas ya elegidos), y en el panel del pincel se cambia con un clic a *Cicatriz ancha* o *Corte reciente* (hundido y rojo oscuro), y lo borrado se guarda con la capa y dentro del mod. **Panel de transformar** fuera de la ventana, pegado a su derecha: mover, voltear y enderezar con botones, y con deslizadores girar, cambiar el tamaño, **encoger** (más fina o más gruesa sin cambiar su largo) y **doblar** en forma de arco, tanto imágenes como lo pintado; con − y + o Mayús van en pasos finos. Con una capa pintada (cicatriz, resplandor, brillo, pintura) mueven, giran y escalan lo pintado sobre el cuerpo, sin cortes en las uniones de la textura y con el color, el relieve y el brillo de una cicatriz a la vez. **Cybersigilism**: 200 diseños ya hechos de líneas afiladas y espinosas (columnas, cruces góticas, alas, brazaletes, medias lunas, espirales) en el botón *Sigilos*, que se añaden con un clic como tatuaje en tinta negra o como **cicatriz** rosa pálido levantada en el relieve, y se mueven, giran y escalan como cualquier imagen. Sobre la textura, las esquinas escalan desde la esquina opuesta (Mayús libre, Ctrl desde el centro) y hay asas en los bordes. Capas de relieve desde un **mapa de alturas** en blanco y negro, **relieve a partir de la imagen** (la propia imagen se pinta también en el normal map y sigue a la capa: los bordes de la tinta de un tatuaje, o toda la imagen según lo oscura que es, para trazos finos y costuras; en relieve o hundido con *Profundidad de sombra*), avisos para normal maps con fondo azul plano sobre el cuerpo, y capas de **brillo** que pintan la textura de máscara de la piel. **Piel mojada** con un clic: brillo y regueros de agua por todo el cuerpo con los patrones de *Drenched* de Silentbunny (con permiso y crédito), colocados tal cual en cuerpos TBSE (masculino) y Bibo+ (femenino, también YAB), y repetidos en 3D sin costuras en cualquier otro cuerpo; y **material mojado o aceitoso** (gotitas por todo el cuerpo o piel aceitada, con los valores de *[SB] Wet Skin* de skateboards) que cambia solo esos ajustes del material de tu piel, en cualquier cuerpo; cualquier imagen se puede repetir así por todo el cuerpo como patrón. **Ajustes** de cada tatuaje sin otro programa: tono, saturación, brillo y contraste, bordes suaves, desvanecido en cualquier dirección, quitar un color de fondo (blanco, negro o el azul plano de un normal map) y tinta envejecida. **Abrir un mod guardado** (*Proyecto*): cada mod guarda sus capas, imágenes y lo borrado, así se puede cambiar y volver a guardar; *Proyecto nuevo* empieza sin capas (todo se deshace con Ctrl+Z). **Grupos**: cada efecto es su propio grupo en la lista, una fila plegada con su nombre numerado (*Cicatriz 1*, *Resplandor 1*, *Brillo · mojado 1*, *Piel mojada 1*…, se puede cambiar) y la muestra de su color. Al elegirla, el panel del grupo enseña cada una de sus capas con su ojo y su deslizador (intensidad del color, profundidad del relieve, brillo) y un botón para abrirla sola; en una cicatriz, además, su color, y un trazo del pincel pinta todo el grupo. Cualquier capa se mete en un grupo arrastrándola a su fila o con el clic derecho (*Meter en un grupo* → un grupo o *Grupo nuevo*), y se saca con *Sacar del grupo*; *Desagrupar* las separa todas. **Copiar y pegar** capas o grupos (Ctrl+C / Ctrl+V, el menú del clic derecho o el botón de pegar sobre la lista): se pegan en otro proyecto, en otro personaje o tras leer otro cuerpo, en el mismo sitio si ese cuerpo tiene la misma piel (el mismo mod de cuerpo). **Guardar como PNG** una capa o un grupo, con el fondo transparente: el relieve pintado sale como un normal map solo con la cicatriz, sin el fondo, para usarlo en otro cuerpo o en otro programa. **Color encima**: en las vistas *Normal map* y *Brillo* se ve encima lo que pintan las capas de color (un tatuaje, la foto de una herida, el color de la cicatriz) para calcarlo mientras pintas el relieve (clic derecho: intensidad), y una imagen puede ser **solo una guía para calcar**: se ve en todas las vistas de la ventana pero nunca se pinta en la piel ni en el mod. Capas que se reordenan arrastrándolas y se borran con la papelera de su fila o el clic derecho (también todas las ocultas de una vez), **trazos en espejo** (M: el pincel y el borrador pintan a la vez el mismo sitio del otro lado del cuerpo), *Al otro lado* / *Copiar al otro lado* para llevar un tatuaje al mismo sitio del otro lado, iconos de estado en cada capa y atajos (Ctrl+S guardar, Ctrl+D duplicar, flechas para mover un poco, Tab textura ↔ 3D; `/bodystudio save`, `/bodystudio preview [on|off]`, `/bodystudio settings`). El panel de la izquierda se ensancha arrastrando la barra junto al lienzo, y si cambias de mods en tu colección o de aspecto con Glamourer después de leer el cuerpo, la barra de estado te propone volver a leerlo. **Novedades**: después de cada actualización se abre una ventana con lo que ha cambiado (si te saltaste varias versiones, todos los cambios juntos, de la más nueva a la más antigua), en tu idioma; se vuelve a abrir desde *Ajustes › Ayuda › Novedades* o con `/bodystudio changelog`, y el instalador de Dalamud muestra también los cambios de la última versión. **Visita guiada** paso a paso por toda la ventana, en inglés y español: se ofrece la primera vez, y se vuelve a empezar con el birrete, los ajustes o `/bodystudio tour` (ver `docs/skinstudio-architecture.md` y las auditorías `docs/skinstudio-audit-0.6.md` y `docs/skinstudio-audit-0.9.8.md`, y las pruebas con Bibo+, Rue+, YAB+ y TBSE-X en `docs/skinstudio-real-mods-0.9.9.md`).
+**Needs:** nothing else · **Interface:** English, Japanese, German and French · **[Full guide →](docs/linguabridge.md)**
+
+## Mod Curator
+
+<p><img src="docs/images/modcurator.webp" alt="Mod Curator: a list of loose mods ends up sorted into folders" width="100%"></p>
+
+Finds what is messy or broken in Penumbra and Glamourer, explains it and offers the fix.
+
+- **Nothing changes without your approval**: everything goes through a preview and can be undone, even after restarting the game.
+- **Organizes for you**: learns what you use each folder for and suggests where every mod and design goes.
+- **Spots problems**: duplicates, conflicts, broken mods or mods hidden by others, messy names and lost associations.
+- **Fixes pre-Dawntrail hair**, keeping a copy of the original files.
+- **Wardrobe**: your designs with pictures, to try on, compare and wear.
+- **Measures what you share** with Player Sync and Lightless, and which mods weigh the most.
+
+**Needs:** Penumbra, Glamourer or both · **Interface:** English, Spanish, German, French and Japanese · **[Full guide →](docs/modcurator.md)**
+
+## Body Studio
+
+<p><img src="docs/images/bodystudio.webp" alt="Body Studio: three of the included tattoo designs, on different skin tones" width="100%"></p>
+
+Place pictures or paint directly on your character's body and face, on the texture or in 3D.
+
+- **See it right away** on your character, with nothing installed until you like it.
+- **Saved as a Penumbra mod**, which you can open and edit again or share as a `.pmp`.
+- **200 sigils included** (the picture shows three of them), as a tattoo or as a raised scar.
+- **Relief**: scars, muscles and stitches blend with the skin's own normal map.
+- **Make-up**: take it from another mod and adjust its colour, its strength or its parts.
+- **Wet or oiled skin** in one click.
+
+**Needs:** Penumbra · **Interface:** English, Spanish, German, French and Japanese · **[Full guide →](docs/bodystudio.md)**
+
+## Privacy and security
+
+- **LinguaBridge** sends the text it translates to the service you choose: Google by default, DeepL or an AI. You pick which channels are translated, tells included, and nothing is sent until you finish or close the first-time setup. Your keys are stored encrypted with your Windows account.
+- **Mod Curator** never connects to the internet.
+- **Body Studio** only downloads the wet skin patterns from this repository, when you use them.
+- **No statistics**: none of them collects data about you.
+- **Logs and reports** leave out keys, your Windows user name and e-mail addresses. Still, have a look before you paste one in public.
+
+Found a security problem? See [SECURITY.md](SECURITY.md). Latest review: [security audit](docs/security-audit-2026-12.md) (in Spanish).
+
+## More information
+
+- **What's new**: each plugin shows its changes after an update. To see them again: `/lb changelog`, `/curator changelog` or `/bodystudio changelog`.
+- **Colours**: all three are readable with light and dark Dalamud styles, and you can choose the colours of their windows in the settings.
+- **Code**: architecture of [LinguaBridge](docs/linguabridge-architecture.md), [Mod Curator](docs/modcurator-architecture.md) and [Body Studio](docs/skinstudio-architecture.md) (in Spanish).
+
+## Credits
+
+- Body Studio's wet skin patterns come from *Drenched*, by [Silentbunny](https://ko-fi.com/silentbunny), used with permission ([terms](assets/SkinStudio/wet/CREDITS.md)).
+- The wet and oily material values come from *[SB] Wet Skin*, by skateboards.

@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
@@ -48,7 +49,7 @@ public sealed partial class MainWindow
                     sb.AppendLine("note: " + n);
                 sb.AppendLine(Data.DiskReader.Describe(p.ModDirectory, m.Dir));
             }
-            ImGui.SetClipboardText(sb.ToString());
+            ImGui.SetClipboardText(Redactor.CleanLines(sb.ToString()));
             SetStatus(T("Report copied. It contains folder and file names of a few mods and the start of their json files, nothing else.",
                         "Informe copiado. Contiene nombres de carpetas y archivos de unos pocos mods y el principio de sus json, nada más."));
         }

@@ -14,7 +14,7 @@ namespace SkinStudio.Tests;
 
 internal static class BrushTests
 {
-    private const string ProcreateArchive =
+    internal const string ProcreateArchive =
         "YnBsaXN0MDDUAQIDBAUGIyZZJGFyY2hpdmVyWCRvYmplY3RzVCR0b3BYJHZlcnNpb25fEA9OU0tleWVkQXJjaGl2ZXKkBwgcHVUkbnVsbNoJCgsMDQ4PEBESExQVFhcYGRobG1YkY2xhc3NfEBJkeW5hbWljc0ppdHRlclNpemVUbmFtZVpwbG90Sml0dGVyW3Bsb3RTcGFjaW5nWnNoYXBlQ291bnRfEBBzaGFwZUZsaXBYSml0dGVyXXNoYXBlSW52ZXJ0ZWRdc2hhcGVSb3RhdGlvblxzaGFwZVNjYXR0ZXKAAyM/0zMzMzMzM4ACIz/gAAAAAAAAIz/ZmZmZmZmaI0AIAAAAAAAACQgjP/AAAAAAAABaQ2hhaW4gbGlua9IeHyAhWCRjbGFzc2VzWiRjbGFzc25hbWWiISJbU2lsaWNhQnJ1c2hYTlNPYmplY3TRJCVUcm9vdIABEgABhqAACAARABsAJAApADIARABJAE8AZABrAIAAhQCQAJwApwC6AMgA1gDjAOUA7gDwAPkBAgELAQwBDQEWASEBJgEvAToBPQFJAVIBVQFaAVwAAAAAAAACAQAAAAAAAAAnAAAAAAAAAAAAAAAAAAABYQ==";
 
     public static void Run()
@@ -283,7 +283,7 @@ internal static class BrushTests
         return file;
     }
 
-    private static byte[] Abr6((int W, int H, bool Packed)[] tips)
+    internal static byte[] Abr6((int W, int H, bool Packed)[] tips)
     {
         var samp = new MemoryStream();
         foreach (var (w, h, packed) in tips)

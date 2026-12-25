@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,14 +37,14 @@ internal sealed class MaskStore
                 else
                 {
                     Directory.CreateDirectory(folder);
-                    File.WriteAllBytes(FileOf(l.Id), m.ToBytes());
+                    AtomicFile.WriteAllBytes(FileOf(l.Id), m.ToBytes());
                 }
                 lock (written)
                     written[l.Id] = (m, m?.Revision ?? 0);
             }
             catch (Exception ex)
             {
-                DiagLog.Warning(ex, $"Body Studio: could not save the mask of {l.Name}");
+                DiagLog.Warning(ex, $"Body Studio: could not save the mask of the layer {l.Id}");
             }
         }
     }
@@ -61,7 +62,7 @@ internal sealed class MaskStore
         }
         catch (Exception ex)
         {
-            DiagLog.Warning(ex, $"Body Studio: could not read the mask of {layer.Name}");
+            DiagLog.Warning(ex, $"Body Studio: could not read the mask of the layer {layer.Id}");
         }
     }
 

@@ -1,5 +1,51 @@
 [
   {
+    "Version": "1.19.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Please check your list of translated channels (Settings > Chat). A fault turned every channel back on each time the game started, tells included, so private messages could be sent to the translation service even after you had turned them off. What you choose now stays.",
+        "Your DeepL and AI keys are stored encrypted for your Windows account, and hidden again when the settings close. Keys already saved are encrypted the first time this version starts.",
+        "Nothing is translated until you have finished or closed the first-time setup, which now says what is sent and to whom.",
+        "A translation can never become a game command: anything that would be one is sent as plain text or not sent, and \"<pos>\"-like words only work if you wrote them yourself.",
+        "AI translation ignores orders hidden in other people's messages, and discards answers with links or texts that were not in the message.",
+        "AI services must use a secure address (https), except those on your own computer or home network.",
+        "Keys, your Windows user name and e-mail addresses are removed from the log.",
+        "\"Clear history\" also forgets the conversations used as context and the saved translations."
+      ],
+      "de": [
+        "Bitte prüfe deine Liste der übersetzten Kanäle (Einstellungen > Chat). Ein Fehler schaltete bei jedem Spielstart alle Kanäle wieder ein, auch Tells, sodass private Nachrichten an den Übersetzungsdienst gehen konnten, obwohl du sie ausgeschaltet hattest. Deine Auswahl bleibt jetzt erhalten.",
+        "Deine DeepL- und KI-Schlüssel werden für dein Windows-Konto verschlüsselt gespeichert und beim Schließen der Einstellungen wieder verborgen. Bereits gespeicherte Schlüssel werden beim ersten Start dieser Version verschlüsselt.",
+        "Es wird nichts übersetzt, bis du die Ersteinrichtung beendet oder geschlossen hast; sie sagt jetzt, was an wen gesendet wird.",
+        "Eine Übersetzung kann nie zu einem Spielbefehl werden: Was einer wäre, wird als normaler Text oder gar nicht gesendet, und Wörter wie „<pos>“ wirken nur, wenn du sie selbst geschrieben hast.",
+        "Die KI-Übersetzung ignoriert Anweisungen, die in Nachrichten anderer versteckt sind, und verwirft Antworten mit Links oder Texten, die nicht in der Nachricht standen.",
+        "KI-Dienste brauchen eine sichere Adresse (https), außer auf deinem eigenen Computer oder in deinem Heimnetz.",
+        "Schlüssel, dein Windows-Benutzername und E-Mail-Adressen werden aus dem Protokoll entfernt.",
+        "„Verlauf löschen“ vergisst auch die als Kontext genutzten Unterhaltungen und die gespeicherten Übersetzungen."
+      ],
+      "fr": [
+        "Vérifie ta liste de canaux traduits (Réglages > Chat). Une erreur réactivait tous les canaux à chaque démarrage du jeu, messages privés compris : ils pouvaient donc être envoyés au service de traduction même si tu les avais désactivés. Ton choix est maintenant conservé.",
+        "Tes clés DeepL et IA sont enregistrées chiffrées pour ton compte Windows, et masquées à nouveau quand les réglages se ferment. Les clés déjà enregistrées sont chiffrées au premier démarrage de cette version.",
+        "Rien n'est traduit tant que tu n'as pas terminé ou fermé la première configuration, qui dit maintenant ce qui est envoyé et à qui.",
+        "Une traduction ne peut jamais devenir une commande du jeu : ce qui en serait une est envoyé comme simple texte ou pas du tout, et les mots comme « <pos> » ne fonctionnent que si tu les as écrits toi-même.",
+        "La traduction par IA ignore les ordres cachés dans les messages des autres et rejette les réponses avec des liens ou des textes absents du message.",
+        "Les services d'IA doivent utiliser une adresse sécurisée (https), sauf sur ton propre ordinateur ou ton réseau domestique.",
+        "Les clés, ton nom d'utilisateur Windows et les adresses e-mail sont retirés du journal.",
+        "« Effacer l'historique » oublie aussi les conversations utilisées comme contexte et les traductions gardées."
+      ],
+      "ja": [
+        "翻訳するチャンネルの一覧をご確認ください（設定 > チャット）。不具合により、ゲームを起動するたびにTellを含むすべてのチャンネルが再び有効になり、オフにした個人メッセージも翻訳サービスに送信される可能性がありました。今後は選んだ内容が保たれます。",
+        "DeepLとAIのキーは、Windowsアカウント用に暗号化して保存され、設定を閉じると再び非表示になります。保存済みのキーは、このバージョンの初回起動時に暗号化されます。",
+        "初回設定を終えるか閉じるまで、何も翻訳されません。設定画面には、何がどこへ送信されるかが表示されます。",
+        "翻訳がゲームのコマンドになることはありません。コマンドになりうるものは通常の文字として送られるか、送信されません。「<pos>」のような語は、自分で書いた場合だけ機能します。",
+        "AI翻訳は他の人のメッセージに隠された指示を無視し、元のメッセージにないリンクや文章を含む回答を破棄します。",
+        "AIサービスには安全なアドレス（https）が必要です。自分のPCや家庭内ネットワークのものは除きます。",
+        "キー、Windowsのユーザー名、メールアドレスはログから取り除かれます。",
+        "「履歴を消去」すると、文脈として使われた会話と保存された翻訳も消去されます。"
+      ]
+    }
+  },
+  {
     "Version": "1.18.0",
     "Date": "2026-12-24",
     "Changes": {

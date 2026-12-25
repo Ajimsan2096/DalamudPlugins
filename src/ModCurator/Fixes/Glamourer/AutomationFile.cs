@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -64,7 +65,7 @@ public static class AutomationFile
         Directory.CreateDirectory(backupDir);
         File.Copy(file, Path.Combine(backupDir, "automation.json"), true);
         entry["Design"] = design.ToString();
-        File.WriteAllText(file, root.ToString(Formatting.Indented));
+        AtomicFile.WriteAllText(file, root.ToString(Formatting.Indented));
         return null;
     }
 

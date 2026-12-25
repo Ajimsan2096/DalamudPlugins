@@ -113,7 +113,7 @@
  "Check usage": "使用量を確認",
  "Retry used-up keys": "上限に達したキーを再試行",
  "Keys that ran out are skipped for a few hours. Use this after your monthly quota resets.": "上限に達したキーは数時間スキップされます。月間の上限がリセットされた後に使ってください。",
- "Free plan: 500,000 characters/month per account (deepl.com > API > \"DeepL API Free\"). Keys are stored in plain text in your Dalamud plugin config folder.": "無料プラン：1アカウントあたり月50万文字（deepl.com > API >「DeepL API Free」）。キーはDalamudのプラグイン設定フォルダに平文で保存されます。",
+ "Free plan: 500,000 characters/month per account (deepl.com > API > \"DeepL API Free\"). Keys are stored encrypted in your Dalamud plugin config folder: they only work on this PC and Windows account.": "無料プラン: アカウントごとに月500,000文字 (deepl.com > API > \"DeepL API Free\")。キーは暗号化されて Dalamud のプラグイン設定フォルダに保存され、このPCとこの Windows アカウントでのみ使えます。",
  "DeepL options": "DeepLのオプション",
  "British English output (instead of American)": "英語をイギリス英語で出力（アメリカ英語の代わりに）",
  "Use Google automatically if DeepL fails": "DeepLが失敗したら自動でGoogleを使う",
@@ -223,7 +223,7 @@
  "0.2-0.4 keeps translations faithful. Higher = freer, more creative wording.": "0.2〜0.4で忠実な翻訳になります。高いほど自由で創造的な言い回しになります。",
  "{target} is replaced by the target language. Keep the [[xx]] output rule.": "{target} は翻訳先の言語に置き換えられます。出力ルール [[xx]] は残してください。",
  "Reset prompt": "プロンプトをリセット",
- "Messages (yours and your partners') are sent to the provider you pick. Free plans may store them or use them for training; check each provider's terms. A local model (Ollama / LM Studio) keeps everything on your PC. Keys are stored in plain text in your plugin config.": "メッセージ（あなたと相手のもの）は選んだプロバイダーに送信されます。無料プランでは保存されたり学習に使われたりする場合があるので、各プロバイダーの規約を確認してください。ローカルモデル（Ollama／LM Studio）ならすべてPC内で完結します。キーはプラグイン設定に平文で保存されます。",
+ "Messages (yours and your partners') are sent to the provider you pick. Free plans may store them or use them for training; check each provider's terms. A local model (Ollama / LM Studio) keeps everything on your PC. Keys are stored encrypted in your plugin config.": "メッセージ（あなたと相手のもの）は選んだプロバイダーに送信されます。無料プランでは保存されたり学習に使われたりする場合があるので、各プロバイダーの規約を確認してください。ローカルモデル（Ollama／LM Studio）ならすべてPC内で完結します。キーは暗号化されてプラグイン設定に保存されます。",
  "Glossary": "用語集",
  "Status: {0}": "状態：{0}",
  "Import recommended terms": "おすすめの用語をインポート",
@@ -570,6 +570,13 @@
  "Debug": "デバッグ",
  "System messages": "システムメッセージ",
  "Notice": "お知らせ",
-  "What's new": "新機能",
-  "What changed in the latest versions (also /lb changelog).": "最近のバージョンの変更点（/lb changelog でも開けます）。"
+ "What's new": "新機能",
+ "What changed in the latest versions (also /lb changelog).": "最近のバージョンの変更点（/lb changelog でも開けます）。",
+ "Use an address that starts with https://. Plain http:// is only allowed for this PC or your own network.": "https:// で始まるアドレスを使ってください。http:// はこのPCまたは自分のネットワーク内でのみ使えます。",
+ "Your saved API keys could not be read (they only work on the PC and Windows account where they were saved). Paste them again in /lb config.": "保存されたAPIキーを読み込めませんでした（キーは保存したPCと Windows アカウントでのみ使えます）。/lb config でもう一度貼り付けてください。",
+ "To be translated, messages are sent over the internet to the service you choose in the next step (Google, DeepL or an AI provider): the ones you write, and the ones other players write in the channels you tick. Received chat is not sent anywhere until you finish or close this setup.": "翻訳のため、メッセージは次のステップで選ぶサービス（Google、DeepL、またはAIプロバイダー）にインターネット経由で送信されます。対象は、あなたが書いたものと、チェックしたチャンネルで他のプレイヤーが書いたものです。このセットアップを完了するか閉じるまで、受信したチャットはどこにも送信されません。",
+ "Tells are private conversations: untick them if you do not want them sent to the translation service.": "Tell は個人的な会話です。翻訳サービスに送信したくない場合はチェックを外してください。",
+ "the answer was not a translation": "回答が翻訳ではありませんでした",
+ "unexpected answer": "予期しない応答",
+ "address not allowed: use https:// (http:// only for this PC or your own network)": "使えないアドレスです: https:// を使ってください（http:// はこのPCまたは自分のネットワークのみ）"
 }

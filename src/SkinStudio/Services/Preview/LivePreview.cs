@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -44,15 +45,14 @@ internal sealed class LivePreview
 
     public bool Owns(string path)
     {
-        try
-        {
-            var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            return Path.IsPathRooted(path) && Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
+        return SafePath.IsInside(folder, path);
+    }
+
+    /// <summary>A file of the preview's own folder; the game's names come from mods, so only their letters are used.</summary>
+    private string FileFor(string game, int n, string extension)
+    {
+        var name = ModFolder.CleanName(Path.GetFileNameWithoutExtension(game));
+        return Path.Combine(folder, $"{(name.Length > 80 ? name[..80] : name)}_{n}{extension}");
     }
 
     public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face = null)
@@ -74,7 +74,7 @@ internal sealed class LivePreview
             var now = Seen.Now(img.Pixels);
             if (!written.TryGetValue(game, out var known) || !now.Same(known.Content) || known.Divisor != divisor || !File.Exists(known.File))
             {
-                known = (now, divisor, Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.tex"));
+                known = (now, divisor, FileFor(game, n, ".tex"));
                 WriteTexture(known.File, img);
                 written[game] = known;
             }
@@ -86,7 +86,7 @@ internal sealed class LivePreview
             {
                 if (!once.TryGetValue(game, out var known) || !ReferenceEquals(known.Content, content) || known.Size != size || !File.Exists(known.File))
                 {
-                    known = (content, size, Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}{Path.GetExtension(game)}"));
+                    known = (content, size, FileFor(game, n, ModFolder.CleanName(Path.GetExtension(game))));
                     write(known.File);
                     once[game] = known;
                 }
@@ -100,7 +100,7 @@ internal sealed class LivePreview
         }
         foreach (var (game, data) in materials)
         {
-            var file = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.mtrl");
+            var file = FileFor(game, n, ".mtrl");
             File.WriteAllBytes(file, data);
             files[game] = file;
         }

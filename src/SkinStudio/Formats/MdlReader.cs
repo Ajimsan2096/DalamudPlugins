@@ -47,6 +47,13 @@ public static class MdlReader
     private const int TSingle1 = 0, TSingle2 = 1, TSingle3 = 2, TSingle4 = 3, TUByte4 = 5, TShort2 = 6, TShort4 = 7,
         TUByte4N = 8, TShort2N = 9, TShort4N = 10, THalf2 = 13, THalf4 = 14, TUShort4 = 17;
 
+    /// <summary>
+    /// Far over any model of the game. Models come from mods, and their meshes can share the same bytes: without a limit
+    /// a small file could ask for all the memory there is.
+    /// </summary>
+    private const int MaxMeshes = 4096, MaxVertices = 8_000_000, MaxIndices = 48_000_000, MaxPieces = 1 << 18, MaxTable = 1024, MaxName = 1024;
+    private const float MaxPosition = 1000f, MaxUv = 64f;
+
     private readonly record struct Element(int Stream, int Offset, int Type, int Usage, int UsageIndex);
 
     public static MdlData Read(byte[] data)
@@ -83,11 +90,15 @@ public static class MdlReader
         r.ReadUInt16();
         r.ReadUInt16();
         var stringSize = (int)r.ReadUInt32();
+        if (stringSize < 0 || stringSize > data.Length)
+            throw new InvalidDataException("the model is cut short");
         var strings = r.ReadBytes(stringSize);
 
         r.ReadSingle();
         int meshCount = r.ReadUInt16(), attributeCount = r.ReadUInt16(), submeshCount = r.ReadUInt16(), materialCount = r.ReadUInt16();
         int boneCount = r.ReadUInt16(), boneTableCount = r.ReadUInt16();
+        if (meshCount > MaxMeshes)
+            throw new InvalidDataException($"too many meshes: {meshCount}");
         r.BaseStream.Position += 2 * 3;
         r.ReadByte();
         r.ReadByte();
@@ -144,11 +155,20 @@ public static class MdlReader
         var first = lodMeshCount[0] > 0 ? lodMeshIndex[0] : 0;
         var count = lodMeshCount[0] > 0 ? lodMeshCount[0] : meshCount;
         var result = new List<MdlMesh>();
+        long vertices = 0, indices = 0;
+        var piecesLeft = MaxPieces;
         for (var m = first; m < first + count && m < meshCount; m++)
         {
             var mesh = meshes[m];
             if (mesh.VertexCount == 0 || mesh.IndexCount < 3 || m >= declCount)
                 continue;
+            vertices += mesh.VertexCount;
+            indices += mesh.IndexCount;
+            if (vertices > MaxVertices || indices > MaxIndices)
+                throw new InvalidDataException("the model is too big");
+            var ib = (long)indexOffset[0] + mesh.StartIndex * 2L;
+            if (ib + mesh.IndexCount / 3 * 3 * 2L > data.Length)
+                throw new InvalidDataException("index data out of range");
             var pos = new Vector3[mesh.VertexCount];
             var nrm = new Vector3[mesh.VertexCount];
             var uv = new Vector2[mesh.VertexCount];
@@ -167,7 +187,7 @@ public static class MdlReader
                     var at = baseOffset + (long)v * stride;
                     if (at < 0 || at + Size(el.Type) > data.Length)
                         throw new InvalidDataException("vertex data out of range");
-                    var value = Decode(data, (int)at, el.Type);
+                    var value = Bounded(Decode(data, (int)at, el.Type), el.Usage == UsageUv ? MaxUv : MaxPosition);
                     switch (el.Usage)
                     {
                         case UsagePosition: pos[v] = new Vector3(value.X, value.Y, value.Z); break;
@@ -185,9 +205,6 @@ public static class MdlReader
             if (!hasPos || !hasUv)
                 continue;
             var idx = new int[mesh.IndexCount / 3 * 3];
-            var ib = (long)indexOffset[0] + mesh.StartIndex * 2L;
-            if (ib + idx.Length * 2L > data.Length)
-                throw new InvalidDataException("index data out of range");
             for (var i = 0; i < idx.Length; i++)
             {
                 idx[i] = BitConverter.ToUInt16(data, (int)(ib + i * 2));
@@ -195,22 +212,24 @@ public static class MdlReader
                     throw new InvalidDataException("vertex index out of range");
             }
             result.Add(new MdlMesh { MaterialIndex = mesh.Material, Positions = pos, Normals = nrm, Uvs = uv, Indices = idx, Skin = skin, Uvs2 = uv2,
-                                     Pieces = PiecesOf(mesh.StartIndex, idx.Length, pieces, mesh.Piece, mesh.PieceCount, attributes) });
+                                     Pieces = PiecesOf(mesh.StartIndex, idx.Length, pieces, mesh.Piece, mesh.PieceCount, attributes, ref piecesLeft) });
         }
         return new MdlData { Meshes = result, MaterialNames = materialNames, BoneNames = boneNames };
     }
 
     /// <summary>The pieces of a mesh, or none unless they cover it one after another: then it is drawn whole.</summary>
-    private static List<MdlPiece> PiecesOf(uint meshStart, int meshCount, (uint Start, uint Count, uint Mask)[] all, int first, int count, string[] attributes)
+    private static List<MdlPiece> PiecesOf(uint meshStart, int meshCount, (uint Start, uint Count, uint Mask)[] all, int first, int count, string[] attributes, ref int left)
     {
         var result = new List<MdlPiece>();
+        if ((left -= count) < 0)
+            return result;
         long at = 0;
         for (var i = first; i < first + count; i++)
         {
             if (i >= all.Length || all[i].Start - (long)meshStart != at || all[i].Count % 3 != 0 || at + all[i].Count > meshCount)
                 return new();
             var mask = all[i].Mask;
-            result.Add(new MdlPiece((int)at, (int)all[i].Count, attributes.Where((_, a) => a < 32 && (mask >> a & 1) != 0).ToArray()));
+            result.Add(new MdlPiece((int)at, (int)all[i].Count, attributes.Take(32).Where((_, a) => (mask >> a & 1) != 0).ToArray()));
             at += all[i].Count;
         }
         return at == meshCount ? result : new();
@@ -242,6 +261,11 @@ public static class MdlReader
                     r.BaseStream.Position = entries + t * 4L;
                     var at = r.BaseStream.Position;
                     int offset = r.ReadUInt16(), size = r.ReadUInt16();
+                    if (size > MaxTable)
+                    {
+                        tables[t] = Array.Empty<ushort>();
+                        continue;
+                    }
                     r.BaseStream.Position = at + offset * 4L;
                     var table = new ushort[size];
                     for (var i = 0; i < size; i++)
@@ -298,8 +322,16 @@ public static class MdlReader
     {
         if (offset < 0 || offset >= strings.Length)
             return string.Empty;
-        var end = Array.IndexOf(strings, (byte)0, offset);
-        return Encoding.UTF8.GetString(strings, offset, (end < 0 ? strings.Length : end) - offset);
+        var longest = Math.Min(MaxName, strings.Length - offset);
+        var end = Array.IndexOf(strings, (byte)0, offset, longest);
+        return Encoding.UTF8.GetString(strings, offset, end < 0 ? longest : end - offset);
+    }
+
+    /// <summary>The same numbers when they make sense: not a number, or kilometres away, would break the sums done with them later.</summary>
+    private static Vector4 Bounded(Vector4 v, float max)
+    {
+        float One(float f) => float.IsFinite(f) ? Math.Clamp(f, -max, max) : 0f;
+        return new Vector4(One(v.X), One(v.Y), One(v.Z), One(v.W));
     }
 
     private static int Size(int type) => type switch

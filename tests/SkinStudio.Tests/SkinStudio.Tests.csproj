@@ -24,7 +24,6 @@
     <Compile Include="../../src/SkinStudio/Services/Storage/ProjectWriter.cs" Link="Plugin/Services/ProjectWriter.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ModWriter.cs" Link="Plugin/Services/ModWriter.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/PmpFile.cs" Link="Plugin/Services/PmpFile.cs" />
-    <Compile Include="../../src/SkinStudio/Services/Storage/SafeFile.cs" Link="Plugin/Services/SafeFile.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/UnsavedStore.cs" Link="Plugin/Services/UnsavedStore.cs" />
     <Compile Include="../../src/SkinStudio/Services/Painting/Painter.cs" Link="Plugin/Services/Painter.cs" />
     <Compile Include="../../src/SkinStudio/Services/Painting/StrokeQueue.cs" Link="Plugin/Services/StrokeQueue.cs" />
@@ -33,6 +32,7 @@
     <Compile Include="../../src/SkinStudio/Services/Storage/MaskStore.cs" Link="Plugin/Services/MaskStore.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ModFolder.cs" Link="Plugin/Services/ModFolder.cs" />
     <Compile Include="../../src/Shared/Theme/Contrast.cs" Link="Shared/Theme/Contrast.cs" />
+    <Compile Include="../../src/Shared/Security/*.cs" Exclude="../../src/Shared/Security/SafeLog.cs" Link="Shared/Security/%(Filename)%(Extension)" />
     <Compile Include="../../src/Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
     <Compile Include="../../src/Shared/Changelog/Changelog.cs" Link="Shared/Changelog/Changelog.cs" />
     <Reference Include="Newtonsoft.Json" HintPath="$(DalamudLibPath)Newtonsoft.Json.dll" Private="true" />

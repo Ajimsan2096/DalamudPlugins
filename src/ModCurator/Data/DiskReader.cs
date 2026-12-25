@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -252,8 +253,9 @@ public sealed partial class DiskReader
             local = source.ToString().Replace('\\', '/');
             try
             {
-                var file = new FileInfo(Path.Combine(modPath, local.Replace('/', Path.DirectorySeparatorChar)));
-                if (file.Exists)
+                // Only inside the mod: its json is somebody else's, and asking Windows about "\\server\file" would
+                // already send the user's credentials there.
+                if (SafePath.Resolve(modPath, local) is { } full && new FileInfo(full) is { Exists: true } file)
                     size = file.Length;
             }
             catch (Exception)
@@ -280,7 +282,7 @@ public sealed partial class DiskReader
     {
         var path = Path.Combine(modDirectory, dir);
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine($"Mod folder: {path}");
+        sb.AppendLine($"Mod folder: {dir}");
         try
         {
             if (!Directory.Exists(path))
@@ -402,7 +404,9 @@ public sealed partial class DiskReader
     public static bool ComputeContentHash(string modDirectory, string dir, ModFiles f)
     {
         var root = Path.Combine(modDirectory, dir);
-        var infos = f.FileMap.Select(x => (x.Game, File: new FileInfo(Path.Combine(root, x.Local.Replace('/', Path.DirectorySeparatorChar)))))
+        // Files the json places outside the mod's own folder are never opened.
+        var infos = f.FileMap.Select(x => (x.Game, Full: SafePath.Resolve(root, x.Local))).Where(x => x.Full != null)
+            .Select(x => (x.Game, File: new FileInfo(x.Full!)))
             .OrderBy(x => x.Game, StringComparer.Ordinal).ThenBy(x => x.File.FullName, StringComparer.Ordinal).ToList();
         long stamp = infos.Count;
         foreach (var (_, file) in infos)

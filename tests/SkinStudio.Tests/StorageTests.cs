@@ -90,12 +90,20 @@ public static class StorageTests
         var paths = new[] { Path.Combine(root, "secret.png"), "../../secret.png", "..\\..\\secret.png", "C:\\Users\\Jane\\secret.png", "\\\\server\\share\\secret.png", "..", "C:secret.png" };
         Project(new { Version = 1, Layers = paths.Select(p => new Layer { ImagePath = p }) });
         var loaded = ProjectFile.Load(Path.Combine(root, "mod"));
-        Check(loaded.Layers.Count == paths.Length && loaded.Layers.All(l => Path.GetDirectoryName(l.ImagePath) == dir && !File.Exists(l.ImagePath)), "someone's project: pictures are only taken from its own folder");
+        Check(loaded.Layers.Count == paths.Length && loaded.Layers.All(l => l.ImagePath.Length == 0 || Path.GetDirectoryName(l.ImagePath) == dir && !File.Exists(l.ImagePath)), "someone's project: pictures are only taken from its own folder");
         Check(loaded.Body == null, "someone's project: one of an earlier version opens without its body");
 
         File.WriteAllText(Path.Combine(dir, ProjectFile.File), "{\"Version\":2,\"Body\":null,\"Layers\":[null,{\"Name\":null,\"ImagePath\":null,\"GroupKey\":null}]}");
         var odd = ProjectFile.Load(Path.Combine(root, "mod")).Layers.Single();
         Check(odd is { Name: "", ImagePath: "", GroupKey: "" }, "someone's project: empty values don't break it");
+
+        foreach (var body in new[] { "{\"Skins\":[null,{\"Key\":null,\"Slots\":null}]}", "{\"Skins\":null}", "{\"Skins\":[{\"Slots\":[\"Wings\"]}]}", "[]", "3" })
+        {
+            File.WriteAllText(Path.Combine(dir, ProjectFile.File), $"{{\"Version\":2,\"Body\":{body},\"Layers\":[{{\"GroupKey\":\"a\"}}]}}");
+            var strange = ProjectFile.Load(Path.Combine(root, "mod"));
+            SkinRemap.Apply(strange.Body, new[] { new SkinGroup { Key = "b", Parts = new() { new SkinPart { Slot = BodySlot.Body, ModelGamePath = "", ModelSource = "", Surfaces = new() } } } }, strange.Layers);
+            Check(strange.Layers.Single().GroupKey == "b", $"someone's project: an odd body doesn't break it ({body})");
+        }
 
         Project(new { Version = ProjectFile.Version + 1, Layers = Array.Empty<Layer>() });
         var refused = false;
@@ -138,15 +146,19 @@ public static class StorageTests
 
         var outside = Path.Combine(Path.GetDirectoryName(mod)!, "outside.txt");
         File.WriteAllText(outside, "x");
+        File.WriteAllText(Path.ChangeExtension(outside, ".tex"), "x");
         File.WriteAllText(Path.Combine(mod, "note.txt"), "x");
-        File.WriteAllText(Path.Combine(mod, "default_mod.json"), new JObject { ["Files"] = new JObject { ["1"] = "..\\outside.txt", ["2"] = outside, ["3"] = "note.txt", ["4"] = "chara\\..\\..\\outside.txt" } }.ToString());
+        Directory.CreateDirectory(Path.Combine(mod, ProjectFile.Folder));
+        File.WriteAllText(Path.Combine(mod, ProjectFile.Folder, "p.tex"), "x");
+        File.WriteAllText(Path.Combine(mod, "default_mod.json"), new JObject { ["Files"] = new JObject { ["1"] = "..\\outside.txt", ["2"] = outside, ["3"] = "note.txt", ["4"] = "chara\\..\\..\\outside.txt", ["5"] = "..\\outside.tex", ["6"] = "skinstudio\\p.tex" } }.ToString());
         Save("third", c);
-        Check(File.Exists(outside) && File.Exists(Path.Combine(mod, "note.txt")), "save: a mod from someone else can't have other files removed");
+        Check(File.Exists(outside) && File.Exists(Path.ChangeExtension(outside, ".tex")) && File.Exists(Path.Combine(mod, "note.txt")) && File.Exists(Path.Combine(mod, ProjectFile.Folder, "p.tex")), "save: a mod from someone else can't have other files removed");
         var refused = false;
         using (var w = new ModWriter(mod))
-            try { w.Stage("chara/../../outside.tex"); }
-            catch (InvalidOperationException) { refused = true; }
-        Check(refused, "save: nothing is written outside the mod");
+            foreach (var path in new[] { "chara/../../outside.tex", "skinstudio/a.tex", "chara/run.exe" })
+                try { w.Stage(path); refused = false; break; }
+                catch (InvalidDataException) { refused = true; }
+        Check(refused, "save: nothing is written outside the mod, nor over the project");
     }
 
     private static void RunPmp(string root)
@@ -185,7 +197,7 @@ public static class StorageTests
         var failed = false;
         try { PmpFile.Write(mod, pmp, true); }
         catch (IOException) { failed = true; }
-        Check(failed && Entries().Length == 6 && !File.Exists(pmp + ".tmp"), "share: a .pmp that can't be made leaves the one before");
+        Check(failed && Entries().Length == 6 && Directory.GetFiles(root, "*.tmp").Length == 0, "share: a .pmp that can't be made leaves the one before");
     }
 
     private static void RunUnsaved(string root)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using DalamudPlugins.Shared.Security;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -15,7 +16,7 @@ internal sealed class ModWriter : IDisposable
 {
     private readonly string dir, staging;
     private readonly bool made;
-    private readonly List<(string Game, string Relative, string File)> staged = new();
+    private readonly List<(string Game, string Target, string File)> staged = new();
     private int count;
     private bool done;
 
@@ -32,12 +33,10 @@ internal sealed class ModWriter : IDisposable
     /// <summary>Where to write the file that will stand for a game path.</summary>
     public string Stage(string gamePath)
     {
-        var relative = gamePath.Replace('/', Path.DirectorySeparatorChar);
-        if (!Inside(relative))
-            throw new InvalidOperationException($"not a game path: {gamePath}");
+        var target = TargetOf(gamePath);
         var file = Path.Combine(staging, count++ + Path.GetExtension(gamePath));
-        staged.RemoveAll(s => string.Equals(s.Relative, relative, StringComparison.OrdinalIgnoreCase));
-        staged.Add((gamePath, relative, file));
+        staged.RemoveAll(s => string.Equals(s.Target, target, StringComparison.OrdinalIgnoreCase));
+        staged.Add((gamePath, target, file));
         return file;
     }
 
@@ -45,24 +44,22 @@ internal sealed class ModWriter : IDisposable
     public void Commit(JObject meta)
     {
         var before = FilesOf(dir);
-        foreach (var (_, relative, file) in staged)
+        foreach (var (_, target, file) in staged)
         {
-            var target = Path.Combine(dir, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Move(file, target, true);
         }
-        SafeFile.WriteText(Path.Combine(dir, "default_mod.json"), new JObject
+        AtomicFile.WriteAllText(Path.Combine(dir, "default_mod.json"), new JObject
         {
             ["Name"] = string.Empty,
             ["Priority"] = 0,
-            ["Files"] = JObject.FromObject(staged.ToDictionary(s => s.Game, s => s.Relative.Replace(Path.DirectorySeparatorChar, '\\'))),
+            ["Files"] = JObject.FromObject(staged.ToDictionary(s => s.Game, s => s.Game.Replace('/', '\\'))),
             ["FileSwaps"] = new JObject(),
             ["Manipulations"] = new JArray(),
         }.ToString(Formatting.Indented));
-        SafeFile.WriteText(Path.Combine(dir, "meta.json"), meta.ToString(Formatting.Indented));
+        AtomicFile.WriteAllText(Path.Combine(dir, "meta.json"), meta.ToString(Formatting.Indented));
         done = true;
-        var now = staged.Select(s => s.Relative).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var old in before.Where(f => !now.Contains(f)))
+        foreach (var old in before)
             Remove(old);
     }
 
@@ -87,7 +84,7 @@ internal sealed class ModWriter : IDisposable
         {
             var file = Path.Combine(dir, "default_mod.json");
             return File.Exists(file) && JObject.Parse(File.ReadAllText(file))["Files"] is JObject files
-                ? files.Properties().Select(p => p.Value.ToString().Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar)).ToList()
+                ? files.Properties().Select(p => p.Value.ToString()).ToList()
                 : new();
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
@@ -97,20 +94,21 @@ internal sealed class ModWriter : IDisposable
         }
     }
 
-    /// <summary>Whether a path stays in the folder where the game's files go: the mod may come from someone else.</summary>
-    private bool Inside(string relative)
+    /// <summary>A file's place in the mod. The project's folder is not one: nothing of the game goes there.</summary>
+    private string TargetOf(string path)
     {
-        var chara = Path.Combine(dir, "chara") + Path.DirectorySeparatorChar;
-        return !Path.IsPathRooted(relative) && Path.GetFullPath(Path.Combine(dir, relative)).StartsWith(chara, StringComparison.OrdinalIgnoreCase);
+        var file = ModFolder.FileFor(dir, path);
+        return SafePath.IsInside(Path.Combine(dir, ProjectFile.Folder), file) ? throw new InvalidDataException($"not a file of the game: {path}") : file;
     }
 
+    /// <summary>Removes a file of the previous save that this one doesn't have. The list may come from someone else's mod.</summary>
     private void Remove(string relative)
     {
         try
         {
-            if (!Inside(relative))
+            var file = TargetOf(relative);
+            if (staged.Any(s => string.Equals(s.Target, file, StringComparison.OrdinalIgnoreCase)))
                 return;
-            var file = Path.GetFullPath(Path.Combine(dir, relative));
             File.Delete(file);
             for (var folder = Path.GetDirectoryName(file); folder != null && folder.Length > dir.Length && !Directory.EnumerateFileSystemEntries(folder).Any(); folder = Path.GetDirectoryName(folder))
                 Directory.Delete(folder);

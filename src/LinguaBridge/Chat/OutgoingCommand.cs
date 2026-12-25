@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using LinguaBridge.Translation;
 using static LinguaBridge.Localization.Loc;
 
@@ -9,7 +10,7 @@ namespace LinguaBridge.Chat;
 /// <summary>
 /// Parses "/tr [:fr] [/p | /t First Last@World | /t &lt;t&gt;] text" into its parts.
 /// </summary>
-public sealed record OutgoingCommand(string ChannelPrefix, Language? Target, string Text)
+public sealed partial record OutgoingCommand(string ChannelPrefix, Language? Target, string Text)
 {
     private static readonly HashSet<string> ChannelCommands = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -24,6 +25,29 @@ public sealed record OutgoingCommand(string ChannelPrefix, Language? Target, str
     };
 
     private static readonly HashSet<string> TellCommands = new(StringComparer.OrdinalIgnoreCase) { "/t", "/tell" };
+
+    /// <summary>"First Last@World" (or without the world), the only thing a /tell may be sent to besides a placeholder.</summary>
+    [GeneratedRegex(@"^\p{L}[\p{L}'\-]* \p{L}[\p{L}'\-]*(@\p{L}+)?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PlayerRegex();
+
+    [GeneratedRegex(@"^<[A-Za-z0-9]{1,8}>\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PlaceholderRegex();
+
+    /// <summary>
+    /// True for the start of a chat line that only chooses where it goes: "/p ", "/t First Last@World ", "/t &lt;t&gt; ".
+    /// Any other command is not a channel, and nothing that comes from a translation may be sent with it.
+    /// </summary>
+    public static bool IsChannelPrefix(string prefix)
+    {
+        if (prefix.Length < 3 || prefix[^1] != ' ' || prefix[^2] == ' ')
+            return false;
+        var text = prefix[..^1];
+        var space = text.IndexOf(' ');
+        if (space < 0)
+            return ChannelCommands.Contains(text);
+        var to = text[(space + 1)..];
+        return TellCommands.Contains(text[..space]) && (PlayerRegex().IsMatch(to) || PlaceholderRegex().IsMatch(to));
+    }
 
     public static OutgoingCommand? Parse(string args, out string? error)
     {

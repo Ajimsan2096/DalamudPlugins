@@ -1,6 +1,11 @@
 using System;
 using SkinStudio.Tests;
 
+// "2/4" runs the second of four parts, to run them at the same time; without it, everything.
+int part = 0, parts = 1, suites = 0;
+if (args.Length > 0 && args[0].Split('/') is [var a, var b])
+    (part, parts) = (int.Parse(a) - 1, int.Parse(b));
+
 Run("File formats", FormatTests.Run);
 Run("Projection", ProjectionTests.Run);
 Run("Wrapping round a limb", WrapTests.Run);
@@ -48,13 +53,18 @@ Run("Repainting only what changes", LiveTests.Run);
 Run("The brush held down", PainterTests.Run);
 Run("Colours that read on light and dark looks", ThemeTests.Run);
 Run("What's new after an update", ChangelogTests.Run);
+Run("Projects and names from strangers", SecurityTests.RunProjects);
+Run("Damaged and hostile files", SecurityTests.RunReaders);
+Run("Archives that unpack to too much", SecurityTests.RunArchives);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");
 return Assert.Failures == 0 ? 0 : 1;
 
-static void Run(string name, Action suite)
+void Run(string name, Action suite)
 {
+    if (suites++ % parts != part)
+        return;
     Console.WriteLine($"== {name}");
     try
     {

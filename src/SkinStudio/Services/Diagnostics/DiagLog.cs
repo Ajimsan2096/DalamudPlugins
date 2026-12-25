@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -45,7 +46,8 @@ internal static class DiagLog
         catch
         {
         }
-        var entry = new Entry(DateTime.UtcNow, level, message, ex == null ? null : Describe(ex));
+        // These lines are copied into the report people paste in public.
+        var entry = new Entry(DateTime.UtcNow, level, Redactor.Clean(message), ex == null ? null : Redactor.Clean(Describe(ex)));
         lock (gate)
         {
             entries.Enqueue(entry);

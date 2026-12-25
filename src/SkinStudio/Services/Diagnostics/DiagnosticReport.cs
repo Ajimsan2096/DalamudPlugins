@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -17,8 +18,6 @@ namespace SkinStudio.Services;
 
 internal static class DiagnosticReport
 {
-    private static readonly string Profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
     public static string Build(Plugin plugin)
     {
         var sb = new StringBuilder();
@@ -49,8 +48,8 @@ internal static class DiagnosticReport
             if (plugin.Penumbra.Available)
             {
                 var dir = plugin.Penumbra.ModDirectory();
-                Line($"  mod folder: {Redact(dir)} ({(Directory.Exists(dir) ? "exists" : "MISSING")})");
-                Line($"  your character's collection now: {plugin.Penumbra.PlayerCollection()?.Name ?? "none"} ({plugin.Penumbra.PlayerCollection()?.Id})");
+                Line($"  mod folder: {Redactor.Clean(dir)} ({(Directory.Exists(dir) ? "exists" : "MISSING")})");
+                Line($"  your character's collection now: {plugin.Penumbra.PlayerCollection()?.Id.ToString() ?? "none"}");
             }
         });
         Try("installed plugins", () =>
@@ -83,7 +82,7 @@ internal static class DiagnosticReport
                 Line("the body has not been read");
                 return;
             }
-            Line($"read at {ws.LastScanAt:HH:mm:ss} UTC in {ws.LastScanTime.TotalMilliseconds:F0} ms · collection {scan.CollectionName} ({scan.Collection})");
+            Line($"read at {ws.LastScanAt:HH:mm:ss} UTC in {ws.LastScanTime.TotalMilliseconds:F0} ms · collection {scan.Collection}");
             Line($"skins {scan.Groups.Count} · face shape {scan.FaceShape} · Customize+ loaded {scan.CustomizePlus}, asked {scan.FaceWithCustomizePlus} · look parts {scan.Look.Count} · face paint {(scan.FacePaint is { } fp ? $"{fp.Width}×{fp.Height}" : "none")}");
             Line($"face sides on their own: asked {plugin.Configuration.SplitFaceSides}, {(scan.FaceSplit is { } split ? split.SharedKey == null ? "yes, by a saved mod" : "yes" : "no")}{(scan.FaceSplitProblem is { } bad ? $" · {bad}" : string.Empty)}");
             Line($"mods saved with Body Studio that are on: {(scan.SavedMods.Count > 0 ? string.Join(", ", scan.SavedMods.Select(m => $"{m.Folder}{(scan.Aside.Contains(m.Folder) ? " (this project's: set aside)" : string.Empty)}")) : "none")} · read for this project: {ws.ReadForProject}");
@@ -98,10 +97,10 @@ internal static class DiagnosticReport
                 Try("skin " + g.Key, () => DescribeGroup(sb, g, s.MainFaceKey));
             Section("Notes");
             foreach (var n in s.Notes)
-                Line("- " + Redact(n));
+                Line("- " + Redactor.Clean(n));
             Section("Reading, step by step");
             foreach (var d in s.Details)
-                Line(Redact(d));
+                Line(Redactor.Clean(d));
         }
 
         Section($"Layers ({ws.Layers.Count}, selected {ws.Editor.SelectedId?.ToString() ?? "none"})");
@@ -113,7 +112,7 @@ internal static class DiagnosticReport
                 var l = ws.Layers[i];
                 var state = new List<string>();
                 if (!l.Visible) state.Add("HIDDEN");
-                if (l.ImageError != null) state.Add("PICTURE ERROR: " + Redact(l.ImageError));
+                if (l.ImageError != null) state.Add("PICTURE ERROR: " + Redactor.Clean(l.ImageError));
                 if (l.NeedsPicture && l.Image == null && l.ImageError == null) state.Add("picture not loaded");
                 if (painter.OffSkin.Contains(l.Id)) state.Add("NOT ON THE BODY");
                 if (l.Mode == PlacementMode.Uv && ws.Scan != null && ws.Group(l.GroupKey) == null) state.Add("ITS SKIN IS GONE");
@@ -123,7 +122,7 @@ internal static class DiagnosticReport
                 var json = JObject.FromObject(l.Snapshot(), JsonSerializer.Create(new JsonSerializerSettings { ReferenceLoopHandling = ReferenceLoopHandling.Ignore }));
                 foreach (var drop in new[] { "Image", "Mask", "ImageError" })
                     json.Remove(drop);
-                json["ImagePath"] = Redact(l.ImagePath);
+                json["ImagePath"] = Redactor.Clean(l.ImagePath);
                 Line("    " + json.ToString(Formatting.None));
             }
         });
@@ -136,7 +135,7 @@ internal static class DiagnosticReport
             var pv = ws.Preview;
             Line($"live preview: setting {cfg.LivePreview} (size 1/{cfg.PreviewDivisor}) · on the character {pv.Active} ({pv.Collection}) · last {pv.LastFiles} file(s) at {pv.LastShown:HH:mm:ss} · error {pv.Error ?? "none"}");
             var ex = plugin.Exporter;
-            Line($"saving: {ex.Saving} · status {ex.Status ?? "-"}{(ex.StatusIsError ? " (error)" : string.Empty)} · last saved folder '{cfg.LastSavedFolder}' · mod name '{cfg.ModName}' · enable after save {cfg.EnableAfterSave} · .pmp {(cfg.PmpFolder.Length > 0 ? Redact(cfg.PmpFolder) + (cfg.PmpWithLayers ? " with layers" : string.Empty) : "no")} · layers kept {cfg.LayersKept}");
+            Line($"saving: {ex.Saving} · status {ex.Status ?? "-"}{(ex.StatusIsError ? " (error)" : string.Empty)} · last saved folder '{cfg.LastSavedFolder}' · mod name '{cfg.ModName}' · enable after save {cfg.EnableAfterSave} · .pmp {(cfg.PmpFolder.Length > 0 ? Redactor.Clean(cfg.PmpFolder) + (cfg.PmpWithLayers ? " with layers" : string.Empty) : "no")} · layers kept {cfg.LayersKept}");
         });
 
         Section("Settings");
@@ -151,11 +150,11 @@ internal static class DiagnosticReport
         Section($"Recent log ({DiagLog.Count(DiagLog.Level.Warning)} warning(s))");
         foreach (var e in DiagLog.Snapshot())
         {
-            Line($"{e.Utc:HH:mm:ss.fff} {e.Level.ToString().ToUpperInvariant(),-7} {Redact(e.Message)}");
+            Line($"{e.Utc:HH:mm:ss.fff} {e.Level.ToString().ToUpperInvariant(),-7} {Redactor.Clean(e.Message)}");
             if (e.Exception != null)
-                Line("    " + Redact(e.Exception));
+                Line("    " + Redactor.Clean(e.Exception));
         }
-        return sb.ToString();
+        return Redactor.CleanLines(sb.ToString());
     }
 
     private static void DescribeGroup(StringBuilder sb, SkinGroup g, string? mainFace)
@@ -171,15 +170,15 @@ internal static class DiagnosticReport
             var pos = p.Surfaces.SelectMany(x => x.Positions).ToList();
             var uvRange = uvs.Count == 0 ? "-" : $"u {uvs.Min(u => u.X):F3}..{uvs.Max(u => u.X):F3} v {uvs.Min(u => u.Y):F3}..{uvs.Max(u => u.Y):F3}";
             var box = pos.Count == 0 ? "-" : $"{V(pos.Aggregate(Vector3.Min))}..{V(pos.Aggregate(Vector3.Max))}";
-            sb.AppendLine($"  part {p.Slot}: {p.ModelGamePath} -> {Redact(p.ModelSource)}{(p.FromGear ? " [FROM GEAR]" : string.Empty)}{(p.GameBodyUnderGear ? " [GAME BODY UNDER GEAR]" : string.Empty)}");
+            sb.AppendLine($"  part {p.Slot}: {p.ModelGamePath} -> {Redactor.Clean(p.ModelSource)}{(p.FromGear ? " [FROM GEAR]" : string.Empty)}{(p.GameBodyUnderGear ? " [GAME BODY UNDER GEAR]" : string.Empty)}");
             sb.AppendLine($"    {p.Surfaces.Count} mesh(es), {tris} triangles, {verts} vertices, weights {p.Surfaces.Count(x => x.Skin != null)}/{p.Surfaces.Count}, UV2 {p.Surfaces.Count(x => x.Uvs2 != null)}, {uvRange}, bounds {box}, shape {p.Shape}");
         }
         foreach (var t in new[] { g.Diffuse, g.Normal, g.Mask })
             if (t != null)
-                sb.AppendLine($"  {t.Role}: {t.GamePath} -> {Redact(t.Source)} · {t.Image.Width}×{t.Image.Height} · mean RGBA {Means(t.Image)}");
+                sb.AppendLine($"  {t.Role}: {t.GamePath} -> {Redactor.Clean(t.Source)} · {t.Image.Width}×{t.Image.Height} · mean RGBA {Means(t.Image)}");
         foreach (var m in g.Materials)
         {
-            sb.AppendLine($"  material {m.GamePath} -> {Redact(m.Source)} · {m.Data.Length} bytes");
+            sb.AppendLine($"  material {m.GamePath} -> {Redactor.Clean(m.Source)} · {m.Data.Length} bytes");
             try
             {
                 var keys = MtrlEditor.Keys(m.Data);
@@ -219,18 +218,5 @@ internal static class DiagnosticReport
     {
         try { return Dalamud.Utility.Util.IsWine(); }
         catch { return false; }
-    }
-
-    public static string Redact(string? text)
-    {
-        if (string.IsNullOrEmpty(text))
-            return text ?? string.Empty;
-        if (Profile.Length > 3)
-            text = text.Replace(Profile, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase)
-                       .Replace(Profile.Replace('\\', '/'), "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
-        var user = Environment.UserName;
-        if (user.Length > 2)
-            text = text.Replace($"\\{user}\\", "\\%USERNAME%\\", StringComparison.OrdinalIgnoreCase).Replace($"/{user}/", "/%USERNAME%/", StringComparison.OrdinalIgnoreCase);
-        return text;
     }
 }

@@ -227,8 +227,8 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    (*Proyecto → Abrir un mod guardado*). Guardar otra vez no sube su prioridad.
    - **Un guardado que falla no toca el mod anterior** (`Storage/ModWriter`): los archivos nuevos se preparan en
      `skinstudio/new/`, se mueven a su sitio cuando están todos y solo entonces se borran las texturas que listaba el
-     `default_mod.json` anterior y ya no se pintan (nunca fuera de `chara/`). Todo archivo de texto se escribe con
-     `SafeFile` (temporal y mover).
+     `default_mod.json` anterior y ya no se pintan (solo archivos del juego dentro del mod, `ModFolder.FileFor`). Todo archivo de texto se escribe con
+     `AtomicFile` (temporal y mover).
    - **El proyecto** (`ProjectWriter`, `ProjectFile`, versión 2) lleva `Body` (`SavedBody`: qué parte del cuerpo es cada
      piel y de qué raza) y, de cada imagen, solo el nombre de su copia (`{id}.png`): nunca una ruta del ordenador. Al
      abrir, solo se leen imágenes de la carpeta del proyecto, diga lo que diga el archivo.
@@ -500,7 +500,7 @@ src/SkinStudio/
 │  ├─ Painting/               Painter, StrokeQueue, TextureJob
 │  ├─ Preview/                LivePreview
 │  ├─ Storage/                PictureStore, MaskStore, PaintStore, LayerSaver, ImageLoader, ModExporter, ModWriter, PmpFile,
-│  │                          ModFolder, OwnMods, ProjectFile, ProjectWriter, UnsavedStore, SafeFile
+│  │                          ModFolder, OwnMods, ProjectFile, ProjectWriter, UnsavedStore
 │  └─ Body/                   BodyReader, GameFiles, ModsAside, PoseCapture
 ├─ Tutorial/                  Visita guiada (pasos y burbuja)
 └─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge)
