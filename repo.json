@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "0.27.0.0",
+    "AssemblyVersion": "0.28.0.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798202709,
+    "LastUpdate": 1798205200,
     "DownloadCount": 0,
-    "Changelog": "- See what a mod will weigh before saving it, texture by texture, and choose the size of its textures: Original, Balanced (new) or Sharp, as until now. A face with colour, relief and shine weighs less than half with Balanced as with Sharp. It is in the save window and in the settings, and warns you when the mod is heavy for others.\n- \u201cProject\u201d \u2192 \u201cExport only the design\u2026\u201d saves what your layers paint as transparent pictures the size of the skin's textures, everything in its place and without the skin of the body's author: colour, relief and shine, to share your work or put it on the same body again.\n- A sticker in 3D no longer adds to the mod the textures it doesn't touch: mods weigh less and leave the rest of the skin to your other mods."
+    "Changelog": "- Skin that really gives off light: tick \u201cGives off light\u201d on any colour layer (a tattoo, a sigil, what you paint) and it glows in game, also in the dark. Choose its colour, how bright it is, whether all of the picture glows or only its light parts, and whether its ink is painted too. The game gives each skin a single colour of light.\n- The ready-made \u201cGlow\u201d now is real light, not just a light colour painted on the skin.\n- The 3D view shows the light, also that of body mods that already have it, and \u201cExport only the design\u2026\u201d saves it as one more picture.\n- A Hrothgar's skin can't glow, because the game uses that place for the fur, and a face that glows loses the lipstick from the character editor: Body Studio tells you."
   }
 ]
