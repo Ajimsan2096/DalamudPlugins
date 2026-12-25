@@ -1,5 +1,41 @@
 [
   {
+    "Version": "0.28.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Skin that really gives off light: tick “Gives off light” on any colour layer (a tattoo, a sigil, what you paint) and it glows in game, also in the dark. Choose its colour, how bright it is, whether all of the picture glows or only its light parts, and whether its ink is painted too. The game gives each skin a single colour of light.",
+        "The ready-made “Glow” now is real light, not just a light colour painted on the skin.",
+        "The 3D view shows the light, also that of body mods that already have it, and “Export only the design…” saves it as one more picture.",
+        "A Hrothgar's skin can't glow, because the game uses that place for the fur, and a face that glows loses the lipstick from the character editor: Body Studio tells you."
+      ],
+      "es": [
+        "Piel que emite luz de verdad: marca «Emite luz» en cualquier capa de color (un tatuaje, un sigilo, lo que pintes) y brillará en el juego, también a oscuras. Elige su color, su luminosidad, si brilla toda la imagen o solo sus partes claras, y si se pinta también su tinta. El juego da a cada piel un solo color de luz.",
+        "El «Resplandor» de las capas preparadas ahora es luz de verdad, no solo un color claro pintado en la piel.",
+        "La vista 3D muestra la luz, también la de los mods de cuerpo que ya la traen, y «Exportar solo el diseño…» la guarda como una imagen más.",
+        "La piel de un Hrothgar no puede brillar, porque el juego usa ese sitio para el pelaje, y una cara que brilla pierde el pintalabios del editor de personaje: Body Studio te avisa."
+      ],
+      "de": [
+        "Haut, die wirklich Licht abgibt: Setze bei einer beliebigen Farbebene (einem Tattoo, einem Sigil, etwas Gemaltem) den Haken bei „Gibt Licht ab“, und sie leuchtet im Spiel, auch im Dunkeln. Wähle Farbe und Helligkeit, ob das ganze Bild leuchtet oder nur seine hellen Teile, und ob auch die Tinte gemalt wird. Das Spiel gibt jeder Haut nur eine Lichtfarbe.",
+        "Das fertige „Leuchten“ ist jetzt echtes Licht und nicht nur eine helle Farbe auf der Haut.",
+        "Die 3D-Ansicht zeigt das Licht, auch das von Körper-Mods, die es schon mitbringen, und „Nur das Design exportieren…“ speichert es als weiteres Bild.",
+        "Die Haut eines Hrothgar kann nicht leuchten, weil das Spiel diese Stelle für das Fell nutzt, und ein leuchtendes Gesicht verliert den Lippenstift aus dem Charaktereditor: Body Studio sagt es dir."
+      ],
+      "fr": [
+        "Une peau qui émet vraiment de la lumière : coche « Émet de la lumière » sur n'importe quel calque de couleur (un tatouage, un sigil, ce que tu peins) et il brillera en jeu, même dans le noir. Choisis sa couleur, sa luminosité, si toute l'image brille ou seulement ses parties claires, et si son encre est peinte aussi. Le jeu donne à chaque peau une seule couleur de lumière.",
+        "La « Lueur » toute prête est maintenant une vraie lumière, et plus seulement une couleur claire peinte sur la peau.",
+        "La vue 3D montre la lumière, y compris celle des mods de corps qui en ont déjà, et « Exporter seulement le design… » l'enregistre comme une image de plus.",
+        "La peau d'un Hrothgar ne peut pas briller, car le jeu utilise cet endroit pour le pelage, et un visage qui brille perd le rouge à lèvres de l'éditeur de personnage : Body Studio te prévient."
+      ],
+      "ja": [
+        "肌が本当に発光するようになりました：色レイヤー（タトゥー、シジル、自分で描いたもの）で「発光する」にチェックを入れると、ゲーム内で暗い所でも光ります。光の色と明るさ、画像全体が光るか明るい部分だけが光るか、インクも塗るかどうかを選べます。ゲームの仕様で、光の色は1つの肌につき1色です。",
+        "用意済みの「グロー」は、肌に塗る明るい色ではなく、本物の光になりました。",
+        "3Dビューに光が表示されます（もともと光るボディModの光も含む）。「デザインだけを書き出す…」では、光も画像として保存されます。",
+        "ロスガルの肌は、ゲームがその場所を毛並みに使っているため発光できません。また、発光する顔ではキャラクターエディターの口紅が消えます。どちらもBody Studioがお知らせします。"
+      ]
+    }
+  },
+  {
     "Version": "0.27.0",
     "Date": "2026-12-25",
     "Changes": {

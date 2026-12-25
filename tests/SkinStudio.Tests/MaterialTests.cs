@@ -15,7 +15,7 @@ public static class MaterialTests
 {
     private const uint ShaderKey = 0x380CAED0, Diffuse = 0x2C2A34DD, Lip = 0x3632401A;
 
-    public static byte[] Mtrl(bool withDrops, byte[]? dataSet = null)
+    public static byte[] Mtrl(bool withDrops, byte[]? dataSet = null, uint? skinType = 0x2BDB45F1u)
     {
         dataSet ??= Array.Empty<byte>();
         var names = new[] { "chara/bibo_mid_base.tex", "chara/bibo_mid_norm.tex", "chara/bibo_mid_mask.tex", "skin.shpk" };
@@ -51,9 +51,12 @@ public static class MaterialTests
         w.Write(strings.ToArray());
         w.Write(dataSet);
         w.Write((ushort)(constants.Sum(c => c.V.Length) * 4));
-        w.Write((ushort)1); w.Write((ushort)constants.Count); w.Write((ushort)3);
+        w.Write((ushort)(skinType == null ? 0 : 1)); w.Write((ushort)constants.Count); w.Write((ushort)3);
         w.Write(0x00000004u);
-        w.Write(ShaderKey); w.Write(0x2BDB45F1u);
+        if (skinType is { } type)
+        {
+            w.Write(ShaderKey); w.Write(type);
+        }
         var off = 0;
         foreach (var (id, v) in constants)
         {

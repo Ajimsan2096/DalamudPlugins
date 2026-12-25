@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using DalamudPlugins.Shared.Textures;
@@ -10,6 +11,9 @@ using SkinStudio.Core;
 using SkinStudio.Formats;
 
 namespace SkinStudio.Services;
+
+/// <summary>What a saved mod has of the layers. <paramref name="Textures"/> are only those that changed.</summary>
+internal sealed record PaintedSkin(IReadOnlyList<(TextureJob Job, RgbaImage Image)> Textures, Dictionary<string, byte[]> Materials);
 
 /// <summary>
 /// Paints twice: at once for the window, only where something changed (the draft), and whole, at full size, for the game
@@ -34,6 +38,8 @@ internal sealed class Painter
         public HeightReliefs Heights { get; } = new();
         public volatile Dictionary<string, RgbaImage> Shown = new(StringComparer.OrdinalIgnoreCase);
         public volatile HashSet<string> Painted = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The light painted on each normal map that has some.</summary>
+        public volatile Dictionary<string, Vector3> Lights = new(StringComparer.OrdinalIgnoreCase);
         public volatile bool Ready;
     }
 
@@ -142,6 +148,7 @@ internal sealed class Painter
                 var painted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var shown = new Dictionary<string, RgbaImage>(StringComparer.OrdinalIgnoreCase);
                 var reached = new HashSet<Guid>();
+                var lights = new Dictionary<string, Vector3>(StringComparer.OrdinalIgnoreCase);
                 foreach (var job in jobs)
                 {
                     var path = job.Texture.GamePath;
@@ -151,7 +158,9 @@ internal sealed class Painter
                         s.Drafts[path] = bake = new LiveBake(from, job.Kind, job.Surfaces);
                         s.Rough.Remove(path);
                     }
-                    Repaint(path, bake, job.Layers, options.With(job.Texture.Overlay, job.Body));
+                    Repaint(path, bake, job.Layers, options.With(job.Texture.Overlay, job.Body, job.Dark));
+                    if (bake.Lit)
+                        lights[path] = job.Light;
                     reached.UnionWith(bake.Reached);
                     painted.Add(path);
                 }
@@ -163,6 +172,7 @@ internal sealed class Painter
                 }
                 s.Shown = shown;
                 s.Painted = painted;
+                s.Lights = lights;
                 if (ReferenceEquals(session, s))
                     offSkin = jobs.SelectMany(j => j.Layers).Select(l => l.Id).Where(id => !reached.Contains(id)).ToHashSet();
             }
@@ -205,13 +215,16 @@ internal sealed class Painter
         {
             var jobs = TextureJob.Plan(s.Scan.Skins, layers);
             var result = new Dictionary<string, RgbaImage>(StringComparer.OrdinalIgnoreCase);
+            var lights = new Dictionary<string, Vector3>(StringComparer.OrdinalIgnoreCase);
             foreach (var job in jobs)
             {
                 var path = job.Texture.GamePath;
                 var from = WorkSize.Base(job.Texture.Image, options.Size);
                 if (!s.Finals.TryGetValue(path, out var bake) || !bake.From(from, job.Surfaces))
                     s.Finals[path] = bake = new LiveBake(from, job.Kind, job.Surfaces);
-                var tiles = bake.Update(job.Layers, options.With(job.Texture.Overlay, job.Body), ct);
+                var tiles = bake.Update(job.Layers, options.With(job.Texture.Overlay, job.Body, job.Dark), ct);
+                if (bake.Lit)
+                    lights[path] = job.Light;
                 if (s.Fine.TryGetValue(path, out var fine) && fine.Width == tiles.Width && fine.Height == tiles.Height)
                     fine.Add(tiles);
                 else
@@ -223,7 +236,7 @@ internal sealed class Painter
             ct.ThrowIfCancellationRequested();
             Settle(s, result, version);
             var problems = new List<string>();
-            var materials = MaterialJob.Plan(s.Scan.Groups, layers, problems);
+            var materials = MaterialJob.Plan(s.Scan.Groups, layers, problems, lights);
             foreach (var p in problems)
                 DiagLog.Warning($"Body Studio: could not change a material: {p}");
             ct.ThrowIfCancellationRequested();
@@ -293,6 +306,10 @@ internal sealed class Painter
     public RgbaImage? PaintedDisplay(SkinTexture tex) =>
         session is { } s && s.Painted.Contains(tex.GamePath) ? s.Shown.GetValueOrDefault(tex.GamePath) : null;
 
+    /// <summary>The light a skin gives off as it is painted now, or its own.</summary>
+    public Vector3? Light(SkinGroup skin, bool before = false) =>
+        !before && skin.Normal is { } n && session is { } s && s.Lights.TryGetValue(n.GamePath, out var painted) ? painted : SkinGlow.Own(skin)?.Value;
+
     private static RgbaImage ForDisplay(RgbaImage src)
     {
         var px = src.Pixels;
@@ -314,25 +331,32 @@ internal sealed class Painter
         lock (s.Gate)
             painted = TextureJob.Plan(s.Scan.Skins, layers).Select(j => j.Texture)
                                 .Where(t => s.Drafts.TryGetValue(t.GamePath, out var draft) && draft.Changed).ToList();
-        var materials = MaterialJob.Plan(s.Scan.Groups, layers);
+        var materials = MaterialJob.Plan(s.Scan.Groups, layers, null, s.Lights);
         return Enum.GetValues<TextureSize>().Select(size => ModWeight.Of(painted, materials, s.Scan.FaceSplit, size)).ToList();
     }
 
-    public static Dictionary<string, byte[]> MaterialsForSave(BodyScan scan, IEnumerable<Layer> layers)
-    {
-        var problems = new List<string>();
-        var result = MaterialJob.Plan(scan.Groups, layers.Select(l => l.Snapshot()).ToList(), problems);
-        if (problems.Count > 0)
-            throw new InvalidOperationException(string.Join("\n", problems));
-        return result;
-    }
-
-    public Task<List<(TextureJob Job, RgbaImage Image)>> PaintForSave(BodyScan scan, IEnumerable<Layer> layers)
+    public Task<PaintedSkin> PaintForSave(BodyScan scan, IEnumerable<Layer> layers)
     {
         var copy = layers.Select(l => l.Snapshot()).ToList();
         var options = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Size = config.TextureSize };
-        return Task.Run(() => TextureJob.Plan(scan.Skins, copy).Select(j => (Job: j, Image: j.Bake(options, CancellationToken.None)))
-                                        .Where(r => Changed(r.Job, r.Image, options)).ToList());
+        return Task.Run(() =>
+        {
+            var textures = new List<(TextureJob Job, RgbaImage Image)>();
+            var lights = new Dictionary<string, Vector3>(StringComparer.OrdinalIgnoreCase);
+            foreach (var job in TextureJob.Plan(scan.Skins, copy))
+            {
+                var image = job.Bake(options, CancellationToken.None);
+                if (job.Lit)
+                    lights[job.Texture.GamePath] = job.Light;
+                if (Changed(job, image, options))
+                    textures.Add((job, image));
+            }
+            var problems = new List<string>();
+            var materials = MaterialJob.Plan(scan.Groups, copy, problems, lights);
+            if (problems.Count > 0)
+                throw new InvalidOperationException(string.Join("\n", problems));
+            return new PaintedSkin(textures, materials);
+        });
     }
 
     /// <summary>A sticker is painted on every skin it could reach. Those it doesn't would only make the mod heavier, and hide other mods.</summary>

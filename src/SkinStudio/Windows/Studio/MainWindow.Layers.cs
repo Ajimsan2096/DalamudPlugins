@@ -436,6 +436,8 @@ internal sealed partial class MainWindow
         if (l.Kind == LayerKind.Material && Ws.Group(l.GroupKey) is { Materials.Count: 0 })
             return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("No material of this skin could be read: this layer changes nothing.",
                                                                        "No se pudo leer ningún material de esta piel: esta capa no cambia nada."));
+        if (l.Kind == LayerKind.Color && l.Glow > 0 && !l.IsGuide && NoGlow(l) is { } dark)
+            return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, dark);
         if (l.IsGuide)
             return (FontAwesomeIcon.PencilRuler, Ui.Ink, T("Guide: shown over the texture in this window to trace over, never painted on your skin.",
                                                           "Guía: se ve sobre la textura en esta ventana para calcar encima, nunca se pinta en tu piel."));
@@ -701,6 +703,7 @@ internal sealed partial class MainWindow
             Tooltip(T("Makes faint and soft parts solid: 1 as painted, higher turns a see-through stroke into full colour (what is clear stays clear).",
                       "Vuelve sólidas las partes tenues y suaves: 1 como se pintó, más alto convierte un trazo transparente en color pleno (lo transparente sigue transparente)."));
             DrawInkRelief(l);
+            DrawGlow(l);
             DrawGuideOption(l);
         }
         else if (l.Kind == LayerKind.Normal)
@@ -1224,8 +1227,10 @@ internal sealed partial class MainWindow
         using (ImRaii.Disabled(group.TextureFor(LayerKind.Color) == null))
             if (ImGui.Selectable(T("Glow", "Resplandor") + "##paintGlow"))
                 AddGlow(group);
-        Tooltip(T("A soft light colour that brightens the skin with the airbrush (screen blend). Skin can't truly give off light in game, so a glow is painted as light colour.",
-                  "Un color claro y suave que ilumina la piel con el aerógrafo (fusión trama). La piel no puede emitir luz de verdad en el juego, así que el resplandor se pinta como color claro."));
+        Tooltip(GlowBlockText(SkinGlow.Block(group)) is { } dark
+            ? dark + "\n" + T("A soft light colour is painted instead, with the airbrush.", "En su lugar se pinta un color claro y suave, con el aerógrafo.")
+            : T("Light that comes out of the skin where you paint, with the airbrush: it also shows in the dark. Its colour and brightness are in the layer.",
+                "Luz que sale de la piel donde pintas, con el aerógrafo: también se ve a oscuras. Su color y su luminosidad están en la capa."));
         using (ImRaii.Disabled(group.TextureFor(LayerKind.Normal) == null && group.Diffuse is not { Overlay: true }))
             if (ImGui.Selectable(T("Scar", "Cicatriz") + "##paintScar"))
                 AddScar(group);
@@ -1268,13 +1273,6 @@ internal sealed partial class MainWindow
         l.Paint = MaskPaint.Channel;
         l.Channel = MaskChannel.Green;
         l.PaintValue = Vector4.One;
-    });
-
-    private void AddGlow(SkinGroup group) => AddEffect(group, LayerKind.Color, T("Glow", "Resplandor"), l =>
-    {
-        l.Blend = BlendMode.Screen;
-        l.PaintValue = GlowColour;
-        Cfg.BrushTip = BrushTip.Airbrush;
     });
 
     private void AddScar(SkinGroup group)

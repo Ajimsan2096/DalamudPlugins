@@ -10,8 +10,9 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>What the layers put on one texture of a skin, without the skin. <paramref name="Channel"/> is for shine: a picture holds one channel.</summary>
-internal sealed record DesignPicture(SkinGroup Skin, SkinTexture Texture, LayerKind Kind, MaskChannel? Channel, RgbaImage Image);
+/// <summary>What the layers put on one texture of a skin, without the skin. <paramref name="Channel"/> is for shine: a picture holds one channel.
+/// With <paramref name="Light"/> it is the light the skin gives off, in its colour and as opaque as it is strong.</summary>
+internal sealed record DesignPicture(SkinGroup Skin, SkinTexture Texture, LayerKind Kind, MaskChannel? Channel, RgbaImage Image, bool Light = false);
 
 /// <summary>
 /// The design on its own: transparent pictures as big as the skin's textures, with every layer in its place. The skin
@@ -51,6 +52,12 @@ internal static class Design
                 FadeFlat(relief);
                 if (Any(relief))
                     yield return new DesignPicture(skin, job.Texture, job.Kind, null, relief);
+                if (job.Glows)
+                {
+                    var light = Baker.Bake(Even(w, h, 0, 0, 0), job.Kind, job.Surfaces, job.Layers.Where(l => l.Lights).ToList(), options, ct);
+                    if (Any(light))
+                        yield return new DesignPicture(skin, job.Texture, LayerKind.Color, null, InColour(light, job.Layers.Last(l => l.Lights).GlowColour), true);
+                }
             }
             else
             {
@@ -68,6 +75,18 @@ internal static class Design
         for (var o = 0; o < px.Length; o += 4)
             (px[o], px[o + 1], px[o + 2], px[o + 3]) = (rgb, rgb, blue, alpha);
         return new RgbaImage { Width = w, Height = h, Pixels = px };
+    }
+
+    private static RgbaImage InColour(RgbaImage img, Vector3 colour)
+    {
+        var p = img.Pixels;
+        var c = Vector3.Clamp(colour, Vector3.Zero, Vector3.One) * 255f;
+        for (var o = 0; o < p.Length; o += 4)
+            if (p[o + 3] != 0)
+                (p[o], p[o + 1], p[o + 2]) = ((byte)MathF.Round(c.X), (byte)MathF.Round(c.Y), (byte)MathF.Round(c.Z));
+            else
+                (p[o], p[o + 1], p[o + 2]) = (0, 0, 0);
+        return img;
     }
 
     private static bool Any(RgbaImage img)

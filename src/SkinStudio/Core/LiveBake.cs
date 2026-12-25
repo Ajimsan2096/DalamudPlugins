@@ -14,7 +14,7 @@ public static class LayerLook
     {
         nameof(Layer.Id), nameof(Layer.Name), nameof(Layer.ImagePath), nameof(Layer.ImageError), nameof(Layer.LinkId), nameof(Layer.LinkName),
         nameof(Layer.GroupId), nameof(Layer.PaintValue), nameof(Layer.Image), nameof(Layer.Mask), nameof(Layer.InkRelief), nameof(Layer.Makeup),
-        nameof(Layer.CheckPlace),
+        nameof(Layer.CheckPlace), nameof(Layer.Glow), nameof(Layer.GlowOnly), nameof(Layer.GlowColour), nameof(Layer.GlowPower),
     };
 
     private static readonly PropertyInfo[] Properties =
@@ -43,9 +43,13 @@ public sealed class LiveBake
     private List<Entry> shown = new();
     private readonly TileSet owed;
     private BakeOptions? last;
+    /// <summary>The alpha of <see cref="Output"/> is light, not what the skin's own alpha meant.</summary>
+    private bool dark;
 
     public RgbaImage Output { get; }
     public IReadOnlyCollection<Guid> Reached => reached;
+    /// <summary>Whether a layer left light on it. Without any, a normal map keeps the alpha it had.</summary>
+    public bool Lit { get; private set; }
     /// <summary>Whether any texel is not as it was.</summary>
     public bool Changed => !Output.Pixels.AsSpan().SequenceEqual(original.Pixels);
 
@@ -74,7 +78,7 @@ public sealed class LiveBake
                 (relief, image) = (before.Prepared.Image, before.Image);
             next.Add(new Entry(l, Baker.Prepare(l, options, surfaces, relief), image, mask));
         }
-        if (last != null && last.GameNormalGreenDown != options.GameNormalGreenDown)
+        if (last != null && (last.GameNormalGreenDown != options.GameNormalGreenDown || last.Dark != options.Dark))
             owed.Add(new TileSet(owed.Width, owed.Height, true));
         last = options;
         var redone = new List<Baker.Prepared>();
@@ -105,7 +109,15 @@ public sealed class LiveBake
         tiles.Add(owed);
         if (!tiles.Any)
             return tiles;
+        if (options.Dark && !dark)
+            Baker.NoLight(Output.Pixels);
         Baker.Paint(original, Output.Pixels, kind, surfaces, next.Select(e => e.Prepared).ToArray(), options, tiles, reached, ct);
+        Lit = options.Dark ? Baker.HasLight(Output) : next.Any(e => e.Layer.Lights && reached.Contains(e.Layer.Id));
+        if (options.Dark && !Lit)
+            Baker.CopyAlpha(original, Output);
+        if (dark != (options.Dark && Lit))
+            tiles = new TileSet(tiles.Width, tiles.Height, true);
+        dark = options.Dark && Lit;
         owed.Clear();
         var log = TileLog.Of(Output.Pixels, Output.Width, Output.Height);
         log.Touch(tiles);

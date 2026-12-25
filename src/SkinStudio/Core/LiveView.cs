@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using DalamudPlugins.Shared.Textures;
 
@@ -11,17 +12,18 @@ public sealed class LiveView
 {
     private const int Common = 2048;
 
-    private sealed record Drawn(RenderFrame Frame, bool GreenDown, IReadOnlyList<Seen> Color, IReadOnlyList<Seen> Normal, IReadOnlyList<Seen> Mask);
+    private sealed record Drawn(RenderFrame Frame, bool GreenDown, IReadOnlyList<Seen> Color, IReadOnlyList<Seen> Normal, IReadOnlyList<Seen> Mask,
+                                IReadOnlyList<Vector3?> Lights);
 
     private Drawn? last;
 
     /// <summary>False when the frame already showed all of it.</summary>
     public bool Draw(RenderFrame frame, bool sameView, RenderMaps maps, OrbitCamera cam, int width, int height, CancellationToken ct = default)
     {
-        var now = new Drawn(frame, maps.GreenDown, All(maps.Color), All(maps.Normal), All(maps.Mask));
+        var now = new Drawn(frame, maps.GreenDown, All(maps.Color), All(maps.Normal), All(maps.Mask), maps.Lights?.ToArray() ?? Array.Empty<Vector3?>());
         var before = last;
         TileSet?[]? changed = null;
-        if (sameView && before != null && ReferenceEquals(before.Frame, frame) && before.GreenDown == now.GreenDown)
+        if (sameView && before != null && ReferenceEquals(before.Frame, frame) && before.GreenDown == now.GreenDown && before.Lights.SequenceEqual(now.Lights))
             changed = Changes(before, now, maps);
         if (changed != null && changed.All(c => c == null))
             return false;

@@ -50,5 +50,5 @@ internal sealed partial class MainWindow
         }, StartFolder);
 
     private static string NameOf(DesignPicture p) =>
-        string.Join(" + ", p.Skin.Slots.Select(SlotName)) + " - " + KindFileWord(p.Kind) + (p.Channel is { } c ? $" ({ChannelName(c)})" : string.Empty);
+        string.Join(" + ", p.Skin.Slots.Select(SlotName)) + " - " + (p.Light ? T("light", "luz") : KindFileWord(p.Kind)) + (p.Channel is { } c ? $" ({ChannelName(c)})" : string.Empty);
 }

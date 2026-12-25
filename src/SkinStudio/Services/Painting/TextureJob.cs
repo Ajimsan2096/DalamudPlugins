@@ -17,6 +17,16 @@ public sealed class TextureJob
     public required List<Layer> Layers { get; init; }
     public List<BakeSurface>? Body { get; init; }
 
+    /// <summary>The skin already gives off light by itself: what is painted is added to it.</summary>
+    public bool OwnLight { get; init; }
+    public bool Glows => Layers.Any(l => l.Lights);
+    /// <summary>The alpha of this normal map was not light: only what is painted must be.</summary>
+    public bool Dark => Glows && !OwnLight;
+    /// <summary>The one light the skin can have, as its material holds it.</summary>
+    public Vector3 Light => Layers.LastOrDefault(l => l.Lights) is { } top ? Layer.LightOf(top.GlowColour, top.GlowPower) : Vector3.Zero;
+    /// <summary>Whether the last <see cref="Bake"/> left light on the skin.</summary>
+    public bool Lit { get; private set; }
+
     public static List<TextureJob> Plan(IEnumerable<SkinGroup> groups, IReadOnlyList<Layer> layers)
     {
         var jobs = new Dictionary<string, TextureJob>(StringComparer.OrdinalIgnoreCase);
@@ -32,17 +42,21 @@ public sealed class TextureJob
                     continue;
                 if (!jobs.TryGetValue(tex.GamePath, out var job))
                 {
-                    jobs[tex.GamePath] = job = new TextureJob { Texture = tex, Kind = kind, Surfaces = new(), Layers = new(), Body = body };
-                    groupsOf[tex.GamePath] = new List<SkinGroup>();
+                    var users = all.Where(x => string.Equals(x.TextureFor(kind)?.GamePath, tex.GamePath, StringComparison.OrdinalIgnoreCase)).ToList();
+                    jobs[tex.GamePath] = job = new TextureJob
+                    {
+                        Texture = tex, Kind = kind, Surfaces = new(), Layers = new(), Body = body,
+                        OwnLight = kind == LayerKind.Normal && users.All(x => SkinGlow.Own(x) != null),
+                    };
+                    groupsOf[tex.GamePath] = users;
                 }
                 job.Surfaces.AddRange(g.Surfaces);
-                groupsOf[tex.GamePath].Add(g);
             }
-        var expanded = WithInkRelief(Symmetry.Expand(layers.Where(l => !l.IsGuide))).Where(l => l.Visible && l.Image != null).ToList();
+        var expanded = WithGlow(WithInkRelief(Symmetry.Expand(layers.Where(l => !l.IsGuide)))).Where(l => l.Visible && l.Image != null).ToList();
         var hasFace = all.Any(g => g.IsFace);
         var onFace = new Dictionary<Layer, bool>(ReferenceEqualityComparer.Instance);
         foreach (var (path, job) in jobs)
-            job.Layers.AddRange(expanded.Where(l => l.Kind == job.Kind &&
+            job.Layers.AddRange(expanded.Where(l => l.Kind == job.Kind && (!l.Lights || groupsOf[path].All(g => SkinGlow.Block(g) == GlowBlock.None)) &&
                                                    (l.Mode == PlacementMode.Projected
                                                        ? groupsOf[path].Any(g => Reaches(l, g, hasFace, bodySkins, onFace))
                                                        : groupsOf[path].Any(g => g.Key == l.GroupKey))));
@@ -107,10 +121,52 @@ public sealed class TextureJob
         }
     }
 
+    /// <summary>Adds the light of each colour layer that gives it off, as one more layer for the normal map.</summary>
+    private static IEnumerable<Layer> WithGlow(IEnumerable<Layer> layers)
+    {
+        foreach (var l in layers)
+        {
+            if (l.Kind != LayerKind.Color || l.Glow <= 0)
+            {
+                yield return l;
+                continue;
+            }
+            if (!l.GlowOnly)
+                yield return l;
+            var light = l.Snapshot();
+            light.Kind = LayerKind.Normal;
+            light.Lights = true;
+            light.FromHeight = false;
+            light.OpenGlNormal = false;
+            light.Strength = l.Glow;
+            yield return light;
+        }
+    }
+
+    /// <summary>The layers whose light goes to a skin where this one's also does, itself and hidden ones included: they share one colour.</summary>
+    public static HashSet<Guid> SameLight(IEnumerable<SkinGroup> groups, IEnumerable<Layer> layers, Layer layer) =>
+        Plan(groups, layers.Where(l => l.Glow > 0).Select(Seen).ToList()).Where(j => j.Layers.Any(l => l.Lights && l.Id == layer.Id))
+            .SelectMany(j => j.Layers).Where(l => l.Lights).Select(l => l.Id).Append(layer.Id).ToHashSet();
+
+    private static Layer Seen(Layer l)
+    {
+        var seen = l.Snapshot();
+        seen.Visible = true;
+        return seen;
+    }
+
     private static bool IsFacePaint(SkinGroup g) => g.Parts.Count > 0 && g.Parts.All(p => p.Slot == BodySlot.FacePaint);
 
     public int Dropped => Baker.Dropped(Layers, Kind);
 
-    public RgbaImage Bake(BakeOptions options, CancellationToken ct, ISet<Guid>? reached = null) =>
-        Baker.Bake(WorkSize.Base(Texture.Image, options.Size), Kind, Surfaces, Layers, reached, options.With(Texture.Overlay || options.PaintAlpha, Body), ct);
+    public RgbaImage Bake(BakeOptions options, CancellationToken ct, ISet<Guid>? reached = null)
+    {
+        var from = WorkSize.Base(Texture.Image, options.Size);
+        reached ??= new HashSet<Guid>();
+        var image = Baker.Bake(from, Kind, Surfaces, Layers, reached, options.With(Texture.Overlay || options.PaintAlpha, Body, Dark), ct);
+        Lit = Glows && (Dark ? Baker.HasLight(image) : Layers.Any(l => l.Lights && reached.Contains(l.Id)));
+        if (Dark && !Lit)
+            Baker.CopyAlpha(from, image);
+        return image;
+    }
 }

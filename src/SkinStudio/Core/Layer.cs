@@ -61,6 +61,12 @@ public enum SkinReach
     Both,
 }
 
+public enum GlowSource
+{
+    Shape,
+    LightParts,
+}
+
 public enum PlacementMode
 {
     Uv,
@@ -70,6 +76,7 @@ public enum PlacementMode
 public sealed class Layer
 {
     public const float InkReliefMin = 0.01f, InkReliefMax = 6f;
+    public const float GlowPowerMin = 0.1f, GlowPowerMax = 20f;
     public const float TileSizeMin = 0.05f, TileSizeMax = 1.5f;
 
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -89,6 +96,25 @@ public sealed class Layer
     public float InkRelief { get; set; }
     public ReliefSource ReliefFrom { get; set; } = ReliefSource.Edges;
     public bool ReliefSinks { get; set; }
+
+    /// <summary>How much light the skin gives off where a colour layer is; 0 is none.</summary>
+    public float Glow { get; set; }
+    public GlowSource GlowFrom { get; set; } = GlowSource.Shape;
+    /// <summary>Only its light is painted, not its colour.</summary>
+    public bool GlowOnly { get; set; }
+    /// <summary>A skin has one light: that of its topmost layer with light.</summary>
+    public Vector3 GlowColour { get; set; } = new(1f, 0.88f, 0.72f);
+    public float GlowPower { get; set; } = 1f;
+    /// <summary>The part of a colour layer that goes to the light of the skin (the normal map's alpha), only while painting.</summary>
+    [JsonIgnore]
+    public bool Lights { get; set; }
+
+    /// <summary>The light as the game's materials hold it: linear, not as colours are chosen.</summary>
+    public static Vector3 LightOf(Vector3 colour, float power)
+    {
+        var c = Vector3.Clamp(colour, Vector3.Zero, Vector3.One);
+        return c * c * Math.Clamp(power, GlowPowerMin, GlowPowerMax);
+    }
 
     public float Strength { get; set; } = 1f;
     public bool OpenGlNormal { get; set; }

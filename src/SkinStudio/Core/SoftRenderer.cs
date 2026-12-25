@@ -161,7 +161,11 @@ public sealed class RenderFrame
 }
 
 public sealed record RenderMaps(IReadOnlyList<RgbaImage?> Color, IReadOnlyList<RgbaImage?> Normal, IReadOnlyList<RgbaImage?> Mask,
-                                bool GreenDown, IReadOnlyList<Vector3[]?>? Seams);
+                                bool GreenDown, IReadOnlyList<Vector3[]?>? Seams)
+{
+    /// <summary>The light each skin gives off where its normal map's alpha says, as its material holds it.</summary>
+    public IReadOnlyList<Vector3?>? Lights { get; init; }
+}
 
 public static class SoftRenderer
 {
@@ -341,10 +345,22 @@ public static class SoftRenderer
             spec = Highlight(texel, shade, half) * 255f;
             k *= Darkening(texel.Z);
         }
-        rgba[o4] = (byte)MathF.Min(255f, col.X * k + spec);
-        rgba[o4 + 1] = (byte)MathF.Min(255f, col.Y * k + spec);
-        rgba[o4 + 2] = (byte)MathF.Min(255f, col.Z * k + spec);
+        var shown = Vector3.Min(new Vector3(col.X, col.Y, col.Z) * k + new Vector3(spec), new Vector3(255f));
+        if (nmap != null && maps.Lights != null && mesh.Skin < maps.Lights.Count && maps.Lights[mesh.Skin] is { } glow)
+            shown = Lit(shown, glow * (Fetch(nmap, uv).W / 255f));
+        rgba[o4] = (byte)shown.X;
+        rgba[o4 + 1] = (byte)shown.Y;
+        rgba[o4 + 2] = (byte)shown.Z;
         rgba[o4 + 3] = 255;
+    }
+
+    /// <summary>A colour as it is shown (0–255) with light added to it as light adds up, which is not how colours are written.</summary>
+    internal static Vector3 Lit(Vector3 shown, Vector3 light)
+    {
+        if (light == Vector3.Zero)
+            return shown;
+        var c = shown / 255f;
+        return Vector3.Min(Vector3.SquareRoot(c * c + light), Vector3.One) * 255f;
     }
 
     internal static Vector3 Shade(RgbaImage? map, Vector2 uv, bool greenDown, Vector3 tan, Vector3 bit, Vector3 n)

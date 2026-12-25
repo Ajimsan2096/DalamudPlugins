@@ -65,7 +65,7 @@ internal sealed class ModExporter
             SetStatus(Text.T("Painting at full size…", "Pintando a tamaño completo…"), progress: 0.05f);
             BodyScan? scan = null;
             List<Layer> layers = new();
-            Task<List<(TextureJob Job, RgbaImage Image)>>? painting = null;
+            Task<PaintedSkin>? painting = null;
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {
                 scan = ws.Scan;
@@ -73,12 +73,11 @@ internal sealed class ModExporter
                 layers = ws.Layers.Select(l => l.Snapshot()).ToList();
                 cfg.LayersKept = true;
             });
-            var results = await painting!;
-            var materials = await Plugin.Framework.RunOnFrameworkThread(() => ws.MaterialsForSave());
+            var (results, materials) = await painting!;
             if (results.Count == 0 && materials.Count == 0)
                 throw new InvalidOperationException(Text.T("There is nothing to save: no layer paints on this body.", "No hay nada que guardar: ninguna capa pinta en este cuerpo."));
 
-            var finish = materials.Count > 0;
+            var finish = materials.Count > 0 && layers.Any(l => l.Visible && l.Kind == LayerKind.Material);
             var split = scan?.FaceSplit;
             var face = split?.Complete(results.Select(r => r.Job.Texture.GamePath), materials.Keys);
             var textures = results.Select(r => (r.Job.Texture.GamePath, r.Image)).ToList();

@@ -132,6 +132,9 @@ internal static class DiagnosticReport
         {
             var p = ws.Painter;
             Line($"painter: drafting {p.Drafting} · baking {p.Baking} · revision {p.Revision} · error {p.Error ?? "none"} · off the body {p.OffSkin.Count} · left out {string.Join(", ", p.Dropped.Select(d => $"{d.Key}: {d.Value}"))}");
+            foreach (var g in ws.Scan?.Groups ?? new())
+                if (SkinGlow.Block(g) is var block && (p.Light(g) != null || block == GlowBlock.Fur))
+                    Line($"light: {g.Key} · {(p.Light(g) is { } light ? V(light) : "none")} · its own {(SkinGlow.Own(g) is { } own ? V(own.Value) : "none")}{(block == GlowBlock.None ? string.Empty : $" · can't: {block}")}");
             var pv = ws.Preview;
             Line($"live preview: setting {cfg.LivePreview} (size 1/{cfg.PreviewDivisor}) · on the character {pv.Active} ({pv.Collection}) · last {pv.LastFiles} file(s) at {pv.LastShown:HH:mm:ss} · error {pv.Error ?? "none"}");
             var ex = plugin.Exporter;

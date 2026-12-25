@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
@@ -45,8 +46,14 @@ namespace SkinStudio.Services
     internal sealed class LivePreview
     {
         public int Shown;
+        public Dictionary<string, byte[]> Textures = new(), Materials = new();
 
-        public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face) => new();
+        public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face)
+        {
+            Textures = textures.ToDictionary(t => t.Key, t => (byte[])t.Value.Pixels.Clone());
+            Materials = new(materials);
+            return new();
+        }
 
         public void Show(Guid target, Dictionary<string, string> files) => Shown++;
 

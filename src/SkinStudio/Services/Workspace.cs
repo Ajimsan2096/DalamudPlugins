@@ -295,7 +295,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
 
     public SkinGroup? Group(string key) => Scan?.Skins.FirstOrDefault(g => g.Key == key);
 
-    public async Task<List<(TextureJob Job, DalamudPlugins.Shared.Textures.RgbaImage Image)>> PaintForSave()
+    public async Task<PaintedSkin> PaintForSave()
     {
         var scan = Scan ?? throw new InvalidOperationException(Text.T("Read your body first.", "Primero lee tu cuerpo."));
         Settle();
@@ -305,7 +305,4 @@ internal sealed class Workspace : IProjectHost, IDisposable
         await saver.Done;
         return await painted;
     }
-
-    public Dictionary<string, byte[]> MaterialsForSave() =>
-        Painter.MaterialsForSave(Scan ?? throw new InvalidOperationException(Text.T("Read your body first.", "Primero lee tu cuerpo.")), Layers);
 }

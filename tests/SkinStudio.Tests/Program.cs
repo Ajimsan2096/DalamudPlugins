@@ -33,6 +33,7 @@ Run("Projects made on another body", OtherBodyTests.Run);
 Run("Saving, sharing and keeping projects", StorageTests.Run);
 Run("Wet skin and patterns repeated over the body", WetTests.Run);
 Run("Wet or oily skin material", MaterialTests.Run);
+Run("Skin that gives off light", GlowTests.Run);
 Run("The face, its sculpt and Customize+", FaceTests.Run);
 Run("Your character's look in 3D", LookTests.Run);
 Run("Relief stickers on curves", FeatureTests097.RunFlatOnCurves);

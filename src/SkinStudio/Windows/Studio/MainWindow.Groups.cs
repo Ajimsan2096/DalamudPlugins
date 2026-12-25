@@ -329,6 +329,8 @@ internal sealed partial class MainWindow
                 break;
             default:
                 SliderEdit(T("Colour strength", "Intensidad del color"), m.Opacity, 0f, 1f, "%.2f", v => m.Opacity = v);
+                if (m.Glow > 0)
+                    SliderEdit(T("Amount of light", "Cantidad de luz"), m.Glow, 0.02f, 1f, "%.2f", v => m.Glow = Math.Clamp(v, 0.02f, 1f));
                 break;
         }
     }

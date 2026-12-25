@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using DalamudPlugins.Shared.Textures;
@@ -18,6 +19,8 @@ public sealed class BakeOptions
     public bool PaintAlpha { get; init; }
     /// <summary>With <see cref="PaintAlpha"/>: where there is nothing under a layer, its blending has nothing to mix with.</summary>
     public bool Isolated { get; init; }
+    /// <summary>For a normal map with light: its alpha starts at none, as the skin's own meant something else.</summary>
+    public bool Dark { get; init; }
 
     public IReadOnlyList<BakeSurface>? Body { get; init; }
 
@@ -25,8 +28,8 @@ public sealed class BakeOptions
     public bool Calm { get; init; }
     public bool KeepInk { get; init; }
 
-    public BakeOptions With(bool paintAlpha, IReadOnlyList<BakeSurface>? body) =>
-        new() { Body = body, GameNormalGreenDown = GameNormalGreenDown, Size = Size, RimTexels = RimTexels, PaintAlpha = paintAlpha, Isolated = Isolated, Heights = Heights, Calm = Calm, KeepInk = KeepInk };
+    public BakeOptions With(bool paintAlpha, IReadOnlyList<BakeSurface>? body, bool dark = false) =>
+        new() { Body = body, GameNormalGreenDown = GameNormalGreenDown, Size = Size, RimTexels = RimTexels, PaintAlpha = paintAlpha, Isolated = Isolated, Dark = dark, Heights = Heights, Calm = Calm, KeepInk = KeepInk };
 }
 
 public static partial class Baker
@@ -82,6 +85,8 @@ public static partial class Baker
     {
         options ??= new BakeOptions();
         var output = new RgbaImage { Width = baseImage.Width, Height = baseImage.Height, Pixels = (byte[])baseImage.Pixels.Clone() };
+        if (options.Dark)
+            NoLight(output.Pixels);
         var prepared = Shown(layers, kind).Select(l => Prepare(l, options, surfaces)).ToArray();
         if (prepared.Length > 0 && surfaces.Count > 0)
             Paint(baseImage, output.Pixels, kind, surfaces, prepared, options, null, reached, ct);
@@ -197,6 +202,8 @@ public static partial class Baker
             {
                 Array.Fill(done, only != null, 0, count);
                 CopySquares(src, y0 * w * 4, fresh, 0, w, y1 - y0, only, row);
+                if (options.Dark)
+                    NoLight(fresh.AsSpan(0, count * 4));
                 if (only != null)
                     for (var c = 0; c < only.Columns; c++)
                         if (only[c, row])
@@ -242,6 +249,22 @@ public static partial class Baker
             for (var y = 0; y < rows; y++)
                 Buffer.BlockCopy(from, fromAt + y * w * 4 + x, to, toAt + y * w * 4 + x, length);
         }
+    }
+
+    internal static void NoLight(Span<byte> pixels)
+    {
+        for (var o = 3; o < pixels.Length; o += 4)
+            pixels[o] = 0;
+    }
+
+    /// <summary>Whether any texel has light (alpha over 0).</summary>
+    internal static bool HasLight(RgbaImage image) => MemoryMarshal.Cast<byte, uint>(image.Pixels.AsSpan()).IndexOfAnyExceptInRange(0u, 0x00FFFFFFu) >= 0;
+
+    internal static void CopyAlpha(RgbaImage from, RgbaImage to)
+    {
+        byte[] a = from.Pixels, b = to.Pixels;
+        for (var o = 3; o < b.Length; o += 4)
+            b[o] = a[o];
     }
 
     private static int Mod(int a, int m) => (a % m + m) % m;
@@ -395,14 +418,9 @@ public static partial class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
-            var raw = l.Tiles is { } tiles ? tiles.Sample(l.Image, pos, nrm) : l.Adjust.Sample(l.Image, st);
-            var alpha = Layer.Solidify(raw.W, l.Layer.Solidity) * l.Layer.Tint.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
-            if (alpha > 0 && !l.Adjust.None && l.Tiles == null)
-                alpha *= l.Adjust.Alpha(st, raw);
+            var alpha = Ink(l, st, pos, nrm, weight, out var s);
             if (alpha <= 0)
                 continue;
-            var tint = new Vector3(l.Layer.Tint.X, l.Layer.Tint.Y, l.Layer.Tint.Z);
-            var s = l.Layer.TintMode == TintMode.Replace ? tint : l.Adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z)) * tint;
             var blended = l.Layer.Blend switch
             {
                 BlendMode.Multiply => col * s,
@@ -433,6 +451,21 @@ public static partial class Baker
             dst[d4 + 3] = ToByte(cover);
     }
 
+    /// <summary>How opaque a colour layer is at a point, over 1 where it is more than solid, and its colour there.</summary>
+    private static float Ink(Prepared l, Vector2 st, Vector3 pos, Vector3 nrm, float weight, out Vector3 colour)
+    {
+        colour = default;
+        var raw = l.Tiles is { } tiles ? tiles.Sample(l.Image, pos, nrm) : l.Adjust.Sample(l.Image, st);
+        var alpha = Layer.Solidify(raw.W, l.Layer.Solidity) * l.Layer.Tint.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
+        if (alpha > 0 && !l.Adjust.None && l.Tiles == null)
+            alpha *= l.Adjust.Alpha(st, raw);
+        if (alpha <= 0)
+            return 0f;
+        var tint = new Vector3(l.Layer.Tint.X, l.Layer.Tint.Y, l.Layer.Tint.Z);
+        colour = l.Layer.TintMode == TintMode.Replace ? tint : l.Adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z)) * tint;
+        return alpha;
+    }
+
     private static float Overlay(float b, float s) => b < 0.5f ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s);
 
     private static byte ToByte(float v) => (byte)Math.Clamp((int)MathF.Round(v * 255f), 0, 255);
@@ -445,6 +478,7 @@ public static partial class Baker
         var changed = false;
         Vector3 n = default, t = default, bt = default;
         var frame = false;
+        var light = 0f;
         for (var i = 0; i < layers.Length; i++)
         {
             if ((tri.Layers >> i & 1) == 0)
@@ -453,6 +487,14 @@ public static partial class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
+            if (l.Layer.Lights)
+            {
+                var ink = Math.Min(1f, Ink(l, st, pos, nrm, weight, out var colour)) * Math.Clamp(l.Layer.Strength, 0f, 1f);
+                if (l.Layer.GlowFrom == GlowSource.LightParts)
+                    ink *= Math.Clamp(0.2126f * colour.X + 0.7152f * colour.Y + 0.0722f * colour.Z, 0f, 1f);
+                light = MathF.Max(light, ink);
+                continue;
+            }
             if (l.Tiles is { } tiles)
             {
                 if (!frame)
@@ -488,6 +530,8 @@ public static partial class Baker
             result = NormalMath.Rnm(result, Vector3.Normalize(inSkin));
             changed = true;
         }
+        if (light > 0)
+            dst[d4 + 3] = Math.Max(dst[d4 + 3], ToByte(light));
         if (!changed)
             return;
         var (r, g) = NormalMath.Encode(result, flipBase);

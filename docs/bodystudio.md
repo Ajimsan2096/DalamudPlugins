@@ -121,6 +121,12 @@ like any picture.
   a tattoo's ink, or the whole picture depending on how dark it is, for fine lines and stitches; raised, or sunken with
   *Shadow depth*.
 - **Shine**: layers that paint the skin's mask texture.
+- **Gives off light**: any colour layer (a tattoo, a sigil, what you paint) can make the skin glow in game, also in the dark.
+  Choose the colour and how bright it is, whether all of the picture glows or only its light parts, and whether its ink is painted
+  too. *Glow*, in the *Paint* menu, starts one to paint with the airbrush. Some limits come from the game:
+  - each skin has a single colour of light (body and face can have different ones);
+  - a Hrothgar's skin can't glow, because the game uses that place for the fur;
+  - a face that glows loses the lipstick from the character editor, so paint the lips here.
 - **Colour on top**: the *Normal map* and *Shine* views show what the colour layers paint (a tattoo, a photo of a wound, the
   colour of the scar) so you can trace it while painting the relief (right-click: strength).
 - **Guide to trace over**: a picture can show in every view of the window without ever being painted on the skin or the mod.
@@ -159,7 +165,8 @@ like any picture.
 - **Export only the design** (*Project*): what your visible layers paint, as transparent pictures the size of the skin's textures,
   everything in its place and without the skin of the body's author. There is one for colour, one for relief and one for each
   channel of the shine. To use one, add it to a layer of its kind on the same body and press *Fill*; for
-  shine, choose the channel in the file's name too. Materials and the wet patterns from *Drenched* are left out: its author only
+  shine, choose the channel in the file's name too. The light of a glowing skin is one more picture: use it on a colour layer with
+  *Gives off light* and *Only the light*. Materials and the wet patterns from *Drenched* are left out: its author only
   allows sharing them inside a mod.
 - **Save as PNG** a layer or a group, with a transparent background. Painted relief comes out as a normal map with only the scar,
   without the background, to use on another body or in another program.

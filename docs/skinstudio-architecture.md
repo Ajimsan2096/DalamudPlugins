@@ -115,7 +115,7 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    - Color: normal, multiplicar, trama o superponer, con alfa premultiplicado (los bordes transparentes no dejan halo).
    - Normal maps: se convierten al espacio tangente de la piel en ese texel y se combinan con **RNM** (Reoriented Normal
      Mapping), así el relieve propio de la piel se conserva. Solo se tocan rojo y verde; azul y alfa (datos del juego) se
-     quedan como estaban. Una imagen en blanco y negro marcada como mapa de alturas se convierte antes en normal map
+     quedan como estaban, salvo el alfa cuando la piel emite luz (abajo). Una imagen en blanco y negro marcada como mapa de alturas se convierte antes en normal map
      (Sobel, `NormalMath.FromHeight`, una vez por imagen).
      Una capa de color con *Relieve a partir de esta imagen* (`Layer.InkRelief`, `ReliefFrom`: bordes o toda la
      imagen; `ReliefSinks`: hundido, «Profundidad de sombra») se planifica además como capa de relieve virtual
@@ -177,6 +177,33 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      Volver a añadir piel mojada a una piel sustituye lo que se añadió antes (apilado, el brillo se acumula).
      Si la máscara de la piel ya viene de un mod de piel mojada (su ruta dice *drench* o *wet*,
      `WetSkin.FromWetMod`), la capa lo avisa: esa piel ya está mojada donde está el patrón de ese mod.
+   - **Piel que emite luz** (`Layer.Glow`, `Body/SkinGlow.cs`, `Windows/Studio/MainWindow.Glow.cs`). El shader de piel del
+     juego tiene un tipo de piel para esto. Hacen falta dos archivos que se pongan de acuerdo:
+     - el **material** pasa a tipo *Emissive* (clave `0x380CAED0` = `0x72E697CD`, `MtrlEditor.WithKey`, que la añade si
+       falta: las caras no la llevan) y `g_EmissiveColor` (`0x38A64362`) lleva el color. Se guarda en luz lineal: el color
+       elegido al cuadrado por la luminosidad (`Layer.LightOf`).
+     - el **alfa del normal map** dice dónde y cuánto. En la piel normal ese alfa es otra cosa (en la cara, dónde va el
+       pintalabios; en los Hrothgar, el pelaje; en muchos cuerpos está a 255 sin usarse), así que empieza en 0 y solo se
+       enciende lo pintado (`BakeOptions.Dark`). **Un material Emissive con el alfa original encendería la piel entera**:
+       por eso quien pinta dice si dejó luz (`LiveBake.Lit`, `TextureJob.Lit`) y solo entonces `MaterialJob` cambia los
+       materiales de las pieles que usan ese normal map. Si una capa no deja luz (vacía, o una calcomanía que no toca esa
+       piel), el normal map conserva su alfa y el material no se escribe.
+     Como el relieve de la tinta, la luz es una capa virtual que se planifica además de la de color (`TextureJob.WithGlow`:
+     `Lights`, misma id, colocación, máscara y simetría; nunca se guarda). Su fuerza es la opacidad de la capa por la
+     *Cantidad de luz*, y con *Partes claras* también por lo clara que es la imagen; donde se juntan varias gana la más
+     fuerte. *Solo la luz* no planifica la capa de color.
+     - **Una luz por piel**: el juego solo tiene un color por material. Manda la capa con luz visible más alta, y la
+       interfaz cambia a la vez el color de todas las que iluminan esa piel (`TextureJob.SameLight`).
+     - Una piel que ya emite luz (un mod de cuerpo con resplandor, `SkinGlow.Own`) conserva la suya y se le suma lo
+       pintado; el color pasa a ser el de la capa, que empieza con el que tenía.
+     - No se puede en pieles sin normal map o sin material legible, ni en la piel de un Hrothgar. Eso último se decide por
+       el tipo *Hrothgar* **y** la raza de la ruta (c1501, c1601): TBSE usa ese tipo en cuerpos de otras razas sin pelaje.
+       Si dos pieles comparten normal map y una no puede, no se enciende ninguna.
+     - En la cara se pierde el pintalabios del editor de personaje: la capa lo avisa y la vista 3D deja de pintarlo.
+     - La vista 3D suma la luz en lineal (`RenderMaps.Lights`, `SoftRenderer.Lit`); el juego le añade lo suyo (exposición,
+       halo), así que la intensidad es aproximada.
+     Fuentes: la guía *How to make a Tattoo Glow (Base Game Edition)* enlazada desde *Althea's Mod Compendium*; los nombres
+     de las constantes, de Meddle; qué es el alfa en cada tipo de piel, de TexTools; el color lineal, de Penumbra.
    - La malla UV de la vista de textura se oculta (G o «Malla»), se atenúa (clic derecho) o se oculta por partes.
    - **Tamaño de las texturas** (`Cfg.TextureSize`, en *Ajustes → Calidad* y al guardar; `Core/WorkSize.cs`): muchas
      texturas de piel son pequeñas para un tatuaje (la cara suele tener color 1024×2048, normal 512×1024 y máscara
@@ -243,7 +270,8 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      transparente (`BakeOptions.PaintAlpha` e `Isolated`: donde no hay nada debajo, multiplicar o aclarar no tiene con qué
      mezclarse y queda el color de la capa). El relieve, sobre plano; lo que se inclina poco sale más transparente en vez de
      más plano, así en otro programa no tapa el relieve de la piel, y siempre con el verde abajo, como leen las capas. El
-     brillo, un PNG por canal: se hornea sobre negro y sobre blanco, y de la diferencia salen la opacidad y el valor.
+     brillo, un PNG por canal: se hornea sobre negro y sobre blanco, y de la diferencia salen la opacidad y el valor. La luz,
+     otro PNG, en su color y tan opaco como fuerte es (para una capa de color con *Emite luz* y *Solo la luz*).
      Puestos otra vez en una capa que llena la textura dan lo mismo (`DesignTests`: 2 de 255 como mucho). No salen los
      materiales (no son imágenes) ni los patrones de Drenched, que solo se pueden compartir dentro de un mod.
    - **El proyecto** (`ProjectWriter`, `ProjectFile`, versión 2) lleva `Body` (`SavedBody`: qué parte del cuerpo es cada
@@ -395,8 +423,8 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    **Solidez** (`Layer.Solidity`, 1–8): la cobertura pasa a 1 − (1 − a)^solidez, así un trazo tenue se vuelve pleno y
    lo transparente sigue transparente.
    **Preparadas** (menú *Pintar*): brillo mojado (Drenched), lustroso (brillo sin oscurecer), satinado (0,5), mate
-   (sube el verde, la rugosidad), resplandor (color claro en trama con el aerógrafo: la piel no emite luz en el juego)
-   y cicatriz.
+   (sube el verde, la rugosidad), resplandor (color claro en trama con el aerógrafo que además emite luz; solo el color
+   donde el juego no la permite) y cicatriz.
    **Trazos en espejo** (`Cfg.BrushMirror`, botón ↔ o M): cada trazo tiene una segunda línea en el mismo sitio del
    otro lado del cuerpo (`MirrorMap` en una capa plana; el reflejo exacto en una calcomanía, siempre activo en una
    calcomanía en ambos lados). Las dos líneas comparten el trazo (`MaskStroke`/`PaintStroke` con `path` 0 y 1), así
@@ -512,7 +540,7 @@ src/SkinStudio/
 │                             (BC1–BC7) está en src/Shared/Textures, compartido con Mod Curator
 ├─ Core/                      Independiente del juego (con pruebas): Layer, Projection, Baker, NormalMath, Sampler,
 │                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe, FacePose
-├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader, SkinRemap, SavedBody, SavedMod
+├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader, SkinGlow, SkinRemap, SavedBody, SavedMod
 ├─ Services/
 │  ├─ Workspace.cs            Coordinador: crea y une los servicios
 │  ├─ Editing/                ProjectEditor, UndoStack
@@ -553,6 +581,11 @@ Lo que las pruebas no pueden ver, porque depende de archivos reales:
   capas proyectadas en 3D; en UV la imagen y la textura se giran juntas.
 - Que al releer con tu mod guardado activo se lee la piel de debajo y el mod queda como estaba en Penumbra (el ajuste
   temporal se quita), también con un plugin de sincronización activo.
+- La piel que emite luz: que se enciende solo lo pintado y a oscuras se ve; que el color sale como el elegido (la luz se
+  guarda en lineal); cuánto se nota la luminosidad por encima de 1; que en TBSE (material de tipo Hrothgar, que pasa a
+  Emissive) la piel no cambia de aspecto donde no hay luz; y que en la cara, donde solo se pierde el pintalabios.
+- Que el alfa del normal map a 0 no cambia cómo se moja la piel con la lluvia o en el agua (Penumbra lo llama máscara de
+  mojado).
 - Que el peso que se anuncia antes de guardar se parece al que se dice después, y que *Equilibrado* se ve bien en una cara.
 - La cara con Customize+: que la pose del personaje (`ModelPose`) trae los cambios de Customize+ y la local
   (`LocalPose`) no, para quitar la expresión; si no, se usa la pose entera y el estado lo dice.

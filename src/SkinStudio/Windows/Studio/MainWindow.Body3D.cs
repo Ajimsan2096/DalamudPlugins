@@ -360,6 +360,7 @@ internal sealed partial class MainWindow
         var masks = scan.Groups.Select(g => g.Mask != null ? ShownTexture(g.Mask) : null).ToArray();
         var paint = !showBefore && scan.FacePaintSkin?.Diffuse is { } paintTex && Ws.Painter.PaintedDisplay(paintTex) is { } painted ? painted : scan.FacePaint;
         var tones = Cfg.Show3DColors ? scan.Colors : null;
+        var lights = scan.Groups.Select(g => Ws.Painter.Light(g, showBefore)).ToArray();
         var (look, live, tinted, looks) = (sceneLook, liveView, tints, lookCache);
         var same = frame is { } shown && shown.Camera == cam && shown.Width == w && shown.Height == h && frameWrap != null;
         var target = same ? frame! : spareFrame != null && spareFrame.Fits(s, w, h) ? spareFrame : spareFrame = new RenderFrame(s, Math.Max(w * h, pixels), 1);
@@ -371,13 +372,13 @@ internal sealed partial class MainWindow
             var allColors = new List<RgbaImage?>(colors.Length + look.Count);
             var allNormals = new List<RgbaImage?>(normals);
             for (var i = 0; i < colors.Length; i++)
-                allColors.Add(Tinted(tinted, scan, i, colors[i], normals[i], tones, paint));
+                allColors.Add(Tinted(tinted, scan, i, colors[i], normals[i], tones, paint, lights[i] != null));
             foreach (var l in look)
             {
                 allColors.Add(LookColor(looks, l, tones));
                 allNormals.Add(l.Material.Normal);
             }
-            var maps = new RenderMaps(allColors, allNormals, masks, key.GreenDown, s.Seams(plainNormals, key.GreenDown));
+            var maps = new RenderMaps(allColors, allNormals, masks, key.GreenDown, s.Seams(plainNormals, key.GreenDown)) { Lights = lights };
             if (!live.Draw(target, same, maps, key.Camera, w, h, ct))
                 return new Rendered(s, target, null, 0);
             var took = watch.Elapsed.TotalMilliseconds;
@@ -398,7 +399,7 @@ internal sealed partial class MainWindow
         frameWrap = done.Wrap;
     }
 
-    private static RgbaImage? Tinted(Dictionary<int, TintedSkin> tints, BodyScan scan, int index, RgbaImage? color, RgbaImage? normal, CharacterColors? tones, RgbaImage? paint)
+    private static RgbaImage? Tinted(Dictionary<int, TintedSkin> tints, BodyScan scan, int index, RgbaImage? color, RgbaImage? normal, CharacterColors? tones, RgbaImage? paint, bool glows)
     {
         if (color == null)
             return color;
@@ -410,6 +411,8 @@ internal sealed partial class MainWindow
             tones = new CharacterColors { Skin = Vector3.One, LipOpacity = 0, FacePaint = Vector4.One,
                                           FacePaintScaleU = scan.Colors?.FacePaintScaleU ?? 1f, FacePaintOffsetU = scan.Colors?.FacePaintOffsetU ?? 0f };
         }
+        if (glows && tones.LipOpacity > 0)
+            tones = tones with { LipOpacity = 0 };
         if (!tints.TryGetValue(index, out var skin))
             tints[index] = skin = new TintedSkin();
         return skin.Update(color, normal, tones, group.Key == scan.MainFaceKey, paint, group.Surfaces);

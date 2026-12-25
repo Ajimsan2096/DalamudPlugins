@@ -8,6 +8,7 @@ namespace SkinStudio.Formats;
 public static class MtrlEditor
 {
     public const uint SkinTypeKey = 0x380CAED0;
+    public const uint FaceSkin = 0xF5673524, BodySkin = 0x2BDB45F1, HrothgarSkin = 0x57FF3B64, EmissiveSkin = 0x72E697CD;
 
     public readonly record struct Constant(uint Id, float[] Values);
 
@@ -48,12 +49,35 @@ public static class MtrlEditor
         return list;
     }
 
+    /// <summary>With the shader key set to that value, added when the material doesn't have it.</summary>
+    public static byte[] WithKey(byte[] data, uint key, uint value)
+    {
+        var l = Read(data);
+        for (var i = 0; i < l.Keys; i++)
+        {
+            var at = l.Info + 12 + i * 8;
+            if (BitConverter.ToUInt32(data, at) != key)
+                continue;
+            var same = (byte[])data.Clone();
+            BitConverter.TryWriteBytes(same.AsSpan(at + 4, 4), value);
+            return same;
+        }
+        var bytes = new byte[data.Length + 8];
+        data.AsSpan(0, l.ConstantTable).CopyTo(bytes);
+        BitConverter.TryWriteBytes(bytes.AsSpan(l.Info + 2, 2), checked((ushort)(l.Keys + 1)));
+        BitConverter.TryWriteBytes(bytes.AsSpan(l.ConstantTable, 4), key);
+        BitConverter.TryWriteBytes(bytes.AsSpan(l.ConstantTable + 4, 4), value);
+        data.AsSpan(l.ConstantTable).CopyTo(bytes.AsSpan(l.ConstantTable + 8));
+        BitConverter.TryWriteBytes(bytes.AsSpan(4, 2), (ushort)(bytes.Length & 0xFFFF));
+        return bytes;
+    }
+
     public static string SkinTypeName(uint value) => value switch
     {
-        0xF5673524 => "Face",
-        0x2BDB45F1 => "Body",
-        0x57FF3B64 => "Hrothgar",
-        0x72E697CD => "Emissive",
+        FaceSkin => "Face",
+        BodySkin => "Body",
+        HrothgarSkin => "Hrothgar",
+        EmissiveSkin => "Emissive",
         _ => $"0x{value:X8}",
     };
 

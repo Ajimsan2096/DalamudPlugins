@@ -95,6 +95,7 @@ Place pictures or paint directly on your character's body and face, on the textu
 - **200 sigils included** (the picture shows three of them), as a tattoo or as a raised scar.
 - **Relief**: scars, muscles and stitches blend with the skin's own normal map.
 - **Make-up**: take it from another mod and adjust its colour, its strength or its parts.
+- **Glowing skin**: tattoos and sigils that give off light in game.
 - **Wet or oiled skin** in one click.
 
 **Needs:** Penumbra · **Interface:** English, Spanish, German, French and Japanese · **[Full guide →](docs/bodystudio.md)**

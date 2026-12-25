@@ -111,7 +111,7 @@ public static class WeightTests
         var config = new Configuration { TextureSize = TextureSize.Balanced };
         var painter = new Painter(config, new LivePreview(), () => false);
         var saved = painter.PaintForSave(scan, new[] { sticker }).GetAwaiter().GetResult();
-        Check(saved.Count == 1 && saved[0].Job.Texture.GamePath == "torso_d.tex" && saved[0].Image.Width == 512, "saving: only the skin it is painted on, at the size chosen");
+        Check(saved.Textures.Count == 1 && saved.Textures[0].Job.Texture.GamePath == "torso_d.tex" && saved.Textures[0].Image.Width == 512, "saving: only the skin it is painted on, at the size chosen");
 
         Check(painter.Weigh(new[] { sticker }) == null, "weight: unknown until it is painted");
         IReadOnlyList<ModWeight>? Now(params Layer[] layers)
@@ -129,6 +129,6 @@ public static class WeightTests
         Check(weights is { Count: 3 } && weights.All(w => w.Textures.Count == 1 && w.Textures[0].GamePath == "torso_d.tex")
               && weights.Select(w => w.Textures[0].Width).SequenceEqual(new[] { 256, 512, 4096 }), "weight: the same textures that would be saved, at each size");
         sticker.Origin = new Vector3(20, 0, 0);
-        Check(Now(sticker) is { } off && off.All(w => w.Bytes == 0) && painter.PaintForSave(scan, new[] { sticker }).GetAwaiter().GetResult().Count == 0, "weight: nothing when no skin is reached");
+        Check(Now(sticker) is { } off && off.All(w => w.Bytes == 0) && painter.PaintForSave(scan, new[] { sticker }).GetAwaiter().GetResult().Textures.Count == 0, "weight: nothing when no skin is reached");
     }
 }
