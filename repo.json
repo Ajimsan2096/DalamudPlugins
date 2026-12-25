@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "1.0.1.0",
+    "AssemblyVersion": "1.0.2.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798238056,
+    "LastUpdate": 1798239475,
     "DownloadCount": 0,
-    "Changelog": "- The bar over the view is calmer: each group of options is one piece, the brush size and the mirror are at the right, and the camera's buttons are now one menu, \u201cCamera\u201d.\n- Sliders show their value beside them, and the rows of the panels reach the edge. With very round Dalamud styles, buttons and icons are no longer cut.\n- In Placement, when a value was changed its icon turns into the button that puts it back."
+    "Changelog": "- Skin that glows no longer gets bright specks in its creases, between the toes or around the nails when the brightness is high. They came from the compression of saved mods: save yours again to remove them.\n- Saving a new mod with its .pmp no longer fails because Penumbra is using the files. If the .pmp can't be made, the mod is loaded all the same and the message says so."
   }
 ]
