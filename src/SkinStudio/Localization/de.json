@@ -159,7 +159,7 @@
   "Other": "Andere",
   "Overlay": "Ineinanderkopieren",
   "Packing the .pmp…": ".pmp wird gepackt…",
-  "Paint over the selected layer · [ ]: brush size · V: back to moving": "Male über die ausgewählte Ebene · [ ]: Pinselgröße · V: zurück zum Bewegen",
+  "Paint over the selected layer · + −: brush size · V: back to moving": "Male über die ausgewählte Ebene · + −: Pinselgröße · V: zurück zum Bewegen",
   "Paint the skin's mask texture with a black-and-white picture: usually how shiny or wet the skin looks there (oil, sweat, scars, lips).": "Bemale die Maskentextur der Haut mit einem Schwarz-Weiß-Bild: meist, wie glänzend oder feucht die Haut dort aussieht (Öl, Schweiß, Narben, Lippen).",
   "Painting at full size…": "Wird in voller Größe gemalt…",
   "Paints one channel of the skin's mask texture (usually shine).": "Malt einen Kanal der Maskentextur der Haut (meist den Glanz).",
@@ -986,7 +986,7 @@
   "Other side of the body": "Andere Körperseite",
   "Paint a ready-made effect": "Fertigen Effekt malen",
   "Paint by hand": "Von Hand malen",
-  "Paint over the selected layer · [ ]: brush size · Right drag: move the view · Wheel: zoom · V: back to moving": "Male über die ausgewählte Ebene · [ ]: Pinselgröße · Rechts ziehen: Ansicht verschieben · Mausrad: Zoom · V: zurück zum Verschieben",
+  "Paint over the selected layer · + −: brush size · Right drag: move the view · Wheel: zoom · V: back to moving": "Male über die ausgewählte Ebene · + −: Pinselgröße · Rechts ziehen: Ansicht verschieben · Mausrad: Zoom · V: zurück zum Verschieben",
   "Paints": "Malt",
   "Panels": "Bereiche",
   "Panels back to their size": "Bereiche auf Originalgröße",
@@ -1067,5 +1067,7 @@
   "With this on, the result is shown on your character in game while you work, through a temporary Penumbra mod. Nothing is installed: it goes away when you turn it off or close the game.\n\nThe arrow next to it chooses the size of the preview textures: smaller ones update faster. The saved mod is always full size.": "Ist dies aktiv, wird das Ergebnis während der Arbeit im Spiel an deinem Charakter gezeigt, über eine temporäre Penumbra-Mod. Nichts wird installiert: Es verschwindet, wenn du es ausschaltest oder das Spiel schließt.\n\nDer Pfeil daneben wählt die Größe der Vorschautexturen: Kleinere aktualisieren schneller. Die gespeicherte Mod ist immer in voller Größe.",
   "The cog holds the language and colours, what each view shows, the size of the textures and the direction of the game's normal maps (leave it as it is unless projected relief looks upside down in game).": "Im Zahnrad findest du Sprache und Farben, was jede Ansicht zeigt, die Größe der Texturen und die Richtung der Normal Maps des Spiels (lass sie, wie sie ist, außer wenn projiziertes Relief im Spiel verkehrt herum aussieht).",
   "The question mark has this tour, the list of keyboard shortcuts, what's new and the report to send when something goes wrong. The line at the bottom always says what the mouse does in the view.": "Im Fragezeichen findest du diese Tour, die Liste der Tastenkürzel, die Neuigkeiten und den Bericht, den du bei Problemen schicken kannst. Die Zeile unten sagt immer, was die Maus in der Ansicht tut.",
-  "A quick recap: Read my body → pick a skin → add a picture or a normal map → place it flat on the texture or on the body in 3D → check it live → Save as mod.\n\nStart this tour again any time from the help menu (the question mark) or with /bodystudio tour.": "Kurz zusammengefasst: Meinen Körper einlesen → eine Haut wählen → ein Bild oder eine Normal Map hinzufügen → flach auf der Textur oder in 3D auf dem Körper platzieren → live prüfen → Als Mod speichern.\n\nDu kannst diese Tour jederzeit neu starten: im Hilfemenü (dem Fragezeichen) oder mit /bodystudio tour."
+  "A quick recap: Read my body → pick a skin → add a picture or a normal map → place it flat on the texture or on the body in 3D → check it live → Save as mod.\n\nStart this tour again any time from the help menu (the question mark) or with /bodystudio tour.": "Kurz zusammengefasst: Meinen Körper einlesen → eine Haut wählen → ein Bild oder eine Normal Map hinzufügen → flach auf der Textur oder in 3D auf dem Körper platzieren → live prüfen → Als Mod speichern.\n\nDu kannst diese Tour jederzeit neu starten: im Hilfemenü (dem Fragezeichen) oder mit /bodystudio tour.",
+  "Leave the brush, or close the menu or window": "Den Pinsel weglegen oder Menü oder Fenster schließen",
+  "They work with the mouse over Body Studio. With the mouse outside, the keys are the game's.": "Sie wirken, solange die Maus über Body Studio ist. Außerhalb gehören die Tasten dem Spiel."
 }

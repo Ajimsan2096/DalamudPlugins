@@ -67,9 +67,21 @@ internal static partial class Ui
         return menu;
     }
 
+    /// <summary>
+    /// Asks for the keyboard while the window being drawn is in use and the mouse is over it. Dalamud hands keys to ImGui only
+    /// while a text field wants them, and lets the game have them the rest of the time: without this no shortcut arrives, and
+    /// M would open the map. With the mouse off the window the keys are the game's again, so the character can still walk.
+    /// </summary>
+    public static void TakeKeyboard()
+    {
+        if (ImGui.GetIO().WantCaptureMouse && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
+            ImGui.GetCurrentContext().WantTextInputNextFrame = 1;
+    }
+
     /// <summary>ImGui only closes menus with Escape when its keyboard navigation is on.</summary>
     public static void CloseOnEscape()
     {
+        TakeKeyboard();
         if (ImGui.IsKeyPressed(ImGuiKey.Escape, false))
             ImGui.CloseCurrentPopup();
     }

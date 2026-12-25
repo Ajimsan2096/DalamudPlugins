@@ -166,7 +166,7 @@ internal sealed partial class MainWindow
         var help = tool != Tool.Move
             ? Ed.Selected is not { Image: not null, Mode: PlacementMode.Uv } painted || painted.GroupKey != group.Key
             ? T("Choose a layer of this skin to paint on it · V: back to moving", "Elige una capa de esta piel para pintar en ella · V: volver a mover")
-            : T("Paint over the selected layer · [ ]: brush size · V: back to moving", "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · V: volver a mover")
+            : T("Paint over the selected layer · + −: brush size · V: back to moving", "Pinta sobre la capa seleccionada · + −: tamaño del pincel · V: volver a mover")
             : T("Drag a layer: move (Alt: no snapping) · Corners: size (Shift: free, Ctrl: centre) · Circle: turn · Wheel: zoom · Right/middle drag: move the view · Double-click: fit",
                 "Arrastrar una capa: moverla (Alt: sin ajustar) · Esquinas: tamaño (Mayús: libre, Ctrl: centro) · Círculo: girar · Rueda: zoom · Arrastrar con derecho/central: mover la vista · Doble clic: encajar");
         ShowViewHelp(dl, origin, avail, help);

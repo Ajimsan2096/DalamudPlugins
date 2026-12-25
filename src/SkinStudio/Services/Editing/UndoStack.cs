@@ -23,7 +23,9 @@ internal sealed class UndoStack
     public const long MaxPaintedBytes = 640L * 1024 * 1024;
 
     public bool CanUndo => undo.Count > 0 || pending != null;
-    public bool CanRedo => redo.Count > 0;
+
+    /// <summary>False as soon as something changed after undoing: that change is what the next step keeps.</summary>
+    public bool CanRedo(List<Layer> current) => redo.Count > 0 && (pending == null || Same(pending.Layers, current));
 
     public void Push(List<Layer> current)
     {

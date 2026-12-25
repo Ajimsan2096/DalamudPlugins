@@ -24,15 +24,22 @@ program. Interface in English, Spanish, German, French and Japanese. It used to 
 
 | Shortcut | What it does |
 |---|---|
-| Ctrl+Z | Undo |
+| Ctrl+Z · Ctrl+Y | Undo · redo |
 | Ctrl+S | Save |
 | Ctrl+D | Duplicate the layer |
 | Ctrl+C / Ctrl+V | Copy and paste layers or groups |
-| Arrow keys | Nudge |
+| Del | Delete the layer or group |
+| Arrow keys | Nudge (Shift: bigger steps). In 3D, Ctrl tilts, and Alt turns and resizes |
+| Page Up / Page Down | In 3D: out of and into the skin |
 | Tab | Switch between texture and 3D |
 | E · B · V | Eraser · brush · move |
-| [ and ] | Brush size |
+| + and −, or ] and [ | Brush size |
 | M | Mirrored strokes |
+| G | Show or hide the UV layout on the texture |
+| Esc | Leave the brush, or close the menu or window |
+
+Shortcuts work while Body Studio is the window in use and the mouse is over it. With the mouse outside, the keys are the
+game's, so you can keep walking.
 
 ## The window
 

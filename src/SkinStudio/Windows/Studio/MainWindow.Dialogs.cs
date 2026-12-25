@@ -85,7 +85,7 @@ internal sealed partial class MainWindow
         using (ImRaii.Disabled(saving || blocker != null))
             save = Ui.Button(FontAwesomeIcon.Save, saveText, true, T("Enter saves too.", "Enter también guarda."));
         var focused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
-        if (!saving && blocker == null && (save || enter || focused && EnterPressed() && !ImGui.GetIO().WantTextInput))
+        if (!saving && blocker == null && (save || enter || focused && EnterPressed() && !ImGui.IsAnyItemActive()))
         {
             _ = plugin.Exporter.Save();
             Close(Panel.Save);
@@ -229,14 +229,18 @@ internal sealed partial class MainWindow
             (T("Page Up / Page Down (3D)", "Re Pág / Av Pág (3D)"), T("Out of / into the skin", "Fuera de / dentro de la piel")),
             (T("Alt + drag (3D)", "Alt + arrastrar (3D)"), T("Move the sticker without sticking it to the skin", "Mover la calcomanía sin pegarla a la piel")),
             ("V / E / B", T("Move · Eraser · Brush", "Mover · Borrador · Pincel")),
-            ("[ / ]", T("Brush size", "Tamaño del pincel")),
+            ("+ / −    ] / [", T("Brush size", "Tamaño del pincel")),
             ("M", T("Mirror strokes (the other side too)", "Trazos en espejo (también el otro lado)")),
             ("G", T("Show or hide the UV layout on the texture", "Mostrar u ocultar el mapa UV sobre la textura")),
             ("Tab", T("Texture ↔ 3D view", "Textura ↔ vista 3D")),
             (T("Alt (dragging)", "Alt (arrastrando)"), T("Move without snapping", "Mover sin ajustar")),
             (T("Shift (turning)", "Mayús (girando)"), T("Steps of 15°", "Pasos de 15°")),
             (T("Ctrl / Alt + wheel (3D)", "Ctrl / Alt + rueda (3D)"), T("Size / turn the layer", "Tamaño / giro de la capa")),
+            ("Esc", T("Leave the brush, or close the menu or window", "Soltar el pincel, o cerrar el menú o la ventana")),
         };
+        ImGui.TextColored(Muted, T("They work with the mouse over Body Studio. With the mouse outside, the keys are the game's.",
+                                   "Funcionan con el ratón sobre Body Studio. Con el ratón fuera, las teclas son del juego."));
+        ImGui.Spacing();
         using var table = ImRaii.Table("##keys", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit);
         if (!table)
             return;

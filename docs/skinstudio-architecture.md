@@ -561,6 +561,11 @@ estado (`DrawStatusBar`; cada vista deja su ayuda del ratón en `viewHelp`). La 
 y Esc las cierra. Piezas comunes en `Windows/Ui.Controls.cs`: `MenuButton`, `Menu`, `MenuRow`, `Tabs`, `Fold`, `Flow`. En los
 paneles la etiqueta va a la izquierda y el control a la derecha (`Field`).
 
+**Teclado**: Dalamud solo da las teclas a ImGui cuando un campo de texto las pide (`WantTextInput`) y suelta las demás en cada
+fotograma. `Ui.TakeKeyboard` las pide mientras la ventana está en uso y el ratón encima; sin eso no llega ningún atajo, y M
+abriría el mapa. Toda ventana o menú con atajos debe llamarlo. El tamaño del pincel se lee por el carácter escrito, porque
+`[ ]` cambia de tecla según el teclado.
+
 La lista de
 capas se agrupa por piel (`LayerSections`: la piel en uso primero, las calcomanías 3D aparte; cada grupo se pliega). Las partes leen las
 capas de `Ed.Layers` y las cambian solo con `Ed.*`; la geometría que se puede probar vive en `Core/`.

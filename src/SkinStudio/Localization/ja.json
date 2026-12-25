@@ -159,7 +159,7 @@
   "Other": "その他",
   "Overlay": "オーバーレイ",
   "Packing the .pmp…": ".pmpを作成中…",
-  "Paint over the selected layer · [ ]: brush size · V: back to moving": "選択中のレイヤーをなぞる · [ ]：ブラシサイズ · V：移動に戻る",
+  "Paint over the selected layer · + −: brush size · V: back to moving": "選択中のレイヤーをなぞる · + −：ブラシサイズ · V：移動に戻る",
   "Paint the skin's mask texture with a black-and-white picture: usually how shiny or wet the skin looks there (oil, sweat, scars, lips).": "白黒の画像で肌のマスクテクスチャを塗ります：通常は、その部分の肌のツヤや濡れ具合（オイル、汗、傷跡、唇）です。",
   "Painting at full size…": "フルサイズで描画中…",
   "Paints one channel of the skin's mask texture (usually shine).": "肌のマスクテクスチャの1チャンネルを塗ります（通常はツヤ）。",
@@ -986,7 +986,7 @@
   "Other side of the body": "体の反対側",
   "Paint a ready-made effect": "用意されたエフェクトを描く",
   "Paint by hand": "手で描く",
-  "Paint over the selected layer · [ ]: brush size · Right drag: move the view · Wheel: zoom · V: back to moving": "選択したレイヤーに描く · [ ]：ブラシサイズ · 右ドラッグ：視点の移動 · ホイール：ズーム · V：移動に戻る",
+  "Paint over the selected layer · + −: brush size · Right drag: move the view · Wheel: zoom · V: back to moving": "選択したレイヤーに描く · + −：ブラシサイズ · 右ドラッグ：視点の移動 · ホイール：ズーム · V：移動に戻る",
   "Paints": "描く対象",
   "Panels": "パネル",
   "Panels back to their size": "パネルを元の幅に戻す",
@@ -1067,5 +1067,7 @@
   "With this on, the result is shown on your character in game while you work, through a temporary Penumbra mod. Nothing is installed: it goes away when you turn it off or close the game.\n\nThe arrow next to it chooses the size of the preview textures: smaller ones update faster. The saved mod is always full size.": "オンにすると、作業中の結果が一時的なPenumbra Modを通じてゲーム内のキャラクターに表示されます。何もインストールされず、オフにするかゲームを閉じると消えます。\n\n隣の矢印でプレビューテクスチャのサイズを選べます：小さいほど速く更新されます。保存されるModは常にフルサイズです。",
   "The cog holds the language and colours, what each view shows, the size of the textures and the direction of the game's normal maps (leave it as it is unless projected relief looks upside down in game).": "歯車には、言語と配色、各ビューの表示内容、テクスチャのサイズ、ゲームのノーマルマップの向き（投影した凹凸がゲーム内で逆に見えない限りそのままに）があります。",
   "The question mark has this tour, the list of keyboard shortcuts, what's new and the report to send when something goes wrong. The line at the bottom always says what the mouse does in the view.": "「？」には、このツアー、キーボードショートカットの一覧、更新内容、問題が起きたときに送るレポートがあります。下の行には、ビューでのマウス操作が常に表示されます。",
-  "A quick recap: Read my body → pick a skin → add a picture or a normal map → place it flat on the texture or on the body in 3D → check it live → Save as mod.\n\nStart this tour again any time from the help menu (the question mark) or with /bodystudio tour.": "おさらい：体を読み込む → スキンを選ぶ → 画像かノーマルマップを追加 → テクスチャ上に平面で、または3Dで体の上に配置 → ライブで確認 → Modとして保存。\n\nこのツアーは、ヘルプメニュー（？）または /bodystudio tour でいつでも再開できます。"
+  "A quick recap: Read my body → pick a skin → add a picture or a normal map → place it flat on the texture or on the body in 3D → check it live → Save as mod.\n\nStart this tour again any time from the help menu (the question mark) or with /bodystudio tour.": "おさらい：体を読み込む → スキンを選ぶ → 画像かノーマルマップを追加 → テクスチャ上に平面で、または3Dで体の上に配置 → ライブで確認 → Modとして保存。\n\nこのツアーは、ヘルプメニュー（？）または /bodystudio tour でいつでも再開できます。",
+  "Leave the brush, or close the menu or window": "ブラシを終了、またはメニューやウィンドウを閉じる",
+  "They work with the mouse over Body Studio. With the mouse outside, the keys are the game's.": "マウスがBody Studioの上にある間だけ使えます。外にある間、キーはゲームに届きます。"
 }

@@ -63,7 +63,7 @@ internal sealed class ProjectEditor
     public Layer? Find(Guid id) => layers.FirstOrDefault(l => l.Id == id);
 
     public bool CanUndo => history.CanUndo;
-    public bool CanRedo => history.CanRedo;
+    public bool CanRedo => history.CanRedo(layers);
 
     public void Begin()
     {

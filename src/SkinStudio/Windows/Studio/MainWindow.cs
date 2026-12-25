@@ -254,17 +254,15 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     private void Shortcuts()
     {
-        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) || ImGui.GetIO().WantTextInput ||
-            ImGui.IsAnyItemActive() || Ui.AnyPopupOpen)
+        Ui.TakeKeyboard();
+        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) || ImGui.IsAnyItemActive() || Ui.AnyPopupOpen)
             return;
         var io = ImGui.GetIO();
-        var ctrl = io.KeyCtrl;
-        if (ctrl && io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Z))
-            Ed.Redo();
-        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.Z))
-            Ed.Undo();
-        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.Y))
-            Ed.Redo();
+        // AltGr is Ctrl+Alt: it types characters, it is not a shortcut.
+        var ctrl = io.KeyCtrl && !io.KeyAlt;
+        if (UndoShortcuts() || BrushSizeShortcuts())
+        {
+        }
         else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.S, false))
         {
             if (plugin.Exporter.Blocker is { } blocker)
@@ -280,8 +278,14 @@ internal sealed partial class MainWindow : Window, IDisposable
             DuplicateSelection();
         else if (ImGui.IsKeyPressed(ImGuiKey.Delete, false))
             DeleteSelection();
-        else if (!ctrl && ImGui.IsKeyPressed(ImGuiKey.Tab, false))
+        else if (!ctrl && !io.KeyAlt && ImGui.IsKeyPressed(ImGuiKey.Tab, false))
+        {
+            // ImGui would also jump to the next field and start typing in it.
+            ImGuiP.NavMoveRequestCancel();
             view = view == View.Body ? View.Texture : View.Body;
+        }
+        else if (!Painting && !inFaceEditor && ImGui.IsKeyPressed(ImGuiKey.Escape, false))
+            IsOpen = false;
         else if (!ctrl && !io.KeyAlt && view == View.Texture && ImGui.IsKeyPressed(ImGuiKey.G, false))
             ToggleWire();
         else if (Nudge3DShortcuts())
@@ -289,6 +293,20 @@ internal sealed partial class MainWindow : Window, IDisposable
         }
         else if (!ctrl && !io.KeyAlt && !NudgeShortcuts())
             BrushShortcuts();
+    }
+
+    private bool UndoShortcuts()
+    {
+        var io = ImGui.GetIO();
+        if (!io.KeyCtrl || io.KeyAlt)
+            return false;
+        if (ImGui.IsKeyPressed(ImGuiKey.Y) || io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Z))
+            Ed.Redo();
+        else if (ImGui.IsKeyPressed(ImGuiKey.Z))
+            Ed.Undo();
+        else
+            return false;
+        return true;
     }
 
     private bool NudgeShortcuts()

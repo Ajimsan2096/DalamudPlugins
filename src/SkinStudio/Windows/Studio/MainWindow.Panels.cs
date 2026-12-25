@@ -73,7 +73,7 @@ internal sealed partial class MainWindow
             Panel.NewProject => (T("New project", "Proyecto nuevo"), FontAwesomeIcon.File, 400f, 0f, false),
             Panel.OpenProject => (T("Open a saved mod", "Abrir un mod guardado"), FontAwesomeIcon.FolderOpen, 520f, 460f, true),
             Panel.Copies => (T("Recover layers that were not saved", "Recuperar capas sin guardar"), FontAwesomeIcon.History, 520f, 380f, true),
-            Panel.Shortcuts => (T("Keyboard shortcuts", "Atajos de teclado"), FontAwesomeIcon.Keyboard, 560f, 0f, false),
+            Panel.Shortcuts => (T("Keyboard shortcuts", "Atajos de teclado"), FontAwesomeIcon.Keyboard, 680f, 0f, false),
             Panel.Face => (T("Face options", "Opciones de la cara"), FontAwesomeIcon.Smile, 420f, 0f, false),
             Panel.Sigils => (T("Sigil library", "Biblioteca de sigilos"), FontAwesomeIcon.Cross, 580f, 540f, true),
             Panel.Wet => (T("Wet skin", "Piel mojada"), FontAwesomeIcon.Tint, 470f, 0f, false),
@@ -102,6 +102,9 @@ internal sealed partial class MainWindow
             if (mainFocused && !mainWasFocused && !Ui.AnyPopupOpen)
                 ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
             var focused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+            Ui.TakeKeyboard();
+            if (focused && !Ui.AnyPopupOpen && !ImGui.IsAnyItemActive())
+                UndoShortcuts();
             using (ImRaii.PushStyle(ImGuiStyleVar.WindowRounding, S(6)))
                 DrawPanelBody(p);
             if (focused && !Ui.AnyPopupOpen && !ImGui.IsAnyItemActive() && ImGui.IsKeyPressed(ImGuiKey.Escape, false))

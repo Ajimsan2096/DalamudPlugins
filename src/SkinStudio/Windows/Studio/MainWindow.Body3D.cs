@@ -215,8 +215,8 @@ internal sealed partial class MainWindow
                 Ui.Status(text, StatusKind.Busy);
         }
         ShowViewHelp(dl, origin, avail, Painting
-            ? T("Paint over the selected layer · [ ]: brush size · Right drag: move the view · Wheel: zoom · V: back to moving",
-                "Pinta sobre la capa seleccionada · [ ]: tamaño del pincel · Arrastrar con derecho: mover la vista · Rueda: zoom · V: volver a mover")
+            ? T("Paint over the selected layer · + −: brush size · Right drag: move the view · Wheel: zoom · V: back to moving",
+                "Pinta sobre la capa seleccionada · + −: tamaño del pincel · Arrastrar con derecho: mover la vista · Rueda: zoom · V: volver a mover")
             : Ed.Selected is { Visible: true, Mode: PlacementMode.Projected }
                 ? T("Drag: move the layer · Corners or Ctrl+wheel: size · Circle or Alt+wheel: turn · Arrows: nudge (Ctrl: tilt) · Shift+drag: turn the view",
                     "Arrastrar: mover la capa · Esquinas o Ctrl+rueda: tamaño · Círculo o Alt+rueda: giro · Flechas: poco a poco (Ctrl: inclinar) · Mayús+arrastrar: girar la vista")

@@ -261,16 +261,22 @@ internal sealed partial class MainWindow
             Cfg.BrushMirror = !Cfg.BrushMirror;
             plugin.SaveConfig();
         }
-        else if (ImGui.IsKeyPressed(ImGuiKey.LeftBracket))
-        {
-            Cfg.BrushSize = MathF.Max(MinBrushSize, Cfg.BrushSize / 1.2f);
-            plugin.SaveConfig();
-        }
-        else if (ImGui.IsKeyPressed(ImGuiKey.RightBracket))
-        {
-            Cfg.BrushSize = MathF.Min(300f, Cfg.BrushSize * 1.2f);
-            plugin.SaveConfig();
-        }
+        else if (Painting && ImGui.IsKeyPressed(ImGuiKey.Escape, false))
+            SetTool(Tool.Move);
+    }
+
+    /// <summary>By the character typed and not by the key: the brackets are on other keys, or behind AltGr, on many keyboards.</summary>
+    private bool BrushSizeShortcuts()
+    {
+        var typed = ImGui.GetIO().InputQueueCharacters;
+        var steps = 0;
+        for (var i = 0; i < typed.Size; i++)
+            steps += (char)typed[i] switch { ']' or '+' => 1, '[' or '-' => -1, _ => 0 };
+        if (steps == 0)
+            return false;
+        Cfg.BrushSize = Math.Clamp(Cfg.BrushSize * MathF.Pow(1.2f, steps), MinBrushSize, 300f);
+        plugin.SaveConfig();
+        return true;
     }
 
     private sealed record ScarBrush(string Label, string Tip, float Size, float Softness, float Taper, float Strength, Vector4 Colour, bool Raises);

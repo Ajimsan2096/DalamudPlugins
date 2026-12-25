@@ -32,7 +32,10 @@ public static class UndoAndProjectTests
         h.Undo(layers);
         layers[0].Opacity = 1f;
         h.Push(layers);
-        Check(h.CanRedo, "redo: a click that changes nothing keeps it");
+        Check(h.CanRedo(layers), "redo: a click that changes nothing keeps it");
+        h.Push(layers);
+        layers[0].Opacity = 0.2f;
+        Check(!h.CanRedo(layers), "redo: a change after undoing ends it at once");
 
         var m = new UndoStack();
         var withMask = new List<Layer> { new() { Name = "m" } };
