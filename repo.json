@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "1.0.3.0",
+    "AssemblyVersion": "1.0.4.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798240700,
+    "LastUpdate": 1798242388,
     "DownloadCount": 0,
-    "Changelog": "- Very bright light keeps soft edges: thin lines no longer look jagged or lumpy on your character, near or far. Save your mod again to see it. Up to a brightness of 1 nothing changes."
+    "Changelog": "- The brush's circle and cross are now neon green, so you can see where you paint even with dark colours. Choose another colour in Settings \u203a Views \u203a Brush."
   }
 ]
