@@ -1,5 +1,46 @@
 [
   {
+    "Version": "0.29.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Take a design to another body: after changing body (Bibo+, Gen3, TBSE, the game's own…), read it and press “Bring them to this body”, over the list of layers. Each layer goes to the same place, though the new texture is laid out in another way. It works between female and male bodies and between races too.",
+        "Pictures stay pictures when they only have to be moved, turned or resized. The rest is painted again on the new texture with its relief, what you erased and its colours. One Ctrl+Z takes it all back.",
+        "“Made for another body…”, next to “Fill”, puts an overlay made for another body in its place on yours.",
+        "Body Studio has to have read a body once to know it. It keeps the last 16 on your computer, and their models never go into your mods.",
+        "When two bodies share the same texture layout, the layers simply stay in their place, with no warning."
+      ],
+      "es": [
+        "Lleva un diseño a otro cuerpo: tras cambiar de cuerpo (Bibo+, Gen3, TBSE, el del propio juego…), léelo y pulsa «Traerlas a este cuerpo», encima de la lista de capas. Cada capa va al mismo sitio, aunque la textura nueva esté repartida de otra forma. También funciona entre cuerpos femeninos y masculinos, y entre razas.",
+        "Las imágenes siguen siendo imágenes si solo hay que moverlas, girarlas o cambiarles el tamaño. El resto se vuelve a pintar en la textura nueva con su relieve, lo que borraste y sus colores. Un solo Ctrl+Z lo deshace todo.",
+        "«Hecha para otro cuerpo…», junto a «Llenar», pone en su sitio en el tuyo un overlay hecho para otro cuerpo.",
+        "Body Studio tiene que haber leído un cuerpo una vez para conocerlo. Guarda los últimos 16 en tu ordenador, y sus modelos nunca van en tus mods.",
+        "Cuando dos cuerpos comparten el mismo reparto de textura, las capas se quedan en su sitio, sin avisos."
+      ],
+      "de": [
+        "Bring ein Design auf einen anderen Körper: Lies ihn nach dem Wechsel (Bibo+, Gen3, TBSE, der des Spiels…) ein und drück über der Ebenenliste „Auf diesen Körper übertragen“. Jede Ebene kommt an dieselbe Stelle, auch wenn die neue Textur anders aufgeteilt ist. Das geht auch zwischen weiblichen und männlichen Körpern und zwischen Völkern.",
+        "Bilder bleiben Bilder, wenn sie nur verschoben, gedreht oder in der Größe geändert werden müssen. Der Rest wird auf der neuen Textur neu gemalt, mit Relief, Radiertem und Farben. Ein einziges Strg+Z macht alles rückgängig.",
+        "„Für einen anderen Körper gemacht…“ neben „Füllen“ setzt ein Overlay für einen anderen Körper auf deinem an die richtige Stelle.",
+        "Body Studio muss einen Körper einmal eingelesen haben, um ihn zu kennen. Es behält die letzten 16 auf deinem Computer, und ihre Modelle kommen nie in deine Mods.",
+        "Haben zwei Körper dieselbe Texturaufteilung, bleiben die Ebenen einfach an ihrer Stelle, ohne Warnung."
+      ],
+      "fr": [
+        "Emmène un design sur un autre corps : après avoir changé de corps (Bibo+, Gen3, TBSE, celui du jeu…), lis-le et clique sur « Les amener sur ce corps », au-dessus de la liste des calques. Chaque calque va au même endroit, même si la nouvelle texture est répartie autrement. Ça marche aussi entre corps féminins et masculins, et entre races.",
+        "Les images restent des images s'il suffit de les déplacer, de les tourner ou de les redimensionner. Le reste est repeint sur la nouvelle texture avec son relief, ce que tu as effacé et ses couleurs. Un seul Ctrl+Z annule tout.",
+        "« Faite pour un autre corps… », à côté de « Remplir », met à sa place sur le tien un overlay fait pour un autre corps.",
+        "Body Studio doit avoir lu un corps une fois pour le connaître. Il garde les 16 derniers sur ton ordinateur, et leurs modèles ne vont jamais dans tes mods.",
+        "Quand deux corps ont la même répartition de texture, les calques restent simplement à leur place, sans avertissement."
+      ],
+      "ja": [
+        "デザインを別の体に移せるようになりました：体（Bibo+、Gen3、TBSE、ゲーム標準など）を変えて読み込み、レイヤー一覧の上の「この体に移す」を押してください。テクスチャの割り当てが違っていても、各レイヤーが同じ場所に置かれます。女性と男性の間や、種族の間でも使えます。",
+        "移動・回転・サイズ変更だけで済む画像はそのまま残ります。それ以外は、起伏・消した部分・色を保ったまま新しいテクスチャに描き直されます。Ctrl+Z一回ですべて元に戻せます。",
+        "「全体に広げる」の隣の「別の体用の画像…」で、別の体用のオーバーレイをあなたの体の正しい場所に置けます。",
+        "体を知るには、Body Studioで一度読み込んでおく必要があります。最新の16個がパソコンに保存され、そのモデルがMODに入ることはありません。",
+        "テクスチャの割り当てが同じ体どうしでは、レイヤーは警告なしでそのままの場所に残ります。"
+      ]
+    }
+  },
+  {
     "Version": "0.28.0",
     "Date": "2026-12-25",
     "Changes": {

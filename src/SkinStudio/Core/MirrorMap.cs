@@ -250,7 +250,7 @@ public sealed class MirrorMap
 
     private static Vector2 SafeNormalize(Vector2 v) => v.LengthSquared() > 1e-12f ? Vector2.Normalize(v) : Vector2.UnitY;
 
-    private static Vector3 Closest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+    internal static Vector3 Closest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
     {
         var ab = b - a;
         var ac = c - a;

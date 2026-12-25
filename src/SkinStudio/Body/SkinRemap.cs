@@ -6,8 +6,9 @@ using SkinStudio.Core;
 namespace SkinStudio.Body;
 
 /// <summary>
-/// Takes the layers of another body to this one: each flat layer goes to the skin of the same part of the body, and is
-/// marked because the other texture may be laid out in another way. A layer whose part is not here stays without a skin.
+/// Takes the layers of another body to this one: each flat layer goes to the skin of the same part of the body. When that
+/// one is laid out in another way, or that is not known, the layer is marked: its place is still that of the other body
+/// (<see cref="Layer.From"/>) until <see cref="BodyMove"/> brings it. A layer whose part is not here stays without a skin.
 /// </summary>
 public static class SkinRemap
 {
@@ -16,8 +17,24 @@ public static class SkinRemap
         if (now.Count == 0)
             return false;
         var moved = false;
-        foreach (var l in layers.Where(l => NoSkin(l, now)))
+        foreach (var l in layers.Where(l => l.Mode == PlacementMode.Uv))
         {
+            var origin = l.From.Length > 0 ? before?.From(l.From) : before?.Skins.FirstOrDefault(s => s.Key == l.GroupKey);
+            if (origin?.LaidOut is { } layout)
+            {
+                if (Home(origin, layout, now) is { } home)
+                {
+                    moved |= home.Key != l.GroupKey;
+                    l.GroupKey = home.Key;
+                    if (l.From.Length > 0)
+                        (l.From, l.CheckPlace) = (string.Empty, false);
+                    continue;
+                }
+                if (BodyMove.CanMove(l))
+                    (l.From, l.CheckPlace) = (layout.Id, true);
+            }
+            if (!NoSkin(l, now))
+                continue;
             if (IsFacePaint(l.GroupKey))
             {
                 if (now.FirstOrDefault(g => IsFacePaint(g.Key)) is { } paint)
@@ -29,18 +46,29 @@ public static class SkinRemap
             }
             if (FaceSides.Waits(l, now, mainFace, sharedFace))
                 continue;
-            if (Target(l.GroupKey, before?.Skins.FirstOrDefault(s => s.Key == l.GroupKey)?.Slots, now) is not { } target)
+            if (Target(l.GroupKey, origin?.Slots, now) is not { } target)
                 continue;
             l.GroupKey = target.Key;
             // A material or a pattern over the whole skin has no place to look at.
             l.CheckPlace = l.Kind != LayerKind.Material && !l.Tiled;
             moved = true;
         }
-        if (before is { Model.Length: > 0 } && SavedBody.ModelOf(now) is { Length: > 0 } model && !string.Equals(model, before.Model, StringComparison.OrdinalIgnoreCase))
+        if (before is { Model.Length: > 0 } && SavedBody.ModelOf(now) is { Length: > 0 } model)
             foreach (var l in layers.Where(l => l.Mode == PlacementMode.Projected))
-                l.CheckPlace = true;
+            {
+                var origin = l.From.Length > 0 ? before.From(l.From) : before.Skins.FirstOrDefault(s => s.Model == null && s.LaidOut != null && s.Slots.Contains(BodySlot.Body));
+                if (!string.Equals(model, origin != null ? before.ModelFor(origin) : before.Model, StringComparison.OrdinalIgnoreCase))
+                    (l.From, l.CheckPlace) = (origin?.LaidOut?.Id ?? string.Empty, true);
+                else if (l.From.Length > 0)
+                    (l.From, l.CheckPlace) = (string.Empty, false);
+            }
         return moved;
     }
+
+    /// <summary>The skin where a layer of that one is in its place without changing anything.</summary>
+    private static SkinGroup? Home(SavedSkin origin, UvLayout layout, IReadOnlyList<SkinGroup> now) =>
+        now.FirstOrDefault(g => g.Key == origin.Key && !g.Layout.Differs(layout))
+        ?? now.Where(g => !g.IsFace && !IsFacePaint(g.Key) && g.Layout.Same(layout)).MaxBy(g => g.Slots.Intersect(origin.Slots).Count());
 
     /// <summary>Whether a flat layer belongs to a skin the body doesn't have: it is not painted.</summary>
     public static bool NoSkin(Layer l, IReadOnlyList<SkinGroup> skins) => l.Mode == PlacementMode.Uv && skins.All(g => g.Key != l.GroupKey);

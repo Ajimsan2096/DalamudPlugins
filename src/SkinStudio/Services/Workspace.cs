@@ -24,6 +24,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
     public WetLibrary Wet { get; }
     public BrushLibrary Brushes { get; }
     public UnsavedStore Unsaved { get; }
+    public OtherBody OtherBody { get; }
 
     private readonly LayerSaver saver;
     private readonly ModsAside aside;
@@ -46,6 +47,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         var folder = Plugin.PluginInterface.ConfigDirectory.FullName;
         aside = new ModsAside(plugin.Penumbra);
         Unsaved = new UnsavedStore(Path.Combine(folder, "unsaved"));
+        OtherBody = new OtherBody(this, new BodyStore(Path.Combine(folder, "bodies")), () => plugin.Configuration.LayersBody);
         Preview = new LivePreview(plugin.Penumbra, Path.Combine(folder, "preview"));
         Masks = new MaskStore(Path.Combine(folder, "masks"));
         Paintings = new PaintStore(Path.Combine(folder, "paint"));
@@ -88,6 +90,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         Strokes.Wait();
         saver.Done.Wait(TimeSpan.FromSeconds(20));
         Unsaved.Done.Wait(TimeSpan.FromSeconds(20));
+        OtherBody.Store.Done.Wait(TimeSpan.FromSeconds(20));
         Wet.Dispose();
         Brushes.Dispose();
         Preview.Stop();
@@ -198,11 +201,17 @@ internal sealed class Workspace : IProjectHost, IDisposable
             return;
         }
         var marked = layers.Count(l => l.CheckPlace);
+        // Projects of earlier versions don't say how their body was laid out, but it may be one that was read.
+        foreach (var s in madeOn?.Skins.Where(s => s.LaidOut == null && scan.Skins.All(g => g.Key != s.Key)) ?? Enumerable.Empty<SavedSkin>())
+            s.Layout = OtherBody.Store.Named(s.Key)?.Skins.First(k => k.Key == s.Key).Layout.Pack();
         SkinRemap.Apply(madeOn, scan.Skins, layers, scan.MainFaceKey, scan.FaceSplit?.SharedKey);
         plugin.Configuration.LayersBody = SavedBody.Of(scan.Skins, layers, madeOn);
         var check = layers.Count(l => l.CheckPlace) - marked;
         var without = scan.Skins.Count == 0 ? new() : layers.Where(l => SkinRemap.Lost(l, scan.Skins, scan.MainFaceKey, scan.FaceSplit?.SharedKey)).Select(l => l.Id).ToHashSet();
-        if (check > 0)
+        if (check > 0 && layers.Any(l => OtherBody.Origin(l) != null))
+            Plugin.Notify(Text.TF("{0} layer(s) were made on another body. “Bring them to this body”, over the list of layers, puts them in their place.",
+                                  "{0} capa(s) se hicieron en otro cuerpo. «Traerlas a este cuerpo», encima de la lista de capas, las pone en su sitio.", check), true);
+        else if (check > 0)
             Plugin.Notify(Text.TF("{0} layer(s) were placed on another body: check where they are on this one. They are marked in the list.",
                                   "{0} capa(s) se colocaron en otro cuerpo: comprueba dónde quedan en este. Están marcadas en la lista.", check), true);
         if (!without.IsSubsetOf(lost))
@@ -281,6 +290,8 @@ internal sealed class Workspace : IProjectHost, IDisposable
             LastScanAt = DateTime.UtcNow;
             LastScanTime = LastScanAt - started;
             DiagLog.Info($"Body Studio: body read in {LastScanTime.TotalMilliseconds:F0} ms: {Scan.Groups.Count} skin(s), {Scan.Notes.Count} note(s), collection {Scan.Collection}");
+            if (Scan.Shape is { } shape)
+                _ = OtherBody.Store.Keep(shape);
             Painter.Reset();
             if (Scan.Groups.Count == 0)
                 ScanError = Text.T("No skin was found on your character.", "No se encontró piel en tu personaje.");

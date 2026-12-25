@@ -134,6 +134,7 @@ public static class Placement
         layer.WorldSize = largest > MaxStickerSize ? size * (MaxStickerSize / largest) : size;
         layer.Depth = DefaultDepth(layer.WorldSize);
         layer.Mode = PlacementMode.Projected;
+        (layer.From, layer.CheckPlace) = (string.Empty, false);
         return true;
     }
 
@@ -145,6 +146,7 @@ public static class Placement
         layer.Size = Vector2.Max(layer.WorldSize / scale, new Vector2(0.002f));
         layer.GroupKey = groupKey;
         layer.Mode = PlacementMode.Uv;
+        (layer.From, layer.CheckPlace) = (string.Empty, false);
         return true;
     }
 }

@@ -56,6 +56,7 @@ Run("Repainting only what changes", LiveTests.Run);
 Run("The brush held down", PainterTests.Run);
 Run("Colours that read on light and dark looks", ThemeTests.Run);
 Run("What's new after an update", ChangelogTests.Run);
+Run("Bringing a design to another body", BodyMoveTests.Run);
 Run("Projects and names from strangers", SecurityTests.RunProjects);
 Run("Damaged and hostile files", SecurityTests.RunReaders);
 Run("Archives that unpack to too much", SecurityTests.RunArchives);

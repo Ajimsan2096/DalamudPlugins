@@ -28,6 +28,7 @@
     <Compile Include="../../src/SkinStudio/Services/Storage/ModWriter.cs" Link="Plugin/Services/ModWriter.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/PmpFile.cs" Link="Plugin/Services/PmpFile.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/UnsavedStore.cs" Link="Plugin/Services/UnsavedStore.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/BodyStore.cs" Link="Plugin/Services/BodyStore.cs" />
     <Compile Include="../../src/SkinStudio/Services/Painting/Painter.cs" Link="Plugin/Services/Painter.cs" />
     <Compile Include="../../src/SkinStudio/Services/Painting/StrokeQueue.cs" Link="Plugin/Services/StrokeQueue.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/LayerSaver.cs" Link="Plugin/Services/LayerSaver.cs" />

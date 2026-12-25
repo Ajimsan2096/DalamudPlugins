@@ -59,6 +59,9 @@ public sealed class SkinGroup
 
     public IEnumerable<BakeSurface> Surfaces => Parts.SelectMany(p => p.Surfaces);
 
+    private UvLayout? layout;
+    public UvLayout Layout => layout ??= UvLayout.Of(Surfaces);
+
     public IEnumerable<BodySlot> Slots => Parts.Select(p => p.Slot).Distinct().OrderBy(s => s);
 
     public bool SidesSplit => FaceSplit.IsSplit(Key);
@@ -102,6 +105,8 @@ public sealed class BodyScan
     public RgbaImage? FacePaint { get; init; }
     public SkinGroup? FacePaintSkin { get; init; }
     public List<SkinGroup> Skins => FacePaintSkin == null ? Groups : Groups.Append(FacePaintSkin).ToList();
+    /// <summary>Its model, to bring its layers to another body later.</summary>
+    public BodyShape? Shape { get; init; }
     public bool CustomizePlus { get; init; }
     public bool FaceWithCustomizePlus { get; init; }
     /// <summary>A sculpt mod changes the face's model, but the game's own is shown (<see cref="PlainFace"/>).</summary>

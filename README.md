@@ -96,6 +96,7 @@ Place pictures or paint directly on your character's body and face, on the textu
 - **Relief**: scars, muscles and stitches blend with the skin's own normal map.
 - **Make-up**: take it from another mod and adjust its colour, its strength or its parts.
 - **Glowing skin**: tattoos and sigils that give off light in game.
+- **From one body to another**: a design made on Bibo+, Gen3, TBSE or the game's own body goes to the same place on yours.
 - **Wet or oiled skin** in one click.
 
 **Needs:** Penumbra · **Interface:** English, Spanish, German, French and Japanese · **[Full guide →](docs/bodystudio.md)**

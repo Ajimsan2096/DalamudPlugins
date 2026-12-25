@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using DalamudPlugins.Shared.Security;
 using SkinStudio.Body;
 using SkinStudio.Ipc;
 
@@ -72,16 +73,23 @@ internal static class BodyReader
                 if (t != null)
                     sources.TryAdd(t.GamePath.ToLowerInvariant(), t.Source);
         var poseDetails = new List<string>();
+        var root = string.Empty;
+        var parents = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var (files, pose, cplus, colors, paintFile, extras) = await Plugin.Framework.RunOnFrameworkThread(() =>
         {
             CheckReady(penumbra);
-            var pose = faceWithCustomizePlus ? PoseCapture.Capture(poseDetails) : null;
+            var bones = PoseCapture.Capture(poseDetails);
+            var pose = faceWithCustomizePlus ? bones : null;
             var (colors, paintFile) = PoseCapture.CaptureLook(poseDetails);
             var extras = PoseCapture.CaptureExtras(poseDetails);
             preview.Suspend();
             aside.Take(collection.Item1, on.Where(m => own.Folders.Contains(m.Folder)));
+            root = penumbra.ModDirectory();
+            foreach (var partial in bones?.Partials ?? new())
+                foreach (var b in partial.Bones.Where(b => b.Parent >= 0 && b.Parent < partial.Bones.Count))
+                    parents.TryAdd(b.Name, partial.Bones[b.Parent].Name);
             return (new GameFiles(penumbra.PlayerResources(), p => Plugin.Framework.RunOnFrameworkThread(() => penumbra.ResolvePlayer(p)).Result,
-                                  file => preview.Owns(file) || own.Holds(file), sources, penumbra.ModDirectory()), pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile, extras);
+                                  file => preview.Owns(file) || own.Holds(file), sources, root), pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile, extras);
         });
         return await Task.Run(() =>
         {
@@ -122,13 +130,45 @@ internal static class BodyReader
             if (own.Folders.Count > 0)
                 details.Insert(0, $"Read without this project's own mods: {string.Join(", ", own.Folders)}");
             details.AddRange(groups.Select(g => $"Skin {g.Key}: {string.Join(", ", g.Parts.Select(p => $"{p.Slot} {p.ModelGamePath}"))}"));
-            return new BodyScan { Groups = groups, Notes = notes, Details = details, Collection = collection.Item1, CollectionName = collection.Item2,
+            var shape = ShapeOf(files, groups, root, parents, details);
+            return new BodyScan { Groups = groups, Shape = shape, Notes = notes, Details = details, Collection = collection.Item1, CollectionName = collection.Item2,
                                  CustomizePlus = cplus, FaceWithCustomizePlus = faceWithCustomizePlus, Look = look, Colors = colors, FacePaint = facePaint,
                                  MainFaceKey = faceKey, FacePaintSkin = paintSkin, FaceSplit = split, FaceSplitProblem = splitProblem,
                                  PlainFace = plain != null, PlainFaceProblem = plainProblem,
                                  SavedMods = own.Saved.ToList(), Aside = own.Folders.ToHashSet(StringComparer.OrdinalIgnoreCase) };
         });
     }
+
+    /// <summary>The body's model, named after the mod most of it comes from. Without it, everything but bringing layers to another body works.</summary>
+    private static BodyShape? ShapeOf(IGameFiles files, List<SkinGroup> groups, string root, Dictionary<string, string> parents, List<string> details)
+    {
+        try
+        {
+            Formats.PbdData? deforms = null;
+            try
+            {
+                deforms = files.Read(Formats.PbdData.GamePath) is { } bytes ? Formats.PbdData.Read(bytes) : null;
+                if (deforms == null)
+                    details.Add("Body shape: the game's bone deformers were not found");
+            }
+            catch (System.IO.InvalidDataException ex)
+            {
+                details.Add($"Body shape: {ex.Message}");
+            }
+            var name = groups.SelectMany(g => g.Parts).Where(p => p.Slot is BodySlot.Body or BodySlot.Legs).Select(p => ModName(root, p.ModelSource))
+                             .GroupBy(n => n, StringComparer.OrdinalIgnoreCase).OrderByDescending(n => n.Count()).ThenByDescending(n => n.Key.Length > 0).FirstOrDefault()?.Key ?? string.Empty;
+            return BodyShape.Of(groups, name, deforms, parents, details);
+        }
+        catch (Exception ex)
+        {
+            DiagLog.Warning(ex, "Body Studio: could not keep the shape of the body");
+            details.Add($"Body shape: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static string ModName(string root, string source) =>
+        root.Length > 0 && SafePath.IsInside(root, source) ? System.IO.Path.GetRelativePath(root, source).Split('/', '\\')[0] : string.Empty;
 
     private static SkinGroup? MainFace(List<SkinGroup> groups)
     {

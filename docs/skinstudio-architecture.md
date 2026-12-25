@@ -461,6 +461,30 @@ por la ruta de su textura) y la marca con `Layer.CheckPlace` (no se guarda), que
 por buena o le eliges otra piel. Si esa parte no está, la capa conserva su piel, no se pinta y se avisa: nunca acaba en otra por ser
 la primera.
 
+Que dos pieles tengan la misma ruta no dice que estén repartidas igual, ni al revés. Lo dice `Core/UvLayout`: una huella de 64×64
+celdas de qué parte de la textura se usa y de qué lado del cuerpo es. Va en `SavedBody` (es demasiado basta para rehacer un
+modelo). Si alguna piel leída tiene la misma huella, la capa se queda en su sitio sin avisos; si no, se queda con
+`Layer.From`, la huella de donde está colocada, hasta que se trae, se le elige piel o se da por buena. Así vuelve sola a su sitio
+si se vuelve al cuerpo de antes.
+
+**Llevar un diseño a otro cuerpo** (`Services/Body/OtherBody`, `Windows/Studio/MainWindow.OtherBody.cs`):
+
+- **Los cuerpos conocidos.** Cada lectura guarda el modelo (`Body/BodyShape`) con `Storage/BodyStore`, en `bodies/`: los
+  últimos 16, uno por mod y modelo; una lectura con menos cuerpo a la vista no sustituye a otra más completa. Son obra de otros: no salen
+  del ordenador, ni en los mods ni en los proyectos.
+- **El punto equivalente.** `Core/SurfaceIndex` busca el punto más cercano que mire más o menos hacia el mismo lado (así un
+  dedo o un muslo no se confunde con el de al lado). Entre razas o géneros los dos cuerpos se llevan antes a la forma de c0101 con el
+  deformador del juego (`chara/xls/boneDeformer/human.pbd`, `Formats/PbdReader`), invirtiendo la mezcla de huesos de cada vértice
+  (`Core/RaceDeform`). Sin ese archivo, solo se comparan cuerpos del mismo modelo.
+- **Imagen o repintado.** `Body/BodyMove` busca primero un centro, un tamaño, un giro, un volteo y una curva que dejen la imagen igual
+  (error de hasta el 3 % de su tamaño). Si no los hay (cruza una costura, se deforma, cae en dos pieles), pinta en la textura nueva, píxel
+  a píxel, lo que había en el punto equivalente, con la máscara, los fundidos y los ajustes ya aplicados. Lo pintado se repinta siempre.
+- **El relieve.** Las alturas pintadas siguen siendo alturas, con la fuerza corregida por el cambio de escala. Un normal map se
+  gira con los ejes de la textura en cada punto, porque su dirección depende de cómo está puesta la piel. El relieve de la tinta
+  (`InkRelief`) de una imagen repintada pasa a ser otra capa.
+- Se calcula en segundo plano con copias. Al terminar, una capa que haya cambiado mientras tanto se deja como está; las demás se
+  cambian en un solo paso de deshacer (`ProjectEditor.Exchange`).
+
 ### Novedades (changelog)
 
 Igual en los tres plugins. `src/<Plugin>/Changelog.json` es la única fuente: una entrada por versión (`Version`,
@@ -516,6 +540,7 @@ clase, cada una con una sola responsabilidad:
 | `Storage/ProjectWriter`, `ProjectFile`, `ImageLoader` | Escribir y reabrir proyectos, decodificar imágenes. |
 | `Storage/UnsavedStore` | Copias de las capas sin guardar que otro proyecto reemplazó. |
 | `Storage/OwnMods`, `Body/ModsAside` | Encontrar los mods del proyecto abierto y apartarlos mientras se lee el cuerpo. |
+| `Storage/BodyStore`, `Body/OtherBody` | Los modelos de los cuerpos ya leídos, y llevar al cuerpo actual las capas hechas en otro. |
 | `Storage/ModFolder` | Nombres de mod: carpeta de un nombre, nombres libres y los de por defecto. |
 | `Painting/Painter`, `TextureJob` | Borrador inmediato y horneado completo en segundo plano, imágenes para la ventana, capas fuera del cuerpo y capas que sobran. |
 | `Painting/StrokeQueue`, `Storage/LayerSaver` | Trazos en orden y guardado de capas, fuera del hilo del juego. |
@@ -525,7 +550,7 @@ clase, cada una con una sola responsabilidad:
 | `Body/BodyReader`, `GameFiles` | Lee el cuerpo de tu personaje (lista en el hilo del juego, carga en segundo plano). `Body/SkinRemap` deja cada capa plana en la piel correcta tras releer o abrir un proyecto. |
 
 La ventana principal es una clase parcial repartida por responsabilidad en `Windows/Studio/` (`MainWindow.cs` estado
-y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Brushes`, `Canvas`, `Body3D`, `Transform`, `Groups`, `Mirror`, `Face`, `Material`, `Wet`,
+y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Brushes`, `Canvas`, `Body3D`, `Transform`, `Groups`, `Mirror`, `OtherBody`, `Face`, `Material`, `Wet`,
 `Sigils`, `Makeup`, `FaceEditor`). La lista de
 capas se agrupa por piel (`LayerSections`: la piel en uso primero, las calcomanías 3D aparte; cada grupo se pliega). Las partes leen las
 capas de `Ed.Layers` y las cambian solo con `Ed.*`; la geometría que se puede probar vive en `Core/`.
@@ -540,15 +565,15 @@ src/SkinStudio/
 │                             (BC1–BC7) está en src/Shared/Textures, compartido con Mod Curator
 ├─ Core/                      Independiente del juego (con pruebas): Layer, Projection, Baker, NormalMath, Sampler,
 │                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe, FacePose
-├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader, SkinGlow, SkinRemap, SavedBody, SavedMod
+├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader, SkinGlow, SkinRemap, SavedBody, BodyShape, BodyMove, SavedMod
 ├─ Services/
 │  ├─ Workspace.cs            Coordinador: crea y une los servicios
 │  ├─ Editing/                ProjectEditor, UndoStack
 │  ├─ Painting/               Painter, StrokeQueue, TextureJob, ModWeight, Design
 │  ├─ Preview/                LivePreview
 │  ├─ Storage/                PictureStore, MaskStore, PaintStore, LayerSaver, ImageLoader, ModExporter, ModWriter, PmpFile,
-│  │                          DesignFiles, ModFolder, OwnMods, ProjectFile, ProjectWriter, UnsavedStore
-│  └─ Body/                   BodyReader, GameFiles, ModsAside, PoseCapture
+│  │                          DesignFiles, ModFolder, OwnMods, ProjectFile, ProjectWriter, UnsavedStore, BodyStore
+│  └─ Body/                   BodyReader, GameFiles, ModsAside, PoseCapture, OtherBody
 ├─ Tutorial/                  Visita guiada (pasos y burbuja)
 └─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge)
    └─ Studio/                 MainWindow en partes: estado y atajos, barra, diálogos, proyecto, capas, ajustes,
@@ -584,6 +609,8 @@ Lo que las pruebas no pueden ver, porque depende de archivos reales:
 - La piel que emite luz: que se enciende solo lo pintado y a oscuras se ve; que el color sale como el elegido (la luz se
   guarda en lineal); cuánto se nota la luminosidad por encima de 1; que en TBSE (material de tipo Hrothgar, que pasa a
   Emissive) la piel no cambia de aspecto donde no hay luz; y que en la cara, donde solo se pierde el pintalabios.
+- Llevar un diseño a otro cuerpo: que el juego da `human.pbd` y los cuerpos femenino y masculino quedan bien superpuestos;
+  y entre Bibo+, Gen3, TBSE y el del juego, cómo quedan las costuras, los dedos, el pecho y las ingles.
 - Que el alfa del normal map a 0 no cambia cómo se moja la piel con la lluvia o en el agua (Penumbra lo llama máscara de
   mojado).
 - Que el peso que se anuncia antes de guardar se parece al que se dice después, y que *Equilibrado* se ve bien en una cara.

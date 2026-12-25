@@ -232,6 +232,22 @@ internal sealed class ProjectEditor
         Edit(() => layers[at] = with);
     }
 
+    /// <summary>Puts other layers where some are, all in one step to undo.</summary>
+    public void Exchange(IReadOnlyList<(Guid Id, IReadOnlyList<Layer> Into)> with)
+    {
+        if (with.Count == 0)
+            return;
+        Edit(() =>
+        {
+            foreach (var (id, into) in with)
+                if (layers.FindIndex(l => l.Id == id) is var at && at >= 0)
+                {
+                    layers.RemoveAt(at);
+                    layers.InsertRange(at, into);
+                }
+        });
+    }
+
     public int IndexOf(Layer layer) => layers.IndexOf(layer);
 
     /// <summary>Opens another project. Undoing it brings back the layers and the mod they are saved as.</summary>

@@ -152,6 +152,7 @@ internal sealed partial class MainWindow
             if (Ui.GhostButton("deleteHidden", FontAwesomeIcon.Trash, DeleteHiddenTip(hiddenCount), hiddenCount > 0 ? Ui.Danger : null))
                 DeleteHiddenLayers();
 
+        DrawFromOtherBody();
         var sections = LayerSections(current);
         var rowH = ImGui.GetFrameHeightWithSpacing();
         var rows = sections.Sum(x => 1 + (collapsedSections.Contains(x.Key) ? 0 : RowCount(x)));
@@ -447,40 +448,6 @@ internal sealed partial class MainWindow
     }
 
     private bool HasNoSkin(Layer l) => Ws.Scan is { Skins.Count: > 0 } scan && !Ws.Scanning && SkinRemap.NoSkin(l, scan.Skins);
-
-    /// <summary>For a layer made on another body: choose its skin here, or say that it is fine where it went.</summary>
-    private bool DrawOtherBody(Layer l)
-    {
-        if (HasNoSkin(l) && Ws.Scan is { } scan)
-        {
-            Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Not painted on this body", "No se pinta en este cuerpo"), () =>
-            {
-                ImGui.TextWrapped(T("Your body doesn't have the skin this layer was made for. Choose the one it goes on:",
-                                    "Tu cuerpo no tiene la piel para la que se hizo esta capa. Elige en cuál va:"));
-                var skins = l.Kind == LayerKind.Color ? scan.Skins : scan.Groups;
-                var labels = skins.Select(GroupLabel).ToArray();
-                var chosen = -1;
-                ImGui.SetNextItemWidth(FieldWidth);
-                if (ImGui.Combo("##otherSkin", ref chosen, labels, labels.Length) && chosen >= 0)
-                    Edit(() =>
-                    {
-                        l.GroupKey = skins[chosen].Key;
-                        l.CheckPlace = false;
-                    });
-            });
-            return true;
-        }
-        if (!l.CheckPlace)
-            return false;
-        Ui.Callout(FontAwesomeIcon.MapMarkerAlt, Ui.Warning, null, () =>
-        {
-            ImGui.TextWrapped(T("This layer was placed on another body: check where it is on this one.",
-                                "Esta capa se colocó en otro cuerpo: comprueba dónde queda en este."));
-            if (ImGui.SmallButton(T("It is fine there", "Ahí está bien")))
-                l.CheckPlace = false;
-        });
-        return true;
-    }
 
     private static void SameLineIfFits(FontAwesomeIcon icon, string text)
     {
@@ -917,7 +884,7 @@ internal sealed partial class MainWindow
                 Edit(() =>
                 {
                     l.GroupKey = skins[gi].Key;
-                    l.CheckPlace = false;
+                    (l.From, l.CheckPlace) = (string.Empty, false);
                 });
         }
         var center = l.Center;
@@ -948,6 +915,7 @@ internal sealed partial class MainWindow
                 l.Rotation = 0;
                 l.Bend = 0;
             });
+        DrawMadeForAnother(l);
     }
 
     private void FinePlacement(Layer l)

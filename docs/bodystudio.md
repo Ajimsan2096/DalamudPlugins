@@ -53,7 +53,8 @@ texture or on the body, and switches from one to the other without losing its pl
 **On the texture**
 
 - Layers **snap** to the edges, the centre and other layers (Alt to move them freely).
-- *Fill* fits a whole overlay to the texture.
+- *Fill* fits a whole overlay to the texture. *Made for another body…* does it with an overlay for a body whose texture is laid out
+  in another way (see [Taking a design to another body](#taking-a-design-to-another-body)).
 - Corners scale from the opposite corner (Shift free, Ctrl from the centre), and there are handles on the edges.
 
 **On the body in 3D**
@@ -151,7 +152,26 @@ like any picture.
 - **Grouping**: drag a layer onto the group's row or use the right-click menu (*Put in a group* → a group or *New group*). *Take out
   of the group* removes it; *Ungroup* separates them all.
 - **Copy and paste** (Ctrl+C / Ctrl+V, right-click or the paste button above the list): into another project, on another character
-  or after reading another body, in the same place if that body has the same skin (the same body mod).
+  or after reading another body. If that one is laid out in another way, bring them to it as below.
+
+## Taking a design to another body
+
+Bodies like Bibo+, Gen3, TBSE and the game's own lay out their skin on the texture in different ways, so a flat layer made on one
+ends up somewhere else on another. Body Studio puts it back in its place:
+
+1. Read your body with the one the design was made on. Body Studio has to have read a body once to know it.
+2. Put on the other body and read it.
+3. Press **Bring them to this body**, over the list of layers (or *Bring it to this body*, in one layer). Ctrl+Z takes it all back.
+
+- It works between female and male bodies and between races too: it uses the game's own way of fitting clothes to each race.
+  Stickers placed on the body only need it then.
+- A picture stays a picture when it only has to be moved, turned or resized. Any other, and what you painted, is painted again on
+  the new texture, with its relief, what you erased, its fades and its colours. When its ink has relief, that becomes one more layer.
+- Where both sides of the new body share the texture, what was on one side shows on both.
+- What has no place on the new body is left out, and Body Studio tells you. Faces, materials and seamless patterns have nothing to
+  bring.
+- **An overlay made for another body**: add the picture, lay it on the texture, press *Made for another body…* and choose which.
+- The last 16 bodies are kept in the plugin's folder on your computer. Their models never go into your mods or your projects.
 
 ## Saving and sharing
 

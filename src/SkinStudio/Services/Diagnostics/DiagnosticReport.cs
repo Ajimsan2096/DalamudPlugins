@@ -103,6 +103,13 @@ internal static class DiagnosticReport
                 Line(Redactor.Clean(d));
         }
 
+        Section("Bodies read so far");
+        Try("bodies", () =>
+        {
+            foreach (var b in ws.OtherBody.Store.Bodies)
+                Line($"{(b.Name.Length > 0 ? Redactor.Clean(b.Name) : "the game's own")} · {b.Model} · {b.Triangles} triangles · {string.Join(", ", b.Skins.Select(k => $"{k.Key} [{k.Layout.Id}]"))}");
+        });
+
         Section($"Layers ({ws.Layers.Count}, selected {ws.Editor.SelectedId?.ToString() ?? "none"})");
         Try("layers", () =>
         {
@@ -117,6 +124,7 @@ internal static class DiagnosticReport
                 if (painter.OffSkin.Contains(l.Id)) state.Add("NOT ON THE BODY");
                 if (l.Mode == PlacementMode.Uv && ws.Scan != null && ws.Group(l.GroupKey) == null) state.Add("ITS SKIN IS GONE");
                 if (l.CheckPlace) state.Add("placed on another body");
+                if (l.From.Length > 0) state.Add(ws.OtherBody.Origin(l) != null ? "can be brought from it" : "from a body never read");
                 Line($"[{i}] {l.Name} · {l.Kind} · {l.Mode}{(l.Fixed ? " (fixed)" : string.Empty)} · picture {(l.Image is { } im ? $"{im.Width}×{im.Height}" : "-")} · mask {(l.Mask is { } m ? (m.IsFull ? "untouched" : "erased/painted") : "none")}" +
                      (state.Count > 0 ? " · " + string.Join(" · ", state) : string.Empty));
                 var json = JObject.FromObject(l.Snapshot(), JsonSerializer.Create(new JsonSerializerSettings { ReferenceLoopHandling = ReferenceLoopHandling.Ignore }));

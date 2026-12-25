@@ -163,6 +163,8 @@ public sealed class Layer
     public PlacementMode Mode { get; set; } = PlacementMode.Uv;
 
     public string GroupKey { get; set; } = string.Empty;
+    /// <summary>The layout (<see cref="UvLayout.Id"/>) it was placed on, while it is not the one of its skin. Empty when it is.</summary>
+    public string From { get; set; } = string.Empty;
     public Vector2 Center { get; set; } = new(0.5f, 0.5f);
     public Vector2 Size { get; set; } = new(0.2f, 0.2f);
     public float Rotation { get; set; }
