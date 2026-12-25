@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "0.25.2.0",
+    "AssemblyVersion": "0.26.0.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798200763,
+    "LastUpdate": 1798201072,
     "DownloadCount": 0,
-    "Changelog": "- Safer with other people's mods: a project or a material made by somebody else can only use pictures and textures of its own mod. It could name a file on another computer, and Windows would contact it with your credentials, or make saving write outside your mod's folder.\n- Mods you share never say where your pictures are on your computer.\n- Damaged or malicious models, textures, brushes and archives are refused instead of freezing the game or filling the memory.\n- The problem report and the log leave out the names of your Penumbra collections, besides your Windows user name.\n- The last brush stroke is always saved. If you kept painting while the previous one was being saved, it could be missing after restarting the game."
+    "Changelog": "- Reading your body again no longer takes your own saved mod as clean skin: it is set aside for a moment, so tattoos don't get darker with each save and a moved tattoo leaves no ghost where it was.\n- Projects remember the body they were made on. On another body each layer goes to the skin of the same part and is marked so you can check it; a layer whose skin isn't there is no longer put on another one: it isn't painted, and you choose its skin.\n- A .pmp to share now has only the finished mod. Tick \u201cWith my layers\u201d to include your visible layers and their pictures; guides and hidden layers never go in.\n- Opening or starting another project keeps a copy of the layers you had not saved (\u201cProject\u201d \u2192 \u201cRecover layers that were not saved\u2026\u201d). If a save fails, the mod you had saved before stays as it was.\n- \u201cSave as PNG\u201d includes the colour adjustments, removed colour, fades, ageing and solidity of the layer."
   }
 ]
