@@ -113,6 +113,15 @@ internal sealed class ModExporter
                         conversion = plugin.Penumbra.ConvertTextureData(image.Pixels, image.Width, file, PenumbraIpc.TexBc7Tex, true);
                     });
                     await conversion!;
+                    await Task.Run(() =>
+                    {
+                        var data = File.ReadAllBytes(file);
+                        var specks = Bc7Dark.Clean(data, image);
+                        if (specks == 0)
+                            return;
+                        File.WriteAllBytes(file, data);
+                        DiagLog.Debug($"Body Studio: {specks} block(s) had alpha from the compression alone");
+                    });
                 }
                 catch (Exception ex)
                 {

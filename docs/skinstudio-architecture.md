@@ -259,6 +259,11 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      `skinstudio/new/`, se mueven a su sitio cuando están todos y solo entonces se borran las texturas que listaba el
      `default_mod.json` anterior y ya no se pintan (solo archivos del juego dentro del mod, `ModFolder.FileFor`). Todo archivo de texto se escribe con
      `AtomicFile` (temporal y mover).
+   - **Sin luz inventada** (`Formats/Bc7Dark`): en los modos 6 y 7 de BC7 el último bit del alfa es también el de los
+     colores, así que en los bloques con relieve brusco un alfa 0 vuelve como 1 a 4 de 255. En la piel que emite luz eso
+     se multiplica por la luminosidad (hasta 20) y salen motas en los pliegues, distintas en cada mipmap. Tras comprimir,
+     los bloques de cada mipmap donde la imagen no tenía nada de alfa se dejan a 0 sin volver a comprimirlos; el relieve
+     cambia como mucho 4 de 255. Los bloques que comparten luz y piel no se tocan. La vista previa no se comprime.
    - **Solo lo pintado**: una calcomanía en 3D se planea en todas las pieles a las que podría llegar;
      `Painter.PaintForSave` descarta las texturas que quedan idénticas, que solo pesarían y taparían otros mods.
    - **Cuánto ocupará** (`Painting/ModWeight`, `Core/TextureWeight`): BC7 con sus mipmaps es un byte por píxel y un
@@ -576,7 +581,7 @@ src/SkinStudio/
 ├─ Config/Configuration.cs    Ajustes y capas del proyecto actual
 ├─ Localization/              Text.cs: T(inglés, español); de/fr/ja.json: alemán, francés y japonés por texto inglés
 ├─ Ipc/PenumbraIpc.cs         Lo que se usa de Penumbra (recursos, resolver rutas, mod temporal, guardar)
-├─ Formats/                   Archivos del juego, sin Lumina: MdlReader, MtrlReader, TexWriter. El lector de .tex
+├─ Formats/                   Archivos del juego, sin Lumina: MdlReader, MtrlReader, TexWriter, Bc7Dark. El lector de .tex
 │                             (BC1–BC7) está en src/Shared/Textures, compartido con Mod Curator
 ├─ Core/                      Independiente del juego (con pruebas): Layer, Projection, Baker, NormalMath, Sampler,
 │                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe, FacePose

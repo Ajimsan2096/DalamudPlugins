@@ -37,6 +37,77 @@ public static class GlowTests
         OneColour();
         DesignPictures();
         Kept();
+        Compressed();
+    }
+
+    /// <summary>A .tex of random BC7 blocks of one mode, with its smaller copies.</summary>
+    private static byte[] Bc7(int side, int mode, Random random)
+    {
+        var levels = (int)MathF.Log2(side) + 1;
+        var blocks = Enumerable.Range(0, levels).Sum(l => Math.Max(1, (side >> l) / 4) * Math.Max(1, (side >> l) / 4));
+        var tex = new byte[80 + blocks * 16];
+        random.NextBytes(tex.AsSpan(80));
+        for (var b = 80; b < tex.Length; b += 16)
+            tex[b] = (byte)(tex[b] & ~((1 << mode + 1) - 1) | 1 << mode);
+        BitConverter.GetBytes(0x6432u).CopyTo(tex, 4);
+        BitConverter.GetBytes((ushort)side).CopyTo(tex, 8);
+        BitConverter.GetBytes((ushort)side).CopyTo(tex, 10);
+        tex[14] = (byte)levels;
+        BitConverter.GetBytes(80u).CopyTo(tex, 28);
+        return tex;
+    }
+
+    private static List<RgbaImage> Copies(byte[] tex, int side)
+    {
+        var all = new List<RgbaImage>();
+        var at = 80;
+        for (var s = side; s > 0; s /= 2)
+        {
+            var one = tex[..80].Concat(tex[at..]).ToArray();
+            BitConverter.GetBytes((ushort)s).CopyTo(one, 8);
+            BitConverter.GetBytes((ushort)s).CopyTo(one, 10);
+            all.Add(TexReader.Read(one));
+            at += Math.Max(1, s / 4) * Math.Max(1, s / 4) * 16;
+        }
+        return all;
+    }
+
+    private static void Compressed()
+    {
+        const int side = 64;
+        var random = new Random(4);
+        var none = Builders.Solid(side, side, 0, 0, 0, 0);
+        // How far the colours may go: nothing where the alpha is on its own, one step where it shares its last bit with them.
+        foreach (var (mode, step) in new[] { (4, 0), (5, 0), (6, 1), (7, 4) })
+        {
+            var tex = Bc7(side, mode, random);
+            var before = Copies(tex, side);
+            var specks = Bc7Dark.Clean(tex, none);
+            var after = Copies(tex, side);
+            var moved = before.Zip(after, (a, b) => a.Pixels.Zip(b.Pixels, (x, y) => Math.Abs(x - y)).Where((_, i) => i % 4 != 3).Max()).Max();
+            Check(specks > 300 && before.All(i => i.Pixels.Where((_, k) => k % 4 == 3).Any(a => a > 0)) && after.All(i => i.Pixels.Where((_, k) => k % 4 == 3).All(a => a == 0)),
+                  $"compressed light, mode {mode}: dark again where it was, also in the {after.Count - 1} smaller copies");
+            Check(moved <= step, $"compressed light, mode {mode}: the relief stays (at most {moved} of 255)");
+            Check(Bc7Dark.Clean(tex, none) == 0, $"compressed light, mode {mode}: nothing left to do the second time");
+        }
+
+        var spot = Builders.Solid(side, side, 0, 0, 0, 0);
+        spot.Pixels[(21 * side + 32) * 4 + 3] = 1;
+        var lit = Bc7(side, 6, random);
+        var was = Copies(lit, side);
+        Bc7Dark.Clean(lit, spot);
+        var now = Copies(lit, side);
+        bool Same(int copy, int x, int y) => Enumerable.Range(0, 64).All(k => (y * 4 + k / 16) * (side >> copy) + x * 4 + k / 4 % 4 is var t && was[copy].Pixels[t * 4 + k % 4] == now[copy].Pixels[t * 4 + k % 4]);
+        bool Dark(int copy, int x, int y) => Enumerable.Range(0, 16).All(k => now[copy].Pixels[((y * 4 + k / 4) * (side >> copy) + x * 4 + k % 4) * 4 + 3] == 0);
+        Check(Same(0, 8, 5) && Same(1, 4, 2) && Same(2, 2, 1) && Same(4, 0, 0), "compressed light: what has some light is not touched, in any copy");
+        Check(Same(1, 3, 2) && Same(2, 1, 1), "compressed light: nor what touches it in a smaller copy, which is blurred");
+        Check(Dark(0, 7, 5) && Dark(0, 9, 5) && Dark(0, 8, 6) && Dark(1, 2, 2) && Dark(2, 0, 3), "compressed light: what is around it is dark");
+
+        var plain = TexWriter.ToBytes(Builders.Solid(side, side, 255, 255, 64, 255));
+        var copy2 = (byte[])plain.Clone();
+        Check(Bc7Dark.Clean(plain, none) == 0 && plain.SequenceEqual(copy2) && Bc7Dark.Clean(new byte[10], none) == 0, "compressed light: another kind of file is left alone");
+        var opaque = Bc7(side, 1, random);
+        Check(Bc7Dark.Clean(opaque, none) == 0 && Bc7Dark.Clean(Bc7(side, 6, random)[..200], none) == 0, "compressed light: a block without alpha, or a file cut short, breaks nothing");
     }
 
     private static uint? TypeOf(byte[] mtrl) => MtrlEditor.Keys(mtrl).Where(k => k.Key == MtrlEditor.SkinTypeKey).Select(k => (uint?)k.Value).SingleOrDefault();

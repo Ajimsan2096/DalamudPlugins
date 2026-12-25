@@ -1,5 +1,26 @@
 [
   {
+    "Version": "1.0.2",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Skin that glows no longer gets bright specks in its creases, between the toes or around the nails when the brightness is high. They came from the compression of saved mods: save yours again to remove them."
+      ],
+      "es": [
+        "La piel que brilla ya no tiene motas de luz en los pliegues, entre los dedos o alrededor de las uñas cuando subes la luminosidad. Venían de la compresión de los mods guardados: vuelve a guardar el tuyo para quitarlas."
+      ],
+      "de": [
+        "Leuchtende Haut bekommt bei hoher Helligkeit keine hellen Punkte mehr in Falten, zwischen den Zehen oder um die Nägel. Sie kamen von der Komprimierung gespeicherter Mods: Speichere deinen erneut, um sie zu entfernen."
+      ],
+      "fr": [
+        "La peau lumineuse n'a plus de points brillants dans les plis, entre les orteils ou autour des ongles quand la luminosité est forte. Ils venaient de la compression des mods enregistrés : enregistre à nouveau le tien pour les enlever."
+      ],
+      "ja": [
+        "光る肌の明るさを上げたときに、しわや足の指の間、爪のまわりに出ていた明るい点が出なくなりました。原因は保存したModの圧縮でした。消すには、Modをもう一度保存してください。"
+      ]
+    }
+  },
+  {
     "Version": "1.0.1",
     "Date": "2026-12-25",
     "Changes": {
