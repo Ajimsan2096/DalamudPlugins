@@ -162,12 +162,13 @@ public sealed class GoogleTranslator : ITranslator
         cts.CancelAfter(RequestTimeout);
         using var response = await http.SendAsync(request, cts.Token).ConfigureAwait(false);
         var status = (int)response.StatusCode;
-        if (status is 429 or 403 or 503)
+        // 3xx: Google sends blocked users to a captcha page. It is not followed (it would carry the message along).
+        if (status is 429 or 403 or 503 or (>= 300 and < 400))
             throw OnRateLimited();
         if (!response.IsSuccessStatusCode)
             throw new TranslationException(LF("Google error: HTTP {0}", status));
 
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false));
+        using var doc = ParseAnswer(await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false));
         var root = doc.RootElement;
 
         // Shape: [[["translated","original",...], ...], null, "en", ...]
@@ -191,6 +192,19 @@ public sealed class GoogleTranslator : ITranslator
             throw new TranslationException(L("Google returned an empty response."));
 
         return new EngineResult(sb.ToString(), Languages.NormalizeDetected(detected));
+    }
+
+    /// <summary>A web page instead of an answer (a hotel's login page, a proxy) is an error like any other.</summary>
+    private static JsonDocument ParseAnswer(string json)
+    {
+        try
+        {
+            return JsonDocument.Parse(json);
+        }
+        catch (JsonException)
+        {
+            throw new TranslationException(L("Google returned an empty response."));
+        }
     }
 
     private void OnSuccess()

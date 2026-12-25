@@ -57,7 +57,8 @@ public sealed partial class Plugin
             // Another plugin already hid it (e.g. a Linkpearl channel set to "hide from game chat"):
             // only translate when asked to, and never hide or re-print the original then.
             var handledElsewhere = message.IsHandled;
-            if (!cfg.IncomingEnabled || (handledElsewhere && !cfg.TranslateHandledMessages))
+            // Until the setup was finished or closed the user has not been told where messages go: nothing is sent.
+            if (!cfg.IncomingEnabled || !cfg.ShowedWizard || (handledElsewhere && !cfg.TranslateHandledMessages))
                 return;
 
             var type = message.LogKind;
@@ -328,7 +329,7 @@ public sealed partial class Plugin
         new SeStringBuilder()
             .AddUiForeground(Configuration.ShortTag ? $"[{result.Target.Code}] " : $"[{result.Source.Code}>{result.Target.Code}] ",
                              color ?? Configuration.TagColor)
-            .AddText(ChatSender.FoldForGame(result.Text))
+            .AddText(ChatText.FoldForGame(result.Text))
             .Build();
 
     private async Task PrintBelowAsync(

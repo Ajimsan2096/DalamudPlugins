@@ -29,7 +29,7 @@ internal static class BodyReader
             preview.Suspend();
             var c = penumbra.PlayerCollection() ?? (Guid.Empty, "?");
             return (new GameFiles(penumbra.PlayerResources(), p => Plugin.Framework.RunOnFrameworkThread(() => penumbra.ResolvePlayer(p)).Result,
-                                  preview.Owns, sources), c, pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile, extras);
+                                  preview.Owns, sources, penumbra.ModDirectory()), c, pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile, extras);
         });
         return await Task.Run(() =>
         {

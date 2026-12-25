@@ -48,13 +48,15 @@ internal sealed class LayerSaver
     {
         await before.ConfigureAwait(false);
         await strokes.Done.ConfigureAwait(false);
+        List<Layer>? layers;
+        lock (gate)
+            (layers, waiting) = (waiting, null);
+        if (layers == null)
+            return;
+        // These layers may be newer than the strokes waited for above: theirs have to be painted too.
+        await strokes.Done.ConfigureAwait(false);
         await Task.Run(() =>
         {
-            List<Layer>? layers;
-            lock (gate)
-                (layers, waiting) = (waiting, null);
-            if (layers == null)
-                return;
             try
             {
                 masks.Save(layers);

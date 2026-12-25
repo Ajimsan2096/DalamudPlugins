@@ -1,5 +1,36 @@
 [
   {
+    "Version": "0.15.1",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Safer with other people's mods: whatever a mod's files say, only files inside its own folder are looked at, fixed or restored. A mod could name a file on another computer, and Windows would contact it with your credentials.",
+        "Your settings, Glamourer designs and automation sets are written in one go, so a crash or a full disk never leaves half a file.",
+        "The reports you copy, and the log, leave out your Windows user name, where your mods are, and the names of your collections."
+      ],
+      "es": [
+        "Más seguro con mods de otras personas: digan lo que digan los archivos de un mod, solo se miran, arreglan o restauran archivos de su propia carpeta. Un mod podía nombrar un archivo de otro ordenador, y Windows lo contactaba con tus credenciales.",
+        "Tus ajustes, los diseños de Glamourer y los sets de automatización se escriben de una vez, así un cierre inesperado o un disco lleno nunca deja un archivo a medias.",
+        "Los informes que copias, y el registro, no incluyen tu nombre de usuario de Windows, dónde están tus mods ni los nombres de tus colecciones."
+      ],
+      "de": [
+        "Sicherer bei Mods anderer Leute: Egal, was in den Dateien einer Mod steht, es werden nur Dateien in ihrem eigenen Ordner angesehen, repariert oder wiederhergestellt. Eine Mod konnte eine Datei auf einem anderen Computer nennen, und Windows kontaktierte ihn mit deinen Anmeldedaten.",
+        "Deine Einstellungen, Glamourer-Designs und Automatisierungen werden in einem Zug geschrieben, sodass ein Absturz oder eine volle Festplatte nie eine halbe Datei hinterlässt.",
+        "Die Berichte, die du kopierst, und das Protokoll enthalten weder deinen Windows-Benutzernamen noch den Ort deiner Mods oder die Namen deiner Sammlungen."
+      ],
+      "fr": [
+        "Plus sûr avec les mods des autres : quoi que disent les fichiers d'un mod, seuls les fichiers de son propre dossier sont lus, corrigés ou restaurés. Un mod pouvait nommer un fichier d'un autre ordinateur, et Windows le contactait avec tes identifiants.",
+        "Tes réglages, les designs Glamourer et les automatisations sont écrits d'un seul coup : un plantage ou un disque plein ne laisse jamais un fichier à moitié écrit.",
+        "Les rapports que tu copies et le journal n'incluent ni ton nom d'utilisateur Windows, ni l'emplacement de tes mods, ni les noms de tes collections."
+      ],
+      "ja": [
+        "他の人が作ったModでもより安全に：Modのファイルに何が書かれていても、そのMod自身のフォルダー内のファイルだけを確認・修正・復元します。以前は、Modが別のコンピューターのファイルを指定すると、Windowsが認証情報を使って接続してしまうことがありました。",
+        "設定、Glamourerのデザイン、自動化セットは一度に書き込まれるため、クラッシュやディスクの空き不足で書きかけのファイルが残ることはありません。",
+        "コピーするレポートとログには、Windowsのユーザー名、Modの場所、コレクションの名前が含まれません。"
+      ]
+    }
+  },
+  {
     "Version": "0.15.0",
     "Date": "2026-12-24",
     "Changes": {

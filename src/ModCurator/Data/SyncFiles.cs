@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -60,7 +61,7 @@ public static class SyncFiles
             {
                 continue;
             }
-            if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            if (!SafePath.IsInside(root, full))
             {
                 result.Vanilla++;
                 continue;

@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -49,6 +50,8 @@ internal sealed class BrushLibrary : IDisposable
             if (!File.Exists(IndexPath))
                 return;
             var list = JsonConvert.DeserializeObject<List<BrushStamp>>(File.ReadAllText(IndexPath)) ?? new();
+            // The id is the name of the brush's own file.
+            list.RemoveAll(t => t == null || !SafePath.IsName(t.Id));
             foreach (var t in list)
             {
                 ReadTip(t);
@@ -70,9 +73,7 @@ internal sealed class BrushLibrary : IDisposable
         try
         {
             Directory.CreateDirectory(folder);
-            var tmp = IndexPath + ".tmp";
-            File.WriteAllText(tmp, JsonConvert.SerializeObject(tips, Formatting.Indented));
-            File.Move(tmp, IndexPath, true);
+            AtomicFile.WriteAllText(IndexPath, JsonConvert.SerializeObject(tips, Formatting.Indented));
         }
         catch (Exception ex)
         {
@@ -117,7 +118,7 @@ internal sealed class BrushLibrary : IDisposable
     public Task<ImportResult> ImportFolder(string root)
     {
         var rootName = Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
-        var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+        var files = Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 12 })
                              .Where(f => BrushImport.Extensions.Contains(Path.GetExtension(f).ToLowerInvariant()) &&
                                          !f.Contains("__MACOSX", StringComparison.Ordinal) && !Path.GetFileName(f).StartsWith("._", StringComparison.Ordinal))
                              .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)

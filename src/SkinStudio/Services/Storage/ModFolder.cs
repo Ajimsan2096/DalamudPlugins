@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System.IO;
 using System.Linq;
 
@@ -14,8 +15,18 @@ internal static class ModFolder
     {
         var invalid = Path.GetInvalidFileNameChars();
         var clean = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
-        return clean.Length == 0 ? DefaultName : clean;
+        // "CON", "NUL"... are devices for Windows, not folders.
+        return clean.Length == 0 ? DefaultName : SafePath.IsName(clean) ? clean : "_" + clean;
     }
+
+    /// <summary>
+    /// Where the file that replaces a game file goes, inside the mod's folder. The names of the textures come from the
+    /// materials of the mods that are worn, so any other place, or any other kind of file, is refused.
+    /// </summary>
+    public static string FileFor(string modDir, string gamePath) =>
+        Path.GetExtension(gamePath).ToLowerInvariant() is ".tex" or ".mtrl" or ".mdl" && SafePath.Resolve(modDir, gamePath) is { } file
+            ? file
+            : throw new InvalidDataException($"not a file of the game: {gamePath}");
 
     public static string For(string root, string name, out bool existing)
     {

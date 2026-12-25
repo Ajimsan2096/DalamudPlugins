@@ -305,7 +305,7 @@ public sealed class Scanner : IDisposable
                 if (!loggedDesignKeys && sample != null)
                 {
                     loggedDesignKeys = true;
-                    Plugin.Log.Information($"Mod Curator: no mod associations in {fromFiles} design files ({glamourerConfigDir}); asking Glamourer directly. Keys of one file: {string.Join(", ", sample.Properties().Select(p => p.Name))}");
+                    Plugin.Log.Information($"Mod Curator: no mod associations in {fromFiles} design files; asking Glamourer directly. Keys of one file: {string.Join(", ", sample.Properties().Select(p => p.Name))}");
                 }
                 Request(500);
             }

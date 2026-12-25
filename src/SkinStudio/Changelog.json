@@ -1,5 +1,46 @@
 [
   {
+    "Version": "0.25.2",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Safer with other people's mods: a project or a material made by somebody else can only use pictures and textures of its own mod. It could name a file on another computer, and Windows would contact it with your credentials, or make saving write outside your mod's folder.",
+        "Mods you share never say where your pictures are on your computer.",
+        "Damaged or malicious models, textures, brushes and archives are refused instead of freezing the game or filling the memory.",
+        "The problem report and the log leave out the names of your Penumbra collections, besides your Windows user name.",
+        "The last brush stroke is always saved. If you kept painting while the previous one was being saved, it could be missing after restarting the game."
+      ],
+      "es": [
+        "Más seguro con mods de otras personas: un proyecto o un material hecho por otra persona solo puede usar imágenes y texturas de su propio mod. Podía nombrar un archivo de otro ordenador, y Windows lo contactaba con tus credenciales, o hacer que al guardar se escribiera fuera de la carpeta de tu mod.",
+        "Los mods que compartes nunca dicen dónde están tus imágenes en tu ordenador.",
+        "Los modelos, texturas, pinceles y archivos comprimidos dañados o maliciosos se rechazan en vez de congelar el juego o llenar la memoria.",
+        "El informe de problemas y el registro no incluyen los nombres de tus colecciones de Penumbra, además de tu nombre de usuario de Windows.",
+        "El último trazo del pincel se guarda siempre. Si seguías pintando mientras se guardaba el anterior, podía faltar al reiniciar el juego."
+      ],
+      "de": [
+        "Sicherer bei Mods anderer Leute: Ein fremdes Projekt oder Material kann nur Bilder und Texturen seiner eigenen Mod verwenden. Es konnte eine Datei auf einem anderen Computer nennen, und Windows kontaktierte ihn mit deinen Anmeldedaten, oder beim Speichern außerhalb deines Mod-Ordners schreiben lassen.",
+        "Mods, die du teilst, verraten nie, wo deine Bilder auf deinem Computer liegen.",
+        "Beschädigte oder bösartige Modelle, Texturen, Pinsel und Archive werden abgelehnt, statt das Spiel einzufrieren oder den Speicher zu füllen.",
+        "Der Problembericht und das Protokoll enthalten neben deinem Windows-Benutzernamen auch die Namen deiner Penumbra-Sammlungen nicht.",
+        "Der letzte Pinselstrich wird immer gespeichert. Wer weitermalte, während der vorige gespeichert wurde, konnte ihn nach einem Neustart des Spiels verlieren."
+      ],
+      "fr": [
+        "Plus sûr avec les mods des autres : un projet ou un matériau fait par quelqu'un d'autre ne peut utiliser que les images et textures de son propre mod. Il pouvait nommer un fichier d'un autre ordinateur, que Windows contactait avec tes identifiants, ou faire écrire l'enregistrement hors du dossier de ton mod.",
+        "Les mods que tu partages ne disent jamais où se trouvent tes images sur ton ordinateur.",
+        "Les modèles, textures, pinceaux et archives endommagés ou malveillants sont refusés au lieu de figer le jeu ou de remplir la mémoire.",
+        "Le rapport de problème et le journal n'incluent pas les noms de tes collections Penumbra, en plus de ton nom d'utilisateur Windows.",
+        "Le dernier trait de pinceau est toujours enregistré. Si tu continuais à peindre pendant l'enregistrement du précédent, il pouvait manquer après un redémarrage du jeu."
+      ],
+      "ja": [
+        "他の人が作ったModでもより安全に：他の人のプロジェクトやマテリアルが使えるのは、そのMod自身の画像とテクスチャだけです。以前は、別のコンピューターのファイルを指定してWindowsに認証情報付きで接続させたり、保存時に自分のModフォルダーの外へ書き込ませたりすることができました。",
+        "共有するModに、画像がPCのどこにあるかが含まれることはありません。",
+        "破損または悪意のあるモデル、テクスチャ、ブラシ、圧縮ファイルは、ゲームを固まらせたりメモリを埋めたりする代わりに拒否されます。",
+        "問題レポートとログには、Windowsのユーザー名に加えて、Penumbraのコレクション名も含まれません。",
+        "最後のブラシストロークが必ず保存されます。以前は、前のストロークの保存中に描き続けると、ゲームの再起動後に消えていることがありました。"
+      ]
+    }
+  },
+  {
     "Version": "0.25.1",
     "Date": "2026-12-24",
     "Changes": {

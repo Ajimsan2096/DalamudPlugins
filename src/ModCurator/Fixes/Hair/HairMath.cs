@@ -73,13 +73,17 @@ public static class HairMath
     {
         if (b.Length < 128 || BitConverter.ToUInt32(b, 0) != 0x20534444) // "DDS "
             throw new InvalidDataException("not a .dds file");
-        var height = (int)BitConverter.ToUInt32(b, 12);
-        var width = (int)BitConverter.ToUInt32(b, 16);
+        var height = BitConverter.ToInt32(b, 12);
+        var width = BitConverter.ToInt32(b, 16);
+        if (width is < 1 or > 16384 || height is < 1 or > 16384)
+            throw new InvalidDataException($"impossible size {width}×{height}");
         var fourCc = BitConverter.ToUInt32(b, 84);
         var offset = 128;
         bool bgra;
         if (fourCc == 0x30315844) // "DX10"
         {
+            if (b.Length < 148)
+                throw new InvalidDataException("truncated .dds");
             var dxgi = BitConverter.ToUInt32(b, 128);
             offset = 148;
             bgra = dxgi switch
@@ -95,9 +99,9 @@ public static class HairMath
                 throw new InvalidDataException("not a 32-bit .dds");
             bgra = BitConverter.ToUInt32(b, 92) == 0x00FF0000; // red mask
         }
-        var size = width * height * 4;
-        if (b.Length < offset + size)
+        if (b.Length - offset < (long)width * height * 4)
             throw new InvalidDataException("truncated .dds");
+        var size = width * height * 4;
         var px = new byte[size];
         Buffer.BlockCopy(b, offset, px, 0, size);
         if (bgra)

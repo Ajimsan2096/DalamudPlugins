@@ -29,10 +29,14 @@ public static class BrushImport
     public static readonly string[] ArchiveExtensions = { ".zip", ".rar", ".7z" };
     public static readonly string[] Extensions = PictureExtensions.Concat(new[] { ".abr", ".brushset", ".brush", ".sut" }).Concat(ArchiveExtensions).ToArray();
 
+    private const long MaxFile = 512L << 20, MaxTotal = 2L << 30;
+
     private static readonly byte[] SutThumbnail = System.Text.Encoding.ASCII.GetBytes("thumbnail/thumbnail.png\0");
 
-    public static async Task<List<BrushStamp>> FromFile(string name, byte[] data, Decoder decode, List<BrushProblem> problems, int depth = 0, string? pack = null)
+    public static async Task<List<BrushStamp>> FromFile(string name, byte[] data, Decoder decode, List<BrushProblem> problems, int depth = 0, string? pack = null,
+                                                         UnpackBudget? budget = null)
     {
+        budget ??= new UnpackBudget(MaxTotal);
         var ext = Path.GetExtension(name).ToLowerInvariant();
         if (!Extensions.Contains(ext) && Sniff(data) is { } sniffed)
             ext = sniffed;
@@ -47,13 +51,13 @@ public static class BrushImport
                     break;
                 case ".brushset":
                 case ".brush":
-                    result.AddRange(await Procreate(data, label, decode, problems));
+                    result.AddRange(await Procreate(data, label, decode, problems, budget));
                     break;
                 case ".sut":
-                    result.AddRange(await ClipStudio(data, label, decode, problems, Path.GetFileName(name)));
+                    result.AddRange(await ClipStudio(data, label, decode, problems, Path.GetFileName(name), budget));
                     break;
                 case ".zip" or ".rar" or ".7z" when depth < 4:
-                    result.AddRange(await Archive(name, data, decode, problems, depth));
+                    result.AddRange(await Archive(name, data, decode, problems, depth, budget));
                     break;
                 default:
                     if (PictureExtensions.Contains(ext) && FromPicture(await decode(data), label) is { } tip)
@@ -93,7 +97,7 @@ public static class BrushImport
         return null;
     }
 
-    private static async Task<List<BrushStamp>> Archive(string name, byte[] data, Decoder decode, List<BrushProblem> problems, int depth)
+    private static async Task<List<BrushStamp>> Archive(string name, byte[] data, Decoder decode, List<BrushProblem> problems, int depth, UnpackBudget budget)
     {
         var result = new List<BrushStamp>();
         var label = Path.GetFileNameWithoutExtension(name);
@@ -101,16 +105,12 @@ public static class BrushImport
         {
             using var zip = new ZipArchive(new MemoryStream(data), ZipArchiveMode.Read);
             if (zip.Entries.Any(e => e.FullName.EndsWith("Brush.archive", StringComparison.OrdinalIgnoreCase)))
-                return await Procreate(data, label, decode, problems);
+                return await Procreate(data, label, decode, problems, budget);
         }
         var files = new List<(string Key, byte[] Data)>();
         foreach (var (key, packed) in Formats.PackedFiles.Read(new MemoryStream(data), key =>
                      !Path.GetFileName(key).StartsWith("._", StringComparison.Ordinal) && Path.GetExtension(key).ToLowerInvariant() is var ext && (Extensions.Contains(ext) || ext.Length == 0)))
-        {
-            using var m = new MemoryStream();
-            packed.CopyTo(m);
-            files.Add((key, m.ToArray()));
-        }
+            files.Add((key, budget.ReadAll(packed, MaxFile)));
         var hasBrushes = files.Any(f => !PictureExtensions.Contains(Path.GetExtension(f.Key).ToLowerInvariant()));
         foreach (var (key, bytes) in files)
         {
@@ -119,7 +119,7 @@ public static class BrushImport
                 continue;
             if (ext.Length == 0 && Sniff(bytes) == null)
                 continue;
-            result.AddRange(await FromFile(Path.GetFileName(key), bytes, decode, problems, depth + 1));
+            result.AddRange(await FromFile(Path.GetFileName(key), bytes, decode, problems, depth + 1, null, budget));
         }
         return result;
     }
@@ -130,16 +130,16 @@ public static class BrushImport
         return n.Contains("thumbnail") || n.Contains("preview") || n.Contains("cover") || n.Contains("readme") || n.Contains("example") || n.Contains("sample");
     }
 
-    private static byte[] ReadAll(ZipArchiveEntry e)
+    private static byte[] ReadAll(ZipArchiveEntry e, UnpackBudget budget)
     {
         using var s = e.Open();
-        using var m = new MemoryStream();
-        s.CopyTo(m);
-        return m.ToArray();
+        return budget.ReadAll(s, MaxFile);
     }
 
-    public static async Task<List<BrushStamp>> ClipStudio(byte[] d, string label, Decoder decode, List<BrushProblem>? problems = null, string file = "")
+    public static async Task<List<BrushStamp>> ClipStudio(byte[] d, string label, Decoder decode, List<BrushProblem>? problems = null, string file = "",
+                                                          UnpackBudget? budget = null)
     {
+        budget ??= new UnpackBudget(MaxTotal);
         var result = new List<BrushStamp>();
         if (d.Length < 100 || System.Text.Encoding.ASCII.GetString(d, 0, 15) != "SQLite format 3")
         {
@@ -153,7 +153,7 @@ public static class BrushImport
         var seen = new HashSet<string>();
         for (var at = d.AsSpan().IndexOf(SutThumbnail); at >= 0;)
         {
-            var png = SutEntry(d, at, pageSize, usable);
+            var png = SutEntry(d, at, pageSize, usable, budget);
             if (png != null && seen.Add(Convert.ToBase64String(System.Security.Cryptography.SHA1.HashData(png))))
             {
                 try
@@ -175,13 +175,14 @@ public static class BrushImport
         return result;
     }
 
-    private static byte[]? SutEntry(byte[] d, int at, int pageSize, int usable)
+    private static byte[]? SutEntry(byte[] d, int at, int pageSize, int usable, UnpackBudget budget)
     {
         var page = at / pageSize;
         var pos = at;
         if (pos - page * pageSize < 4 || pos - page * pageSize >= usable)
             return null;
         var header = new byte[512];
+        budget.Take(header.Length);
         if (!Follow(d, ref page, ref pos, pageSize, usable, header))
             return null;
         var octal = System.Text.Encoding.ASCII.GetString(header, 124, 12).Trim('\0', ' ');
@@ -196,6 +197,7 @@ public static class BrushImport
         }
         if (size <= 8 || size > 16 << 20)
             return null;
+        budget.Take(size);
         var body = new byte[size];
         return Follow(d, ref page, ref pos, pageSize, usable, body) && body[0] == 0x89 && body[1] == (byte)'P' ? body : null;
     }
@@ -332,18 +334,19 @@ public static class BrushImport
             for (var i = 0; i < count && pos + 6 <= d.Length; i++)
             {
                 int type = U16(d, pos);
-                var size = (int)U32(d, pos + 2);
-                var next = pos + 6 + size;
+                var next = pos + 6 + (long)U32(d, pos + 2);
+                if (next > d.Length)
+                    next = d.Length;
                 if (type == 2)
                 {
-                    var q = pos + 6 + 4 + 2;
+                    var q = pos + 6L + 4 + 2;
                     if (version == 2)
-                        q += 4 + 2 * (int)U32(d, q);
+                        q += 4 + 2L * U32(d, pos + 12);
                     q += 1 + 8;
-                    if (ReadSample(d, q, $"{label} {result.Count + 1}") is { } tip)
+                    if (ReadSample(d, q, (int)next, $"{label} {result.Count + 1}") is { } tip)
                         result.Add(tip);
                 }
-                pos = next;
+                pos = (int)next;
             }
             return result;
         }
@@ -358,59 +361,64 @@ public static class BrushImport
             if (d[at] != (byte)'8' || d[at + 1] != (byte)'B' || d[at + 2] != (byte)'I' || d[at + 3] != (byte)'M')
                 break;
             var key = System.Text.Encoding.ASCII.GetString(d, at + 4, 4);
-            var length = (int)U32(d, at + 8);
             var start = at + 12;
-            var end = Math.Min(d.Length, start + length);
+            var end = (int)Math.Min(d.Length, start + (long)U32(d, at + 8));
             if (key == "samp")
             {
                 var p = start;
                 while (p + 4 <= end)
                 {
-                    var size = (int)U32(d, p);
-                    var next = p + 4 + ((size + 3) & ~3);
-                    var q = p + 4 + (sub == 1 ? 47 : 301);
-                    if (q + 19 <= end && ReadSample(d, q, $"{label} {result.Count + 1}") is { } tip)
+                    // Every brush says its size, rounded up to four bytes: it never reads past it, so each is only gone through once.
+                    var size = U32(d, p);
+                    var next = (int)Math.Min(end, p + 4 + ((size + 3L) & ~3L));
+                    if (ReadSample(d, p + 4L + (sub == 1 ? 47 : 301), next, $"{label} {result.Count + 1}") is { } tip)
                         result.Add(tip);
-                    if (size <= 0)
+                    if (size == 0)
                         break;
                     p = next;
                 }
             }
-            at = start + length;
+            at = end;
         }
         if (result.Count == 0)
             problems?.Add(new BrushProblem(BrushProblemKind.AbrNoPictures, label));
         return result;
     }
 
-    private static BrushStamp? ReadSample(byte[] d, int q, string name)
+    /// <summary>The picture of a brush that starts at <paramref name="from"/> and is over before <paramref name="end"/>.</summary>
+    private static BrushStamp? ReadSample(byte[] d, long from, int end, string name)
     {
+        if (from < 0 || from + 19 > end)
+            return null;
+        var q = (int)from;
         int top = (int)U32(d, q), left = (int)U32(d, q + 4), bottom = (int)U32(d, q + 8), right = (int)U32(d, q + 12);
         int depth = U16(d, q + 16);
         var compressed = d[q + 18] != 0;
         q += 19;
-        int w = right - left, h = bottom - top;
-        if (w <= 0 || h <= 0 || w > 10000 || h > 10000 || depth is not (8 or 16))
+        long wide = (long)right - left, high = (long)bottom - top;
+        if (wide is <= 0 or > 10000 || high is <= 0 or > 10000 || depth is not (8 or 16))
             return null;
+        int w = (int)wide, h = (int)high;
         var bytesPer = depth / 8;
         var rowBytes = w * bytesPer;
+        // Two packed bytes give 128 at most: a picture its data can't fill is not one, and nothing is set aside for it.
+        if (compressed ? (end - q - 2L * h) * 64 < (long)rowBytes * h : end - q < (long)rowBytes * h)
+            return null;
         var raw = new byte[rowBytes * h];
         if (!compressed)
         {
-            if (q + raw.Length > d.Length)
-                return null;
             Buffer.BlockCopy(d, q, raw, 0, raw.Length);
         }
         else
         {
             var p = q + 2 * h;
             var o = 0;
-            while (o < raw.Length && p < d.Length)
+            while (o < raw.Length && p < end)
             {
                 var c = (sbyte)d[p++];
                 if (c >= 0)
                 {
-                    var n = Math.Min(c + 1, Math.Min(raw.Length - o, d.Length - p));
+                    var n = Math.Min(c + 1, Math.Min(raw.Length - o, end - p));
                     Buffer.BlockCopy(d, p, raw, o, n);
                     p += c + 1;
                     o += n;
@@ -418,7 +426,7 @@ public static class BrushImport
                 else if (c != -128)
                 {
                     var n = Math.Min(1 - c, raw.Length - o);
-                    if (p >= d.Length)
+                    if (p >= end)
                         break;
                     var v = d[p++];
                     raw.AsSpan(o, n).Fill(v);
@@ -435,8 +443,10 @@ public static class BrushImport
     private static int U16(byte[] d, int at) => at + 2 <= d.Length ? d[at] << 8 | d[at + 1] : 0;
     private static uint U32(byte[] d, int at) => at + 4 <= d.Length ? (uint)(d[at] << 24 | d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3]) : 0;
 
-    public static async Task<List<BrushStamp>> Procreate(byte[] data, string label, Decoder decode, List<BrushProblem>? problems = null)
+    public static async Task<List<BrushStamp>> Procreate(byte[] data, string label, Decoder decode, List<BrushProblem>? problems = null,
+                                                         UnpackBudget? budget = null)
     {
+        budget ??= new UnpackBudget(MaxTotal);
         var result = new List<BrushStamp>();
         using var zip = new ZipArchive(new MemoryStream(data), ZipArchiveMode.Read);
         var folders = zip.Entries.Where(e => e.FullName.EndsWith("Brush.archive", StringComparison.OrdinalIgnoreCase))
@@ -453,12 +463,12 @@ public static class BrushImport
             Dictionary<string, object?>? settings = null;
             try
             {
-                settings = BinaryPlist.KeyedRoot(ReadAll(zip.GetEntry(folder + "Brush.archive")!));
+                settings = BinaryPlist.KeyedRoot(ReadAll(zip.GetEntry(folder + "Brush.archive")!, budget));
             }
             catch
             {
             }
-            var img = await decode(ReadAll(shape));
+            var img = await decode(ReadAll(shape, budget));
             var inverted = settings?.GetValueOrDefault("shapeInverted") is true;
             var n = img.Width * img.Height;
             var alpha = new byte[n];

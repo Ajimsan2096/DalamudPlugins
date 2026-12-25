@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -102,7 +103,8 @@ public sealed partial class Plugin
             Log.Debug(ex.Message);
             return;
         }
-        var msg = ex is TranslationException or ArgumentException ? ex.Message : LF("Unexpected error: {0}", ex.Message);
+        var msg = ex is TranslationException or ArgumentException ? ex.Message : LF("Unexpected error: {0}", Redactor.Clean(ex.Message));
+        msg = ChatText.StripControls(msg); // may quote a server's answer
         if (ex is not TranslationException and not ArgumentException)
             Log.Error(ex, "LinguaBridge error");
         else

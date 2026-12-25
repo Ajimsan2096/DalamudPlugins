@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -89,8 +90,7 @@ internal sealed class ModExporter
                 i++;
                 SetStatus(Text.TF("Compressing texture {0} of {1}…", "Comprimiendo textura {0} de {1}…", i, textures.Count),
                           progress: 0.15f + 0.65f * (i - 1) / textures.Count);
-                var relative = gamePath.Replace('/', Path.DirectorySeparatorChar);
-                var file = Path.Combine(dir, relative);
+                var file = ModFolder.FileFor(dir, gamePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 try
                 {
@@ -106,18 +106,17 @@ internal sealed class ModExporter
                     DiagLog.Warning(ex, "Body Studio: BC7 conversion failed, saving uncompressed");
                     TexWriter.Write(file, image);
                 }
-                files[gamePath] = relative.Replace('/', '\\');
+                files[gamePath] = gamePath.Replace('/', '\\');
                 DiagLog.Debug($"Body Studio: wrote {gamePath} ({image.Width}×{image.Height})");
             }
 
             SetStatus(Text.T("Writing the mod…", "Escribiendo el mod…"), progress: 0.82f);
             void Copy(string game, byte[] data)
             {
-                var relative = game.Replace('/', Path.DirectorySeparatorChar);
-                var file = Path.Combine(dir, relative);
+                var file = ModFolder.FileFor(dir, game);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 File.WriteAllBytes(file, data);
-                files[game] = relative.Replace('/', '\\');
+                files[game] = game.Replace('/', '\\');
             }
             foreach (var (game, data) in materials)
                 Copy(game, data);
@@ -176,9 +175,18 @@ internal sealed class ModExporter
                 SetStatus(Text.T("Packing the .pmp…", "Empaquetando el .pmp…"), progress: 0.94f);
                 Directory.CreateDirectory(cfg.PmpFolder);
                 var pmp = Path.Combine(cfg.PmpFolder, folderName + ".pmp");
-                if (File.Exists(pmp))
-                    File.Delete(pmp);
-                ZipFile.CreateFromDirectory(dir, pmp, CompressionLevel.Optimal, false);
+                // The last pack is only replaced once the new one is whole.
+                var part = pmp + ".part";
+                try
+                {
+                    File.Delete(part);
+                    ZipFile.CreateFromDirectory(dir, part, CompressionLevel.Optimal, false);
+                    File.Move(part, pmp, true);
+                }
+                finally
+                {
+                    File.Delete(part);
+                }
             }
 
             DiagLog.Info($"Body Studio: saved '{folderName}'{(message != null ? ": " + message : string.Empty)}");
@@ -213,7 +221,7 @@ internal sealed class ModExporter
         }
     }
 
-    private static void WriteJson(string file, JObject obj) => File.WriteAllText(file, obj.ToString(Formatting.Indented));
+    private static void WriteJson(string file, JObject obj) => AtomicFile.WriteAllText(file, obj.ToString(Formatting.Indented));
 
     private void SaveProject(string modDir)
     {
@@ -243,16 +251,19 @@ internal sealed class ModExporter
             }
             catch (Exception ex)
             {
-                DiagLog.Debug(ex, $"Body Studio: could not write the mask of {l.Name}");
+                DiagLog.Debug(ex, $"Body Studio: could not write the mask of the layer {l.Id}");
             }
-            if (!File.Exists(l.ImagePath))
+            // The project goes with the mod to whoever it is shared with: never where the picture is on this computer.
+            var picture = l.ImagePath;
+            l.ImagePath = Path.GetFileName(picture);
+            if (!File.Exists(picture))
                 continue;
-            var copy = $"{l.Id:N}{Path.GetExtension(l.ImagePath)}";
+            var copy = $"{l.Id:N}{Path.GetExtension(picture)}";
             try
             {
                 var target = Path.Combine(dir, copy);
-                if (!string.Equals(Path.GetFullPath(l.ImagePath), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
-                    File.Copy(l.ImagePath, target, true);
+                if (!string.Equals(Path.GetFullPath(picture), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+                    File.Copy(picture, target, true);
                 l.ImagePath = copy;
             }
             catch (Exception ex)
@@ -260,6 +271,6 @@ internal sealed class ModExporter
                 DiagLog.Debug(ex, $"Body Studio: could not copy {l.ImagePath}");
             }
         }
-        File.WriteAllText(Path.Combine(dir, ProjectFile.File), JsonConvert.SerializeObject(new { Version = 1, Layers = layers }, Formatting.Indented));
+        AtomicFile.WriteAllText(Path.Combine(dir, ProjectFile.File), JsonConvert.SerializeObject(new { Version = 1, Layers = layers }, Formatting.Indented));
     }
 }

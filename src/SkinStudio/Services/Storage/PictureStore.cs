@@ -58,7 +58,7 @@ internal sealed class PictureStore
         }
         catch (Exception ex)
         {
-            DiagLog.Warning(ex, $"Body Studio: could not open {path}");
+            DiagLog.Warning(ex, $"Body Studio: could not open the picture of the layer {layer.Id} ({Path.GetExtension(path)})");
             var message = ex is FileNotFoundException or DirectoryNotFoundException
                 ? Text.T("The file is no longer there.", "El archivo ya no está ahí.")
                 : ex.Message;

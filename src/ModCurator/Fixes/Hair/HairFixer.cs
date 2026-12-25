@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
@@ -49,8 +50,6 @@ public sealed class HairFixer
         }
     }
 
-    private static string Full(string modDirectory, string dir, string local) => HairPairs.Full(modDirectory, dir, local);
-
     public static List<HairPair> Pairs(string modDirectory, ModEntry m) => HairPairs.Find(modDirectory, m);
 
     private const uint FormatBc7 = 0x6432;
@@ -84,7 +83,7 @@ public sealed class HairFixer
                 bc7Agrees = diff <= 3;
                 if (bc7Agrees == false)
                 {
-                    Plugin.Log.Warning($"Mod Curator's BC7 reader differs from Penumbra's on {tex} (mean difference {diff:0.0}); using Penumbra for BC7.");
+                    Plugin.Log.Warning($"Mod Curator's BC7 reader differs from Penumbra's on {Path.GetFileName(tex)} (mean difference {diff:0.0}); using Penumbra for BC7.");
                     return theirs;
                 }
             }
@@ -125,7 +124,7 @@ public sealed class HairFixer
             await task;
             if (!File.Exists(tmp) || new FileInfo(tmp).Length < 80)
                 throw new IOException("Penumbra did not write the texture");
-            File.Copy(tmp, target, true);
+            AtomicFile.WriteAllBytes(target, await File.ReadAllBytesAsync(tmp));
         }
         finally
         {
@@ -157,7 +156,7 @@ public sealed class HairFixer
                     }
                     catch (Exception ex)
                     {
-                        Plugin.Log.Warning(ex, $"Mod Curator could not check {todo[i]}");
+                        Plugin.Log.Warning(ex, $"Mod Curator could not check {Path.GetFileName(todo[i])}");
                         HairChecks.SetError(todo[i], $"{ex.GetType().Name}: {ex.Message}");
                     }
                     Progress = (i + 1, todo.Count);
@@ -276,11 +275,14 @@ public sealed class HairFixer
             try
             {
                 var modDir = await Plugin.Framework.RunOnFrameworkThread(() => plugin.Penumbra.ModDirectory());
-                foreach (var local in b.Files)
-                {
-                    var src = Path.Combine(b.Folder, local.Replace('/', Path.DirectorySeparatorChar));
-                    File.Copy(src, Full(modDir, b.Dir, local), true);
-                }
+                // The list comes from the settings file: it may only copy from a backup folder into that mod's folder.
+                if (!IsBackup(b.Folder))
+                    throw new IOException("the backup folder is not one of Mod Curator's");
+                var copies = b.Files.Select(local => (From: SafePath.Resolve(b.Folder, local), To: HairPairs.Full(modDir, b.Dir, local))).ToList();
+                if (copies.Any(c => c.From == null || c.To == null))
+                    throw new IOException("the backup names a file outside the mod's folder");
+                foreach (var (from, to) in copies)
+                    File.Copy(from!, to!, true);
                 Directory.Delete(b.Folder, true);
             }
             catch (Exception ex)
@@ -307,12 +309,15 @@ public sealed class HairFixer
         return true;
     }
 
+    /// <summary>True for a folder inside Mod Curator's own backup folder: nothing else is ever read back or deleted.</summary>
+    private bool IsBackup(string folder) => SafePath.IsInside(backupRoot, folder);
+
     /// <summary>Deletes a backup without restoring it (when the fix is fine).</summary>
     public void Forget(HairBackup b)
     {
         try
         {
-            if (Directory.Exists(b.Folder))
+            if (IsBackup(b.Folder) && Directory.Exists(b.Folder))
                 Directory.Delete(b.Folder, true);
         }
         catch (Exception ex)

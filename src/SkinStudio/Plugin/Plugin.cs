@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using DalamudPlugins.Shared.Theme;
 using System;
 using System.Threading;
@@ -25,12 +26,15 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
-    [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] private static IPluginLog DalamudLog { get; set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static IDataManager Data { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
     [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
+
+    /// <summary>Every line goes through the redactor: people paste this log in public.</summary>
+    internal static SafeLog Log { get; } = new(() => DalamudLog);
 
     public Configuration Configuration { get; }
     public PenumbraIpc Penumbra { get; }

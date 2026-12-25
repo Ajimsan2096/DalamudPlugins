@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,12 +24,15 @@ public sealed class ModPack : IDisposable
     public static readonly string[] PictureExtensions = { ".tex", ".png", ".dds", ".tga", ".jpg", ".jpeg", ".bmp", ".webp", ".tif", ".tiff" };
     public static readonly string[] Extensions = PackExtensions.Concat(ArchiveExtensions).Concat(PictureExtensions).ToArray();
 
-    private const long MaxFile = 512L * 1024 * 1024;
+    private const long MaxFile = 512L * 1024 * 1024, MaxJson = 64L * 1024 * 1024;
+    /// <summary>What all the archives opened together may leave unpacked in temporary files.</summary>
+    private const long MaxTotal = 16L * 1024 * 1024 * 1024;
     private const int MaxDepth = 3, MaxLoose = 2000;
 
     private sealed record Packed(string Name, Func<byte[]> Read, Func<Stream> Open);
 
     private readonly List<IDisposable> open = new();
+    private readonly UnpackBudget disk = new(MaxTotal);
     private string shown = string.Empty;
 
     public string Name { get; private set; } = string.Empty;
@@ -100,12 +104,8 @@ public sealed class ModPack : IDisposable
     }
 
     /// <summary>A file of a mod folder; paths that lead out of it are refused.</summary>
-    private static byte[]? ReadUnder(string root, string name)
-    {
-        var file = Path.GetFullPath(Path.Combine(root, name.Replace('\\', Path.DirectorySeparatorChar)));
-        return file.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && File.Exists(file)
-            ? File.ReadAllBytes(file) : null;
-    }
+    private static byte[]? ReadUnder(string root, string name) =>
+        SafePath.Resolve(root, name) is { } file && File.Exists(file) ? File.ReadAllBytes(file) : null;
 
     private void AddFile(string file, string? name = null)
     {
@@ -129,7 +129,7 @@ public sealed class ModPack : IDisposable
             var unpacked = new List<Packed>();
             foreach (var (key, data) in PackedFiles.Read(stream, Wanted))
             {
-                var at = spool.Add(data, MaxFile);
+                var at = spool.Add(data, MaxFile, disk);
                 unpacked.Add(new Packed(key, () => spool.Read(at), () => spool.Open(at)));
             }
             AddRead(unpacked, name, depth);
@@ -148,7 +148,19 @@ public sealed class ModPack : IDisposable
             AddTexTools(ReadEntry(entries[list]), entries[data]);
             return;
         }
-        AddRead(entries.Select(e => new Packed(e.Key, () => ReadEntry(e.Value), () => new MemoryStream(ReadEntry(e.Value), false))).ToList(), name, depth);
+        AddRead(entries.Select(e => new Packed(e.Key, () => ReadEntry(e.Value), () => Unpack(e.Value))).ToList(), name, depth);
+    }
+
+    /// <summary>An archive inside another one, unpacked to a temporary file.</summary>
+    private Stream Unpack(ZipArchiveEntry e)
+    {
+        var spool = new Spool();
+        open.Add(spool);
+        lock (e.Archive)
+        {
+            using var s = e.Open();
+            return spool.Open(spool.Add(s, MaxFile, disk));
+        }
     }
 
     private static bool Wanted(string name) => ExtensionOf(name) is ".json" or ".mtrl" || Extensions.Contains(ExtensionOf(name));
@@ -210,28 +222,16 @@ public sealed class ModPack : IDisposable
         lock (e.Archive)
         {
             using var s = e.Open();
-            return ReadAll(s);
+            return new UnpackBudget(MaxFile).ReadAll(s, MaxFile);
         }
-    }
-
-    private static byte[] ReadAll(Stream s)
-    {
-        using var m = new MemoryStream();
-        var buffer = new byte[1 << 16];
-        int n;
-        while ((n = s.Read(buffer, 0, buffer.Length)) > 0)
-        {
-            if (m.Length + n > MaxFile)
-                throw new InvalidDataException("the file is too big");
-            m.Write(buffer, 0, n);
-        }
-        return m.ToArray();
     }
 
     private static JObject? Json(byte[]? data)
     {
         if (data == null)
             return null;
+        if (data.Length > MaxJson)
+            throw new JsonException("the file is too big");
         using var reader = new StreamReader(new MemoryStream(data, false));
         return JObject.Parse(reader.ReadToEnd());
     }
@@ -295,6 +295,8 @@ public sealed class ModPack : IDisposable
     /// <summary>The list has one mod per line (old and simple packs) or pages of groups of options (wizard packs).</summary>
     private void AddTexTools(byte[] list, ZipArchiveEntry data)
     {
+        if (list.Length > MaxJson)
+            throw new InvalidDataException("the list of the pack is too big");
         string text;
         using (var reader = new StreamReader(new MemoryStream(list, false)))
             text = reader.ReadToEnd();
@@ -319,22 +321,38 @@ public sealed class ModPack : IDisposable
             foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 found.Add((string.Empty, JObject.Parse(line)));
 
-        Lazy<Lumina.Data.SqPackStream> pack = new(() =>
+        Lazy<(Stream File, Lumina.Data.SqPackStream Reader)> pack = new(() =>
         {
-            var file = new FileStream(Path.Combine(Path.GetTempPath(), $"bodystudio-{Guid.NewGuid():N}.mpd"), FileMode.CreateNew, FileAccess.ReadWrite,
-                                      FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
-            open.Add(file);
+            var spool = new Spool();
+            open.Add(spool);
             lock (data.Archive)
                 using (var s = data.Open())
-                    s.CopyTo(file);
-            return new Lumina.Data.SqPackStream(file, Lumina.Data.Structs.PlatformId.Win32);
+                {
+                    var file = spool.Open(spool.Add(s, MaxTotal, disk));
+                    return (file, new Lumina.Data.SqPackStream(file, Lumina.Data.Structs.PlatformId.Win32));
+                }
         });
         foreach (var (option, mod) in found)
             if (mod["FullPath"]?.ToString() is { Length: > 0 } game && mod["ModOffset"]?.Value<long>() is { } offset && offset >= 0)
                 Files.Add(new PackFile(option, game.Replace('\\', '/').ToLowerInvariant(), Path.GetFileName(game), () =>
                 {
                     lock (pack)
-                        return pack.Value.ReadFile<Lumina.Data.FileResource>(offset).Data;
+                    {
+                        CheckSize(pack.Value.File, offset);
+                        return pack.Value.Reader.ReadFile<Lumina.Data.FileResource>(offset).Data;
+                    }
                 }, shown));
+    }
+
+    /// <summary>A packed file says how much memory it needs (after the size and kind of its header): refused before asking for it.</summary>
+    private static void CheckSize(Stream file, long offset)
+    {
+        var head = new byte[12];
+        if (offset > file.Length - head.Length)
+            throw new InvalidDataException("the pack is cut short");
+        file.Position = offset;
+        file.ReadExactly(head);
+        if (BitConverter.ToUInt32(head, 8) > MaxFile)
+            throw new InvalidDataException("the file is too big");
     }
 }

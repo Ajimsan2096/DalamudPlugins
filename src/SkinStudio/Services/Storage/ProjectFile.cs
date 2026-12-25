@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -53,10 +54,12 @@ public static class ProjectFile
         var json = JObject.Parse(System.IO.File.ReadAllText(Path.Combine(dir, File)));
         var layers = json["Layers"]?.ToObject<List<Layer>>(JsonSerializer.Create(new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace }))
                      ?? throw new InvalidDataException("project.json has no layers");
+        layers.RemoveAll(l => l == null);
+        var ids = new HashSet<Guid>();
         foreach (var l in layers)
         {
-            if (l.ImagePath.Length > 0 && !Path.IsPathRooted(l.ImagePath))
-                l.ImagePath = Path.GetFullPath(Path.Combine(dir, l.ImagePath));
+            LayerCheck.Repair(l);
+            l.ImagePath = PictureIn(dir, l.ImagePath);
             var mask = Path.Combine(dir, $"{l.Id:N}.mask");
             if (System.IO.File.Exists(mask))
             {
@@ -68,7 +71,21 @@ public static class ProjectFile
                 {
                 }
             }
+            if (!ids.Add(l.Id))
+                l.Id = Guid.NewGuid();
         }
         return layers;
+    }
+
+    /// <summary>
+    /// Where a picture of a project is: always inside the project's own folder. The project can be somebody else's mod,
+    /// and its pictures are opened right away: a path to another place would read files of this computer, and one to a
+    /// server ("\\server\picture.png") would send it the user's Windows credentials. Of such a path only its file name counts.
+    /// </summary>
+    private static string PictureIn(string dir, string path)
+    {
+        if (path.Length == 0)
+            return path;
+        return SafePath.Resolve(dir, path) ?? SafePath.Resolve(dir, path[(path.LastIndexOfAny(new[] { '/', '\\' }) + 1)..]) ?? string.Empty;
     }
 }

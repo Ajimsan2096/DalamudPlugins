@@ -11,9 +11,10 @@ namespace SkinStudio.Services;
 
 internal sealed class WetLibrary : IDisposable
 {
+    private const long MaxFile = 64L * 1024 * 1024;
 
     private readonly string folder;
-    private readonly HttpClient http = new() { Timeout = TimeSpan.FromMinutes(5) };
+    private readonly HttpClient http = new(new SocketsHttpHandler { UseCookies = false }) { Timeout = TimeSpan.FromMinutes(5) };
     private readonly Dictionary<string, Task<string>> downloads = new(StringComparer.OrdinalIgnoreCase);
 
     public float? Progress { get; private set; }
@@ -65,6 +66,8 @@ internal sealed class WetLibrary : IDisposable
                 int n;
                 while ((n = await src.ReadAsync(buffer, ct)) > 0)
                 {
+                    if (read + n > MaxFile)
+                        throw new InvalidDataException("the file is too big");
                     await dst.WriteAsync(buffer.AsMemory(0, n), ct);
                     read += n;
                     if (total > 0)

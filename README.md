@@ -12,6 +12,21 @@ Plugins de Dalamud para FFXIV.
    ```
 3. Instala desde `/xlplugins`.
 
+## Privacidad y seguridad
+
+- **LinguaBridge** envía el texto que traduce al servicio que elijas: Google (de fábrica), DeepL o una IA. Tú decides qué
+  canales se traducen, también los susurros, en *Settings › Chat*, y nada se envía hasta que terminas o cierras el
+  asistente inicial. Las claves se guardan cifradas con tu cuenta de Windows.
+- **Mod Curator** no se conecta a internet.
+- **Body Studio** solo descarga, cuando los usas, los patrones de piel mojada de este repositorio, y comprueba que sean los
+  originales.
+- Ninguno recoge estadísticas ni datos tuyos.
+- El registro y los informes no incluyen claves, tu usuario de Windows ni correos. Aun así, míralos antes de pegarlos en
+  público.
+
+Cómo avisar de un fallo: [SECURITY.md](SECURITY.md). Última revisión:
+[docs/security-audit-2026-12.md](docs/security-audit-2026-12.md).
+
 ## Plugins
 
 Los tres plugins muestran, después de cada actualización, una ventana con las **novedades** (si te saltaste varias

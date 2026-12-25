@@ -5,6 +5,7 @@ using System.Linq;
 using Dalamud.Configuration;
 using Dalamud.Game.Text;
 using LinguaBridge.Translation;
+using Newtonsoft.Json;
 
 namespace LinguaBridge;
 
@@ -40,8 +41,10 @@ public sealed class Configuration : IPluginConfiguration
     // --- Engine ---
     public TranslationEngine Engine { get; set; } = TranslationEngine.Google;
     /// <summary>Legacy single key (v1.0-1.1); migrated into <see cref="DeepLApiKeys"/> on load.</summary>
+    [JsonConverter(typeof(SecretConverter))]
     public string DeepLApiKey { get; set; } = string.Empty;
     /// <summary>DeepL keys in order of use; the next one is tried when one runs out of quota.</summary>
+    [JsonProperty(ItemConverterType = typeof(SecretConverter))]
     public List<string> DeepLApiKeys { get; set; } = new();
     /// <summary>"default", "prefer_less" (tu) or "prefer_more" (vous).</summary>
     public string DeepLFormality { get; set; } = "prefer_less";
@@ -93,6 +96,11 @@ public sealed class Configuration : IPluginConfiguration
 
     // --- Incoming chat ---
     public bool IncomingEnabled { get; set; } = true;
+    /// <summary>
+    /// The channels that are translated, which means sent to the translation service. Replace: by default Json.NET
+    /// adds the saved channels to this list, so every channel the user had turned off came back at the next start.
+    /// </summary>
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public HashSet<XivChatType> Channels { get; set; } = new()
     {
         XivChatType.Say, XivChatType.Party, XivChatType.CrossParty, XivChatType.Alliance,
@@ -189,6 +197,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool Migrate()
     {
         var changed = false;
+        // An unreadable key (settings from another PC) comes back empty.
+        if (DeepLApiKeys.RemoveAll(string.IsNullOrWhiteSpace) > 0)
+            changed = true;
         if (!string.IsNullOrWhiteSpace(DeepLApiKey))
         {
             if (!DeepLApiKeys.Contains(DeepLApiKey.Trim()))
@@ -217,6 +228,9 @@ public sealed class Configuration : IPluginConfiguration
         }
         return changed;
     }
+
+    /// <summary>Every API key in use, to keep them out of the log.</summary>
+    public IEnumerable<string> Secrets() => DeepLApiKeys.Append(DeepLApiKey).Concat(LlmProviders.Select(p => p.ApiKey));
 
     /// <summary>The source languages incoming chat may be translated from (see <see cref="LanguageMode"/>).</summary>
     public LanguageFilter IncomingFilter() => LanguageMode == IncomingLanguageMode.Only

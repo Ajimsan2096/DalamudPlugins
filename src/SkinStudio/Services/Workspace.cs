@@ -176,7 +176,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
             Scan = t.Result;
             LastScanAt = DateTime.UtcNow;
             LastScanTime = LastScanAt - started;
-            DiagLog.Info($"Body Studio: body read in {LastScanTime.TotalMilliseconds:F0} ms: {Scan.Groups.Count} skin(s), {Scan.Notes.Count} note(s), collection {Scan.CollectionName}");
+            DiagLog.Info($"Body Studio: body read in {LastScanTime.TotalMilliseconds:F0} ms: {Scan.Groups.Count} skin(s), {Scan.Notes.Count} note(s), collection {Scan.Collection}");
             Painter.Reset();
             if (Scan.Groups.Count == 0)
                 ScanError = Text.T("No skin was found on your character.", "No se encontró piel en tu personaje.");

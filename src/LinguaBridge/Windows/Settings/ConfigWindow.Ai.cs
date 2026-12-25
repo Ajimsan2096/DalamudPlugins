@@ -71,6 +71,9 @@ public sealed partial class ConfigWindow
                 ImGui.SetNextItemWidth(Ui.S(-90));
                 if (ImGui.InputText(L("Base URL"), ref url, 200)) p.BaseUrl = url.Trim();
                 changed |= Committed();
+                if (p.BaseUrl.Length > 0 && !Endpoint.IsAllowed(p.BaseUrl))
+                    Ui.Status(L("Use an address that starts with https://. Plain http:// is only allowed for this PC or your own network."),
+                              StatusKind.Error);
                 var key = p.ApiKey;
                 ImGui.SetNextItemWidth(Ui.S(-90));
                 if (ImGui.InputText(L("API key"), ref key, 200, showKey ? ImGuiInputTextFlags.None : ImGuiInputTextFlags.Password))
@@ -199,7 +202,7 @@ public sealed partial class ConfigWindow
         ImGui.Dummy(Ui.S(0, 10));
         Ui.Callout(FontAwesomeIcon.ShieldAlt, Ui.Warning, L("Privacy"), L("Messages (yours and your partners') are sent to the provider you pick. Free plans may store " +
                           "them or use them for training; check each provider's terms. A local model (Ollama / " +
-                          "LM Studio) keeps everything on your PC. Keys are stored in plain text in your plugin config."));
+                          "LM Studio) keeps everything on your PC. Keys are stored encrypted in your plugin config."));
 
         if (changed)
         {

@@ -124,7 +124,7 @@ public sealed partial class ConfigWindow
                 deepl.ResetKeyStates();
 
             Ui.Hint(L("Free plan: 500,000 characters/month per account (deepl.com > API > \"DeepL API Free\"). " +
-                              "Keys are stored in plain text in your Dalamud plugin config folder."));
+                              "Keys are stored encrypted in your Dalamud plugin config folder: they only work on this PC and Windows account."));
 
             Ui.Section(L("DeepL options"), FontAwesomeIcon.Cog);
             var f = Array.FindIndex(Formalities, x => x.Value == cfg.DeepLFormality);
