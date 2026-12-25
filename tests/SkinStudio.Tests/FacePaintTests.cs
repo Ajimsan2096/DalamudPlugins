@@ -87,9 +87,10 @@ internal static class FacePaintTests
         Check(waiting.GroupKey == skin.Key, "face paint: without a face paint its layers stay where they were");
         var other = FacePaintSkin.Build(face, FacePaintSkin.GamePathOf(9), "x", Builders.Solid(4, 4, 255, 255, 255, 0), null)!;
         SkinRemap.Apply(null, new[] { face, other }, new[] { waiting });
+        Check(!waiting.CheckPlace, "face paint: every face paint is laid out the same, so there is nothing to look at");
         Check(waiting.GroupKey == other.Key, "face paint: with another face paint they go there");
         var lost = new Layer { Mode = PlacementMode.Uv, GroupKey = "gone" };
         SkinRemap.Apply(null, new[] { face, other }, new[] { lost });
-        Check(lost.GroupKey == "face", "face paint: other layers never go onto the face paint");
+        Check(lost.GroupKey == "gone" && !lost.CheckPlace, "face paint: other layers never go onto the face paint");
     }
 }

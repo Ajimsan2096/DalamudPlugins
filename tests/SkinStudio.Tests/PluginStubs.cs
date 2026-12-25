@@ -16,6 +16,17 @@ namespace SkinStudio
     internal static class Plugin
     {
         public static readonly GameThread Framework = new();
+        public static readonly GameData Data = new();
+
+        /// <summary>The game's own files, by path.</summary>
+        internal sealed class GameData
+        {
+            public sealed record GameFile(byte[] Data);
+
+            public readonly Dictionary<string, byte[]> Files = new(StringComparer.OrdinalIgnoreCase);
+
+            public GameFile? GetFile(string path) => Files.TryGetValue(path, out var data) ? new GameFile(data) : null;
+        }
 
         internal sealed class GameThread
         {

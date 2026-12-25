@@ -23,8 +23,13 @@ internal sealed class Workspace : IProjectHost, IDisposable
     public LivePreview Preview { get; }
     public WetLibrary Wet { get; }
     public BrushLibrary Brushes { get; }
+    public UnsavedStore Unsaved { get; }
 
     private readonly LayerSaver saver;
+    private readonly ModsAside aside;
+    private Task reading = Task.CompletedTask;
+    private bool projectChanged;
+    private HashSet<Guid> lost = new();
 
     public event Action? Settling;
 
@@ -39,6 +44,8 @@ internal sealed class Workspace : IProjectHost, IDisposable
     {
         this.plugin = plugin;
         var folder = Plugin.PluginInterface.ConfigDirectory.FullName;
+        aside = new ModsAside(plugin.Penumbra);
+        Unsaved = new UnsavedStore(Path.Combine(folder, "unsaved"));
         Preview = new LivePreview(plugin.Penumbra, Path.Combine(folder, "preview"));
         Masks = new MaskStore(Path.Combine(folder, "masks"));
         Paintings = new PaintStore(Path.Combine(folder, "paint"));
@@ -57,10 +64,16 @@ internal sealed class Workspace : IProjectHost, IDisposable
         plugin.Penumbra.ModSettingsChanged += OnModSettingsChanged;
         plugin.Penumbra.Restarted += OnPenumbraRestarted;
         plugin.Glamourer.AppearanceChanged += OnAppearanceChanged;
-        Masks.RemoveOrphans(Layers);
-        Paintings.RemoveOrphans(Layers);
-        MakeupFiles.RemoveOrphans(Layers);
-        _ = Pictures.LoadAll(Layers.ToList());
+        // With no layers the settings may just have been lost: what was painted is left where it is.
+        if (Layers.Count > 0)
+        {
+            Masks.RemoveOrphans(Layers);
+            Paintings.RemoveOrphans(Layers);
+            MakeupFiles.RemoveOrphans(Layers);
+        }
+        var open = Layers.ToList();
+        Task.Run(() => Unsaved.Tidy(open));
+        _ = Pictures.LoadAll(open);
     }
 
     public void Dispose()
@@ -71,8 +84,10 @@ internal sealed class Workspace : IProjectHost, IDisposable
         plugin.Penumbra.Restarted -= OnPenumbraRestarted;
         plugin.Glamourer.AppearanceChanged -= OnAppearanceChanged;
         Painter.Cancel();
+        aside.Close();
         Strokes.Wait();
         saver.Done.Wait(TimeSpan.FromSeconds(20));
+        Unsaved.Done.Wait(TimeSpan.FromSeconds(20));
         Wet.Dispose();
         Brushes.Dispose();
         Preview.Stop();
@@ -90,10 +105,17 @@ internal sealed class Workspace : IProjectHost, IDisposable
         Painter.Tick(Scan, Layers);
     }
 
+    public ProjectName Project
+    {
+        get => new(plugin.Configuration.ModName, plugin.Configuration.LastSavedFolder);
+        set => (plugin.Configuration.ModName, plugin.Configuration.LastSavedFolder) = (value.Name, value.Folder);
+    }
+
     public void Repaint() => Painter.MarkDirty();
 
     public void Save()
     {
+        plugin.Configuration.LayersKept = false;
         Paintings.Name(Layers);
         plugin.SaveConfig();
         saver.Save(Layers);
@@ -107,7 +129,87 @@ internal sealed class Workspace : IProjectHost, IDisposable
         Strokes.Wait();
     }
 
-    public void Reloaded() => Pictures.Ensure(Layers);
+    public void Reloaded()
+    {
+        Pictures.Ensure(Layers);
+        CheckReading();
+    }
+
+    /// <summary>Copies the layers to disk before others take their place, unless they are already saved as they are.</summary>
+    public void KeepUnsaved()
+    {
+        var cfg = plugin.Configuration;
+        if (cfg.LayersKept || Layers.Count == 0)
+            return;
+        Settle();
+        Unsaved.Keep(Layers.Select(l => l.Snapshot()).ToList(), cfg.LayersBody, Project, cfg.ModAuthor).ContinueWith(t =>
+        {
+            if (!t.Result && !disposed)
+                Plugin.Framework.RunOnFrameworkThread(() => Plugin.Notify(Text.T("The layers you had were not saved, and no copy of them could be kept: Ctrl+Z still brings them back.",
+                                                                                 "Las capas que tenías no estaban guardadas y no se pudo hacer una copia: Ctrl+Z todavía las recupera."), true));
+        }, TaskScheduler.Default);
+    }
+
+    /// <summary>The project as saving it would leave it: its layers, and the mods they are or will be in.</summary>
+    private ProjectIdentity Identity()
+    {
+        var cfg = plugin.Configuration;
+        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (cfg.LastSavedFolder.Length > 0)
+            folders.Add(cfg.LastSavedFolder);
+        try
+        {
+            var root = plugin.Penumbra.ModDirectory();
+            if (!string.IsNullOrEmpty(root) && Directory.Exists(root) && ModFolder.For(root, ModFolder.DisplayName(cfg.ModName), out var existing) is var target && existing)
+                folders.Add(target);
+        }
+        catch (Exception ex)
+        {
+            DiagLog.Debug(ex, "Body Studio: no mod folder from Penumbra");
+        }
+        return new ProjectIdentity(Layers.Select(l => l.Id).ToHashSet(), folders);
+    }
+
+    /// <summary>Whether the skin that was read is the one under this project's own mods.</summary>
+    public bool ReadForProject => Scan is { } scan && scan.Fits(Identity());
+
+    /// <summary>Reads the body again when the skin has this project's painting on it, or misses that of a mod that is no longer its own.</summary>
+    private void CheckReading()
+    {
+        if (Scanning)
+        {
+            projectChanged = true;
+            return;
+        }
+        if (Scan == null || ReadForProject)
+            return;
+        if (plugin.Penumbra.Available && Plugin.ObjectTable.LocalPlayer != null)
+            Rescan();
+        else
+            OutOfDate = Text.T("You opened another project after your body was read.", "Abriste otro proyecto después de leer tu cuerpo.");
+    }
+
+    /// <summary>Takes layers made on another body to the one that was read, and says which ones to look at.</summary>
+    public void FitToBody(IReadOnlyCollection<Layer> layers, SavedBody? madeOn)
+    {
+        if (Scan is not { } scan)
+        {
+            plugin.Configuration.LayersBody = madeOn;
+            return;
+        }
+        var marked = layers.Count(l => l.CheckPlace);
+        SkinRemap.Apply(madeOn, scan.Skins, layers, scan.MainFaceKey, scan.FaceSplit?.SharedKey);
+        plugin.Configuration.LayersBody = SavedBody.Of(scan.Skins, layers, madeOn);
+        var check = layers.Count(l => l.CheckPlace) - marked;
+        var without = scan.Skins.Count == 0 ? new() : layers.Where(l => SkinRemap.Lost(l, scan.Skins, scan.MainFaceKey, scan.FaceSplit?.SharedKey)).Select(l => l.Id).ToHashSet();
+        if (check > 0)
+            Plugin.Notify(Text.TF("{0} layer(s) were placed on another body: check where they are on this one. They are marked in the list.",
+                                  "{0} capa(s) se colocaron en otro cuerpo: comprueba dónde quedan en este. Están marcadas en la lista.", check), true);
+        if (!without.IsSubsetOf(lost))
+            Plugin.Notify(Text.TF("{0} layer(s) belong to a skin this body doesn't have and are not painted: choose their skin. They are marked in the list.",
+                                  "{0} capa(s) son de una piel que este cuerpo no tiene y no se pintan: elige su piel. Están marcadas en la lista.", without.Count), true);
+        lost = without;
+    }
 
     public void SetLivePreview(bool on)
     {
@@ -122,7 +224,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
     private void OnModSettingsChanged(Guid collection, string mod)
     {
         if (disposed || Scan == null || Scanning || collection != Scan.Collection || plugin.Exporter.Saving ||
-            string.Equals(mod, plugin.Configuration.LastSavedFolder, StringComparison.OrdinalIgnoreCase))
+            Scan.Aside.Contains(mod) || string.Equals(mod, plugin.Configuration.LastSavedFolder, StringComparison.OrdinalIgnoreCase))
             return;
         DiagLog.Info($"Body Studio: mod '{mod}' changed in the collection the body was read from");
         OutOfDate = Text.TF("The mod “{0}” changed in your collection after your body was read.",
@@ -151,16 +253,18 @@ internal sealed class Workspace : IProjectHost, IDisposable
             OutOfDate = Text.T("Penumbra was reloaded after your body was read.", "Penumbra se recargó después de leer tu cuerpo.");
     }
 
-    public void Rescan()
+    /// <summary>Reads the body. The task ends when it is read, or has failed.</summary>
+    public Task Rescan()
     {
         if (Scanning)
-            return;
+            return reading;
+        projectChanged = false;
         Scanning = true;
         ScanError = null;
         OutOfDate = null;
         var started = DateTime.UtcNow;
         DiagLog.Info("Body Studio: reading the body");
-        BodyReader.Read(plugin.Penumbra, Preview, Scan, plugin.Configuration.FaceWithCustomizePlus, plugin.Configuration.FaceWithSculpt, plugin.Configuration.SplitFaceSides).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
+        return reading = BodyReader.Read(plugin.Penumbra, Preview, aside, Identity(), Scan, plugin.Configuration.FaceWithCustomizePlus, plugin.Configuration.FaceWithSculpt, plugin.Configuration.SplitFaceSides).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
         {
             Scanning = false;
             if (disposed)
@@ -180,11 +284,13 @@ internal sealed class Workspace : IProjectHost, IDisposable
             Painter.Reset();
             if (Scan.Groups.Count == 0)
                 ScanError = Text.T("No skin was found on your character.", "No se encontró piel en tu personaje.");
-            if (SkinRemap.Apply(old?.Skins, Scan.Skins, Layers, Scan.MainFaceKey, Scan.FaceSplit?.SharedKey))
-                plugin.SaveConfig();
+            FitToBody(Layers, plugin.Configuration.LayersBody);
+            plugin.SaveConfig();
             if (old != null && Preview.Collection is { } c && c != Scan.Collection)
                 Preview.Stop();
-        }), TaskScheduler.Default);
+            if (projectChanged)
+                CheckReading();
+        }), TaskScheduler.Default).Unwrap();
     }
 
     public SkinGroup? Group(string key) => Scan?.Skins.FirstOrDefault(g => g.Key == key);

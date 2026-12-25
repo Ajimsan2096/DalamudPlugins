@@ -63,6 +63,11 @@ internal sealed partial class MainWindow
                             Cfg.PmpFolder = folder;
                         openSave = true;
                     }, Cfg.PmpFolder, true);
+                var layersToo = Cfg.PmpWithLayers;
+                if (ImGui.Checkbox(T("With my layers, so it can be opened and changed", "Con mis capas, para que se pueda abrir y cambiar"), ref layersToo))
+                    Cfg.PmpWithLayers = layersToo;
+                Ui.Tooltip(T("Off: the file only has the finished mod. On: it also has your visible layers with their original pictures, and anyone you give it to can open them in Body Studio (you too, on another computer). Guides and hidden layers never go in.",
+                             "Desactivado: el archivo solo lleva el mod terminado. Activado: lleva también tus capas visibles con sus imágenes originales, y cualquiera a quien se lo des puede abrirlas en Body Studio (tú también, en otro ordenador). Las guías y las capas ocultas nunca se incluyen."));
             }
         }
         var hidden = Layers.Count(l => !l.Visible);

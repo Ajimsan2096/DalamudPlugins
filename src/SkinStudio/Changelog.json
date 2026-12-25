@@ -1,5 +1,46 @@
 [
   {
+    "Version": "0.26.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Reading your body again no longer takes your own saved mod as clean skin: it is set aside for a moment, so tattoos don't get darker with each save and a moved tattoo leaves no ghost where it was.",
+        "Projects remember the body they were made on. On another body each layer goes to the skin of the same part and is marked so you can check it; a layer whose skin isn't there is no longer put on another one: it isn't painted, and you choose its skin.",
+        "A .pmp to share now has only the finished mod. Tick “With my layers” to include your visible layers and their pictures; guides and hidden layers never go in, and projects no longer store the folders of your computer. Pictures of a project someone gives you are only opened from its own folder.",
+        "Opening or starting another project keeps a copy of the layers you had not saved (“Project” → “Recover layers that were not saved…”). If a save fails, the mod you had saved before stays as it was.",
+        "“Save as PNG” includes the colour adjustments, removed colour, fades, ageing and solidity of the layer."
+      ],
+      "es": [
+        "Al volver a leer tu cuerpo, tu propio mod guardado ya no se toma por piel limpia: se aparta un momento, así los tatuajes no se oscurecen con cada guardado y un tatuaje movido no deja un fantasma donde estaba.",
+        "Los proyectos recuerdan el cuerpo en el que se hicieron. En otro cuerpo, cada capa va a la piel de la misma parte y queda marcada para que la compruebes; una capa cuya piel no está ya no se pone en otra: no se pinta y tú eliges su piel.",
+        "El .pmp para compartir lleva ahora solo el mod terminado. Marca «Con mis capas» para incluir tus capas visibles y sus imágenes; las guías y las capas ocultas nunca se incluyen, y los proyectos ya no guardan las carpetas de tu ordenador. Las imágenes de un proyecto que te pasen solo se abren desde su propia carpeta.",
+        "Abrir o empezar otro proyecto guarda una copia de las capas que no habías guardado («Proyecto» → «Recuperar capas sin guardar…»). Si un guardado falla, el mod que ya tenías se queda como estaba.",
+        "«Guardar como PNG» incluye los ajustes de color, el color quitado, los difuminados, el envejecido y la solidez de la capa."
+      ],
+      "de": [
+        "Beim erneuten Einlesen deines Körpers gilt deine eigene gespeicherte Mod nicht mehr als saubere Haut: Sie wird kurz beiseitegelegt, sodass Tattoos nicht mit jedem Speichern dunkler werden und ein verschobenes Tattoo keinen Geist hinterlässt.",
+        "Projekte merken sich den Körper, auf dem sie gemacht wurden. Auf einem anderen Körper kommt jede Ebene auf die Haut desselben Teils und wird markiert, damit du sie prüfen kannst; eine Ebene, deren Haut fehlt, landet nicht mehr auf einer anderen: Sie wird nicht gemalt, und du wählst ihre Haut.",
+        "Eine .pmp zum Teilen enthält jetzt nur die fertige Mod. Mit „Mit meinen Ebenen“ kommen deine sichtbaren Ebenen und ihre Bilder dazu; Vorlagen und ausgeblendete Ebenen nie, und Projekte speichern keine Ordner deines Computers mehr. Bilder eines Projekts, das du bekommst, werden nur aus dessen eigenem Ordner geöffnet.",
+        "Beim Öffnen oder Beginnen eines anderen Projekts bleibt eine Kopie der nicht gespeicherten Ebenen („Projekt“ → „Nicht gespeicherte Ebenen wiederherstellen…“). Schlägt ein Speichern fehl, bleibt die zuvor gespeicherte Mod, wie sie war.",
+        "„Als PNG speichern“ enthält die Farbanpassungen, die entfernte Farbe, die Verläufe, die Alterung und die Deckung der Ebene."
+      ],
+      "fr": [
+        "Relire ton corps ne prend plus ton propre mod enregistré pour de la peau vierge : il est mis de côté un instant, donc les tatouages ne foncent plus à chaque enregistrement et un tatouage déplacé ne laisse pas de fantôme.",
+        "Les projets se souviennent du corps sur lequel ils ont été faits. Sur un autre corps, chaque calque va sur la peau de la même partie et est signalé pour que tu le vérifies ; un calque dont la peau n'est pas là n'est plus mis sur une autre : il n'est pas peint, et tu choisis sa peau.",
+        "Un .pmp à partager ne contient plus que le mod terminé. Coche « Avec mes calques » pour inclure tes calques visibles et leurs images ; les guides et les calques masqués n'y sont jamais, et les projets n'enregistrent plus les dossiers de ton ordinateur. Les images d'un projet qu'on te donne ne sont ouvertes que depuis son propre dossier.",
+        "Ouvrir ou commencer un autre projet garde une copie des calques non enregistrés (« Projet » → « Récupérer des calques non enregistrés… »). Si un enregistrement échoue, le mod enregistré avant reste tel quel.",
+        "« Enregistrer en PNG » inclut les réglages de couleur, la couleur retirée, les fondus, le vieillissement et la densité du calque."
+      ],
+      "ja": [
+        "体を読み直すとき、保存した自分のModをきれいなスキンとして扱わなくなりました。読み込みの間だけ外すので、保存のたびにタトゥーが濃くなったり、動かしたタトゥーの跡が残ったりしません。",
+        "プロジェクトが、作ったときの体を覚えるようになりました。別の体では各レイヤーが同じ部位のスキンに移り、確認できるよう印が付きます。スキンがないレイヤーは別のスキンに置かれず、描かれないので、スキンを選んでください。",
+        "共有用の.pmpには完成したModだけが入ります。「レイヤーも入れる」をオンにすると、表示中のレイヤーと画像も入ります。ガイドと非表示のレイヤーは決して入らず、プロジェクトに自分のPCのフォルダーも残りません。もらったプロジェクトの画像は、そのフォルダーの中からだけ開きます。",
+        "別のプロジェクトを開く・始めると、保存していないレイヤーのコピーが残ります（「プロジェクト」→「保存していないレイヤーを復元…」）。保存に失敗しても、前に保存したModはそのまま残ります。",
+        "「PNGとして保存」に、レイヤーの色調整、取り除いた色、フェード、経年、濃さが反映されます。"
+      ]
+    }
+  },
+  {
     "Version": "0.25.1",
     "Date": "2026-12-24",
     "Changes": {

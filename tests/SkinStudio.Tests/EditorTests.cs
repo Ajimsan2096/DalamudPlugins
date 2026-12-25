@@ -91,10 +91,11 @@ public static class EditorTests
         var hand = new Layer { GroupKey = "hands" };
         var lost = new Layer { GroupKey = "gone" };
         var kept = new Layer { GroupKey = "body2" };
-        var moved = SkinRemap.Apply(before, after, new[] { hand, lost, kept });
+        var from = SavedBody.Of(before, new[] { hand });
+        var moved = SkinRemap.Apply(from, after, new[] { hand, lost, kept });
         Check(moved && hand.GroupKey == "hands2", "remap: a layer follows its body part to the new skin");
-        Check(lost.GroupKey == "body2" && kept.GroupKey == "body2", "remap: an unknown skin goes to the first one; a present one stays");
-        Check(!SkinRemap.Apply(before, after, new[] { kept }), "remap: nothing to move reports no change");
+        Check(lost.GroupKey == "body2" && kept.GroupKey == "body2", "remap: a skin nobody remembers goes to the body; a present one stays");
+        Check(!SkinRemap.Apply(from, after, new[] { kept }), "remap: nothing to move reports no change");
 
         var whole = new Layer { Painted = true, Center = new Vector2(0.5f) };
         var flat = new Layer { Center = new Vector2(0.5f) };

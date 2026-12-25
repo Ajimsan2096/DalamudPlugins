@@ -51,6 +51,7 @@ internal sealed partial class MainWindow
             return;
         }
 
+        DrawOtherBody(l);
         NameEdit(l.Name, v => l.Name = v);
 
         Ui.Section(T("Skin material", "Material de la piel"), FontAwesomeIcon.Tint);

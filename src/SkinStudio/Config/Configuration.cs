@@ -63,7 +63,12 @@ public sealed class Configuration : IPluginConfiguration
     public string ModAuthor { get; set; } = string.Empty;
     public bool EnableAfterSave { get; set; } = true;
     public string PmpFolder { get; set; } = string.Empty;
+    public bool PmpWithLayers { get; set; }
     public string LastImageFolder { get; set; } = string.Empty;
     public string LastSavedFolder { get; set; } = string.Empty;
+    /// <summary>The layers are as they were saved in a mod or kept in a copy: nothing is lost if others take their place.</summary>
+    public bool LayersKept { get; set; }
+    /// <summary>The body the layers are placed on.</summary>
+    public Body.SavedBody? LayersBody { get; set; }
     public bool TourOffered { get; set; }
 }

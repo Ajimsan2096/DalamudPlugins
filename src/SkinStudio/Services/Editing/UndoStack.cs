@@ -9,9 +9,14 @@ namespace SkinStudio.Services;
 internal sealed class UndoStack
 {
     private const int Limit = 100;
-    private readonly List<List<Layer>> undo = new();
-    private readonly List<List<Layer>> redo = new();
-    private List<Layer>? pending;
+    private sealed record Step(List<Layer> Layers, object? Tag);
+
+    private readonly List<Step> undo = new();
+    private readonly List<Step> redo = new();
+    private Step? pending;
+
+    /// <summary>What the current layers belong to. It is kept with every step and comes back with it.</summary>
+    public object? Tag { get; set; }
 
     public const int MaxPaintedCopies = 12;
 
@@ -23,28 +28,28 @@ internal sealed class UndoStack
     public void Push(List<Layer> current)
     {
         Settle(current);
-        pending = Copy(current);
+        pending = new Step(Copy(current), Tag);
     }
 
     public List<Layer>? Undo(List<Layer> current)
     {
         Settle(current);
-        while (undo.Count > 0 && Same(undo[^1], current))
+        while (undo.Count > 0 && Same(undo[^1].Layers, current))
             undo.RemoveAt(undo.Count - 1);
-        return Step(undo, redo, current);
+        return Go(undo, redo, current);
     }
 
     public List<Layer>? Redo(List<Layer> current)
     {
         Settle(current);
-        return Step(redo, undo, current);
+        return Go(redo, undo, current);
     }
 
     private void Settle(List<Layer> current)
     {
         if (pending == null)
             return;
-        if (!Same(pending, current))
+        if (!Same(pending.Layers, current))
         {
             undo.Add(pending);
             if (undo.Count > Limit)
@@ -61,21 +66,22 @@ internal sealed class UndoStack
         pending = null;
     }
 
-    private static List<Layer>? Step(List<List<Layer>> from, List<List<Layer>> to, List<Layer> current)
+    private List<Layer>? Go(List<Step> from, List<Step> to, List<Layer> current)
     {
         if (from.Count == 0)
             return null;
         var state = from[^1];
         from.RemoveAt(from.Count - 1);
-        to.Add(Copy(current));
-        return Copy(state);
+        to.Add(new Step(Copy(current), Tag));
+        Tag = state.Tag;
+        return Copy(state.Layers);
     }
 
     /// <summary>The painted pictures only the history keeps: those the project still shows cost nothing more.</summary>
-    private static List<RgbaImage> OldPictures(List<List<Layer>> steps, List<Layer> current)
+    private static List<RgbaImage> OldPictures(List<Step> steps, List<Layer> current)
     {
         var used = current.Where(l => l.Image != null).Select(l => l.Image!).ToHashSet<RgbaImage>(ReferenceEqualityComparer.Instance);
-        return steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null && !used.Contains(l.Image)).Select(l => l.Image!)
+        return steps.SelectMany(s => s.Layers).Where(l => l.Painted && l.Image != null && !used.Contains(l.Image)).Select(l => l.Image!)
                     .Distinct<RgbaImage>(ReferenceEqualityComparer.Instance).ToList();
     }
 

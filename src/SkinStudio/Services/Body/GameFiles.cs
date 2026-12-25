@@ -37,6 +37,9 @@ internal sealed class GameFiles : IGameFiles
 
     public IReadOnlyDictionary<string, string> Loaded => loaded;
 
+    /// <summary>A file of ours that still covers one nobody knows, or null when everything under ours was found.</summary>
+    public string? Covering { get; private set; }
+
     public string Resolve(string gamePath)
     {
         try
@@ -45,7 +48,10 @@ internal sealed class GameFiles : IGameFiles
             var file = string.IsNullOrEmpty(r) ? gamePath : StripPrefix(r);
             if (!ours(file))
                 return file;
-            return before.TryGetValue(gamePath.ToLowerInvariant(), out var old) && !ours(old) ? old : gamePath;
+            if (before.TryGetValue(gamePath.ToLowerInvariant(), out var old) && !ours(old))
+                return old;
+            Covering ??= file;
+            return gamePath;
         }
         catch
         {

@@ -7,7 +7,7 @@ using Dalamud.Plugin.Ipc.Exceptions;
 
 namespace SkinStudio.Ipc;
 
-public sealed class PenumbraIpc : IDisposable
+public sealed class PenumbraIpc : IModSwitch, IDisposable
 {
     public const int TexBc7Tex = 7;
     public const string Tag = "SkinStudio";
@@ -28,6 +28,8 @@ public sealed class PenumbraIpc : IDisposable
     private readonly ICallGateSubscriber<Guid, string, string, bool, int> trySetMod;
     private readonly ICallGateSubscriber<Guid, string, string, int, int> trySetModPriority;
     private readonly ICallGateSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)> allModSettings;
+    private readonly ICallGateSubscriber<Guid, string, string, (bool, bool, int, IReadOnlyDictionary<string, IReadOnlyList<string>>), string, int, int> setTempSettings;
+    private readonly ICallGateSubscriber<Guid, string, string, int, int> removeTempSettings;
     private readonly ICallGateSubscriber<int, Guid, string, bool, object> settingChanged;
     private readonly ICallGateSubscriber<object> initialized;
     private readonly ICallGateSubscriber<object> disposed;
@@ -55,6 +57,8 @@ public sealed class PenumbraIpc : IDisposable
         trySetMod = pi.GetIpcSubscriber<Guid, string, string, bool, int>("Penumbra.TrySetMod.V5");
         trySetModPriority = pi.GetIpcSubscriber<Guid, string, string, int, int>("Penumbra.TrySetModPriority.V5");
         allModSettings = pi.GetIpcSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)>("Penumbra.GetAllModSettings");
+        setTempSettings = pi.GetIpcSubscriber<Guid, string, string, (bool, bool, int, IReadOnlyDictionary<string, IReadOnlyList<string>>), string, int, int>("Penumbra.SetTemporaryModSettings.V5");
+        removeTempSettings = pi.GetIpcSubscriber<Guid, string, string, int, int>("Penumbra.RemoveTemporaryModSettings.V5");
         settingChanged = pi.GetIpcSubscriber<int, Guid, string, bool, object>("Penumbra.ModSettingChanged.V5");
         initialized = pi.GetIpcSubscriber<object>("Penumbra.Initialized");
         disposed = pi.GetIpcSubscriber<object>("Penumbra.Disposed");
@@ -148,6 +152,22 @@ public sealed class PenumbraIpc : IDisposable
     public int SetEnabled(Guid collection, string dir, bool enabled) => trySetMod.InvokeFunc(collection, dir, string.Empty, enabled);
 
     public int SetPriority(Guid collection, string dir, int priority) => trySetModPriority.InvokeFunc(collection, dir, string.Empty, priority);
+
+    public IReadOnlyList<(string Folder, bool Temporary)> EnabledMods(Guid collection)
+    {
+        var on = new List<(string, bool)>();
+        var (ec, dict) = allModSettings.InvokeFunc(collection, false, false, 0);
+        if (ec == 0 && dict != null)
+            foreach (var (dir, s) in dict)
+                if (s.Item1)
+                    on.Add((dir, s.Item5));
+        return on;
+    }
+
+    public int TurnOff(Guid collection, string folder) =>
+        setTempSettings.InvokeFunc(collection, folder, string.Empty, (false, false, 0, new Dictionary<string, IReadOnlyList<string>>()), "Body Studio", 0);
+
+    public int TurnBack(Guid collection, string folder) => removeTempSettings.InvokeFunc(collection, folder, string.Empty, 0);
 
     public int HighestPriority(Guid collection, string? except = null)
     {

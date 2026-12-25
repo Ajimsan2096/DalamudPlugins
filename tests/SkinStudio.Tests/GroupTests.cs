@@ -165,6 +165,56 @@ public static class GroupTests
         var right = Builders.Px(c, 7, 4);
         Check(left[3] == 0 && right[3] == 255 && right[0] == 255 && right[1] == 0, "export: tinted, and what the eraser hid is transparent");
         Check(LayerExport.Picture(new Layer { Kind = LayerKind.Material }) == null, "export: a material layer has no picture");
+        RunExportAdjusted();
+    }
+
+    /// <summary>The saved picture against the same layer painted, texel by texel, on a skin of the picture's size.</summary>
+    private static void RunExportAdjusted()
+    {
+        var img = Builders.Solid(64, 64, 200, 40, 40);
+        for (var y = 0; y < 64; y++)
+            for (var x = 0; x < 64; x++)
+            {
+                var o = (y * 64 + x) * 4;
+                if (x < 16)
+                    (img.Pixels[o], img.Pixels[o + 1], img.Pixels[o + 2]) = (255, 255, 255);
+                if (y > 40)
+                    img.Pixels[o + 3] = 120;
+            }
+        void Same(string what, System.Action<Layer> set, LayerKind kind = LayerKind.Color)
+        {
+            var l = new Layer { Kind = kind, Image = img, GroupKey = "g|", Center = new(0.5f), Size = System.Numerics.Vector2.One };
+            set(l);
+            byte grey = 90;
+            var tex = new SkinTexture { GamePath = "a.tex", Source = "a.tex", Role = TextureRole.Diffuse, Image = Builders.Solid(64, 64, grey, grey, grey) };
+            var shine = new SkinTexture { GamePath = "m.tex", Source = "m.tex", Role = TextureRole.Mask, Image = tex.Image };
+            var group = new SkinGroup { Key = "g|", Diffuse = tex, Mask = shine, Parts = new() { new SkinPart { Slot = BodySlot.Body, ModelGamePath = "", ModelSource = "", Surfaces = new() { Builders.Quad() } } } };
+            var painted = TextureJob.Plan(new[] { group }, new[] { l }).Single().Bake(new BakeOptions(), default);
+            var png = LayerExport.Picture(l)!;
+            var worst = 0;
+            for (var y = 0; y < 64; y++)
+                for (var x = 0; x < 64; x++)
+                {
+                    var (skin, px) = (Builders.Px(painted, x, y), Builders.Px(png, x, y));
+                    for (var c = 0; c < (kind == LayerKind.Color ? 3 : 1); c++)
+                        worst = System.Math.Max(worst, System.Math.Abs(skin[c] - (int)System.MathF.Round(grey + (px[c] - grey) * px[3] / 255f)));
+                }
+            Check(worst <= 3, $"export: {what}: the picture is what is painted (off by {worst} at most)");
+        }
+        Same("as it is", _ => { });
+        Same("hue", l => l.Hue = 120f);
+        Same("saturation, brightness and contrast", l => (l.Saturation, l.Brightness, l.Contrast) = (-0.5f, 0.2f, 0.3f));
+        Same("a removed colour", l => (l.RemoveColor, l.KeyColor) = (true, System.Numerics.Vector3.One));
+        Same("faded edges", l => l.EdgeFade = 0.3f);
+        Same("a fade to one side", l => (l.FadeAmount, l.FadeAngle) = (0.8f, 30f));
+        Same("an aged tattoo", l => l.Age = 0.7f);
+        Same("solidity", l => l.Solidity = 4f);
+        Same("all at once, tinted", l => (l.Hue, l.Age, l.EdgeFade, l.Solidity, l.Tint) = (60f, 0.4f, 0.2f, 2f, new(0.5f, 1f, 0.8f, 0.7f)));
+        Same("inverted shine", l => (l.InvertMask, l.Channel) = (true, MaskChannel.Red), LayerKind.Mask);
+        var untouched = new Layer { Image = img };
+        Check(LayerExport.Picture(untouched)!.Pixels.SequenceEqual(img.Pixels), "export: without adjustments the picture is not touched");
+        var clear = Builders.Px(LayerExport.Picture(new Layer { Image = img, RemoveColor = true, KeyColor = System.Numerics.Vector3.One })!, 4, 4);
+        Check(clear[3] == 0, "export: the background colour that was removed is transparent");
     }
 
     private static void RunOverlayAndGuides()

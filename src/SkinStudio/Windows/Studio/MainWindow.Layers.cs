@@ -421,8 +421,14 @@ internal sealed partial class MainWindow
     {
         if (l.ImageError != null)
             return (FontAwesomeIcon.TimesCircle, Ui.Danger, T("The picture can't be opened: ", "La imagen no se puede abrir: ") + l.ImageError + "\n" + l.ImagePath);
+        if (HasNoSkin(l))
+            return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Your body doesn't have the skin this layer was made for: it is not painted. Select it and choose its skin.",
+                                                                       "Tu cuerpo no tiene la piel para la que se hizo esta capa: no se pinta. Selecciónala y elige su piel."));
         if (Ws.Painter.OffSkin.Contains(l.Id))
             return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Not on the body: nothing is painted.", "No está sobre el cuerpo: no se pinta nada."));
+        if (l.CheckPlace)
+            return (FontAwesomeIcon.MapMarkerAlt, Ui.Warning, T("This layer was placed on another body: check where it is on this one.",
+                                                                "Esta capa se colocó en otro cuerpo: comprueba dónde queda en este."));
         if (l.Kind == LayerKind.Mask && Ws.Scan is { } scan &&
             (l.Mode == PlacementMode.Uv ? Ws.Group(l.GroupKey)?.Mask == null : scan.Groups.All(x => x.Mask == null)))
             return (FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("This skin has no mask texture: a shine layer paints nothing here.",
@@ -436,6 +442,42 @@ internal sealed partial class MainWindow
         if (onOther && Ws.Group(l.GroupKey) is { } g)
             return (FontAwesomeIcon.InfoCircle, Muted, TF("On another skin: {0}", "En otra piel: {0}", GroupLabel(g)));
         return null;
+    }
+
+    private bool HasNoSkin(Layer l) => Ws.Scan is { Skins.Count: > 0 } scan && !Ws.Scanning && SkinRemap.NoSkin(l, scan.Skins);
+
+    /// <summary>For a layer made on another body: choose its skin here, or say that it is fine where it went.</summary>
+    private bool DrawOtherBody(Layer l)
+    {
+        if (HasNoSkin(l) && Ws.Scan is { } scan)
+        {
+            Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, T("Not painted on this body", "No se pinta en este cuerpo"), () =>
+            {
+                ImGui.TextWrapped(T("Your body doesn't have the skin this layer was made for. Choose the one it goes on:",
+                                    "Tu cuerpo no tiene la piel para la que se hizo esta capa. Elige en cuál va:"));
+                var skins = l.Kind == LayerKind.Color ? scan.Skins : scan.Groups;
+                var labels = skins.Select(GroupLabel).ToArray();
+                var chosen = -1;
+                ImGui.SetNextItemWidth(FieldWidth);
+                if (ImGui.Combo("##otherSkin", ref chosen, labels, labels.Length) && chosen >= 0)
+                    Edit(() =>
+                    {
+                        l.GroupKey = skins[chosen].Key;
+                        l.CheckPlace = false;
+                    });
+            });
+            return true;
+        }
+        if (!l.CheckPlace)
+            return false;
+        Ui.Callout(FontAwesomeIcon.MapMarkerAlt, Ui.Warning, null, () =>
+        {
+            ImGui.TextWrapped(T("This layer was placed on another body: check where it is on this one.",
+                                "Esta capa se colocó en otro cuerpo: comprueba dónde queda en este."));
+            if (ImGui.SmallButton(T("It is fine there", "Ahí está bien")))
+                l.CheckPlace = false;
+        });
+        return true;
     }
 
     private static void SameLineIfFits(FontAwesomeIcon icon, string text)
@@ -587,6 +629,9 @@ internal sealed partial class MainWindow
                 if (ImGui.SmallButton(T("Try again", "Reintentar")))
                     _ = Ws.Pictures.Reload(l);
             });
+        }
+        else if (DrawOtherBody(l))
+        {
         }
         else if (Ws.Painter.OffSkin.Contains(l.Id))
             Ui.Callout(FontAwesomeIcon.ExclamationTriangle, Ui.Warning, null,
@@ -860,13 +905,17 @@ internal sealed partial class MainWindow
             return;
         }
 
-        if (Ws.Scan is { } scan && (l.Kind == LayerKind.Color ? scan.Skins : scan.Groups) is { Count: > 1 } skins)
+        if (Ws.Scan is { } scan && (l.Kind == LayerKind.Color ? scan.Skins : scan.Groups) is { Count: > 1 } skins && !HasNoSkin(l))
         {
             var gi = Math.Max(0, skins.FindIndex(g => g.Key == l.GroupKey));
             var labels = skins.Select(GroupLabel).ToArray();
             ImGui.SetNextItemWidth(w);
             if (ImGui.Combo(T("Skin", "Piel"), ref gi, labels, labels.Length))
-                Edit(() => l.GroupKey = skins[gi].Key);
+                Edit(() =>
+                {
+                    l.GroupKey = skins[gi].Key;
+                    l.CheckPlace = false;
+                });
         }
         var center = l.Center;
         ImGui.SetNextItemWidth(w);

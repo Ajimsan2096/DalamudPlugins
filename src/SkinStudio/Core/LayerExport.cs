@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Threading.Tasks;
 using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
@@ -8,6 +9,10 @@ public static class LayerExport
 {
     public const float ReliefThreshold = 0.012f;
 
+    /// <summary>
+    /// The layer's picture as it is painted: with its adjustments, tint and erased parts. Its opacity and blending are
+    /// left out, as they belong to where the picture is put.
+    /// </summary>
     public static RgbaImage? Picture(Layer l)
     {
         if (l.Image is not { } src || !l.NeedsPicture || src.Pixels.Length < src.Width * src.Height * 4)
@@ -17,11 +22,48 @@ public static class LayerExport
             img = ReliefOnly(NormalMath.FromHeight(src), opaqueBackground: l.Painted || Opaque(src));
         else
             img = new RgbaImage { Width = src.Width, Height = src.Height, Pixels = (byte[])src.Pixels.Clone() };
+        Adjusted(img, l);
         if (l.Kind == LayerKind.Color)
             Tint(img, l.Tint, l.TintMode);
         if (l.Mask is { } mask && !l.Tiled && mask.Alpha.Length == mask.Width * mask.Height && !mask.IsFull)
             ApplyMask(img, mask);
         return img;
+    }
+
+    /// <summary>The same steps as painting it (<see cref="Baker"/>), pixel by pixel.</summary>
+    private static void Adjusted(RgbaImage img, Layer l)
+    {
+        var adjust = new Adjust(l);
+        var solidity = l.Kind == LayerKind.Color ? l.Solidity : 1f;
+        var invert = l.Kind == LayerKind.Mask && l.InvertMask;
+        if (adjust.None && solidity <= 1.001f && !invert)
+            return;
+        // A pattern repeated over the body has no edges to fade.
+        var placed = !(l.Tiled && l.Mode == PlacementMode.Uv);
+        int w = img.Width, h = img.Height;
+        var from = new RgbaImage { Width = w, Height = h, Pixels = (byte[])img.Pixels.Clone() };
+        var p = img.Pixels;
+        Parallel.For(0, h, Work.Calm(), y =>
+        {
+            for (var x = 0; x < w; x++)
+            {
+                var st = new Vector2((x + 0.5f) / w, (y + 0.5f) / h);
+                var o = (y * w + x) * 4;
+                var raw = placed ? adjust.Sample(from, st) : new Vector4(p[o], p[o + 1], p[o + 2], p[o + 3]) / 255f;
+                var alpha = Layer.Solidify(raw.W, solidity);
+                if (placed)
+                    alpha *= adjust.Alpha(st, raw);
+                p[o + 3] = ToByte(alpha);
+                if (raw.W <= 0f)
+                    continue;
+                var c = adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z));
+                if (invert)
+                    c = new Vector3(1f - (0.2126f * c.X + 0.7152f * c.Y + 0.0722f * c.Z));
+                p[o] = ToByte(c.X);
+                p[o + 1] = ToByte(c.Y);
+                p[o + 2] = ToByte(c.Z);
+            }
+        });
     }
 
     public static RgbaImage ReliefOnly(RgbaImage normal, bool opaqueBackground)

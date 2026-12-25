@@ -9,7 +9,62 @@ namespace SkinStudio.Services;
 
 internal static class BodyReader
 {
-    public static async Task<BodyScan> Read(PenumbraIpc penumbra, LivePreview preview, BodyScan? before, bool faceWithCustomizePlus, bool faceWithSculpt, bool splitFace)
+    /// <summary>
+    /// Reads the skin of the character. The mods the project is saved in are off meanwhile, so the layers are not painted
+    /// again over their own painting.
+    /// </summary>
+    public static async Task<BodyScan> Read(PenumbraIpc penumbra, LivePreview preview, ModsAside aside, ProjectIdentity project, BodyScan? before,
+                                            bool faceWithCustomizePlus, bool faceWithSculpt, bool splitFace)
+    {
+        var (root, collection, on) = await Plugin.Framework.RunOnFrameworkThread(() =>
+        {
+            CheckReady(penumbra);
+            var c = penumbra.PlayerCollection() ?? (Guid.Empty, "?");
+            return (penumbra.ModDirectory(), c, EnabledMods(penumbra, c.Item1));
+        });
+        var own = await Task.Run(() => OwnMods.Find(root, on.Select(m => m.Folder), project));
+        if (own.Folders.Count > 0)
+            DiagLog.Info($"Body Studio: reading the skin under {string.Join(", ", own.Folders.Select(f => $"'{f}'"))}");
+        try
+        {
+            return await Read(penumbra, preview, aside, own, on, collection, before, faceWithCustomizePlus, faceWithSculpt, splitFace);
+        }
+        finally
+        {
+            try
+            {
+                await Plugin.Framework.RunOnFrameworkThread(aside.Return);
+            }
+            catch (Exception ex)
+            {
+                DiagLog.Warning(ex, "Body Studio: could not turn the project's mods back on");
+            }
+        }
+    }
+
+    private static void CheckReady(PenumbraIpc penumbra)
+    {
+        if (!penumbra.Available)
+            throw new InvalidOperationException(Text.T("Penumbra is not loaded.", "Penumbra no está cargado."));
+        if (Plugin.ObjectTable.LocalPlayer == null)
+            throw new InvalidOperationException(Text.T("Your character is not loaded.", "Tu personaje no está cargado."));
+    }
+
+    private static IReadOnlyList<(string Folder, bool Temporary)> EnabledMods(PenumbraIpc penumbra, Guid collection)
+    {
+        try
+        {
+            return penumbra.EnabledMods(collection);
+        }
+        catch (Exception ex)
+        {
+            DiagLog.Warning(ex, "Body Studio: Penumbra did not say which mods are on");
+            return Array.Empty<(string, bool)>();
+        }
+    }
+
+    private static async Task<BodyScan> Read(PenumbraIpc penumbra, LivePreview preview, ModsAside aside, OwnMods own, IReadOnlyList<(string Folder, bool Temporary)> on,
+                                             (Guid, string) collection, BodyScan? before, bool faceWithCustomizePlus, bool faceWithSculpt, bool splitFace)
     {
         var sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var g in before?.Skins ?? new())
@@ -17,19 +72,16 @@ internal static class BodyReader
                 if (t != null)
                     sources.TryAdd(t.GamePath.ToLowerInvariant(), t.Source);
         var poseDetails = new List<string>();
-        var (files, collection, pose, cplus, colors, paintFile, extras) = await Plugin.Framework.RunOnFrameworkThread(() =>
+        var (files, pose, cplus, colors, paintFile, extras) = await Plugin.Framework.RunOnFrameworkThread(() =>
         {
-            if (!penumbra.Available)
-                throw new InvalidOperationException(Text.T("Penumbra is not loaded.", "Penumbra no está cargado."));
-            if (Plugin.ObjectTable.LocalPlayer == null)
-                throw new InvalidOperationException(Text.T("Your character is not loaded.", "Tu personaje no está cargado."));
+            CheckReady(penumbra);
             var pose = faceWithCustomizePlus ? PoseCapture.Capture(poseDetails) : null;
             var (colors, paintFile) = PoseCapture.CaptureLook(poseDetails);
             var extras = PoseCapture.CaptureExtras(poseDetails);
             preview.Suspend();
-            var c = penumbra.PlayerCollection() ?? (Guid.Empty, "?");
+            aside.Take(collection.Item1, on.Where(m => own.Folders.Contains(m.Folder)));
             return (new GameFiles(penumbra.PlayerResources(), p => Plugin.Framework.RunOnFrameworkThread(() => penumbra.ResolvePlayer(p)).Result,
-                                  preview.Owns, sources), c, pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile, extras);
+                                  file => preview.Owns(file) || own.Holds(file), sources), pose, PoseCapture.CustomizePlusLoaded(), colors, paintFile, extras);
         });
         return await Task.Run(() =>
         {
@@ -64,11 +116,17 @@ internal static class BodyReader
             var faceKey = MainFace(groups)?.Key;
             colors = CheckLips(groups, colors, details);
             var paintSkin = FacePaintSkinOf(MainFace(groups), paintGame, paintRaw, paintSource, colors, details);
+            if (files.Covering is { } covering && own.Owner(covering) is { } still && own.Folders.Contains(still))
+                throw new InvalidOperationException(Text.TF("The mod “{0}” already has these layers painted and could not be set aside to read the skin under it. Turn it off in Penumbra and read your body again.",
+                                                            "El mod “{0}” ya lleva pintadas estas capas y no se pudo apartar para leer la piel que hay debajo. Desactívalo en Penumbra y vuelve a leer tu cuerpo.", still));
+            if (own.Folders.Count > 0)
+                details.Insert(0, $"Read without this project's own mods: {string.Join(", ", own.Folders)}");
             details.AddRange(groups.Select(g => $"Skin {g.Key}: {string.Join(", ", g.Parts.Select(p => $"{p.Slot} {p.ModelGamePath}"))}"));
             return new BodyScan { Groups = groups, Notes = notes, Details = details, Collection = collection.Item1, CollectionName = collection.Item2,
                                  CustomizePlus = cplus, FaceWithCustomizePlus = faceWithCustomizePlus, Look = look, Colors = colors, FacePaint = facePaint,
                                  MainFaceKey = faceKey, FacePaintSkin = paintSkin, FaceSplit = split, FaceSplitProblem = splitProblem,
-                                 PlainFace = plain != null, PlainFaceProblem = plainProblem };
+                                 PlainFace = plain != null, PlainFaceProblem = plainProblem,
+                                 SavedMods = own.Saved.ToList(), Aside = own.Folders.ToHashSet(StringComparer.OrdinalIgnoreCase) };
         });
     }
 

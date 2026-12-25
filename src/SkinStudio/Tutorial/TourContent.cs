@@ -55,9 +55,9 @@ internal static class TourContent
                 "header.status", Missing: needsBody),
 
             new(T("Your project", "Tu proyecto"),
-                T("“Project” starts again with no layers, or opens a mod you saved with Body Studio: every saved mod keeps its layers, pictures and erased parts, so you can change it and save it again, even on another computer.\n\n" +
+                T("“Project” starts again with no layers, or opens a mod you saved with Body Studio: every saved mod keeps its layers, pictures and erased parts, so you can change it and save it again.\n\n" +
                   "Both can be undone with Ctrl+Z.",
-                  "“Proyecto” empieza de nuevo sin capas, o abre un mod que guardaste con Body Studio: cada mod guardado conserva sus capas, imágenes y partes borradas, así puedes cambiarlo y volver a guardarlo, incluso en otro ordenador.\n\n" +
+                  "“Proyecto” empieza de nuevo sin capas, o abre un mod que guardaste con Body Studio: cada mod guardado conserva sus capas, imágenes y partes borradas, así puedes cambiarlo y volver a guardarlo.\n\n" +
                   "Las dos cosas se deshacen con Ctrl+Z."),
                 "header.project"),
 

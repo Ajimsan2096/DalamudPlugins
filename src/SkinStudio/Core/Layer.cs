@@ -194,6 +194,10 @@ public sealed class Layer
     [JsonIgnore]
     public string? ImageError { get; set; }
 
+    /// <summary>It was placed on another body, and nobody has looked at it on this one yet.</summary>
+    [JsonIgnore]
+    public bool CheckPlace { get; set; }
+
     public Layer Clone()
     {
         var c = (Layer)MemberwiseClone();

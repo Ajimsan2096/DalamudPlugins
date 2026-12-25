@@ -6,7 +6,6 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
-using SkinStudio.Body;
 using SkinStudio.Core;
 using SkinStudio.Services;
 using static SkinStudio.Text;
@@ -15,20 +14,24 @@ namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
-    private List<SavedProject>? savedProjects;
+    private List<SavedProject>? savedProjects, unsavedCopies;
     private string? savedProjectsError;
     private string projectFilter = string.Empty;
-    private bool openNewConfirm, openOpenList;
+    private bool openNewConfirm, openOpenList, openCopies;
 
     private void DrawProjectPopups()
     {
         if (ImGui.BeginPopup("##project"))
         {
-            using (ImRaii.Disabled(Layers.Count == 0))
+            // What is being saved must stay the open project until it is done.
+            var saving = plugin.Exporter.Saving;
+            if (ImGui.IsWindowAppearing())
+                unsavedCopies = Ws.Unsaved.Find();
+            using (ImRaii.Disabled(Layers.Count == 0 || saving))
                 if (ImGui.Selectable(T("New project (no layers)", "Proyecto nuevo (sin capas)")))
                     openNewConfirm = true;
             Tooltip(T("Removes every layer, to start again. It can be undone.", "Quita todas las capas, para empezar de nuevo. Se puede deshacer."));
-            using (ImRaii.Disabled(!plugin.Penumbra.Available))
+            using (ImRaii.Disabled(!plugin.Penumbra.Available || saving))
                 if (ImGui.Selectable(T("Open a saved mod…", "Abrir un mod guardado…")))
                 {
                     openOpenList = true;
@@ -36,6 +39,11 @@ internal sealed partial class MainWindow
                 }
             Tooltip(T("Every mod saved with Body Studio keeps its layers and pictures: open one to change it and save it again.",
                       "Cada mod guardado con Body Studio guarda sus capas e imágenes: abre uno para cambiarlo y guardarlo de nuevo."));
+            using (ImRaii.Disabled(unsavedCopies is not { Count: > 0 } || saving))
+                if (ImGui.Selectable(T("Recover layers that were not saved…", "Recuperar capas sin guardar…")))
+                    openCopies = true;
+            Tooltip(TF("When another project takes the place of layers you had not saved, a copy of them is kept here. The last {0} are kept.",
+                       "Cuando otro proyecto ocupa el lugar de capas que no habías guardado, aquí queda una copia. Se conservan las últimas {0}.", UnsavedStore.Copies));
             ImGui.EndPopup();
         }
         if (openNewConfirm)
@@ -48,16 +56,21 @@ internal sealed partial class MainWindow
             openOpenList = false;
             ImGui.OpenPopup("##openProject");
         }
+        if (openCopies)
+        {
+            openCopies = false;
+            ImGui.OpenPopup("##copies");
+        }
 
         if (ImGui.BeginPopup("##newProject"))
         {
             Ui.Status(TF("Remove all {0} layer(s)?", "¿Quitar las {0} capa(s)?", Layers.Count), StatusKind.Warning);
             Ui.Hint(T("Ctrl+Z brings them back. Mods you saved are not touched.", "Ctrl+Z las recupera. Los mods que guardaste no se tocan."));
+            HintCopy();
             if (Ui.Button(FontAwesomeIcon.Trash, T("Remove them", "Quitarlas"), tint: Ui.Danger))
             {
-                Cfg.LastSavedFolder = string.Empty;
-                Cfg.ModName = ModFolder.FreeName(ModRoot(), ModFolder.NewProjectName);
-                Ed.ReplaceAll(Array.Empty<Layer>());
+                Ws.KeepUnsaved();
+                Ed.ReplaceAll(Array.Empty<Layer>(), new ProjectName(ModFolder.FreeName(ModRoot(), ModFolder.NewProjectName), string.Empty));
                 ImGui.CloseCurrentPopup();
             }
             ImGui.SameLine();
@@ -72,6 +85,19 @@ internal sealed partial class MainWindow
             DrawOpenProject();
             ImGui.EndPopup();
         }
+        ImGui.SetNextWindowSizeConstraints(new Vector2(S(420), 0), new Vector2(S(560), S(520)));
+        if (ImGui.BeginPopup("##copies"))
+        {
+            DrawCopies();
+            ImGui.EndPopup();
+        }
+    }
+
+    private void HintCopy()
+    {
+        if (Layers.Count > 0 && !Cfg.LayersKept)
+            Ui.Hint(T("They are not saved: a copy is kept in “Project” → “Recover layers that were not saved”.",
+                      "No están guardadas: queda una copia en “Proyecto” → “Recuperar capas sin guardar”."));
     }
 
     private void RefreshSavedProjects()
@@ -103,18 +129,34 @@ internal sealed partial class MainWindow
         ImGui.InputTextWithHint("##filter", T("Search…", "Buscar…"), ref projectFilter, 100);
         if (Layers.Count > 0)
             Ui.Hint(T("Your current layers are replaced (Ctrl+Z brings them back).", "Tus capas actuales se reemplazan (Ctrl+Z las recupera)."));
-        using var child = ImRaii.Child("##projects", new Vector2(0, Math.Min(list.Count, 8) * ImGui.GetTextLineHeightWithSpacing() * 2 + S(8)), true);
+        HintCopy();
+        DrawProjectRows(list.Where(p => projectFilter.Length == 0 || p.Name.Contains(projectFilter, StringComparison.OrdinalIgnoreCase)
+                                        || p.Folder.Contains(projectFilter, StringComparison.OrdinalIgnoreCase)), list.Count, OpenProject);
+    }
+
+    private void DrawCopies()
+    {
+        Ui.Section(T("Recover layers that were not saved", "Recuperar capas sin guardar"), FontAwesomeIcon.History, true);
+        var list = unsavedCopies ?? new List<SavedProject>();
+        if (Layers.Count > 0)
+            Ui.Hint(T("Your current layers are replaced (Ctrl+Z brings them back).", "Tus capas actuales se reemplazan (Ctrl+Z las recupera)."));
+        HintCopy();
+        DrawProjectRows(list, list.Count, RecoverCopy);
+    }
+
+    private void DrawProjectRows(IEnumerable<SavedProject> rows, int count, Action<SavedProject> open)
+    {
+        using var child = ImRaii.Child("##projects", new Vector2(0, Math.Min(count, 8) * ImGui.GetTextLineHeightWithSpacing() * 2 + S(8)), true);
         if (!child)
             return;
-        foreach (var p in list.Where(p => projectFilter.Length == 0 || p.Name.Contains(projectFilter, StringComparison.OrdinalIgnoreCase)
-                                          || p.Folder.Contains(projectFilter, StringComparison.OrdinalIgnoreCase)))
+        foreach (var p in rows)
         {
             using var id = ImRaii.PushId(p.Folder);
             var current = string.Equals(p.Folder, Cfg.LastSavedFolder, StringComparison.OrdinalIgnoreCase);
             var start = ImGui.GetCursorPos();
             if (ImGui.Selectable("##p", current, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetTextLineHeightWithSpacing() * 2 - ImGui.GetStyle().ItemSpacing.Y)))
             {
-                OpenProject(p);
+                open(p);
                 ImGui.CloseCurrentPopup();
             }
             ImGui.SetCursorPos(start + new Vector2(S(4), 0));
@@ -131,20 +173,28 @@ internal sealed partial class MainWindow
         }
     }
 
-    private void OpenProject(SavedProject p)
+    private void OpenProject(SavedProject p) => Open(p, Path.Combine(plugin.Penumbra.ModDirectory(), p.Folder), p.Folder);
+
+    private void RecoverCopy(SavedProject p)
+    {
+        var root = ModRoot();
+        Open(p, Ws.Unsaved.FolderOf(p), p.Mod.Length > 0 && root.Length > 0 && Directory.Exists(Path.Combine(root, p.Mod)) ? p.Mod : string.Empty);
+    }
+
+    private void Open(SavedProject p, string dir, string mod)
     {
         try
         {
-            var layers = ProjectFile.Load(Path.Combine(plugin.Penumbra.ModDirectory(), p.Folder));
-            Cfg.ModName = p.Name;
+            var project = ProjectFile.Load(dir);
+            Ws.KeepUnsaved();
             if (p.Author.Length > 0)
                 Cfg.ModAuthor = p.Author;
-            Cfg.LastSavedFolder = p.Folder;
-            if (Ws.Scan is { } scan)
-                SkinRemap.Apply(null, scan.Skins, layers, scan.MainFaceKey, scan.FaceSplit?.SharedKey);
-            Ed.ReplaceAll(layers);
-            _ = Ws.Pictures.LoadAll(layers);
-            Plugin.Notify(TF("Opened “{0}”: {1} layer(s).", "Abierto “{0}”: {1} capa(s).", p.Name, layers.Count), false);
+            Ws.FitToBody(project.Layers, project.Body);
+            Ed.ReplaceAll(project.Layers, new ProjectName(p.Name, mod));
+            Cfg.LayersKept = true;
+            plugin.SaveConfig();
+            _ = Ws.Pictures.LoadAll(project.Layers);
+            Plugin.Notify(TF("Opened “{0}”: {1} layer(s).", "Abierto “{0}”: {1} capa(s).", p.Name, project.Layers.Count), false);
         }
         catch (Exception ex)
         {

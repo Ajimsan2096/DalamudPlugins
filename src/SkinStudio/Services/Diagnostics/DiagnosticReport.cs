@@ -86,6 +86,7 @@ internal static class DiagnosticReport
             Line($"read at {ws.LastScanAt:HH:mm:ss} UTC in {ws.LastScanTime.TotalMilliseconds:F0} ms · collection {scan.CollectionName} ({scan.Collection})");
             Line($"skins {scan.Groups.Count} · face shape {scan.FaceShape} · Customize+ loaded {scan.CustomizePlus}, asked {scan.FaceWithCustomizePlus} · look parts {scan.Look.Count} · face paint {(scan.FacePaint is { } fp ? $"{fp.Width}×{fp.Height}" : "none")}");
             Line($"face sides on their own: asked {plugin.Configuration.SplitFaceSides}, {(scan.FaceSplit is { } split ? split.SharedKey == null ? "yes, by a saved mod" : "yes" : "no")}{(scan.FaceSplitProblem is { } bad ? $" · {bad}" : string.Empty)}");
+            Line($"mods saved with Body Studio that are on: {(scan.SavedMods.Count > 0 ? string.Join(", ", scan.SavedMods.Select(m => $"{m.Folder}{(scan.Aside.Contains(m.Folder) ? " (this project's: set aside)" : string.Empty)}")) : "none")} · read for this project: {ws.ReadForProject}");
             if (scan.Colors is { } col)
                 Line($"colours: skin {V(col.Skin)} · lips {V(col.Lips)} ×{col.LipOpacity:F2} · hair {V(col.Hair)} · highlight {V(col.Highlight)} ({col.Highlights}) · eyes {V(col.LeftEye)} / {V(col.RightEye)}");
         });
@@ -116,6 +117,7 @@ internal static class DiagnosticReport
                 if (l.NeedsPicture && l.Image == null && l.ImageError == null) state.Add("picture not loaded");
                 if (painter.OffSkin.Contains(l.Id)) state.Add("NOT ON THE BODY");
                 if (l.Mode == PlacementMode.Uv && ws.Scan != null && ws.Group(l.GroupKey) == null) state.Add("ITS SKIN IS GONE");
+                if (l.CheckPlace) state.Add("placed on another body");
                 Line($"[{i}] {l.Name} · {l.Kind} · {l.Mode}{(l.Fixed ? " (fixed)" : string.Empty)} · picture {(l.Image is { } im ? $"{im.Width}×{im.Height}" : "-")} · mask {(l.Mask is { } m ? (m.IsFull ? "untouched" : "erased/painted") : "none")}" +
                      (state.Count > 0 ? " · " + string.Join(" · ", state) : string.Empty));
                 var json = JObject.FromObject(l.Snapshot(), JsonSerializer.Create(new JsonSerializerSettings { ReferenceLoopHandling = ReferenceLoopHandling.Ignore }));
@@ -134,7 +136,7 @@ internal static class DiagnosticReport
             var pv = ws.Preview;
             Line($"live preview: setting {cfg.LivePreview} (size 1/{cfg.PreviewDivisor}) · on the character {pv.Active} ({pv.Collection}) · last {pv.LastFiles} file(s) at {pv.LastShown:HH:mm:ss} · error {pv.Error ?? "none"}");
             var ex = plugin.Exporter;
-            Line($"saving: {ex.Saving} · status {ex.Status ?? "-"}{(ex.StatusIsError ? " (error)" : string.Empty)} · last saved folder '{cfg.LastSavedFolder}' · mod name '{cfg.ModName}' · enable after save {cfg.EnableAfterSave} · .pmp {(cfg.PmpFolder.Length > 0 ? Redact(cfg.PmpFolder) : "no")}");
+            Line($"saving: {ex.Saving} · status {ex.Status ?? "-"}{(ex.StatusIsError ? " (error)" : string.Empty)} · last saved folder '{cfg.LastSavedFolder}' · mod name '{cfg.ModName}' · enable after save {cfg.EnableAfterSave} · .pmp {(cfg.PmpFolder.Length > 0 ? Redact(cfg.PmpFolder) + (cfg.PmpWithLayers ? " with layers" : string.Empty) : "no")} · layers kept {cfg.LayersKept}");
         });
 
         Section("Settings");

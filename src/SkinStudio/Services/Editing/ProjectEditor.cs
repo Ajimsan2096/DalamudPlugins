@@ -6,8 +6,13 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
+/// <summary>The mod the layers are saved as: its name, and the folder it was last saved in.</summary>
+internal readonly record struct ProjectName(string Name, string Folder);
+
 internal interface IProjectHost
 {
+    ProjectName Project { get => default; set { } }
+
     void Repaint();
 
     void Save();
@@ -30,11 +35,19 @@ internal sealed class ProjectEditor
     private Guid? burstLayer;
     private bool burstUnsaved;
 
+    private sealed class Opened
+    {
+        public ProjectName Name;
+    }
+
+    private Opened opened = new();
+
     public ProjectEditor(List<Layer> layers, IProjectHost host, Func<DateTime>? clock = null)
     {
         this.layers = layers;
         this.host = host;
         this.clock = clock ?? (() => DateTime.UtcNow);
+        history.Tag = opened;
     }
 
     public IReadOnlyList<Layer> Layers => layers;
@@ -221,14 +234,26 @@ internal sealed class ProjectEditor
 
     public int IndexOf(Layer layer) => layers.IndexOf(layer);
 
-    public void ReplaceAll(IEnumerable<Layer> with)
+    /// <summary>Opens another project. Undoing it brings back the layers and the mod they are saved as.</summary>
+    public void ReplaceAll(IEnumerable<Layer> with, ProjectName? project = null)
     {
         Begin();
+        if (project is { } name)
+            Switch(new Opened { Name = name });
         layers.Clear();
         layers.AddRange(with);
         SelectedId = layers.LastOrDefault()?.Id;
         host.Reloaded();
         End();
+    }
+
+    private void Switch(Opened to)
+    {
+        if (ReferenceEquals(to, opened))
+            return;
+        opened.Name = host.Project;
+        history.Tag = opened = to;
+        host.Project = to.Name;
     }
 
     public void SetAllVisible(bool visible) => Edit(() =>
@@ -257,6 +282,8 @@ internal sealed class ProjectEditor
         layers.AddRange(state);
         if (SelectedId is { } id && layers.All(l => l.Id != id))
             SelectedId = null;
+        if (history.Tag is Opened was)
+            Switch(was);
         lastBurst = DateTime.MinValue;
         burstUnsaved = false;
         host.Reloaded();

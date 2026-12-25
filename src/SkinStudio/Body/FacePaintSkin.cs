@@ -56,7 +56,7 @@ public static class FacePaintSkin
     {
         if (!string.IsNullOrEmpty(loadedFile))
         {
-            if (!loadedFile.StartsWith('|') && loadedFile.Contains("decal_face", StringComparison.OrdinalIgnoreCase))
+            if (!loadedFile.StartsWith('|') && !OnDisk(loadedFile) && loadedFile.Contains("decal_face", StringComparison.OrdinalIgnoreCase))
                 return loadedFile.ToLowerInvariant();
             var disk = loadedFile.StartsWith('|') && loadedFile.IndexOf('|', 1) is var end and > 0 ? loadedFile[(end + 1)..] : loadedFile;
             foreach (var (game, file) in loaded)
@@ -65,4 +65,6 @@ public static class FacePaintSkin
         }
         return id is > 0 ? GamePathOf(id.Value) : null;
     }
+
+    private static bool OnDisk(string file) => file.Contains(':') || file.StartsWith('/') || file.StartsWith('\\');
 }

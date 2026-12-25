@@ -224,8 +224,19 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    (`ConvertTextureData`), escribe `meta.json` y `default_mod.json`, lo carga en Penumbra (`AddMod`, o `ReloadMod` si
    ya era un mod de Skin Studio con ese nombre), lo activa por encima de tus otros mods y, si quieres, crea un `.pmp`.
    Las capas y copias de sus imágenes se guardan dentro del mod (`skinstudio/project.json`) para poder reabrirlo
-   (*Proyecto → Abrir un mod guardado*). Guardar otra vez sobre un mod de Skin Studio borra antes sus texturas y las
-   copias de capas que ya no existen, y no sube su prioridad.
+   (*Proyecto → Abrir un mod guardado*). Guardar otra vez no sube su prioridad.
+   - **Un guardado que falla no toca el mod anterior** (`Storage/ModWriter`): los archivos nuevos se preparan en
+     `skinstudio/new/`, se mueven a su sitio cuando están todos y solo entonces se borran las texturas que listaba el
+     `default_mod.json` anterior y ya no se pintan (nunca fuera de `chara/`). Todo archivo de texto se escribe con
+     `SafeFile` (temporal y mover).
+   - **El proyecto** (`ProjectWriter`, `ProjectFile`, versión 2) lleva `Body` (`SavedBody`: qué parte del cuerpo es cada
+     piel y de qué raza) y, de cada imagen, solo el nombre de su copia (`{id}.png`): nunca una ruta del ordenador. Al
+     abrir, solo se leen imágenes de la carpeta del proyecto, diga lo que diga el archivo.
+   - **El `.pmp`** (`PmpFile`) lleva solo el mod terminado. Con `Cfg.PmpWithLayers`, también un proyecto con las capas
+     visibles que no son guías. La carpeta del mod en Penumbra las conserva todas.
+   - **Capas sin guardar** (`UnsavedStore`): antes de que otro proyecto las reemplace se copian en `unsaved/` de la
+     carpeta de configuración, con el mismo formato (*Proyecto → Recuperar capas sin guardar*). `Cfg.LayersKept` dice si
+     ya están guardadas; al arrancar se conservan las últimas `UnsavedStore.Copies`.
 7. **Pincel y capas de pintura** (`Core/Brush.cs`, `Windows/Studio/MainWindow.Brush.cs`). Puntas (`BrushTip`):
    redondo, aerógrafo (se acumula según el flujo), lápiz (borde duro), spray (motas) y tiza (grano). En una imagen
    añadida, el borrador oculta y el pincel recupera (máscara, `MaskStroke`). Una **capa de pintura**
@@ -330,7 +341,7 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    nuevos y un enlace nuevo por grupo (la copia de una cicatriz se pinta aparte). Una capa plana vuelve a la piel de
    la que se copió si el cuerpo leído la tiene (mismas rutas de textura: mismo mod de cuerpo) o va a la piel en uso,
    y entonces se avisa: otro mapa UV la deja en otro sitio. **PNG** (`Core/LayerExport.cs`, `Formats/PngWriter.cs`,
-   zlib de .NET con el filtro «up»): la imagen de la capa con el tinte y lo borrado quitado; un relieve hecho desde un
+   zlib de .NET con el filtro «up»): la imagen de la capa como se pinta, con sus ajustes (color, difuminados, solidez…), el tinte y lo borrado quitado; un relieve hecho desde un
    mapa de alturas (el pintado) se guarda como normal map con lo plano transparente (inclinación menor que
    `ReliefThreshold`, con un píxel de margen), un archivo por capa en un grupo (« - relieve (normal map).png »…).
    **Color encima** (`Core/ColourOverlay.cs`, `Cfg.ColourOnTop`): en las vistas de relieve y brillo, el lienzo dibuja
@@ -386,6 +397,24 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    paso y se escriben cuando paran. El editor no conoce Dalamud: avisa a un `IProjectHost` (repintar, guardar, las
    capas se cambiaron por otras) y por eso tiene pruebas. Antes de cada posible cambio se toma una copia de las capas;
    solo se convierte en un paso si cambiaron de verdad, así un clic no gasta pasos ni borra lo que se puede rehacer.
+   Un paso que cambia de proyecto lleva también su nombre y su carpeta (`ProjectName`): deshacer «Abrir» vuelve a
+   apuntar al mod de antes, para no guardar un proyecto encima de otro.
+
+### El mod propio y los otros cuerpos
+
+**Leer sin el mod propio.** Un mod guardado con el plugin tiene los tatuajes ya pintados: leerlo como piel los pintaría
+dos veces. `Storage/OwnMods` busca, entre los mods activos de la colección, los del proyecto abierto (el último
+guardado, el que se reemplazaría al guardar con ese nombre y los que comparten alguna capa), y `Body/ModsAside` los
+apaga con un ajuste temporal de Penumbra mientras se resuelven las rutas y los vuelve a poner siempre, también si algo
+falla o se descarga el plugin. Los tatuajes de *otros* proyectos sí cuentan como piel. Si no se puede apartar (Penumbra
+antiguo, o un ajuste temporal de otro plugin, que no se toca) se usa el origen de la lectura anterior; si no lo hay, se
+avisa y no se lee, antes que pintar encima. `BodyScan.Fits` dice si la lectura sirve para el proyecto abierto: al
+abrir otro se propone releer, y al guardar se relee solo si hace falta.
+
+**Otro cuerpo.** `Body/SkinRemap` lleva cada capa plana a la piel de la misma parte (`SavedBody`; en proyectos antiguos,
+por la ruta de su textura) y la marca con `Layer.CheckPlace` (no se guarda), que la lista enseña hasta que la das
+por buena o le eliges otra piel. Si esa parte no está, la capa conserva su piel, no se pinta y se avisa: nunca acaba en otra por ser
+la primera.
 
 ### Novedades (changelog)
 
@@ -436,7 +465,10 @@ clase, cada una con una sola responsabilidad:
 | `Editing/ProjectEditor` | Capas, selección, ediciones y deshacer (ver arriba). |
 | `Storage/PictureStore` | Abre las imágenes de las capas; una sola carga por archivo aunque la pidan varias capas o pasos de deshacer; reduce las enormes. |
 | `Storage/MaskStore` | Un archivo `{id}.mask` por capa con borrador o pincel; solo reescribe las que cambiaron. |
-| `Storage/ModExporter`, `ProjectFile`, `ImageLoader` | Guardar como mod, reabrir proyectos, decodificar imágenes. |
+| `Storage/ModExporter`, `ModWriter`, `PmpFile` | Guardar como mod sin tocar el anterior hasta el final, y crear el `.pmp`. |
+| `Storage/ProjectWriter`, `ProjectFile`, `ImageLoader` | Escribir y reabrir proyectos, decodificar imágenes. |
+| `Storage/UnsavedStore` | Copias de las capas sin guardar que otro proyecto reemplazó. |
+| `Storage/OwnMods`, `Body/ModsAside` | Encontrar los mods del proyecto abierto y apartarlos mientras se lee el cuerpo. |
 | `Storage/ModFolder` | Nombres de mod: carpeta de un nombre, nombres libres y los de por defecto. |
 | `Painting/Painter`, `TextureJob` | Borrador inmediato y horneado completo en segundo plano, imágenes para la ventana, capas fuera del cuerpo y capas que sobran. |
 | `Painting/StrokeQueue`, `Storage/LayerSaver` | Trazos en orden y guardado de capas, fuera del hilo del juego. |
@@ -461,14 +493,15 @@ src/SkinStudio/
 │                             (BC1–BC7) está en src/Shared/Textures, compartido con Mod Curator
 ├─ Core/                      Independiente del juego (con pruebas): Layer, Projection, Baker, NormalMath, Sampler,
 │                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe, FacePose
-├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader, SkinRemap
+├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader, SkinRemap, SavedBody, SavedMod
 ├─ Services/
 │  ├─ Workspace.cs            Coordinador: crea y une los servicios
 │  ├─ Editing/                ProjectEditor, UndoStack
 │  ├─ Painting/               Painter, StrokeQueue, TextureJob
 │  ├─ Preview/                LivePreview
-│  ├─ Storage/                PictureStore, MaskStore, PaintStore, LayerSaver, ImageLoader, ModExporter, ModFolder, ProjectFile
-│  └─ Body/                   BodyReader, GameFiles, PoseCapture
+│  ├─ Storage/                PictureStore, MaskStore, PaintStore, LayerSaver, ImageLoader, ModExporter, ModWriter, PmpFile,
+│  │                          ModFolder, OwnMods, ProjectFile, ProjectWriter, UnsavedStore, SafeFile
+│  └─ Body/                   BodyReader, GameFiles, ModsAside, PoseCapture
 ├─ Tutorial/                  Visita guiada (pasos y burbuja)
 └─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge)
    └─ Studio/                 MainWindow en partes: estado y atajos, barra, diálogos, proyecto, capas, ajustes,
@@ -499,6 +532,8 @@ Lo que las pruebas no pueden ver, porque depende de archivos reales:
   juego (el visor supone, como los modelos, y hacia arriba, y la cara hacia +z).
 - La convención del verde de los normal maps del juego (`GameNormalGreenDown`, ajustable en *Ajustes*): solo afecta a
   capas proyectadas en 3D; en UV la imagen y la textura se giran juntas.
+- Que al releer con tu mod guardado activo se lee la piel de debajo y el mod queda como estaba en Penumbra (el ajuste
+  temporal se quita), también con un plugin de sincronización activo.
 - La cara con Customize+: que la pose del personaje (`ModelPose`) trae los cambios de Customize+ y la local
   (`LocalPose`) no, para quitar la expresión; si no, se usa la pose entera y el estado lo dice.
 - Si el color de piel del personaje tiñe la tinta: eso depende de los canales de la textura de máscara de la piel, que

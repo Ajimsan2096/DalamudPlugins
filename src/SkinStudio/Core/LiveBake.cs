@@ -14,6 +14,7 @@ public static class LayerLook
     {
         nameof(Layer.Id), nameof(Layer.Name), nameof(Layer.ImagePath), nameof(Layer.ImageError), nameof(Layer.LinkId), nameof(Layer.LinkName),
         nameof(Layer.GroupId), nameof(Layer.PaintValue), nameof(Layer.Image), nameof(Layer.Mask), nameof(Layer.InkRelief), nameof(Layer.Makeup),
+        nameof(Layer.CheckPlace),
     };
 
     private static readonly PropertyInfo[] Properties =

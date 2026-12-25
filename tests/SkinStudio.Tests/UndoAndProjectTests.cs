@@ -67,7 +67,7 @@ public static class UndoAndProjectTests
             var found = ProjectFile.Find(root);
             Check(found.Count == 1 && found[0].Name == "My tattoo" && found[0].Author == "me" && found[0].Layers == 1, "project: saved mods are found, others are not");
 
-            var loaded = ProjectFile.Load(mod);
+            var loaded = ProjectFile.Load(mod).Layers;
             Check(loaded.Count == 1 && loaded[0].Id == layer.Id && loaded[0].Name == "rose" && Near(loaded[0].Opacity, 0.7f), "project: layers come back with their settings");
             Check(loaded[0].Mode == PlacementMode.Projected && Near(loaded[0].Origin.Z, 0.1f) && Near(loaded[0].Center.Y, 0.4f), "project: placement comes back");
             Check(Path.IsPathRooted(loaded[0].ImagePath) && File.Exists(loaded[0].ImagePath), "project: picture paths point into the mod");

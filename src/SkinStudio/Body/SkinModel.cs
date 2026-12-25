@@ -107,4 +107,20 @@ public sealed class BodyScan
     /// <summary>A sculpt mod changes the face's model, but the game's own is shown (<see cref="PlainFace"/>).</summary>
     public bool PlainFace { get; init; }
     public string? PlainFaceProblem { get; init; }
+
+    /// <summary>The mods saved with Body Studio that were on, or were saved since.</summary>
+    public List<SavedMod> SavedMods { get; init; } = new();
+    /// <summary>Those that were off while the skin was read.</summary>
+    public HashSet<string> Aside { get; init; } = new(System.StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether the skin was read without this project's own mods, and with every other one.</summary>
+    public bool Fits(ProjectIdentity project) => SavedMods.All(m => project.Replaces(m) == Aside.Contains(m.Folder));
+
+    /// <summary>A mod was saved on the skin that was read: it is over that skin, not in it.</summary>
+    public void Saved(SavedMod mod)
+    {
+        SavedMods.RemoveAll(m => string.Equals(m.Folder, mod.Folder, System.StringComparison.OrdinalIgnoreCase));
+        SavedMods.Add(mod);
+        Aside.Add(mod.Folder);
+    }
 }
