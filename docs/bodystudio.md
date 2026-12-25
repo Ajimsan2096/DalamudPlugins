@@ -1,170 +1,165 @@
-# <img src="../src/SkinStudio/images/icon.png" alt="" width="40" align="top"> Body Studio: guía completa
+# <img src="../src/SkinStudio/images/icon.png" alt="" width="40" align="top"> Body Studio: full guide
 
-[← Volver al README](../README.md)
+[← Back to the README](../README.md)
 
-Pon tatuajes, pecas, maquillaje o relieve (normal maps: cicatrices, músculos…) en la piel de tu personaje sin Photoshop ni un
-programa 3D. Interfaz en inglés, español, alemán, francés y japonés. Antes se llamaba *Skin Studio*.
+Put tattoos, freckles, make-up or relief (normal maps: scars, muscles…) on your character's skin without Photoshop or a 3D
+program. Interface in English, Spanish, German, French and Japanese. It used to be called *Skin Studio*.
 
-**Contenido:** [Comandos y atajos](#comandos-y-atajos) · [Cómo funciona](#cómo-funciona) · [Colocar capas](#colocar-capas) ·
-[Pinceles](#pinceles-y-borrador) · [Cara y maquillaje](#cara-y-maquillaje) · [Sigilos](#sigilos-cybersigilism) ·
-[Relieve y brillo](#relieve-y-brillo) · [Piel mojada](#piel-mojada-y-aceitada) · [Capas y grupos](#capas-y-grupos) ·
-[Guardar](#guardar-y-compartir)
+**Contents:** [Commands and shortcuts](#commands-and-shortcuts) · [How it works](#how-it-works) ·
+[Placing layers](#placing-layers) · [Brushes](#brushes-and-eraser) · [Face and make-up](#face-and-make-up) ·
+[Sigils](#sigils-cybersigilism) · [Relief and shine](#relief-and-shine) · [Wet skin](#wet-and-oiled-skin) ·
+[Layers and groups](#layers-and-groups) · [Saving](#saving-and-sharing)
 
-## Comandos y atajos
+## Commands and shortcuts
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `/bodystudio` | Abre la ventana (`/skinstudio` y `/skin` siguen funcionando) |
-| `/bodystudio save` | Guarda como mod |
-| `/bodystudio preview [on\|off]` | Vista previa en vivo |
-| `/bodystudio settings` | Ajustes |
-| `/bodystudio tour` | Visita guiada |
-| `/bodystudio changelog` | Novedades |
-| `/bodystudio report` | Copia un informe para avisar de un problema |
+| `/bodystudio` | Opens the window (`/skinstudio` and `/skin` still work) |
+| `/bodystudio save` | Saves as a mod |
+| `/bodystudio preview [on\|off]` | Live preview |
+| `/bodystudio settings` | Settings |
+| `/bodystudio tour` | Guided tour |
+| `/bodystudio changelog` | What's new |
+| `/bodystudio report` | Copies a report to send when something goes wrong |
 
-| Atajo | Qué hace |
+| Shortcut | What it does |
 |---|---|
-| Ctrl+Z | Deshacer |
-| Ctrl+S | Guardar |
-| Ctrl+D | Duplicar la capa |
-| Ctrl+C / Ctrl+V | Copiar y pegar capas o grupos |
-| Flechas | Mover un poco |
-| Tab | Cambiar entre textura y 3D |
-| E · B · V | Borrador · pincel · mover |
-| [ y ] | Tamaño del pincel |
-| M | Trazos en espejo |
+| Ctrl+Z | Undo |
+| Ctrl+S | Save |
+| Ctrl+D | Duplicate the layer |
+| Ctrl+C / Ctrl+V | Copy and paste layers or groups |
+| Arrow keys | Nudge |
+| Tab | Switch between texture and 3D |
+| E · B · V | Eraser · brush · move |
+| [ and ] | Brush size |
+| M | Mirrored strokes |
 
-## Cómo funciona
+## How it works
 
-- **Lee el cuerpo que llevas ahora** en Penumbra (el del juego o un mod de cuerpo) y muestra la textura de la piel con su mapa
-  UV: torso, manos, piernas y pies a la vez.
-- **Vista previa en vivo** en tu personaje, con un mod temporal de Penumbra: no se instala nada.
-- **Texturas nítidas**: las texturas pequeñas (la cara, muchos normal maps) se pintan ampliadas hasta 4096 para que los
-  tatuajes no se vean borrosos.
-- Si cambias de mods en tu colección o de aspecto con Glamourer después de leer el cuerpo, la barra de estado te propone
-  volver a leerlo.
-- El panel de la izquierda se ensancha arrastrando la barra junto al lienzo.
+- **It reads the body you are wearing now** in Penumbra (the game's or a body mod) and shows the skin texture with its UV map:
+  torso, hands, legs and feet at once.
+- **Live preview** on your character, with a temporary Penumbra mod: nothing gets installed.
+- **Sharp textures**: small textures (the face, many normal maps) are painted enlarged up to 4096 so tattoos don't look blurry.
+- If you change mods in your collection or your look with Glamourer after reading the body, the status bar offers to read it again.
+- Drag the bar next to the canvas to widen the left panel.
 
-## Colocar capas
+## Placing layers
 
-Cada imagen se coloca con el ratón: mover, escalar, girar, opacidad, tinte, modo de fusión y espejo. Cada capa puede ir plana
-sobre la textura o sobre el cuerpo, y se pasa de una a otra sin perder el sitio.
+Place each picture with the mouse: move, scale, rotate, opacity, tint, blend mode and mirror. Each layer can lie flat on the
+texture or on the body, and switches from one to the other without losing its place.
 
-**Sobre la textura**
+**On the texture**
 
-- Las capas se **ajustan solas** a los bordes, al centro y a otras capas (Alt para moverlas libremente).
-- *Llenar la textura* encaja un overlay completo.
-- Las esquinas escalan desde la esquina opuesta (Mayús libre, Ctrl desde el centro) y hay asas en los bordes.
+- Layers **snap** to the edges, the centre and other layers (Alt to move them freely).
+- *Fill* fits a whole overlay to the texture.
+- Corners scale from the opposite corner (Shift free, Ctrl from the centre), and there are handles on the edges.
 
-**Sobre el cuerpo en 3D**
+**On the body in 3D**
 
-- Gíralo, acércalo y pon capas con un clic, como calcomanías que pasan de una parte a otra sin cortes. Arrástralas por la piel
-  y cambia su tamaño o gíralas con las asas (o Ctrl/Alt+rueda).
-- *Ambos lados* las pinta también en espejo en el otro lado del cuerpo.
-- *Envolver* rodea el brazo, la pierna o la cintura como una banda y sigue por detrás. Su ancho da la vuelta; gírala 90° para
-  que vaya a lo largo.
-- *Al otro lado* / *Copiar al otro lado* llevan un tatuaje al mismo sitio del otro lado.
+- Turn it, zoom in and place layers with a click, like decals that go from one part to another without cuts. Drag them over the
+  skin and resize or rotate them with the handles (or Ctrl/Alt+wheel).
+- *Both sides* also paints them mirrored on the other side of the body.
+- *Wrap around* goes around the arm, leg or waist like a band and continues behind it. Its width goes around; rotate it 90° to run
+  it lengthwise.
+- *To the other side* / *Copy to the other side* take a tattoo to the same spot on the other side.
 
-**Panel de transformar**, fuera de la ventana, pegado a su derecha
+**Transform panel**, outside the window, attached to its right
 
-- Mover, voltear y enderezar con botones. Con deslizadores: girar, cambiar el tamaño, **encoger** (más fina o más gruesa sin
-  cambiar su largo) y **doblar** en forma de arco, tanto imágenes como lo pintado. Con − y + o Mayús van en pasos finos.
-- Con una capa pintada (cicatriz, resplandor, brillo, pintura) mueven, giran y escalan lo pintado sobre el cuerpo, sin cortes
-  en las uniones de la textura y con el color, el relieve y el brillo de una cicatriz a la vez.
+- Move, flip and straighten with buttons. With sliders: rotate, resize, **shrink** (thinner or thicker without changing the length)
+  and **bend** into an arc, for pictures and painted layers alike. Use − and + or Shift for fine steps.
+- With a painted layer (scar, glow, shine, paint) they move, rotate and scale what you painted on the body, without cuts at the
+  texture seams and with a scar's colour, relief and shine together.
 
-**Ajustes de imagen** de cada tatuaje, sin otro programa: tono, saturación, brillo y contraste, bordes suaves, desvanecido en
-cualquier dirección, quitar un color de fondo (blanco, negro o el azul plano de un normal map) y tinta envejecida.
+**Picture adjustments** for each tattoo, without another program: hue, saturation, brightness and contrast, soft edges, fading in
+any direction, removing a background colour (white, black or the flat blue of a normal map) and aged ink.
 
-## Pinceles y borrador
+## Brushes and eraser
 
-Funcionan en la textura o directamente sobre el cuerpo en 3D, y ocultan o recuperan partes del tatuaje sin tocar la imagen
-original. Lo borrado se guarda con la capa y dentro del mod.
+They work on the texture or directly on the body in 3D, and hide or bring back parts of the tattoo without touching the original
+picture. What you erase is saved with the layer and inside the mod.
 
-- **En 3D** pintan la piel que hay bajo el pincel en todas las piezas de la textura que toca. Así, una cicatriz que cruza el
-  centro del pecho o baja del torso a la cintura no se corta en la unión.
-- **Ajustes**: tamaño desde 0.1 px, suavidad, fuerza y *Afinar puntas*. Los pinceles más finos que un píxel pintan una línea de
-  un píxel más tenue, para cicatrices y costuras finas. *Afinar puntas* estrecha cada trazo hasta acabar en punta por los dos
-  extremos, como un corte.
-- **Capa preparada *Cicatriz***: viene con su pincel listo (*Cicatriz fina*: color, tamaño, suavidad y puntas ya elegidos). En
-  el panel del pincel se cambia con un clic a *Cicatriz ancha* o *Corte reciente* (hundido y rojo oscuro).
-- **Trazos en espejo** (M): el pincel y el borrador pintan a la vez el mismo sitio del otro lado del cuerpo.
+- **In 3D** they paint the skin under the brush on every piece of the texture it touches. That way, a scar that crosses the middle
+  of the chest or goes from the torso down to the waist isn't cut at the seam.
+- **Settings**: size from 0.1 px, softness, strength and *Taper*. Brushes thinner than a pixel paint a fainter one-pixel line, for
+  scars and fine stitches. *Taper* narrows each stroke to a point at both ends, like a cut.
+- **Ready-made *Scar* layer**: it comes with its brush set up (*Fine scar*: colour, size, softness and taper already chosen). In the
+  brush panel, one click changes it to *Wide scar* or *Fresh cut* (sunken and dark red).
+- **Mirrored strokes** (M): the brush and the eraser paint the same spot on the other side of the body at the same time.
 
-## Cara y maquillaje
+## Face and make-up
 
-**La cara** de tu personaje es su modelo, también el de un mod de sculpt, en 3D y como textura plana, con la forma de tus
-cambios de **Customize+** o sin ellos. En 3D se ve como en el juego: tus ojos, pestañas, piercings, pelo, tono de piel, labios
-y pintura facial.
+Your character's **face** is its own model, including one from a sculpt mod, in 3D and as a flat texture, with the shape of your
+**Customize+** changes or without them. In 3D it looks like it does in game: your eyes, eyelashes, piercings, hair, skin tone, lips
+and face paint.
 
-**Un solo lado de la cara**: la textura de la cara tiene media cara y el juego la dibuja en las dos mitades, así que lo que se
-pinta en ella sale en los dos lados. La piel *Pintura facial · un lado* (y la casilla *Solo este lado de la cara* de las
-calcomanías en la cara) pinta en cambio en tu pintura facial, donde cada lado tiene su sitio.
+**Only one side of the face**: the face texture holds half a face and the game draws it on both halves, so whatever you paint on it
+shows on both sides. The *Face paint · one side* skin (and the *Only this side of the face* checkbox of decals on the face) paints
+on your face paint instead, where each side has its own place.
 
 > [!NOTE]
-> La pintura facial es solo color. Hace falta tener una pintura facial elegida y, para ver los colores tal cual, su color en
-> blanco.
+> Face paint is colour only. You need to have a face paint selected and, to see the colours as they are, its colour set to white.
 
-**Maquillaje**: saca el maquillaje de un mod y lo añade como capas separadas de ojos, labios y resto, para suavizarlo, cambiar
-su color o borrar partes. Acepta `.pmp`, `.ttmp2`, zip, RAR o 7z sin extraer, texturas sueltas, pinturas faciales, tus mods de
-Penumbra o el que llevas puesto. En la misma ventana se edita la cara (de cualquier origen) con los pinceles, el borrador y las
-capas, en la textura o en 3D, viéndolo al momento.
+**Make-up**: takes the make-up from a mod and adds it as separate layers for eyes, lips and the rest, so you can soften it, change
+its colour or erase parts. It accepts `.pmp`, `.ttmp2`, zip, RAR or 7z without extracting, loose textures, face paints, your
+Penumbra mods or the one you are wearing. In the same window you edit the face (from any source) with the brushes, the eraser and
+the layers, on the texture or in 3D, seeing it right away.
 
-## Sigilos (cybersigilism)
+## Sigils (cybersigilism)
 
-200 diseños ya hechos de líneas afiladas y espinosas (columnas, cruces góticas, alas, brazaletes, medias lunas, espirales) en
-el botón *Sigilos*. Se añaden con un clic como tatuaje en tinta negra o como **cicatriz** rosa pálido levantada en el relieve,
-y se mueven, giran y escalan como cualquier imagen.
+200 ready-made designs of sharp, thorny lines (spines, gothic crosses, wings, bracelets, crescents, spirals) under the *Sigils*
+button. One click adds them as a black ink tattoo or as a pale pink **scar** raised in the relief, and they move, rotate and scale
+like any picture.
 
-## Relieve y brillo
+## Relief and shine
 
-- **Normal maps**: se mezclan con el relieve propio de la piel, no se pegan encima. Avisa si un normal map con fondo azul plano
-  va sobre el cuerpo.
-- **Mapa de alturas**: capas de relieve desde una imagen en blanco y negro.
-- **Relieve a partir de la imagen**: la propia imagen se pinta también en el normal map y sigue a la capa. Puede usar los
-  bordes de la tinta de un tatuaje, o toda la imagen según lo oscura que es, para trazos finos y costuras; en relieve o hundido
-  con *Profundidad de sombra*.
-- **Brillo**: capas que pintan la textura de máscara de la piel.
-- **Color encima**: en las vistas *Normal map* y *Brillo* se ve encima lo que pintan las capas de color (un tatuaje, la foto de
-  una herida, el color de la cicatriz) para calcarlo mientras pintas el relieve (clic derecho: intensidad).
-- **Guía para calcar**: una imagen puede verse en todas las vistas de la ventana sin pintarse nunca en la piel ni en el mod.
+- **Normal maps**: they blend with the skin's own relief instead of being pasted on top. You get a warning if a normal map with a
+  flat blue background goes on the body.
+- **Height map**: relief layers from a black and white picture.
+- **Relief from the picture**: the picture itself is also painted on the normal map and follows the layer. It can use the edges of
+  a tattoo's ink, or the whole picture depending on how dark it is, for fine lines and stitches; raised, or sunken with
+  *Shadow depth*.
+- **Shine**: layers that paint the skin's mask texture.
+- **Colour on top**: the *Normal map* and *Shine* views show what the colour layers paint (a tattoo, a photo of a wound, the
+  colour of the scar) so you can trace it while painting the relief (right-click: strength).
+- **Guide to trace over**: a picture can show in every view of the window without ever being painted on the skin or the mod.
 
-## Piel mojada y aceitada
+## Wet and oiled skin
 
-- **Piel mojada** con un clic: brillo y regueros de agua por todo el cuerpo con los patrones de *Drenched* de Silentbunny (con
-  permiso y [crédito](../assets/SkinStudio/wet/CREDITS.md)). Van colocados tal cual en cuerpos TBSE (masculino) y Bibo+
-  (femenino, también YAB), y repetidos en 3D sin costuras en cualquier otro cuerpo.
-- **Material mojado o aceitoso**: gotitas por todo el cuerpo o piel aceitada, con los valores de *[SB] Wet Skin* de
-  skateboards. Cambia solo esos ajustes del material de tu piel, en cualquier cuerpo.
-- **Patrones**: cualquier imagen se puede repetir así por todo el cuerpo.
+- **Wet skin** in one click: shine and trickles of water all over the body with the patterns from *Drenched* by Silentbunny (with
+  permission and [credit](../assets/SkinStudio/wet/CREDITS.md)). They are placed as they are on TBSE (male) and Bibo+ (female, also
+  YAB) bodies, and repeated in 3D without seams on any other body.
+- **Wet or oily material**: droplets all over the body or oiled skin, with the values from *[SB] Wet Skin* by skateboards. It only
+  changes those settings of your skin's material, on any body.
+- **Patterns**: any picture can be repeated all over the body in the same way.
 
-## Capas y grupos
+## Layers and groups
 
-- Las capas se reordenan arrastrándolas y se borran con la papelera de su fila o el clic derecho (también todas las ocultas de
-  una vez). Cada una tiene iconos de estado.
-- **Cada efecto es su propio grupo**: una fila plegada con su nombre numerado (*Cicatriz 1*, *Resplandor 1*, *Brillo · mojado
-  1*, *Piel mojada 1*…, se puede cambiar) y la muestra de su color.
-- **Panel del grupo**: enseña cada una de sus capas con su ojo y su deslizador (intensidad del color, profundidad del relieve,
-  brillo) y un botón para abrirla sola. En una cicatriz, además, su color, y un trazo del pincel pinta todo el grupo.
-- **Agrupar**: arrastra una capa a la fila del grupo o usa el clic derecho (*Meter en un grupo* → un grupo o *Grupo nuevo*). Se
-  saca con *Sacar del grupo*; *Desagrupar* las separa todas.
-- **Copiar y pegar** (Ctrl+C / Ctrl+V, el clic derecho o el botón de pegar sobre la lista): en otro proyecto, en otro personaje
-  o tras leer otro cuerpo, en el mismo sitio si ese cuerpo tiene la misma piel (el mismo mod de cuerpo).
+- Drag layers to reorder them, and delete them with the bin on their row or the right-click menu (also all hidden ones at once).
+  Each one has status icons.
+- **Each effect is its own group**: a folded row with its numbered name (*Scar 1*, *Glow 1*, *Shine · wet 1*, *Wet skin 1*…, which
+  you can change) and a sample of its colour.
+- **Group panel**: shows each of its layers with its eye and its slider (colour strength, relief depth, shine) and a button to open
+  it on its own. For a scar it also shows its colour, and one brush stroke paints the whole group.
+- **Grouping**: drag a layer onto the group's row or use the right-click menu (*Put in a group* → a group or *New group*). *Take out
+  of the group* removes it; *Ungroup* separates them all.
+- **Copy and paste** (Ctrl+C / Ctrl+V, right-click or the paste button above the list): into another project, on another character
+  or after reading another body, in the same place if that body has the same skin (the same body mod).
 
-## Guardar y compartir
+## Saving and sharing
 
-- **Guardar como mod**: un mod normal de Penumbra con texturas BC7, activado por encima de tus mods, y si quieres un `.pmp` para
-  compartir.
-- **Abrir un mod guardado** (*Proyecto*): cada mod guarda sus capas, imágenes y lo borrado, así se puede cambiar y volver a
-  guardar. *Proyecto nuevo* empieza sin capas (todo se deshace con Ctrl+Z).
-- **Guardar como PNG** una capa o un grupo, con el fondo transparente. El relieve pintado sale como un normal map solo con la
-  cicatriz, sin el fondo, para usarlo en otro cuerpo o en otro programa.
+- **Save as mod**: a normal Penumbra mod with BC7 textures, enabled above your other mods and, if you want, a `.pmp` to share.
+- **Open a saved mod** (*Project*): each mod keeps its layers, pictures and what you erased, so you can change it and save it again.
+  *New project* starts without layers (Ctrl+Z undoes everything).
+- **Save as PNG** a layer or a group, with a transparent background. Painted relief comes out as a normal map with only the scar,
+  without the background, to use on another body or in another program.
 
-## Ayuda dentro del juego
+## In-game help
 
-- **Visita guiada** paso a paso por toda la ventana, en inglés y español. Se ofrece la primera vez y se vuelve a empezar con el
-  birrete, los ajustes o `/bodystudio tour`.
-- **Novedades** después de cada actualización, también en *Ajustes › Ayuda › Novedades*.
+- **Guided tour**, step by step through the whole window, in English and Spanish. It is offered the first time, and you can start
+  it again with the graduation cap, from the settings or with `/bodystudio tour`.
+- **What's new** after each update, also in *Settings › Help › What's new*.
 
-## Código
+## Code
 
-[Arquitectura](skinstudio-architecture.md) · auditorías [0.6](skinstudio-audit-0.6.md) y [0.9.8](skinstudio-audit-0.9.8.md) ·
-[pruebas con Bibo+, Rue+, YAB+ y TBSE-X](skinstudio-real-mods-0.9.9.md)
+In Spanish: [architecture](skinstudio-architecture.md) · audits [0.6](skinstudio-audit-0.6.md) and
+[0.9.8](skinstudio-audit-0.9.8.md) · [tests with Bibo+, Rue+, YAB+ and TBSE-X](skinstudio-real-mods-0.9.9.md)

@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="docs/images/header.webp" alt="Dalamud Plugins: tres plugins para FINAL FANTASY XIV" width="100%">
+  <img src="docs/images/header.webp" alt="Dalamud Plugins: three plugins for FINAL FANTASY XIV" width="100%">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Frepo.json&query=%24%5B0%5D.DalamudApiLevel&label=Dalamud%20API&color=3048BF&style=flat-square" alt="Nivel de API de Dalamud">
-  <a href="https://github.com/Ajimsan2096/DalamudPlugins/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Ajimsan2096/DalamudPlugins/build.yml?branch=main&label=build&style=flat-square" alt="Estado de la compilación"></a>
-  <img src="https://img.shields.io/github/last-commit/Ajimsan2096/DalamudPlugins?label=actualizado&color=6F2B60&style=flat-square" alt="Última actualización">
+  <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Frepo.json&query=%24%5B0%5D.DalamudApiLevel&label=Dalamud%20API&color=3048BF&style=flat-square" alt="Dalamud API level">
+  <a href="https://github.com/Ajimsan2096/DalamudPlugins/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Ajimsan2096/DalamudPlugins/build.yml?branch=main&label=build&style=flat-square" alt="Build status"></a>
+  <img src="https://img.shields.io/github/last-commit/Ajimsan2096/DalamudPlugins?label=updated&color=6F2B60&style=flat-square" alt="Last update">
 </p>
 
 <p align="center">
-  <a href="#instalación"><b>Instalación</b></a> ·
+  <a href="#installation"><b>Installation</b></a> ·
   <a href="#linguabridge"><b>LinguaBridge</b></a> ·
   <a href="#mod-curator"><b>Mod Curator</b></a> ·
   <a href="#body-studio"><b>Body Studio</b></a>
@@ -20,92 +20,92 @@
     <td align="center" valign="top" width="33%">
       <a href="#linguabridge"><img src="src/LinguaBridge/images/icon.png" alt="" width="110"></a><br>
       <a href="#linguabridge"><b>LinguaBridge</b></a><br>
-      Traduce el chat del juego en tiempo real<br><br>
+      Translates the game chat in real time<br><br>
       <code>/lb</code><br>
-      <img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Fsrc%2FLinguaBridge%2FLinguaBridge.csproj&query=%2F%2FVersion&label=&prefix=v&color=3048BF&style=flat-square" alt="Versión de LinguaBridge">
+      <img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Fsrc%2FLinguaBridge%2FLinguaBridge.csproj&query=%2F%2FVersion&label=&prefix=v&color=3048BF&style=flat-square" alt="LinguaBridge version">
     </td>
     <td align="center" valign="top" width="33%">
       <a href="#mod-curator"><img src="src/ModCurator/images/icon.png" alt="" width="110"></a><br>
       <a href="#mod-curator"><b>Mod Curator</b></a><br>
-      Ordena tus mods de Penumbra y tus diseños de Glamourer<br><br>
+      Tidies your Penumbra mods and Glamourer designs<br><br>
       <code>/curator</code><br>
-      <img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Fsrc%2FModCurator%2FModCurator.csproj&query=%2F%2FVersion&label=&prefix=v&color=11756C&style=flat-square" alt="Versión de Mod Curator">
+      <img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Fsrc%2FModCurator%2FModCurator.csproj&query=%2F%2FVersion&label=&prefix=v&color=11756C&style=flat-square" alt="Mod Curator version">
     </td>
     <td align="center" valign="top" width="33%">
       <a href="#body-studio"><img src="src/SkinStudio/images/icon.png" alt="" width="110"></a><br>
       <a href="#body-studio"><b>Body Studio</b></a><br>
-      Pinta tatuajes, cicatrices y maquillaje en tu personaje<br><br>
+      Paints tattoos, scars and make-up on your character<br><br>
       <code>/bodystudio</code><br>
-      <img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Fsrc%2FSkinStudio%2FSkinStudio.csproj&query=%2F%2FVersion&label=&prefix=v&color=6F2B60&style=flat-square" alt="Versión de Body Studio">
+      <img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAjimsan2096%2FDalamudPlugins%2Fmain%2Fsrc%2FSkinStudio%2FSkinStudio.csproj&query=%2F%2FVersion&label=&prefix=v&color=6F2B60&style=flat-square" alt="Body Studio version">
     </td>
   </tr>
 </table>
 
-## Instalación
+## Installation
 
-1. En el juego, abre `/xlsettings` → **Experimental** → **Custom Plugin Repositories**.
-2. Añade esta URL y guarda:
+1. In game, open `/xlsettings` → **Experimental** → **Custom Plugin Repositories**.
+2. Add this URL and save:
 
    ```
    https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/repo.json
    ```
-3. Abre `/xlplugins`, busca el plugin e instálalo.
+3. Open `/xlplugins`, look for the plugin and install it.
 
 > [!TIP]
-> Los tres plugins traen una visita guiada dentro del juego, que se puede saltar: `/lb tour`, `/curator tour` y `/bodystudio tour`.
+> All three plugins have an in-game guided tour, which you can skip: `/lb tour`, `/curator tour` and `/bodystudio tour`.
 
 ## LinguaBridge
 
-<p><img src="docs/images/linguabridge.webp" alt="LinguaBridge: mensajes en francés y japonés con su traducción debajo, en el mismo chat" width="100%"></p>
+<p><img src="docs/images/linguabridge.webp" alt="LinguaBridge: messages in French and Japanese with their translation below, in the same chat" width="100%"></p>
 
-Cada mensaje en otro idioma aparece traducido en la misma pestaña del chat, y tú respondes en el tuyo.
+Every message in another language gets its translation in the same chat tab, and you reply in yours.
 
-- **Nueve idiomas**: español, inglés, francés, alemán, italiano, portugués, neerlandés, japonés y ruso.
-- **Funciona sin clave** con Google. También admite DeepL y modelos de IA, y cambia de motor si uno falla.
-- **Escribe traducido**: `/tr /p ¡Hola!` traduce el mensaje y lo envía al grupo.
-- **Traduce lo que copies** con `/lb clip`, sin enviar nada: útil para Discord o webs.
-- **Tú eliges qué se traduce**: todo menos los idiomas que entiendes, o solo los que marques.
-- **Compatible con Linkpearl** de Aetherphone.
+- **Nine languages**: English, French, Spanish, German, Italian, Portuguese, Dutch, Japanese and Russian.
+- **Works without a key** using Google. It also supports DeepL and AI models, and switches engine if one fails.
+- **Write translated**: `/tr /p Hello!` translates the message and sends it to your party.
+- **Translate what you copy** with `/lb clip`, without sending anything: handy for Discord or websites.
+- **You choose what gets translated**: everything except the languages you understand, or only the ones you pick.
+- **Works with Linkpearl** from Aetherphone.
 
-**Necesita:** nada más · **Interfaz:** inglés, japonés, alemán y francés · **[Guía completa →](docs/linguabridge.md)**
+**Needs:** nothing else · **Interface:** English, Japanese, German and French · **[Full guide →](docs/linguabridge.md)**
 
 ## Mod Curator
 
-<p><img src="docs/images/modcurator.webp" alt="Mod Curator: una lista de mods sueltos pasa a estar ordenada en carpetas" width="100%"></p>
+<p><img src="docs/images/modcurator.webp" alt="Mod Curator: a list of loose mods ends up sorted into folders" width="100%"></p>
 
-Encuentra lo que está desordenado o roto en Penumbra y Glamourer, te lo explica y te ofrece el arreglo.
+Finds what is messy or broken in Penumbra and Glamourer, explains it and offers the fix.
 
-- **Nada cambia sin tu permiso**: todo pasa por una vista previa y se puede deshacer, también después de reiniciar el juego.
-- **Ordena solo**: aprende para qué usas cada carpeta y propone dónde va cada mod y cada diseño.
-- **Detecta problemas**: duplicados, conflictos, mods rotos o tapados por otros, nombres sucios y asociaciones perdidas.
-- **Arregla el pelo anterior a Dawntrail**, con copia de los archivos originales.
-- **Vestidor**: tus diseños con foto, para probarlos, compararlos y ponértelos.
-- **Mide lo que compartes** con Player Sync y Lightless, y qué mods pesan más.
+- **Nothing changes without your approval**: everything goes through a preview and can be undone, even after restarting the game.
+- **Organizes for you**: learns what you use each folder for and suggests where every mod and design goes.
+- **Spots problems**: duplicates, conflicts, broken mods or mods hidden by others, messy names and lost associations.
+- **Fixes pre-Dawntrail hair**, keeping a copy of the original files.
+- **Wardrobe**: your designs with pictures, to try on, compare and wear.
+- **Measures what you share** with Player Sync and Lightless, and which mods weigh the most.
 
-**Necesita:** Penumbra, Glamourer o los dos · **Interfaz:** español, inglés, alemán, francés y japonés · **[Guía completa →](docs/modcurator.md)**
+**Needs:** Penumbra, Glamourer or both · **Interface:** English, Spanish, German, French and Japanese · **[Full guide →](docs/modcurator.md)**
 
 ## Body Studio
 
-<p><img src="docs/images/bodystudio.webp" alt="Body Studio: tres de los diseños de tatuaje incluidos, sobre distintos tonos de piel" width="100%"></p>
+<p><img src="docs/images/bodystudio.webp" alt="Body Studio: three of the included tattoo designs, on different skin tones" width="100%"></p>
 
-Coloca imágenes o pinta directamente sobre el cuerpo y la cara de tu personaje, en la textura o en 3D.
+Place pictures or paint directly on your character's body and face, on the texture or in 3D.
 
-- **Lo ves al momento** en tu personaje, sin instalar nada hasta que te guste.
-- **Se guarda como un mod de Penumbra**, que puedes volver a abrir y editar o compartir como `.pmp`.
-- **200 sigilos incluidos** (los de la imagen son tres de ellos), como tatuaje o como cicatriz en relieve.
-- **Relieve**: cicatrices, músculos y costuras se mezclan con el normal map de la piel.
-- **Maquillaje**: sácalo de otro mod y ajusta su color, su intensidad o sus partes.
-- **Piel mojada o aceitada** con un clic.
+- **See it right away** on your character, with nothing installed until you like it.
+- **Saved as a Penumbra mod**, which you can open and edit again or share as a `.pmp`.
+- **200 sigils included** (the picture shows three of them), as a tattoo or as a raised scar.
+- **Relief**: scars, muscles and stitches blend with the skin's own normal map.
+- **Make-up**: take it from another mod and adjust its colour, its strength or its parts.
+- **Wet or oiled skin** in one click.
 
-**Necesita:** Penumbra · **Interfaz:** español, inglés, alemán, francés y japonés · **[Guía completa →](docs/bodystudio.md)**
+**Needs:** Penumbra · **Interface:** English, Spanish, German, French and Japanese · **[Full guide →](docs/bodystudio.md)**
 
-## Más información
+## More information
 
-- **Novedades**: cada plugin muestra sus cambios después de actualizarse. Para volver a verlos: `/lb changelog`, `/curator changelog` o `/bodystudio changelog`.
-- **Colores**: los tres se leen con estilos claros y oscuros de Dalamud, y puedes elegir los colores de sus ventanas en los ajustes.
-- **Código**: arquitectura de [LinguaBridge](docs/linguabridge-architecture.md), [Mod Curator](docs/modcurator-architecture.md) y [Body Studio](docs/skinstudio-architecture.md).
+- **What's new**: each plugin shows its changes after an update. To see them again: `/lb changelog`, `/curator changelog` or `/bodystudio changelog`.
+- **Colours**: all three are readable with light and dark Dalamud styles, and you can choose the colours of their windows in the settings.
+- **Code**: architecture of [LinguaBridge](docs/linguabridge-architecture.md), [Mod Curator](docs/modcurator-architecture.md) and [Body Studio](docs/skinstudio-architecture.md) (in Spanish).
 
-## Créditos
+## Credits
 
-- Los patrones de piel mojada de Body Studio son de *Drenched*, de [Silentbunny](https://ko-fi.com/silentbunny), usados con permiso ([condiciones](assets/SkinStudio/wet/CREDITS.md)).
-- Los valores del material mojado y aceitoso son de *[SB] Wet Skin*, de skateboards.
+- Body Studio's wet skin patterns come from *Drenched*, by [Silentbunny](https://ko-fi.com/silentbunny), used with permission ([terms](assets/SkinStudio/wet/CREDITS.md)).
+- The wet and oily material values come from *[SB] Wet Skin*, by skateboards.

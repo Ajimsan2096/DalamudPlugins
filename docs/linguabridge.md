@@ -1,50 +1,50 @@
-# <img src="../src/LinguaBridge/images/icon.png" alt="" width="40" align="top"> LinguaBridge: guía completa
+# <img src="../src/LinguaBridge/images/icon.png" alt="" width="40" align="top"> LinguaBridge: full guide
 
-[← Volver al README](../README.md)
+[← Back to the README](../README.md)
 
-Traducción del chat en tiempo real entre inglés, francés, español, alemán, italiano, portugués, neerlandés, japonés y
-ruso. La interfaz está en inglés, japonés, alemán y francés (los idiomas del cliente global de FFXIV).
+Real-time chat translation between English, French, Spanish, German, Italian, Portuguese, Dutch, Japanese and Russian. The
+interface is in English, Japanese, German and French (the languages of the global FFXIV client).
 
-## Comandos
+## Commands
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `/lb` | Abre la ventana principal |
-| `/tr /p ...` · `/tr /t Nombre@Mundo ...` | Traduce y envía el mensaje a ese canal; sin canal, al chat actual |
-| `/lb clip` | Traduce lo que hayas copiado y copia la traducción |
-| `/lb on` · `/lb off` · `/lb toggle` | Activa o desactiva la traducción de mensajes entrantes |
-| `/lb rp` | Activa o desactiva el modo de rol |
-| `/lb config` · `/lb wizard` | Ajustes · asistente inicial |
-| `/lb tour` · `/lb tour settings` | Visita guiada de la ventana · de los ajustes |
-| `/lb tips on` · `off` · `reset` | Consejos breves |
-| `/lb changelog` | Novedades |
+| `/lb` | Opens the main window |
+| `/tr /p ...` · `/tr /t Name@World ...` | Translates the message and sends it to that channel; without a channel, to the current chat |
+| `/lb clip` | Translates what you copied and copies the translation |
+| `/lb on` · `/lb off` · `/lb toggle` | Turns the translation of incoming messages on or off |
+| `/lb rp` | Turns roleplay mode on or off |
+| `/lb config` · `/lb wizard` | Settings · setup wizard |
+| `/lb tour` · `/lb tour settings` | Guided tour of the window · of the settings |
+| `/lb tips on` · `off` · `reset` | One-time tips |
+| `/lb changelog` | What's new |
 
-## Idiomas a traducir
+## Languages to translate
 
-Todos excepto los que ya entiendes (por defecto), o solo los que elijas, en *Settings > Languages*. Los mensajes en tus
-idiomas no gastan ninguna petición.
+Every language except the ones you already understand (the default), or only the ones you choose, in *Settings > Languages*.
+Messages in your own languages don't use up any requests.
 
-## Google sin clave y sin bloqueos
+## Google without a key and without blocks
 
-El plugin limita sus peticiones. Si Google responde "demasiadas peticiones", pausa la traducción y la reanuda solo cuando
-Google vuelve a responder. Con DeepL o IA configurados, estos traducen mientras tanto.
+The plugin limits its own requests. If Google answers "too many requests", translation pauses and resumes by itself once
+Google responds again. If DeepL or AI is set up, they translate in the meantime.
 
-## Traducir sin enviar
+## Translating without sending
 
-`/lb clip`, o el modo *Translate only* de la ventana `/lb`, traduce lo que hayas copiado y copia la traducción, sin enviar
-nada. Útil para ChocoChat y Velvet de Aetherphone, Discord, webs...
+`/lb clip`, or the *Translate only* mode of the `/lb` window, translates what you copied and copies the translation, without
+sending anything. Handy for Aetherphone's ChocoChat and Velvet, Discord, websites...
 
 ## Linkpearl
 
-Compatible con **Linkpearl** de Aetherphone: las traducciones aparecen allí también, y `/tr /p ...` o
-`/tr /t Nombre@Mundo ...` funcionan desde su compositor. Si ocultas canales del chat del juego en Linkpearl, activa
+Works with **Linkpearl** from Aetherphone: translations show up there too, and `/tr /p ...` or `/tr /t Name@World ...` work
+from its composer. If you hide game chat channels in Linkpearl, turn on
 *Chat > Translate messages other plugins hid from the chat log*.
 
-## Tutorial guiado
+## Guided tutorial
 
-Burbujas que resaltan cada parte de la ventana `/lb` y de los ajustes, y consejos breves la primera vez que usas una
-función. Se puede saltar en cualquier momento o desactivar por completo (*Settings > Help* o `/lb tips off`).
+Bubbles that highlight each part of the `/lb` window and the settings, and short tips the first time you use a feature. You can
+skip it at any time or turn it off completely (*Settings > Help* or `/lb tips off`).
 
-## Código
+## Code
 
-[Arquitectura](linguabridge-architecture.md)
+[Architecture](linguabridge-architecture.md) (in Spanish)
