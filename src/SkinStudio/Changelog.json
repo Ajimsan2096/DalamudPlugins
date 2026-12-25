@@ -1,5 +1,36 @@
 [
   {
+    "Version": "0.27.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "See what a mod will weigh before saving it, texture by texture, and choose the size of its textures: Original, Balanced (new) or Sharp, as until now. A face with colour, relief and shine weighs less than half with Balanced as with Sharp. It is in the save window and in the settings, and warns you when the mod is heavy for others.",
+        "“Project” → “Export only the design…” saves what your layers paint as transparent pictures the size of the skin's textures, everything in its place and without the skin of the body's author: colour, relief and shine, to share your work or put it on the same body again.",
+        "A sticker in 3D no longer adds to the mod the textures it doesn't touch: mods weigh less and leave the rest of the skin to your other mods."
+      ],
+      "es": [
+        "Mira cuánto ocupará un mod antes de guardarlo, textura a textura, y elige el tamaño de sus texturas: Original, Equilibrado (nuevo) o Nítido, como hasta ahora. Una cara con color, relieve y brillo pesa con Equilibrado menos de la mitad que con Nítido. Está en la ventana de guardar y en los ajustes, y te avisa si el mod es pesado para los demás.",
+        "«Proyecto» → «Exportar solo el diseño…» guarda lo que pintan tus capas como imágenes transparentes del tamaño de las texturas de la piel, todo en su sitio y sin la piel del autor del cuerpo: color, relieve y brillo, para compartir tu trabajo o ponerlo otra vez en el mismo cuerpo.",
+        "Una calcomanía en 3D ya no añade al mod las texturas que no toca: los mods pesan menos y dejan el resto de la piel a tus otros mods."
+      ],
+      "de": [
+        "Sieh vor dem Speichern, wie viel eine Mod belegt, Textur für Textur, und wähle die Größe ihrer Texturen: Original, Ausgewogen (neu) oder Scharf, wie bisher. Ein Gesicht mit Farbe, Relief und Glanz belegt mit „Ausgewogen“ weniger als die Hälfte von „Scharf“. Du findest es im Speicherfenster und in den Einstellungen, mit einer Warnung, wenn die Mod für andere schwer ist.",
+        "„Projekt“ → „Nur das Design exportieren…“ speichert, was deine Ebenen malen, als transparente Bilder in der Größe der Hauttexturen, alles an seinem Platz und ohne die Haut des Körper-Autors: Farbe, Relief und Glanz, um deine Arbeit zu teilen oder sie wieder auf denselben Körper zu setzen.",
+        "Ein Sticker in 3D fügt der Mod keine Texturen mehr hinzu, die er nicht berührt: Mods sind leichter und überlassen die übrige Haut deinen anderen Mods."
+      ],
+      "fr": [
+        "Vois ce qu'un mod pèsera avant de l'enregistrer, texture par texture, et choisis la taille de ses textures : Originale, Équilibrée (nouveau) ou Nette, comme jusqu'ici. Un visage avec couleur, relief et brillance pèse avec Équilibrée moins de la moitié qu'avec Nette. C'est dans la fenêtre d'enregistrement et dans les réglages, avec un avertissement si le mod est lourd pour les autres.",
+        "« Projet » → « Exporter seulement le design… » enregistre ce que peignent tes calques en images transparentes de la taille des textures de la peau, tout à sa place et sans la peau de l'auteur du corps : couleur, relief et brillance, pour partager ton travail ou le remettre sur le même corps.",
+        "Un autocollant en 3D n'ajoute plus au mod les textures qu'il ne touche pas : les mods pèsent moins et laissent le reste de la peau à tes autres mods."
+      ],
+      "ja": [
+        "保存する前に、Modの容量をテクスチャごとに確認し、テクスチャのサイズを選べるようになりました：「元のまま」「バランス」（新機能）「くっきり」（これまでの設定）。色・凹凸・ツヤのある顔なら、「バランス」の容量は「くっきり」の半分以下です。保存ウィンドウと設定にあり、他の人にとって重いModのときは警告します。",
+        "「プロジェクト」→「デザインだけを書き出す…」で、レイヤーが描くものを肌のテクスチャと同じ大きさの透明な画像として保存できます。すべて元の位置のままで、ボディ作者の肌は含みません。色・凹凸・ツヤを書き出すので、作品を共有したり、同じ体にもう一度載せたりできます。",
+        "3Dのステッカーが、触れていないテクスチャをModに追加しなくなりました。Modが軽くなり、残りの肌は他のModに任せられます。"
+      ]
+    }
+  },
+  {
     "Version": "0.26.0",
     "Date": "2026-12-25",
     "Changes": {

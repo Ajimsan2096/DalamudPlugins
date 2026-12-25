@@ -44,6 +44,12 @@ internal sealed partial class MainWindow
                     openCopies = true;
             Tooltip(TF("When another project takes the place of layers you had not saved, a copy of them is kept here. The last {0} are kept.",
                        "Cuando otro proyecto ocupa el lugar de capas que no habías guardado, aquí queda una copia. Se conservan las últimas {0}.", UnsavedStore.Copies));
+            ImGui.Separator();
+            using (ImRaii.Disabled(ExportingDesign || Ws.Scan == null || !Layers.Any(Design.Holds)))
+                if (ImGui.Selectable(T("Export only the design…", "Exportar solo el diseño…")))
+                    ExportDesign();
+            Tooltip(T("Saves what your visible layers paint as transparent pictures the size of the skin's textures, everything in its place and without the skin of the body's author: to share your work, or to put it on the same body again (add the picture and press “Fill”; for shine, choose the channel in the file's name too).",
+                      "Guarda lo que pintan tus capas visibles como imágenes transparentes del tamaño de las texturas de la piel, todo en su sitio y sin la piel del autor del cuerpo: para compartir tu trabajo o ponerlo otra vez en el mismo cuerpo (añade la imagen y pulsa “Llenar”; en el brillo, elige también el canal que dice el nombre del archivo)."));
             ImGui.EndPopup();
         }
         if (openNewConfirm)

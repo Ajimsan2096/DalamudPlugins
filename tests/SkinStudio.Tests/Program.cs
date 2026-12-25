@@ -40,6 +40,8 @@ Run("Stickers on the body or the face", FeatureTests097.RunReach);
 Run("The paint brush and its tips", FeatureTests097.RunPaint);
 Run("Left and right: mirror strokes, the other side, deleting layers", MirrorTests.Run);
 Run("Sharp textures", QualityTests.Run);
+Run("What the mod weighs", WeightTests.Run);
+Run("The design without the skin", DesignTests.Run);
 Run("Brushes: picture tips and imported brushes", BrushTests.Run);
 Run("Painting in 3D over the texture's seams", SurfacePaintTests.Run);
 Run("Cybersigilism designs", SigilTests.Run);

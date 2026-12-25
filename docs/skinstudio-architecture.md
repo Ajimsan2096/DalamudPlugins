@@ -178,10 +178,11 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      Si la máscara de la piel ya viene de un mod de piel mojada (su ruta dice *drench* o *wet*,
      `WetSkin.FromWetMod`), la capa lo avisa: esa piel ya está mojada donde está el patrón de ese mod.
    - La malla UV de la vista de textura se oculta (G o «Malla»), se atenúa (clic derecho) o se oculta por partes.
-   - **Texturas nítidas** (`Cfg.SharpTextures`, por defecto, en *Ajustes → Calidad*; `Core/WorkSize.cs`): muchas
+   - **Tamaño de las texturas** (`Cfg.TextureSize`, en *Ajustes → Calidad* y al guardar; `Core/WorkSize.cs`): muchas
      texturas de piel son pequeñas para un tatuaje (la cara suele tener color 1024×2048, normal 512×1024 y máscara
-     256×512; muchos normal maps del cuerpo son 2048²), y lo que se pinta en ellas se ve borroso en el juego. Cada
-     textura se pinta al doble de tamaño hasta que su lado mayor llega a 4096 (nunca más pequeña): la piel de debajo
+     256×512; muchos normal maps del cuerpo son 2048²), y lo que se pinta en ellas se ve borroso en el juego. Con
+     *Nítido* (por defecto) cada textura se pinta al doble de tamaño hasta que su lado mayor llega a 4096 (nunca más
+     pequeña); con *Equilibrado* se dobla como mucho una vez; con *Original* se queda como está. La piel de debajo
      se amplía una vez (bilineal, guardada mientras exista la textura) y las capas se pintan al nuevo tamaño. La vista
      previa y el mod guardado usan ese tamaño; el juego acepta texturas de cualquier tamaño. Las capas de pintura nuevas
      se crean a ese tamaño (hasta 4096, `PaintCanvas.MaxSide`), y el deshacer guarda como mucho 640 MB de copias de
@@ -229,6 +230,22 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      `skinstudio/new/`, se mueven a su sitio cuando están todos y solo entonces se borran las texturas que listaba el
      `default_mod.json` anterior y ya no se pintan (solo archivos del juego dentro del mod, `ModFolder.FileFor`). Todo archivo de texto se escribe con
      `AtomicFile` (temporal y mover).
+   - **Solo lo pintado**: una calcomanía en 3D se planea en todas las pieles a las que podría llegar;
+     `Painter.PaintForSave` descarta las texturas que quedan idénticas, que solo pesarían y taparían otros mods.
+   - **Cuánto ocupará** (`Painting/ModWeight`, `Core/TextureWeight`): BC7 con sus mipmaps es un byte por píxel y un
+     tercio más. Cuenta las texturas que el borrador cambió, las que `FaceSplit.Complete` añade (a su propio tamaño), el
+     modelo y los materiales, para los tres tamaños a la vez (`Painter.Weigh`, en segundo plano al abrir el diálogo o los
+     ajustes y cuando cambia la pintura). Una cara (1024×2048, 512×1024 y 256×512) ocupa 3,5, 14 o 32 MiB; con los lados
+     separados, el doble. Avisa por encima de 75 MiB, la quinta parte del límite de Mod Curator, como allí. Si Penumbra no
+     puede comprimir, ocupa cuatro veces más: al terminar se dice el tamaño real.
+   - **Exportar solo el diseño** (`Painting/Design`, `Storage/DesignFiles`, *Proyecto → Exportar solo el diseño*): los
+     mismos `TextureJob` sobre una base vacía en vez de la piel, un PNG por textura en una carpeta nueva. El color, sobre
+     transparente (`BakeOptions.PaintAlpha` e `Isolated`: donde no hay nada debajo, multiplicar o aclarar no tiene con qué
+     mezclarse y queda el color de la capa). El relieve, sobre plano; lo que se inclina poco sale más transparente en vez de
+     más plano, así en otro programa no tapa el relieve de la piel, y siempre con el verde abajo, como leen las capas. El
+     brillo, un PNG por canal: se hornea sobre negro y sobre blanco, y de la diferencia salen la opacidad y el valor.
+     Puestos otra vez en una capa que llena la textura dan lo mismo (`DesignTests`: 2 de 255 como mucho). No salen los
+     materiales (no son imágenes) ni los patrones de Drenched, que solo se pueden compartir dentro de un mod.
    - **El proyecto** (`ProjectWriter`, `ProjectFile`, versión 2) lleva `Body` (`SavedBody`: qué parte del cuerpo es cada
      piel y de qué raza) y, de cada imagen, solo el nombre de su copia (`{id}.png`): nunca una ruta del ordenador. Al
      abrir, solo se leen imágenes de la carpeta del proyecto, diga lo que diga el archivo.
@@ -466,6 +483,8 @@ clase, cada una con una sola responsabilidad:
 | `Storage/PictureStore` | Abre las imágenes de las capas; una sola carga por archivo aunque la pidan varias capas o pasos de deshacer; reduce las enormes. |
 | `Storage/MaskStore` | Un archivo `{id}.mask` por capa con borrador o pincel; solo reescribe las que cambiaron. |
 | `Storage/ModExporter`, `ModWriter`, `PmpFile` | Guardar como mod sin tocar el anterior hasta el final, y crear el `.pmp`. |
+| `Painting/ModWeight` | Lo que ocuparía el mod con cada tamaño de textura. |
+| `Painting/Design`, `Storage/DesignFiles` | El diseño sin la piel, en PNG transparentes. |
 | `Storage/ProjectWriter`, `ProjectFile`, `ImageLoader` | Escribir y reabrir proyectos, decodificar imágenes. |
 | `Storage/UnsavedStore` | Copias de las capas sin guardar que otro proyecto reemplazó. |
 | `Storage/OwnMods`, `Body/ModsAside` | Encontrar los mods del proyecto abierto y apartarlos mientras se lee el cuerpo. |
@@ -497,10 +516,10 @@ src/SkinStudio/
 ├─ Services/
 │  ├─ Workspace.cs            Coordinador: crea y une los servicios
 │  ├─ Editing/                ProjectEditor, UndoStack
-│  ├─ Painting/               Painter, StrokeQueue, TextureJob
+│  ├─ Painting/               Painter, StrokeQueue, TextureJob, ModWeight, Design
 │  ├─ Preview/                LivePreview
 │  ├─ Storage/                PictureStore, MaskStore, PaintStore, LayerSaver, ImageLoader, ModExporter, ModWriter, PmpFile,
-│  │                          ModFolder, OwnMods, ProjectFile, ProjectWriter, UnsavedStore
+│  │                          DesignFiles, ModFolder, OwnMods, ProjectFile, ProjectWriter, UnsavedStore
 │  └─ Body/                   BodyReader, GameFiles, ModsAside, PoseCapture
 ├─ Tutorial/                  Visita guiada (pasos y burbuja)
 └─ Windows/                   Ui (colores y piezas comunes, como Mod Curator y LinguaBridge)
@@ -534,6 +553,7 @@ Lo que las pruebas no pueden ver, porque depende de archivos reales:
   capas proyectadas en 3D; en UV la imagen y la textura se giran juntas.
 - Que al releer con tu mod guardado activo se lee la piel de debajo y el mod queda como estaba en Penumbra (el ajuste
   temporal se quita), también con un plugin de sincronización activo.
+- Que el peso que se anuncia antes de guardar se parece al que se dice después, y que *Equilibrado* se ve bien en una cara.
 - La cara con Customize+: que la pose del personaje (`ModelPose`) trae los cambios de Customize+ y la local
   (`LocalPose`) no, para quitar la expresión; si no, se usa la pose entera y el estado lo dice.
 - Si el color de piel del personaje tiñe la tinta: eso depende de los canales de la textura de máscara de la piel, que

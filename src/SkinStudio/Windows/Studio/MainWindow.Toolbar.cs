@@ -189,6 +189,11 @@ internal sealed partial class MainWindow
             Next();
             Ui.Status(problem, StatusKind.Warning);
         }
+        else if (ExportingDesign)
+        {
+            Next();
+            Ui.Status(T("Exporting the design…", "Exportando el diseño…"), StatusKind.Busy);
+        }
         else if (Ws.Painter.Baking)
         {
             Next();

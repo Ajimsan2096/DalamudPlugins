@@ -70,6 +70,10 @@ internal sealed partial class MainWindow
                              "Desactivado: el archivo solo lleva el mod terminado. Activado: lleva también tus capas visibles con sus imágenes originales, y cualquiera a quien se lo des puede abrirlas en Body Studio (tú también, en otro ordenador). Las guías y las capas ocultas nunca se incluyen."));
             }
         }
+        ImGui.Spacing();
+        ImGui.TextUnformatted(T("Size of the textures", "Tamaño de las texturas"));
+        DrawTextureSize();
+        ImGui.Spacing();
         var hidden = Layers.Count(l => !l.Visible);
         if (hidden > 0)
             Ui.Status(TF("{0} hidden layer(s) will not be painted.", "{0} capa(s) oculta(s) no se pintarán.", hidden), StatusKind.Warning);
@@ -171,15 +175,9 @@ internal sealed partial class MainWindow
                      "Al arrastrar sobre la textura plana, las capas se ajustan a los bordes y al centro de la textura y a otras capas. Mantén Alt para moverlas libremente."));
 
         Ui.Section(T("Quality", "Calidad"), FontAwesomeIcon.Expand);
-        var sharp = Cfg.SharpTextures;
-        if (ImGui.Checkbox(T("Sharp textures (paint small ones enlarged, up to 4096)", "Texturas nítidas (pintar las pequeñas ampliadas, hasta 4096)"), ref sharp))
-        {
-            Cfg.SharpTextures = sharp;
-            plugin.SaveConfig();
-            Ws.Painter.MarkDirty();
-        }
-        Ui.Tooltip(T("Many skin textures are small for a tattoo (a face's is often 1024×2048, its normal map 512×1024): what is painted on them looks soft in game. With this on, each texture is painted at double size until it reaches 4096, so layers come out sharp; the skin itself looks as before. Bigger files and slower painting; new paint layers are made at that size too.",
-                     "Muchas texturas de piel son pequeñas para un tatuaje (la de una cara suele ser 1024×2048, su normal map 512×1024): lo que se pinta en ellas se ve borroso en el juego. Con esto activado, cada textura se pinta al doble de tamaño hasta llegar a 4096, así las capas salen nítidas; la piel en sí se ve como antes. Archivos más grandes y pintado más lento; las capas de pintura nuevas también se crean a ese tamaño."));
+        ImGui.TextUnformatted(T("Size of the textures", "Tamaño de las texturas"));
+        Ui.Tooltip(T("New paint layers are made at this size too.", "Las capas de pintura nuevas también se crean a este tamaño."));
+        DrawTextureSize();
 
         Ui.Section(T("Normal maps", "Normal maps"), FontAwesomeIcon.Mountain);
         var down = Cfg.GameNormalGreenDown;

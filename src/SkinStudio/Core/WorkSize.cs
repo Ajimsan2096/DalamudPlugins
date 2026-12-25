@@ -5,25 +5,36 @@ using DalamudPlugins.Shared.Textures;
 
 namespace SkinStudio.Core;
 
+/// <summary>How big the textures are painted, next to the size the skin has them.</summary>
+public enum TextureSize
+{
+    /// <summary>As the skin has them.</summary>
+    Original,
+    /// <summary>Twice as big at most.</summary>
+    Balanced,
+    /// <summary>Doubled until they reach <see cref="WorkSize.Max"/>.</summary>
+    Sharp,
+}
+
 public static class WorkSize
 {
     public const int Max = 4096;
 
     private static readonly ConditionalWeakTable<RgbaImage, RgbaImage> Enlarged = new();
 
-    public static (int W, int H) For(int w, int h, bool sharp)
+    public static (int W, int H) For(int w, int h, TextureSize size)
     {
-        if (!sharp || w <= 0 || h <= 0)
+        if (size == TextureSize.Original || w <= 0 || h <= 0)
             return (w, h);
         var k = 1;
-        while (Math.Max(w, h) * k * 2 <= Max)
+        while (Math.Max(w, h) * k * 2 <= Max && (size == TextureSize.Sharp || k < 2))
             k *= 2;
         return (w * k, h * k);
     }
 
-    public static RgbaImage Base(RgbaImage texture, bool sharp)
+    public static RgbaImage Base(RgbaImage texture, TextureSize size)
     {
-        var (w, h) = For(texture.Width, texture.Height, sharp);
+        var (w, h) = For(texture.Width, texture.Height, size);
         if (w == texture.Width && h == texture.Height)
             return texture;
         lock (Enlarged)

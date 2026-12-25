@@ -1322,7 +1322,7 @@ internal sealed partial class MainWindow
     {
         if (group.TextureFor(kind)?.Image is not { } tex)
             return null;
-        var (width, height) = WorkSize.For(tex.Width, tex.Height, Cfg.SharpTextures);
+        var (width, height) = WorkSize.For(tex.Width, tex.Height, Cfg.TextureSize);
         var id = Guid.NewGuid();
         var layer = new Layer
         {

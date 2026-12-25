@@ -13,9 +13,11 @@ namespace SkinStudio.Core;
 public sealed class BakeOptions
 {
     public bool GameNormalGreenDown { get; init; } = true;
-    public bool Sharp { get; init; }
+    public TextureSize Size { get; init; }
     public float RimTexels { get; init; } = 1.5f;
     public bool PaintAlpha { get; init; }
+    /// <summary>With <see cref="PaintAlpha"/>: where there is nothing under a layer, its blending has nothing to mix with.</summary>
+    public bool Isolated { get; init; }
 
     public IReadOnlyList<BakeSurface>? Body { get; init; }
 
@@ -24,7 +26,7 @@ public sealed class BakeOptions
     public bool KeepInk { get; init; }
 
     public BakeOptions With(bool paintAlpha, IReadOnlyList<BakeSurface>? body) =>
-        new() { Body = body, GameNormalGreenDown = GameNormalGreenDown, Sharp = Sharp, RimTexels = RimTexels, PaintAlpha = paintAlpha, Heights = Heights, Calm = Calm, KeepInk = KeepInk };
+        new() { Body = body, GameNormalGreenDown = GameNormalGreenDown, Size = Size, RimTexels = RimTexels, PaintAlpha = paintAlpha, Isolated = Isolated, Heights = Heights, Calm = Calm, KeepInk = KeepInk };
 }
 
 public static partial class Baker
@@ -368,7 +370,7 @@ public static partial class Baker
                 var uv = new Vector2((wx + 0.5f) / w, (wy + 0.5f) / h);
                 int o4 = (wy * w + wx) * 4, d4 = di * 4;
                 if (kind == LayerKind.Color)
-                    ShadeColor(uv, pos, nrm, tri.Layers, layers, hits, src, dst, o4, d4, o.PaintAlpha);
+                    ShadeColor(uv, pos, nrm, tri.Layers, layers, hits, src, dst, o4, d4, o.PaintAlpha, o.Isolated);
                 else if (kind == LayerKind.Normal)
                     ShadeNormal(uv, pos, nrm, tri, layers, hits, o, src, dst, o4, d4);
                 else
@@ -380,7 +382,7 @@ public static partial class Baker
     private static float Edge(Vector2 a, Vector2 b, Vector2 p) => (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X);
 
     private static void ShadeColor(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] src, byte[] dst, int o4, int d4,
-                                   bool paintAlpha = false)
+                                   bool paintAlpha = false, bool isolated = false)
     {
         var col = new Vector3(src[o4], src[o4 + 1], src[o4 + 2]) / 255f;
         var cover = src[o4 + 3] / 255f;
@@ -411,6 +413,8 @@ public static partial class Baker
             var k = Math.Min(1f, alpha);
             if (paintAlpha)
             {
+                if (isolated)
+                    blended = Vector3.Lerp(s, blended, cover);
                 var a = cover + k * (1 - cover);
                 if (a > 1e-5f)
                     col = (col * cover * (1 - k) + Vector3.Clamp(blended, Vector3.Zero, Vector3.One) * k) / a;

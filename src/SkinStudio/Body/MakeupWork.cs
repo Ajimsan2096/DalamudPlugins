@@ -109,7 +109,7 @@ public sealed class MakeupWork
         file = Canvas(pictures.Bare, pictures.Split && pictures.Bare is { } b && b.Width == pictures.Colour.Width && b.Height == pictures.Colour.Height);
         if (pictures.FacePaint)
         {
-            var (w, h) = worn != null ? WorkSize.For(worn.Width, worn.Height, true) : (2048, 2048);
+            var (w, h) = worn != null ? WorkSize.For(worn.Width, worn.Height, TextureSize.Sharp) : (2048, 2048);
             while (Math.Max(w, h) > (face.SidesSplit ? 4096 : 2048))
                 (w, h) = (w / 2, h / 2);
             made = FaceMap.FromFacePaint(face, pictures.Colour, colors, w, h) ?? throw new InvalidOperationException("this face has no place for face paint");

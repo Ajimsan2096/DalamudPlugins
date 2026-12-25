@@ -26,7 +26,7 @@ internal sealed class Painter
         public required BodyScan Scan { get; init; }
         public object Gate { get; } = new();
         public ConcurrentDictionary<string, RgbaImage> Originals { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<(string Path, bool Sharp), RgbaImage> Bases { get; } = new();
+        public Dictionary<(string Path, TextureSize Size), RgbaImage> Bases { get; } = new();
         public Dictionary<string, LiveBake> Drafts { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, LiveBake> Finals { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, TileSet> Rough { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -107,7 +107,7 @@ internal sealed class Painter
         if ((version != Volatile.Read(ref drafted) || !now.Ready) && draft is not { IsCompleted: false })
         {
             var copy = layers.Select(l => l.Snapshot()).ToList();
-            var options = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Sharp = config.SharpTextures, Heights = now.Heights, KeepInk = true };
+            var options = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Size = config.TextureSize, Heights = now.Heights, KeepInk = true };
             draft = Task.Run(() => Draft(now, copy, options, version));
             return;
         }
@@ -116,7 +116,7 @@ internal sealed class Painter
             return;
         var whole = layers.Select(l => l.Snapshot()).ToList();
         var token = (cts = new CancellationTokenSource()).Token;
-        var full = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Sharp = config.SharpTextures, Heights = now.Heights, Calm = true };
+        var full = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Size = config.TextureSize, Heights = now.Heights, Calm = true };
         var live = config.LivePreview;
         var divisor = Math.Clamp(config.PreviewDivisor, 1, 4);
         finalVersion = version;
@@ -145,7 +145,7 @@ internal sealed class Painter
                 foreach (var job in jobs)
                 {
                     var path = job.Texture.GamePath;
-                    var from = DraftBase(s, job.Texture, options.Sharp);
+                    var from = DraftBase(s, job.Texture, options.Size);
                     if (!s.Drafts.TryGetValue(path, out var bake) || !bake.From(from, job.Surfaces))
                     {
                         s.Drafts[path] = bake = new LiveBake(from, job.Kind, job.Surfaces);
@@ -186,17 +186,17 @@ internal sealed class Painter
         Interlocked.Increment(ref revision);
     }
 
-    private static RgbaImage DraftBase(Session s, SkinTexture tex, bool sharp)
+    private static RgbaImage DraftBase(Session s, SkinTexture tex, TextureSize size)
     {
-        if (s.Bases.TryGetValue((tex.GamePath, sharp), out var known))
+        if (s.Bases.TryGetValue((tex.GamePath, size), out var known))
             return known;
         var from = s.Originals.GetOrAdd(tex.GamePath, _ => ForDisplay(tex.Image));
-        var (w, h) = WorkSize.For(tex.Image.Width, tex.Image.Height, sharp);
+        var (w, h) = WorkSize.For(tex.Image.Width, tex.Image.Height, size);
         while (w > DisplaySize || h > DisplaySize)
             (w, h) = (Math.Max(1, w / 2), Math.Max(1, h / 2));
         if (w > from.Width || h > from.Height)
             from = WorkSize.Resize(from, w, h);
-        return s.Bases[(tex.GamePath, sharp)] = from;
+        return s.Bases[(tex.GamePath, size)] = from;
     }
 
     private async Task Finish(Session s, List<Layer> layers, BakeOptions options, bool live, int divisor, int version, CancellationToken ct)
@@ -208,7 +208,7 @@ internal sealed class Painter
             foreach (var job in jobs)
             {
                 var path = job.Texture.GamePath;
-                var from = WorkSize.Base(job.Texture.Image, options.Sharp);
+                var from = WorkSize.Base(job.Texture.Image, options.Size);
                 if (!s.Finals.TryGetValue(path, out var bake) || !bake.From(from, job.Surfaces))
                     s.Finals[path] = bake = new LiveBake(from, job.Kind, job.Surfaces);
                 var tiles = bake.Update(job.Layers, options.With(job.Texture.Overlay, job.Body), ct);
@@ -302,6 +302,22 @@ internal sealed class Painter
         return ReferenceEquals(px, src.Pixels) ? src : new RgbaImage { Width = w, Height = h, Pixels = px };
     }
 
+    /// <summary>
+    /// What the mod would weigh with each <see cref="TextureSize"/>, from what is painted now. Compares whole textures:
+    /// not for the game's thread.
+    /// </summary>
+    public IReadOnlyList<ModWeight>? Weigh(IReadOnlyList<Layer> layers)
+    {
+        if (session is not { Ready: true } s)
+            return null;
+        List<SkinTexture> painted;
+        lock (s.Gate)
+            painted = TextureJob.Plan(s.Scan.Skins, layers).Select(j => j.Texture)
+                                .Where(t => s.Drafts.TryGetValue(t.GamePath, out var draft) && draft.Changed).ToList();
+        var materials = MaterialJob.Plan(s.Scan.Groups, layers);
+        return Enum.GetValues<TextureSize>().Select(size => ModWeight.Of(painted, materials, s.Scan.FaceSplit, size)).ToList();
+    }
+
     public static Dictionary<string, byte[]> MaterialsForSave(BodyScan scan, IEnumerable<Layer> layers)
     {
         var problems = new List<string>();
@@ -314,7 +330,12 @@ internal sealed class Painter
     public Task<List<(TextureJob Job, RgbaImage Image)>> PaintForSave(BodyScan scan, IEnumerable<Layer> layers)
     {
         var copy = layers.Select(l => l.Snapshot()).ToList();
-        var options = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Sharp = config.SharpTextures };
-        return Task.Run(() => TextureJob.Plan(scan.Skins, copy).Select(j => (j, j.Bake(options, CancellationToken.None))).ToList());
+        var options = new BakeOptions { GameNormalGreenDown = config.GameNormalGreenDown, Size = config.TextureSize };
+        return Task.Run(() => TextureJob.Plan(scan.Skins, copy).Select(j => (Job: j, Image: j.Bake(options, CancellationToken.None)))
+                                        .Where(r => Changed(r.Job, r.Image, options)).ToList());
     }
+
+    /// <summary>A sticker is painted on every skin it could reach. Those it doesn't would only make the mod heavier, and hide other mods.</summary>
+    private static bool Changed(TextureJob job, RgbaImage painted, BakeOptions options) =>
+        !painted.Pixels.AsSpan().SequenceEqual(WorkSize.Base(job.Texture.Image, options.Size).Pixels);
 }

@@ -12,16 +12,16 @@ public static class QualityTests
 {
     public static void Run()
     {
-        Check(WorkSize.For(1024, 2048, true) == (2048, 4096) && WorkSize.For(512, 1024, true) == (2048, 4096) && WorkSize.For(256, 512, true) == (2048, 4096),
+        Check(WorkSize.For(1024, 2048, TextureSize.Sharp) == (2048, 4096) && WorkSize.For(512, 1024, TextureSize.Sharp) == (2048, 4096) && WorkSize.For(256, 512, TextureSize.Sharp) == (2048, 4096),
               "sharp: a face's textures are painted at 2048×4096");
-        Check(WorkSize.For(4096, 4096, true) == (4096, 4096) && WorkSize.For(8192, 8192, true) == (8192, 8192) && WorkSize.For(2048, 2048, true) == (4096, 4096),
+        Check(WorkSize.For(4096, 4096, TextureSize.Sharp) == (4096, 4096) && WorkSize.For(8192, 8192, TextureSize.Sharp) == (8192, 8192) && WorkSize.For(2048, 2048, TextureSize.Sharp) == (4096, 4096),
               "sharp: never smaller, body textures up to 4096");
-        Check(WorkSize.For(512, 1024, false) == (512, 1024), "sharp: off keeps the size");
+        Check(WorkSize.For(512, 1024, TextureSize.Original) == (512, 1024), "sharp: off keeps the size");
 
         var small = Builders.Solid(8, 8, 10, 20, 30, 200);
         var big = WorkSize.Resize(small, 32, 32);
         Check(Builders.Px(big, 17, 5)[0] == 10 && Builders.Px(big, 17, 5)[3] == 200, "sharp: an even texture stays the same enlarged");
-        Check(ReferenceEquals(WorkSize.Base(small, true), WorkSize.Base(small, true)), "sharp: a texture is enlarged once");
+        Check(ReferenceEquals(WorkSize.Base(small, TextureSize.Sharp), WorkSize.Base(small, TextureSize.Sharp)), "sharp: a texture is enlarged once");
 
         var pic = Builders.Solid(64, 64, 0, 0, 0, 0);
         for (var y = 0; y < 64; y++)
@@ -38,7 +38,7 @@ public static class QualityTests
             Kind = LayerKind.Color, Surfaces = new List<BakeSurface> { Builders.Quad() }, Layers = new List<Layer> { layer },
         };
         var plain = job.Bake(new BakeOptions(), CancellationToken.None);
-        var sharp = job.Bake(new BakeOptions { Sharp = true }, CancellationToken.None);
+        var sharp = job.Bake(new BakeOptions { Size = TextureSize.Sharp }, CancellationToken.None);
         Check(plain.Width == 16 && sharp.Width == 4096 && sharp.Height == 4096, $"sharp: painted at {sharp.Width}×{sharp.Height}");
         var peak = 0;
         for (var x = 0; x < sharp.Width; x++)

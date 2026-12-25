@@ -55,7 +55,12 @@ public sealed class Configuration : IPluginConfiguration
     public bool Snap { get; set; } = true;
     public bool TransformBarOpen { get; set; } = true;
 
-    public bool SharpTextures { get; set; } = true;
+    public TextureSize TextureSize { get; set; } = TextureSize.Sharp;
+    /// <summary>What it was until 0.26, only read: settings of then keep the size they had.</summary>
+    public bool SharpTextures
+    {
+        set => TextureSize = value ? TextureSize.Sharp : TextureSize.Original;
+    }
 
     public bool GameNormalGreenDown { get; set; } = true;
 

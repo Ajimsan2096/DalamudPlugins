@@ -76,7 +76,7 @@ internal sealed class ModExporter
             var results = await painting!;
             var materials = await Plugin.Framework.RunOnFrameworkThread(() => ws.MaterialsForSave());
             if (results.Count == 0 && materials.Count == 0)
-                throw new InvalidOperationException(Text.T("There is nothing to save: add a layer first.", "No hay nada que guardar: añade una capa primero."));
+                throw new InvalidOperationException(Text.T("There is nothing to save: no layer paints on this body.", "No hay nada que guardar: ninguna capa pinta en este cuerpo."));
 
             var finish = materials.Count > 0;
             var split = scan?.FaceSplit;
@@ -99,6 +99,7 @@ internal sealed class ModExporter
             var dir = Path.Combine(modRoot, folderName);
             using var mod = new ModWriter(dir);
             var i = 0;
+            long bytes = 0;
             foreach (var (gamePath, image) in textures)
             {
                 i++;
@@ -119,14 +120,20 @@ internal sealed class ModExporter
                     DiagLog.Warning(ex, "Body Studio: BC7 conversion failed, saving uncompressed");
                     TexWriter.Write(file, image);
                 }
-                DiagLog.Debug($"Body Studio: wrote {gamePath} ({image.Width}×{image.Height})");
+                var size = new FileInfo(file).Length;
+                bytes += size;
+                DiagLog.Debug($"Body Studio: wrote {gamePath} ({image.Width}×{image.Height}, {TextureWeight.Text(size)})");
             }
 
             SetStatus(Text.T("Writing the mod…", "Escribiendo el mod…"), progress: 0.82f);
             foreach (var (game, data) in materials)
                 File.WriteAllBytes(mod.Stage(game), data);
+            bytes += materials.Values.Sum(m => (long)m.Length);
             if (face != null)
+            {
                 File.WriteAllBytes(mod.Stage(face.ModelGamePath), face.Model);
+                bytes += face.Model.Length;
+            }
             foreach (var lost in ProjectWriter.Write(dir, layers, cfg.LayersBody, layers.Select(l => l.ImagePath)))
                 DiagLog.Warning($"Body Studio: the picture of the layer {lost.Id} is not there and could not be kept with the project");
             mod.Commit(new JObject
@@ -179,7 +186,7 @@ internal sealed class ModExporter
             }
 
             DiagLog.Info($"Body Studio: saved '{folderName}'{(message != null ? ": " + message : string.Empty)}");
-            SetStatus(message ?? Text.TF("Saved as “{0}”.", "Guardado como “{0}”.", folderName), message != null, 1f);
+            SetStatus(message ?? Text.TF("Saved as “{0}” ({1}).", "Guardado como “{0}” ({1}).", folderName, TextureWeight.Text(bytes)), message != null, 1f);
             Plugin.Notify(status!, message != null);
         }
         catch (Exception ex)

@@ -112,5 +112,5 @@ public sealed class TextureJob
     public int Dropped => Baker.Dropped(Layers, Kind);
 
     public RgbaImage Bake(BakeOptions options, CancellationToken ct, ISet<Guid>? reached = null) =>
-        Baker.Bake(WorkSize.Base(Texture.Image, options.Sharp), Kind, Surfaces, Layers, reached, options.With(Texture.Overlay || options.PaintAlpha, Body), ct);
+        Baker.Bake(WorkSize.Base(Texture.Image, options.Size), Kind, Surfaces, Layers, reached, options.With(Texture.Overlay || options.PaintAlpha, Body), ct);
 }

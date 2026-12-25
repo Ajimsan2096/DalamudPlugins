@@ -39,7 +39,9 @@ program. Interface in English, Spanish, German, French and Japanese. It used to 
 - **It reads the body you are wearing now** in Penumbra (the game's or a body mod) and shows the skin texture with its UV map:
   torso, hands, legs and feet at once.
 - **Live preview** on your character, with a temporary Penumbra mod: nothing gets installed.
-- **Sharp textures**: small textures (the face, many normal maps) are painted enlarged up to 4096 so tattoos don't look blurry.
+- **Size of the textures** (when saving, or in *Settings › Quality*): *Sharp* paints small textures (the face, many normal maps)
+  enlarged up to 4096 so tattoos don't look blurry; *Balanced* doubles them once and weighs much less; *Original* leaves them as
+  they are. Each one shows what the mod would weigh.
 - If you change mods in your collection or your look with Glamourer after reading the body, the status bar offers to read it again.
 - Drag the bar next to the canvas to widen the left panel.
 
@@ -152,6 +154,13 @@ like any picture.
 - **Open a saved mod** (*Project*): each mod keeps its layers, pictures and what you erased, so you can change it and save it again.
   *New project* starts without layers (Ctrl+Z undoes everything). Layers you had not saved can be brought back later with
   *Recover layers that were not saved*.
+- **What it weighs**: the save window says how much the mod will take, texture by texture, and warns when it is heavy for people who
+  see you through a sync plugin. Only the textures you painted go in.
+- **Export only the design** (*Project*): what your visible layers paint, as transparent pictures the size of the skin's textures,
+  everything in its place and without the skin of the body's author. There is one for colour, one for relief and one for each
+  channel of the shine. To use one, add it to a layer of its kind on the same body and press *Fill*; for
+  shine, choose the channel in the file's name too. Materials and the wet patterns from *Drenched* are left out: its author only
+  allows sharing them inside a mod.
 - **Save as PNG** a layer or a group, with a transparent background. Painted relief comes out as a normal map with only the scar,
   without the background, to use on another body or in another program.
 

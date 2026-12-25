@@ -14,6 +14,8 @@
     <Compile Include="../../src/SkinStudio/Body/*.cs" Link="Plugin/Body/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Services/Painting/TextureJob.cs" Link="Plugin/Services/TextureJob.cs" />
     <Compile Include="../../src/SkinStudio/Services/Painting/MaterialJob.cs" Link="Plugin/Services/MaterialJob.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Painting/ModWeight.cs" Link="Plugin/Services/ModWeight.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Painting/Design.cs" Link="Plugin/Services/Design.cs" />
     <Compile Include="../../src/SkinStudio/Services/Editing/*.cs" Link="Plugin/Services/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Ipc/IModSwitch.cs" Link="Plugin/Ipc/IModSwitch.cs" />
     <Compile Include="../../src/SkinStudio/Localization/Text.cs" Link="Plugin/Localization/Text.cs" />
@@ -22,6 +24,7 @@
     <Compile Include="../../src/SkinStudio/Services/Storage/OwnMods.cs" Link="Plugin/Services/OwnMods.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ProjectFile.cs" Link="Plugin/Services/ProjectFile.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ProjectWriter.cs" Link="Plugin/Services/ProjectWriter.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/DesignFiles.cs" Link="Plugin/Services/DesignFiles.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ModWriter.cs" Link="Plugin/Services/ModWriter.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/PmpFile.cs" Link="Plugin/Services/PmpFile.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/UnsavedStore.cs" Link="Plugin/Services/UnsavedStore.cs" />

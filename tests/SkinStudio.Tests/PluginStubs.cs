@@ -9,7 +9,8 @@ namespace SkinStudio
     /// <summary>Stand in for the parts of the plugin that need the game.</summary>
     internal sealed class Configuration
     {
-        public bool GameNormalGreenDown = true, SharpTextures = true, LivePreview = true;
+        public bool GameNormalGreenDown = true, LivePreview = true;
+        public Core.TextureSize TextureSize = Core.TextureSize.Sharp;
         public int PreviewDivisor = 1;
     }
 

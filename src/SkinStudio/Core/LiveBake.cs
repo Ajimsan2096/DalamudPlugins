@@ -46,6 +46,8 @@ public sealed class LiveBake
 
     public RgbaImage Output { get; }
     public IReadOnlyCollection<Guid> Reached => reached;
+    /// <summary>Whether any texel is not as it was.</summary>
+    public bool Changed => !Output.Pixels.AsSpan().SequenceEqual(original.Pixels);
 
     public LiveBake(RgbaImage original, LayerKind kind, IReadOnlyList<BakeSurface> surfaces)
     {
