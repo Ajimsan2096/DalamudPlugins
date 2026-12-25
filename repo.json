@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "0.29.1.0",
+    "AssemblyVersion": "1.0.0.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798214661,
+    "LastUpdate": 1798236316,
     "DownloadCount": 0,
-    "Changelog": "- Turning on or painting a layer on \u201cFace paint \u00b7 one side\u201d no longer darkens the whole face in game. If you saved a mod with one, save it again."
+    "Changelog": "- The whole window is new: what you paint on is at the left, your body in the middle, and everything about the selected layer at the right, in tabs (Look, Adjust, Placement, Brush).\n- One \u201cAdd\u201d button for everything: pictures, relief and shine from a file, sigils, wet skin, make-up, blank layers to paint by hand and ready-made effects such as scars or glow.\n- Move, Brush and Eraser are over the view with their name, next to the brush size. \u201cBefore\u201d shows your skin without your layers while you hold it, and \u201cShow\u201d chooses what the view shows.\n- Keyboard shortcuts now work anywhere in the window: with the mouse over Body Studio the keys are the plugin's, and with the mouse outside they are the game's. The brush size is also on + and \u2212, for keyboards without [ ] at hand, and Esc leaves the brush.\n- The transform panel is now the Placement tab, with named buttons. The exact numbers and the tilt open only when you need them.\n- Saving, settings, new project, sigils, wet skin, brushes and shortcuts have their own small windows, which close with Esc.\n- Right-click a layer or a group for everything you can do with it. The list's own buttons are under it.\n- The line at the bottom says what the mouse does, and help (tour, shortcuts, what's new, report) is under the question mark."
   }
 ]
