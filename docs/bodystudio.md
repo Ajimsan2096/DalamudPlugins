@@ -1,0 +1,165 @@
+# <img src="../src/SkinStudio/images/icon.png" alt="" width="40" align="top"> Body Studio: full guide
+
+[← Back to the README](../README.md)
+
+Put tattoos, freckles, make-up or relief (normal maps: scars, muscles…) on your character's skin without Photoshop or a 3D
+program. Interface in English, Spanish, German, French and Japanese. It used to be called *Skin Studio*.
+
+**Contents:** [Commands and shortcuts](#commands-and-shortcuts) · [How it works](#how-it-works) ·
+[Placing layers](#placing-layers) · [Brushes](#brushes-and-eraser) · [Face and make-up](#face-and-make-up) ·
+[Sigils](#sigils-cybersigilism) · [Relief and shine](#relief-and-shine) · [Wet skin](#wet-and-oiled-skin) ·
+[Layers and groups](#layers-and-groups) · [Saving](#saving-and-sharing)
+
+## Commands and shortcuts
+
+| Command | What it does |
+|---|---|
+| `/bodystudio` | Opens the window (`/skinstudio` and `/skin` still work) |
+| `/bodystudio save` | Saves as a mod |
+| `/bodystudio preview [on\|off]` | Live preview |
+| `/bodystudio settings` | Settings |
+| `/bodystudio tour` | Guided tour |
+| `/bodystudio changelog` | What's new |
+| `/bodystudio report` | Copies a report to send when something goes wrong |
+
+| Shortcut | What it does |
+|---|---|
+| Ctrl+Z | Undo |
+| Ctrl+S | Save |
+| Ctrl+D | Duplicate the layer |
+| Ctrl+C / Ctrl+V | Copy and paste layers or groups |
+| Arrow keys | Nudge |
+| Tab | Switch between texture and 3D |
+| E · B · V | Eraser · brush · move |
+| [ and ] | Brush size |
+| M | Mirrored strokes |
+
+## How it works
+
+- **It reads the body you are wearing now** in Penumbra (the game's or a body mod) and shows the skin texture with its UV map:
+  torso, hands, legs and feet at once.
+- **Live preview** on your character, with a temporary Penumbra mod: nothing gets installed.
+- **Sharp textures**: small textures (the face, many normal maps) are painted enlarged up to 4096 so tattoos don't look blurry.
+- If you change mods in your collection or your look with Glamourer after reading the body, the status bar offers to read it again.
+- Drag the bar next to the canvas to widen the left panel.
+
+## Placing layers
+
+Place each picture with the mouse: move, scale, rotate, opacity, tint, blend mode and mirror. Each layer can lie flat on the
+texture or on the body, and switches from one to the other without losing its place.
+
+**On the texture**
+
+- Layers **snap** to the edges, the centre and other layers (Alt to move them freely).
+- *Fill* fits a whole overlay to the texture.
+- Corners scale from the opposite corner (Shift free, Ctrl from the centre), and there are handles on the edges.
+
+**On the body in 3D**
+
+- Turn it, zoom in and place layers with a click, like decals that go from one part to another without cuts. Drag them over the
+  skin and resize or rotate them with the handles (or Ctrl/Alt+wheel).
+- *Both sides* also paints them mirrored on the other side of the body.
+- *Wrap around* goes around the arm, leg or waist like a band and continues behind it. Its width goes around; rotate it 90° to run
+  it lengthwise.
+- *To the other side* / *Copy to the other side* take a tattoo to the same spot on the other side.
+
+**Transform panel**, outside the window, attached to its right
+
+- Move, flip and straighten with buttons. With sliders: rotate, resize, **shrink** (thinner or thicker without changing the length)
+  and **bend** into an arc, for pictures and painted layers alike. Use − and + or Shift for fine steps.
+- With a painted layer (scar, glow, shine, paint) they move, rotate and scale what you painted on the body, without cuts at the
+  texture seams and with a scar's colour, relief and shine together.
+
+**Picture adjustments** for each tattoo, without another program: hue, saturation, brightness and contrast, soft edges, fading in
+any direction, removing a background colour (white, black or the flat blue of a normal map) and aged ink.
+
+## Brushes and eraser
+
+They work on the texture or directly on the body in 3D, and hide or bring back parts of the tattoo without touching the original
+picture. What you erase is saved with the layer and inside the mod.
+
+- **In 3D** they paint the skin under the brush on every piece of the texture it touches. That way, a scar that crosses the middle
+  of the chest or goes from the torso down to the waist isn't cut at the seam.
+- **Settings**: size from 0.1 px, softness, strength and *Taper*. Brushes thinner than a pixel paint a fainter one-pixel line, for
+  scars and fine stitches. *Taper* narrows each stroke to a point at both ends, like a cut.
+- **Ready-made *Scar* layer**: it comes with its brush set up (*Fine scar*: colour, size, softness and taper already chosen). In the
+  brush panel, one click changes it to *Wide scar* or *Fresh cut* (sunken and dark red).
+- **Mirrored strokes** (M): the brush and the eraser paint the same spot on the other side of the body at the same time.
+
+## Face and make-up
+
+Your character's **face** is its own model, including one from a sculpt mod, in 3D and as a flat texture, with the shape of your
+**Customize+** changes or without them. In 3D it looks like it does in game: your eyes, eyelashes, piercings, hair, skin tone, lips
+and face paint.
+
+**Only one side of the face**: the face texture holds half a face and the game draws it on both halves, so whatever you paint on it
+shows on both sides. The *Face paint · one side* skin (and the *Only this side of the face* checkbox of decals on the face) paints
+on your face paint instead, where each side has its own place.
+
+> [!NOTE]
+> Face paint is colour only. You need to have a face paint selected and, to see the colours as they are, its colour set to white.
+
+**Make-up**: takes the make-up from a mod and adds it as separate layers for eyes, lips and the rest, so you can soften it, change
+its colour or erase parts. It accepts `.pmp`, `.ttmp2`, zip, RAR or 7z without extracting, loose textures, face paints, your
+Penumbra mods or the one you are wearing. In the same window you edit the face (from any source) with the brushes, the eraser and
+the layers, on the texture or in 3D, seeing it right away.
+
+## Sigils (cybersigilism)
+
+200 ready-made designs of sharp, thorny lines (spines, gothic crosses, wings, bracelets, crescents, spirals) under the *Sigils*
+button. One click adds them as a black ink tattoo or as a pale pink **scar** raised in the relief, and they move, rotate and scale
+like any picture.
+
+## Relief and shine
+
+- **Normal maps**: they blend with the skin's own relief instead of being pasted on top. You get a warning if a normal map with a
+  flat blue background goes on the body.
+- **Height map**: relief layers from a black and white picture.
+- **Relief from the picture**: the picture itself is also painted on the normal map and follows the layer. It can use the edges of
+  a tattoo's ink, or the whole picture depending on how dark it is, for fine lines and stitches; raised, or sunken with
+  *Shadow depth*.
+- **Shine**: layers that paint the skin's mask texture.
+- **Colour on top**: the *Normal map* and *Shine* views show what the colour layers paint (a tattoo, a photo of a wound, the
+  colour of the scar) so you can trace it while painting the relief (right-click: strength).
+- **Guide to trace over**: a picture can show in every view of the window without ever being painted on the skin or the mod.
+
+## Wet and oiled skin
+
+- **Wet skin** in one click: shine and trickles of water all over the body with the patterns from *Drenched* by Silentbunny (with
+  permission and [credit](../assets/SkinStudio/wet/CREDITS.md)). They are placed as they are on TBSE (male) and Bibo+ (female, also
+  YAB) bodies, and repeated in 3D without seams on any other body.
+- **Wet or oily material**: droplets all over the body or oiled skin, with the values from *[SB] Wet Skin* by skateboards. It only
+  changes those settings of your skin's material, on any body.
+- **Patterns**: any picture can be repeated all over the body in the same way.
+
+## Layers and groups
+
+- Drag layers to reorder them, and delete them with the bin on their row or the right-click menu (also all hidden ones at once).
+  Each one has status icons.
+- **Each effect is its own group**: a folded row with its numbered name (*Scar 1*, *Glow 1*, *Shine · wet 1*, *Wet skin 1*…, which
+  you can change) and a sample of its colour.
+- **Group panel**: shows each of its layers with its eye and its slider (colour strength, relief depth, shine) and a button to open
+  it on its own. For a scar it also shows its colour, and one brush stroke paints the whole group.
+- **Grouping**: drag a layer onto the group's row or use the right-click menu (*Put in a group* → a group or *New group*). *Take out
+  of the group* removes it; *Ungroup* separates them all.
+- **Copy and paste** (Ctrl+C / Ctrl+V, right-click or the paste button above the list): into another project, on another character
+  or after reading another body, in the same place if that body has the same skin (the same body mod).
+
+## Saving and sharing
+
+- **Save as mod**: a normal Penumbra mod with BC7 textures, enabled above your other mods and, if you want, a `.pmp` to share.
+- **Open a saved mod** (*Project*): each mod keeps its layers, pictures and what you erased, so you can change it and save it again.
+  *New project* starts without layers (Ctrl+Z undoes everything).
+- **Save as PNG** a layer or a group, with a transparent background. Painted relief comes out as a normal map with only the scar,
+  without the background, to use on another body or in another program.
+
+## In-game help
+
+- **Guided tour**, step by step through the whole window, in English and Spanish. It is offered the first time, and you can start
+  it again with the graduation cap, from the settings or with `/bodystudio tour`.
+- **What's new** after each update, also in *Settings › Help › What's new*.
+
+## Code
+
+In Spanish: [architecture](skinstudio-architecture.md) · audits [0.6](skinstudio-audit-0.6.md) and
+[0.9.8](skinstudio-audit-0.9.8.md) · [tests with Bibo+, Rue+, YAB+ and TBSE-X](skinstudio-real-mods-0.9.9.md)

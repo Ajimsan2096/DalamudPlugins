@@ -1,18 +1,4 @@
-# Seguridad / Security
-
-## Español
-
-Solo recibe correcciones la **última versión** de cada plugin.
-
-**Si encuentras un fallo de seguridad**, no publiques los detalles. Si en la pestaña
-[Security](https://github.com/Ajimsan2096/DalamudPlugins/security) aparece *Report a vulnerability*, úsalo. Si no,
-abre un issue que diga solo que has encontrado un problema de seguridad y en qué plugin, y se te contestará para verlo en
-privado.
-
-**Antes de pegar un registro o un informe**, échale un vistazo. Los plugins quitan claves, tu usuario de Windows y
-correos, pero ningún filtro es perfecto. No compartas nunca tus archivos de ajustes.
-
-**Si crees que una clave de DeepL o de IA se ha visto**, bórrala en la web del servicio y crea otra.
+# Security / Seguridad
 
 ## English
 
@@ -27,3 +13,17 @@ look at it in private.
 addresses, but no filter is perfect. Never share your settings files.
 
 **If you think a DeepL or AI key has been seen**, delete it on the service's website and create a new one.
+
+## Español
+
+Solo recibe correcciones la **última versión** de cada plugin.
+
+**Si encuentras un fallo de seguridad**, no publiques los detalles. Si en la pestaña
+[Security](https://github.com/Ajimsan2096/DalamudPlugins/security) aparece *Report a vulnerability*, úsalo. Si no,
+abre un issue que diga solo que has encontrado un problema de seguridad y en qué plugin, y se te contestará para verlo en
+privado.
+
+**Antes de pegar un registro o un informe**, échale un vistazo. Los plugins quitan claves, tu usuario de Windows y
+correos, pero ningún filtro es perfecto. No compartas nunca tus archivos de ajustes.
+
+**Si crees que una clave de DeepL o de IA se ha visto**, bórrala en la web del servicio y crea otra.
