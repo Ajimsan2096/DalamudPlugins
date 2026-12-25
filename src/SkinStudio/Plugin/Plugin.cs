@@ -136,6 +136,7 @@ public sealed class Plugin : IDalamudPlugin
         if (Volatile.Read(ref saveAt) is var at and not 0 && DateTime.UtcNow.Ticks >= at && !ImGui.IsAnyMouseDown())
             WriteConfig();
         using var colours = PluginTheme.Push();
+        using var shape = Windows.Ui.Shape();
         windows.Draw();
         Tutorial.Draw();
     }

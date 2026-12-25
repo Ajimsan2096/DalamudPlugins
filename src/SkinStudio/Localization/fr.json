@@ -191,7 +191,6 @@
   "Remove all {0} layer(s)?": "Retirer les {0} calque(s) ?",
   "Removes every layer, to start again. It can be undone.": "Retire tous les calques pour recommencer. C'est annulable.",
   "Reset adjustments": "Réinitialiser les réglages",
-  "Reset view: the whole body (double-click does it too)": "Réinitialiser la vue : tout le corps (un double-clic le fait aussi)",
   "Right": "Droite",
   "Rolls the picture around the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides. Its width goes round the limb (turn it 90° to run it along). A picture wider than the limb's girth is cut where its ends meet.": "Enroule l'image comme une bande autour du bras, de la jambe ou de la taille en dessous, pour qu'elle continue dans le dos au lieu de s'estomper sur les côtés. Sa largeur fait le tour du membre (tournez-la de 90° pour qu'elle suive sa longueur). Une image plus large que le tour du membre est coupée là où ses extrémités se rejoignent.",
   "Rotation": "Rotation",
@@ -293,7 +292,6 @@
   "Your project": "Ton projet",
   "Zoom in": "Zoom avant",
   "Zoom out": "Zoom arrière",
-  "[ and ] also change it.": "[ et ] la changent aussi.",
   "add a picture.": "ajoute une image.",
   "current": "actuel",
   "drawing…": "dessin…",
@@ -1069,5 +1067,10 @@
   "The question mark has this tour, the list of keyboard shortcuts, what's new and the report to send when something goes wrong. The line at the bottom always says what the mouse does in the view.": "Le point d'interrogation contient cette visite, la liste des raccourcis clavier, les nouveautés et le rapport à envoyer quand quelque chose ne va pas. La ligne du bas dit toujours ce que fait la souris dans la vue.",
   "A quick recap: Read my body → pick a skin → add a picture or a normal map → place it flat on the texture or on the body in 3D → check it live → Save as mod.\n\nStart this tour again any time from the help menu (the question mark) or with /bodystudio tour.": "En résumé : Lire mon corps → choisir une peau → ajouter une image ou une normal map → la placer à plat sur la texture ou sur le corps en 3D → vérifier en direct → Enregistrer comme mod.\n\nRelance cette visite quand tu veux depuis le menu d'aide (le point d'interrogation) ou avec /bodystudio tour.",
   "Leave the brush, or close the menu or window": "Poser le pinceau, ou fermer le menu ou la fenêtre",
-  "They work with the mouse over Body Studio. With the mouse outside, the keys are the game's.": "Ils marchent avec la souris sur Body Studio. Souris en dehors, les touches vont au jeu."
+  "They work with the mouse over Body Studio. With the mouse outside, the keys are the game's.": "Ils marchent avec la souris sur Body Studio. Souris en dehors, les touches vont au jeu.",
+  "Camera": "Caméra",
+  "See your body from one side, or the face up close. Dragging turns it too.": "Voir ton corps d'un côté, ou le visage de près. Glisser le fait aussi tourner.",
+  "The whole body": "Le corps entier",
+  "Double-click on the view does it too.": "Un double-clic sur la vue le fait aussi.",
+  "+ and − also change it.": "+ et − la changent aussi."
 }

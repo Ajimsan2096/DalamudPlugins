@@ -191,7 +191,6 @@
   "Remove all {0} layer(s)?": "Alle {0} Ebene(n) entfernen?",
   "Removes every layer, to start again. It can be undone.": "Entfernt alle Ebenen, um neu anzufangen. Lässt sich rückgängig machen.",
   "Reset adjustments": "Anpassungen zurücksetzen",
-  "Reset view: the whole body (double-click does it too)": "Ansicht zurücksetzen: der ganze Körper (ein Doppelklick tut das auch)",
   "Right": "Rechts",
   "Rolls the picture around the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides. Its width goes round the limb (turn it 90° to run it along). A picture wider than the limb's girth is cut where its ends meet.": "Wickelt das Bild wie ein Band um den Arm, das Bein oder die Taille darunter, sodass es hinten weiterläuft, statt an den Seiten zu verblassen. Seine Breite läuft um die Gliedmaße (um 90° drehen, damit es entlang verläuft). Ein Bild, das breiter als der Umfang ist, wird dort abgeschnitten, wo seine Enden sich treffen.",
   "Rotation": "Drehung",
@@ -293,7 +292,6 @@
   "Your project": "Dein Projekt",
   "Zoom in": "Vergrößern",
   "Zoom out": "Verkleinern",
-  "[ and ] also change it.": "[ und ] ändern sie auch.",
   "add a picture.": "füge ein Bild hinzu.",
   "current": "aktuell",
   "drawing…": "wird gezeichnet…",
@@ -1069,5 +1067,10 @@
   "The question mark has this tour, the list of keyboard shortcuts, what's new and the report to send when something goes wrong. The line at the bottom always says what the mouse does in the view.": "Im Fragezeichen findest du diese Tour, die Liste der Tastenkürzel, die Neuigkeiten und den Bericht, den du bei Problemen schicken kannst. Die Zeile unten sagt immer, was die Maus in der Ansicht tut.",
   "A quick recap: Read my body → pick a skin → add a picture or a normal map → place it flat on the texture or on the body in 3D → check it live → Save as mod.\n\nStart this tour again any time from the help menu (the question mark) or with /bodystudio tour.": "Kurz zusammengefasst: Meinen Körper einlesen → eine Haut wählen → ein Bild oder eine Normal Map hinzufügen → flach auf der Textur oder in 3D auf dem Körper platzieren → live prüfen → Als Mod speichern.\n\nDu kannst diese Tour jederzeit neu starten: im Hilfemenü (dem Fragezeichen) oder mit /bodystudio tour.",
   "Leave the brush, or close the menu or window": "Den Pinsel weglegen oder Menü oder Fenster schließen",
-  "They work with the mouse over Body Studio. With the mouse outside, the keys are the game's.": "Sie wirken, solange die Maus über Body Studio ist. Außerhalb gehören die Tasten dem Spiel."
+  "They work with the mouse over Body Studio. With the mouse outside, the keys are the game's.": "Sie wirken, solange die Maus über Body Studio ist. Außerhalb gehören die Tasten dem Spiel.",
+  "Camera": "Kamera",
+  "See your body from one side, or the face up close. Dragging turns it too.": "Deinen Körper von einer Seite sehen oder das Gesicht aus der Nähe. Ziehen dreht ihn auch.",
+  "The whole body": "Der ganze Körper",
+  "Double-click on the view does it too.": "Ein Doppelklick auf die Ansicht macht das auch.",
+  "+ and − also change it.": "+ und − ändern sie auch."
 }

@@ -116,7 +116,7 @@ internal sealed partial class MainWindow
         Ui.Section(T("Tip", "Punta"), FontAwesomeIcon.PaintBrush);
         var tip = (int)Cfg.BrushTip;
         var tips = Enum.GetValues<BrushTip>();
-        if (Ui.Segmented("tip", tips.Select(t => ((FontAwesomeIcon?)null, TipName(t), (string?)TipHelp(t))).ToArray(), ref tip, true))
+        if (Ui.Segmented("tip", tips.Select(t => ((FontAwesomeIcon?)null, TipName(t), (string?)TipHelp(t))).ToArray(), ref tip, true, fill: true))
         {
             Cfg.BrushTip = (BrushTip)tip;
             plugin.SaveConfig();
@@ -130,7 +130,7 @@ internal sealed partial class MainWindow
         Field(T("Brush size", "Tamaño del pincel"));
         BrushSizeSlider(-1);
         ImGui.EndGroup();
-        Tooltip(T("[ and ] also change it.", "[ y ] también lo cambian."));
+        Tooltip(T("+ and − also change it.", "+ y − también lo cambian."));
         BrushSlider(T("Strength", "Fuerza"), l.Painted
             ? T("How much one stroke paints or erases (its opacity). Going over the same spot in one stroke doesn't add up; a new stroke does.",
                 "Cuánto pinta o borra cada trazo (su opacidad). Pasar por el mismo sitio en un trazo no suma; un trazo nuevo sí.")
@@ -220,7 +220,7 @@ internal sealed partial class MainWindow
             default:
             {
                 var v = l.PaintValue?.X ?? Cfg.BrushShine;
-                if (ImGui.SliderFloat(Field(T("Value", "Valor")), ref v, 0f, 1f, "%.2f"))
+                if (Ui.Slider(Field(T("Value", "Valor")), ref v, 0f, 1f, "%.2f"))
                     SetPaintValue(l, new Vector4(v, v, v, 1));
                 TrackPaintValue(l);
                 Tooltip(T("What the brush paints on the channel: 1 high (usually shinier), 0 low (usually matte).",
@@ -333,7 +333,7 @@ internal sealed partial class MainWindow
         if (Ui.Segmented("scarBrush", all.Select(b => ((FontAwesomeIcon?)null, b.Label, (string?)(b.Tip + "\n\n" +
                 T("Sets the brush and the scar's colour; what is already painted stays. Change any setting below afterwards.",
                   "Ajusta el pincel y el color de la cicatriz; lo ya pintado se queda como está. Después puedes cambiar cualquier ajuste de abajo.")))).ToArray(),
-                         ref now, true))
+                         ref now, true, fill: true))
             ApplyScarBrush(all[now], ScarColourLayer(l));
     }
 

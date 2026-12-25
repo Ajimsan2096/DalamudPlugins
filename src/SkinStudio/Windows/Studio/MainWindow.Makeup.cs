@@ -593,7 +593,7 @@ internal sealed partial class MainWindow
 
     private static void MakeupSlider(string label, float value, float min, float max, string format, Action<float> set)
     {
-        if (ImGui.SliderFloat(Field(label), ref value, min, max, format))
+        if (Ui.Slider(Field(label), ref value, min, max, format))
             set(Math.Clamp(value, min, max));
     }
 

@@ -191,7 +191,6 @@
   "Remove all {0} layer(s)?": "{0}枚のレイヤーをすべて削除しますか？",
   "Removes every layer, to start again. It can be undone.": "すべてのレイヤーを削除してやり直します。元に戻せます。",
   "Reset adjustments": "調整をリセット",
-  "Reset view: the whole body (double-click does it too)": "表示をリセット：体全体（ダブルクリックでも可）",
   "Right": "右",
   "Rolls the picture around the arm, leg or waist under it like a band, so it carries on round the back instead of fading at the sides. Its width goes round the limb (turn it 90° to run it along). A picture wider than the limb's girth is cut where its ends meet.": "下にある腕・脚・腰に画像を帯のように巻き付け、側面で消えずに背中まで続けます。画像の幅が周囲を回ります（90°回転すると長さ方向に沿います）。周囲より幅の広い画像は、両端が出会う場所で切れます。",
   "Rotation": "回転",
@@ -293,7 +292,6 @@
   "Your project": "あなたのプロジェクト",
   "Zoom in": "拡大",
   "Zoom out": "縮小",
-  "[ and ] also change it.": "[ と ] でも変更できます。",
   "add a picture.": "画像を追加してください。",
   "current": "現在",
   "drawing…": "描画中…",
@@ -1069,5 +1067,10 @@
   "The question mark has this tour, the list of keyboard shortcuts, what's new and the report to send when something goes wrong. The line at the bottom always says what the mouse does in the view.": "「？」には、このツアー、キーボードショートカットの一覧、更新内容、問題が起きたときに送るレポートがあります。下の行には、ビューでのマウス操作が常に表示されます。",
   "A quick recap: Read my body → pick a skin → add a picture or a normal map → place it flat on the texture or on the body in 3D → check it live → Save as mod.\n\nStart this tour again any time from the help menu (the question mark) or with /bodystudio tour.": "おさらい：体を読み込む → スキンを選ぶ → 画像かノーマルマップを追加 → テクスチャ上に平面で、または3Dで体の上に配置 → ライブで確認 → Modとして保存。\n\nこのツアーは、ヘルプメニュー（？）または /bodystudio tour でいつでも再開できます。",
   "Leave the brush, or close the menu or window": "ブラシを終了、またはメニューやウィンドウを閉じる",
-  "They work with the mouse over Body Studio. With the mouse outside, the keys are the game's.": "マウスがBody Studioの上にある間だけ使えます。外にある間、キーはゲームに届きます。"
+  "They work with the mouse over Body Studio. With the mouse outside, the keys are the game's.": "マウスがBody Studioの上にある間だけ使えます。外にある間、キーはゲームに届きます。",
+  "Camera": "カメラ",
+  "See your body from one side, or the face up close. Dragging turns it too.": "体を一方向から、または顔を間近で見ます。ドラッグでも回せます。",
+  "The whole body": "体全体",
+  "Double-click on the view does it too.": "ビューのダブルクリックでもできます。",
+  "+ and − also change it.": "+ と − でも変更できます。"
 }

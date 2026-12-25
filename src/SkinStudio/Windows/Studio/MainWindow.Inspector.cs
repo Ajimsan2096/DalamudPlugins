@@ -305,7 +305,7 @@ internal sealed partial class MainWindow
                 (null, T("One colour", "Un color"),
                  T("Recolours the whole layer with the tint, keeping only its shape: pure black, pure red, any colour, whatever it was painted or drawn in.",
                    "Recolorea toda la capa con el tinte y solo conserva su forma: negro puro, rojo puro, cualquier color, lo hayas pintado o dibujado como sea.")),
-            }, ref mode))
+            }, ref mode, fill: true))
             Edit(() =>
             {
                 l.TintMode = (TintMode)mode;
@@ -373,7 +373,7 @@ internal sealed partial class MainWindow
                 (FontAwesomeIcon.Sun, T("One channel", "Un canal"), T("Paints one channel of the mask towards the picture's lightness.", "Pinta un canal de la máscara según lo claro de la imagen.")),
                 (FontAwesomeIcon.Tint, T("Wet skin", "Piel mojada"), T("Paints the look of wet skin (shine up, roughness down) where the picture is light.",
                                                                       "Pinta el aspecto de piel mojada (más brillo, menos rugosidad) donde la imagen es clara.")),
-            }, ref paint))
+            }, ref paint, fill: true))
             Edit(() => l.Paint = (MaskPaint)paint);
         if (l.Paint == MaskPaint.Wet)
         {
@@ -451,7 +451,7 @@ internal sealed partial class MainWindow
                                                "Se levanta el contorno de la tinta; su interior plano conserva el relieve de la piel. Para tatuajes.")),
                 (null, T("Whole picture", "Toda la imagen"), T("Every line and shade of the picture becomes relief by its darkness. For detailed pictures: linework, stitching, skin texture.",
                                                               "Cada línea y sombra de la imagen se vuelve relieve según lo oscura que es. Para imágenes con detalle: trazos finos, costuras, textura de la piel.")),
-            }, ref from))
+            }, ref from, fill: true))
             Edit(() => l.ReliefFrom = (ReliefSource)from);
         var sinks = l.ReliefSinks;
         if (ImGui.Checkbox(l.ReliefFrom == ReliefSource.Detail ? T("Shadow depth (dark parts sink)", "Profundidad de sombra (lo oscuro se hunde)")
@@ -491,14 +491,14 @@ internal sealed partial class MainWindow
             LineAt(x + Math.Max(name, column));
         else if (name + need <= width)
             LineAt(x + width - need);
-        return Ui.Segmented(id, items, ref selected, need > width);
+        return Ui.Segmented(id, items, ref selected, need > width, fill: true);
     }
 
     /// <summary>The name and the slider are one item, so the help shows over both.</summary>
     private void SliderEdit(string label, float value, float min, float max, string format, Action<float> set, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
     {
         ImGui.BeginGroup();
-        if (ImGui.SliderFloat(Field(label), ref value, min, max, format, flags))
+        if (Ui.Slider(Field(label), ref value, min, max, format, flags))
             set(value);
         TrackEdit();
         ImGui.EndGroup();
@@ -508,7 +508,7 @@ internal sealed partial class MainWindow
     private void BrushSlider(string label, string help, float value, float min, float max, string format, Action<float> set, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
     {
         ImGui.BeginGroup();
-        if (ImGui.SliderFloat(Field(label), ref value, min, max, format, flags))
+        if (Ui.Slider(Field(label), ref value, min, max, format, flags))
             set(value);
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.SaveConfig();

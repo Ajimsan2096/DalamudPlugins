@@ -1,5 +1,36 @@
 [
   {
+    "Version": "1.0.1",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "The bar over the view is calmer: each group of options is one piece, the brush size and the mirror are at the right, and the camera's buttons are now one menu, “Camera”.",
+        "Sliders show their value beside them, and the rows of the panels reach the edge. With very round Dalamud styles, buttons and icons are no longer cut.",
+        "In Placement, when a value was changed its icon turns into the button that puts it back."
+      ],
+      "es": [
+        "La barra encima de la vista es más limpia: cada grupo de opciones es una sola pieza, el tamaño del pincel y el espejo están a la derecha, y los botones de la cámara son ahora un menú, «Cámara».",
+        "Los deslizadores enseñan su valor al lado, y las filas de los paneles llegan hasta el borde. Con estilos de Dalamud muy redondeados, los botones y los iconos ya no se cortan.",
+        "En Colocación, cuando cambias un valor su icono se convierte en el botón que lo devuelve a como estaba."
+      ],
+      "de": [
+        "Die Leiste über der Ansicht ist ruhiger: Jede Gruppe von Optionen ist ein Stück, Pinselgröße und Spiegeln stehen rechts, und die Kameraknöpfe sind jetzt ein Menü, „Kamera“.",
+        "Regler zeigen ihren Wert daneben, und die Zeilen reichen bis zum Rand. Mit sehr runden Dalamud-Stilen werden Knöpfe und Symbole nicht mehr abgeschnitten.",
+        "Unter Platzierung wird das Symbol eines geänderten Werts zum Knopf, der ihn zurücksetzt."
+      ],
+      "fr": [
+        "La barre au-dessus de la vue est plus claire : chaque groupe d'options forme un seul bloc, la taille du pinceau et le miroir sont à droite, et les boutons de caméra sont un menu, « Caméra ».",
+        "Les curseurs affichent leur valeur à côté, et les lignes vont jusqu'au bord. Avec des styles Dalamud très arrondis, boutons et icônes ne sont plus coupés.",
+        "Dans Placement, l'icône d'une valeur modifiée devient le bouton qui la rétablit."
+      ],
+      "ja": [
+        "ビューの上のバーがすっきりしました。選択肢はグループごとに1つにまとまり、ブラシサイズとミラーは右側に、カメラのボタンは「カメラ」メニューになりました。",
+        "スライダーの値は横に表示され、パネルの行は端まで届きます。角の丸いDalamudスタイルでもボタンやアイコンが切れなくなりました。",
+        "「配置」では、変更した値のアイコンが元に戻すボタンになります。"
+      ]
+    }
+  },
+  {
     "Version": "1.0.0",
     "Date": "2026-12-25",
     "Changes": {

@@ -135,9 +135,9 @@ internal sealed partial class MainWindow
     private void MirrorStrokeToggle()
     {
         var on = Cfg.BrushMirror;
-        if (Ui.IconButtonWithState(FontAwesomeIcon.ArrowsAltH, T("Mirror", "Espejo"), on,
-                          T("Mirror strokes (M): the brush and the eraser also paint the same spot on the other side of the body (left ↔ right), on the texture and in 3D.",
-                            "Trazos en espejo (M): el pincel y el borrador pintan también el mismo sitio en el otro lado del cuerpo (izquierda ↔ derecha), en la textura y en 3D.")))
+        var help = T("Mirror strokes (M): the brush and the eraser also paint the same spot on the other side of the body (left ↔ right), on the texture and in 3D.",
+                            "Trazos en espejo (M): el pincel y el borrador pintan también el mismo sitio en el otro lado del cuerpo (izquierda ↔ derecha), en la textura y en 3D.");
+        if (barNarrow ? Ui.IconButton("mirror", FontAwesomeIcon.ArrowsAltH, help, on) : Ui.IconButtonWithState(FontAwesomeIcon.ArrowsAltH, T("Mirror", "Espejo"), on, help))
         {
             Cfg.BrushMirror = !on;
             plugin.SaveConfig();

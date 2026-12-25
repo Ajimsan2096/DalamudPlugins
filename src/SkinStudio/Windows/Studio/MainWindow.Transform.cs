@@ -114,7 +114,13 @@ internal sealed partial class MainWindow
 
             var across = painted ? session?.Across == true : l.IsTall;
             var way = across ? 1 : 0;
-            if (Choice(T("Long side", "Lado largo"), "tfAcross", new (FontAwesomeIcon?, string, string?)[]
+            var side = ImGui.GetCursorPosX();
+            ImGui.AlignTextToFramePadding();
+            Ui.Icon(FontAwesomeIcon.RulerHorizontal, Muted);
+            LineAt(side + S(25));
+            ImGui.TextUnformatted(Fit(T("Long side", "Lado largo"), full * KnobColumn - S(28)));
+            LineAt(side + MathF.Floor(full * KnobColumn));
+            if (Ui.Segmented("tfAcross", new (FontAwesomeIcon?, string, string?)[]
                 {
                     (FontAwesomeIcon.ArrowsAltH, T("Width", "Ancho"), painted
                         ? T("Shrink and bend it along its longest way", "Encoger y doblar a lo largo de su lado más largo")
@@ -122,7 +128,7 @@ internal sealed partial class MainWindow
                     (FontAwesomeIcon.ArrowsAltV, T("Height", "Alto"), painted
                         ? T("Shrink and bend it the other way, across", "Encoger y doblar en el otro sentido, a lo ancho")
                         : T("Its height is its length: that side bends, and its width shrinks", "Su alto es su largo: ese lado se dobla y su ancho se encoge")),
-                }, ref way))
+                }, ref way, fill: true))
                 SetAcross(l, way == 1);
             using (ImRaii.Disabled(!painted && l.Image == null))
                 KnobRow(l, Knob.Thickness, FontAwesomeIcon.CompressAlt, T("Thickness", "Grosor"),
@@ -169,7 +175,10 @@ internal sealed partial class MainWindow
         return clicked;
     }
 
-    /// <summary>One line: the name, a step less, the slider, a step more and, when it was changed, the way back.</summary>
+    /// <summary>Where the controls of the placement rows begin, as a part of the width.</summary>
+    private const float KnobColumn = 0.36f;
+
+    /// <summary>One line: the name, a step less, the slider and a step more. When it was changed, its icon is the way back.</summary>
     private void KnobRow(Layer l, Knob knob, FontAwesomeIcon icon, string label, string tip, float min, float max, string format,
                          ImGuiSliderFlags flags, float? neutral, bool fine)
     {
@@ -178,20 +187,35 @@ internal sealed partial class MainWindow
         var value = KnobValue(l, knob);
         var b = MathF.Round(ImGui.GetFrameHeight());
         var gap = S(3);
-        var column = MathF.Floor(full * 0.33f);
+        var column = MathF.Floor(full * KnobColumn);
         var x = ImGui.GetCursorPosX();
-        ImGui.AlignTextToFramePadding();
-        Ui.Icon(icon, Muted);
+        if (neutral is { } zero && MathF.Abs(value - zero) >= 0.5f)
+        {
+            // In the place of the icon, so the row stays as wide as the others.
+            var at = ImGui.GetCursorScreenPos();
+            if (ImGui.InvisibleButton("##reset", new Vector2(S(22), b)))
+                KnobStep(l, knob, zero);
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+                ImGui.GetWindowDrawList().AddText(at + new Vector2(0, (b - ImGui.GetTextLineHeight()) / 2),
+                                                  ImGui.GetColorU32(ImGui.IsItemHovered() ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Ui.Accent), FontAwesomeIcon.UndoAlt.ToIconString());
+            Tooltip(T("Back to how it was", "Volver a como estaba"));
+        }
+        else
+        {
+            ImGui.AlignTextToFramePadding();
+            Ui.Icon(icon, Muted);
+        }
         LineAt(x + S(25));
+        ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(Fit(label, column - S(28)));
         Tooltip(tip);
         LineAt(x + column);
         if (ToolButton("less", FontAwesomeIcon.Minus, tip, b, repeat: true))
             KnobStep(l, knob, Stepped(-1));
         ImGui.SameLine(0, gap);
-        ImGui.SetNextItemWidth(full - column - (b + gap) * 3);
+        ImGui.SetNextItemWidth(full - column - (b + gap) * 2 - S(6));
         value = KnobValue(l, knob);
-        var changed = ImGui.SliderFloat("##value", ref value, min, max, format, flags | ImGuiSliderFlags.AlwaysClamp | ImGuiSliderFlags.NoRoundToFormat);
+        var changed = Ui.Slider("##value", ref value, min, max, format, flags | ImGuiSliderFlags.AlwaysClamp | ImGuiSliderFlags.NoRoundToFormat);
         var ended = ImGui.IsItemDeactivatedAfterEdit();
         if (ImGui.IsItemActivated())
             Ed.Begin();
@@ -210,15 +234,9 @@ internal sealed partial class MainWindow
             Ed.End();
         }
         Tooltip(tip);
-        ImGui.SameLine(0, gap);
+        LineAt(x + full - b);
         if (ToolButton("more", FontAwesomeIcon.Plus, tip, b, repeat: true))
             KnobStep(l, knob, Stepped(1));
-        if (neutral is { } zero && MathF.Abs(value - zero) >= 0.5f)
-        {
-            ImGui.SameLine(0, gap);
-            if (Ui.GhostButton("reset", FontAwesomeIcon.UndoAlt, T("Back to how it was", "Volver a como estaba")))
-                KnobStep(l, knob, zero);
-        }
 
         float Stepped(int way) => knob switch
         {

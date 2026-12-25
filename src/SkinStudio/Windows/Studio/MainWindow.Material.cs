@@ -42,7 +42,7 @@ internal sealed partial class MainWindow
             {
                 (FontAwesomeIcon.Tint, T("Wet", "Mojado"), FinishTip(FinishKind.Wet)),
                 (FontAwesomeIcon.Flask, T("Oily", "Aceitoso"), FinishTip(FinishKind.Oily)),
-            }, ref finish, true))
+            }, ref finish, true, fill: true))
             Edit(() =>
             {
                 l.Finish = (FinishKind)finish;

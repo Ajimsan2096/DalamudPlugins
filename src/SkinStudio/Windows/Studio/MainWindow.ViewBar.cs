@@ -16,15 +16,21 @@ internal sealed partial class MainWindow
 {
     private const string ViewMenu = "##viewOptions";
 
+    private bool barNarrow;
+
+    private string BarName(string name) => barNarrow ? string.Empty : name;
+
     private void DrawViewBar()
     {
         var start = ImGui.GetCursorScreenPos();
+        // In a narrow window the tools and the views are icons, with their name in the help, so the bar stays in two rows.
+        barNarrow = ImGui.GetContentRegionAvail().X < S(470);
         var v = (int)view;
         if (Ui.Segmented("view", new (FontAwesomeIcon?, string, string?)[]
             {
-                (FontAwesomeIcon.Image, T("Texture", "Textura"), T("The skin texture with its UV layout: place layers flat on it (Tab switches).",
+                (FontAwesomeIcon.Image, BarName(T("Texture", "Textura")), T("The skin texture with its UV layout: place layers flat on it (Tab switches).",
                                                                    "La textura de la piel con su mapa UV: coloca capas planas sobre ella (Tab cambia).")),
-                (FontAwesomeIcon.Cube, T("Body (3D)", "Cuerpo (3D)"), T("Your body in 3D: click on it to place layers like stickers, and see the result from every side (Tab switches).",
+                (FontAwesomeIcon.Cube, BarName(T("Body (3D)", "Cuerpo (3D)")), T("Your body in 3D: click on it to place layers like stickers, and see the result from every side (Tab switches).",
                                                                        "Tu cuerpo en 3D: haz clic en él para poner capas como calcomanías y ver el resultado desde todos los lados (Tab cambia).")),
             }, ref v))
             view = (View)v;
@@ -39,18 +45,19 @@ internal sealed partial class MainWindow
         var show = T("Show", "Mostrar");
         var need = Ui.ButtonWidth(FontAwesomeIcon.History, before) + ImGui.GetStyle().ItemSpacing.X + Ui.MenuButtonWidth(FontAwesomeIcon.Eye, show);
         // Without room next to the rest they are icons, still in the same line.
-        if (ImGui.GetItemRectMax().X + S(8) + need > ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X)
+        if (ImGui.GetItemRectMax().X + S(4) + need > ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X)
         {
             before = show = string.Empty;
             need = Ui.ButtonWidth(FontAwesomeIcon.History, before) + ImGui.GetStyle().ItemSpacing.X + Ui.MenuButtonWidth(FontAwesomeIcon.Eye, show);
         }
         Ui.AlignRight(need);
         using (ImRaii.Disabled(Ws.Scan == null || Layers.Count == 0))
-            Ui.Button(FontAwesomeIcon.History, before.Length > 0 ? before : "##before");
+            using (ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero))
+                Ui.Button(FontAwesomeIcon.History, before.Length > 0 ? before : "##before");
         showBefore = ImGui.IsItemActive();
         Tooltip(T("Hold it down to see your skin as it was, without your layers.", "Mantenlo pulsado para ver tu piel como estaba, sin tus capas."));
         ImGui.SameLine();
-        if (Ui.MenuButton("viewMenu", FontAwesomeIcon.Eye, show, T("What the view shows: grid, body parts, hair, colours, snapping.", "Lo que muestra la vista: malla, partes, pelo, colores, ajuste automático.")))
+        if (Ui.MenuButton("viewMenu", FontAwesomeIcon.Eye, show, T("What the view shows: grid, body parts, hair, colours, snapping.", "Lo que muestra la vista: malla, partes, pelo, colores, ajuste automático."), quiet: true))
             ImGui.OpenPopup(ViewMenu);
         DrawViewMenu();
 
@@ -69,10 +76,10 @@ internal sealed partial class MainWindow
             (null, T("Shine", "Brillo"), T("Show one channel of the skin's mask texture in grey (where shine layers are painted): the selected shine layer's channel, else red.",
                                            "Muestra en gris un canal de la textura de máscara de la piel (donde se pintan las capas de brillo): el de la capa de brillo seleccionada o, si no, el rojo.")),
         };
-        Ui.Flow(Ui.SegmentedWidth(kinds), S(14));
+        Ui.Flow(Ui.SegmentedWidth(kinds), S(barNarrow ? 6 : 14));
         var start = ImGui.GetCursorScreenPos();
         var k = (int)viewKind;
-        if (Ui.Segmented("kind", kinds, ref k))
+        if (Ui.Segmented("kind", kinds, ref k, quiet: true))
             viewKind = (LayerKind)k;
         if (Ws.Scan != null && !inFaceEditor)
             Tut.AnchorRect("view.kind", start, ImGui.GetItemRectMax());
@@ -90,9 +97,9 @@ internal sealed partial class MainWindow
             (null, T("Head", "Cabeza"), T("The head alone, close up: paint the face without the body in the way.",
                                           "La cabeza sola, de cerca: pinta la cara sin el cuerpo en medio.")),
         };
-        Ui.Flow(Ui.SegmentedWidth(parts), S(14));
+        Ui.Flow(Ui.SegmentedWidth(parts), S(barNarrow ? 6 : 14));
         var part = Math.Clamp(Cfg.Show3DPart, 0, 2);
-        if (Ui.Segmented("look3dPart", parts, ref part))
+        if (Ui.Segmented("look3dPart", parts, ref part, quiet: true))
         {
             Cfg.Show3DPart = part;
             plugin.SaveConfig();
@@ -109,12 +116,12 @@ internal sealed partial class MainWindow
         using (ImRaii.Disabled(!paintable && tool == Tool.Move))
             if (Ui.Segmented("tools", new (FontAwesomeIcon?, string, string?)[]
                 {
-                    (FontAwesomeIcon.ArrowsAlt, T("Move", "Mover"), T("Move and place (V)", "Mover y colocar (V)")),
-                    (FontAwesomeIcon.PaintBrush, T("Brush", "Pincel"), !paintable ? choose : painted
+                    (FontAwesomeIcon.ArrowsAlt, BarName(T("Move", "Mover")), T("Move and place (V)", "Mover y colocar (V)")),
+                    (FontAwesomeIcon.PaintBrush, BarName(T("Brush", "Pincel")), !paintable ? choose : painted
                         ? T("Brush (B): paints on this layer.", "Pincel (B): pinta en esta capa.")
                         : T("Brush (B): brings back what the eraser hid. To paint freely, add a layer to paint by hand (“Add”).",
                             "Pincel (B): recupera lo que ocultó el borrador. Para pintar libremente, añade una capa para pintar a mano (“Añadir”).")),
-                    (FontAwesomeIcon.Eraser, T("Eraser", "Borrador"), !paintable ? choose : painted
+                    (FontAwesomeIcon.Eraser, BarName(T("Eraser", "Borrador")), !paintable ? choose : painted
                         ? T("Eraser (E): takes away what you painted.", "Borrador (E): quita lo que pintaste.")
                         : T("Eraser (E): hides part of the picture. Nothing is lost: the brush brings it back.",
                             "Borrador (E): oculta parte de la imagen. No se pierde nada: el pincel la recupera.")),
@@ -122,23 +129,32 @@ internal sealed partial class MainWindow
                 SetTool(t switch { 1 => Tool.Brush, 2 => Tool.Erase, _ => Tool.Move });
         if (tool == Tool.Move)
             return;
-        Ui.Flow(Ui.ButtonWidth(FontAwesomeIcon.ArrowsAltH, T("Mirror", "Espejo")), S(14));
-        MirrorStrokeToggle();
-        Ui.Flow(S(110), S(14));
+        // What the brush needs, at the other end of the row.
+        var mirror = barNarrow ? Ui.IconButtonWidth(FontAwesomeIcon.ArrowsAltH) : Ui.ButtonWidth(FontAwesomeIcon.ArrowsAltH, T("Mirror", "Espejo"));
+        var size = BarName(T("Size", "Tamaño"));
+        var name = barNarrow ? 0 : ImGui.CalcTextSize(size).X + S(8);
+        var room = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X - ImGui.GetItemRectMax().X - S(14);
+        var slider = Math.Min(S(200), Math.Max(S(110), room - name - S(16) - mirror));
+        Ui.AlignRight(Math.Min(ImGui.GetContentRegionAvail().X, name + slider + S(16) + mirror));
         ImGui.BeginGroup();
-        ImGui.AlignTextToFramePadding();
-        Ui.Icon(FontAwesomeIcon.Circle, Muted);
-        ImGui.SameLine();
-        BrushSizeSlider(Math.Min(S(190), ImGui.GetContentRegionAvail().X));
+        if (!barNarrow)
+        {
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(Muted, size);
+            ImGui.SameLine(0, S(8));
+        }
+        BrushSizeSlider(slider);
         ImGui.EndGroup();
-        Tooltip(T("Brush size", "Tamaño del pincel") + ". " + T("[ and ] also change it.", "[ y ] también lo cambian."));
+        Tooltip(T("Brush size", "Tamaño del pincel") + ". " + T("+ and − also change it.", "+ y − también lo cambian."));
+        ImGui.SameLine(0, S(16) + slider - ImGui.GetItemRectSize().X + name);
+        MirrorStrokeToggle();
     }
 
     private void BrushSizeSlider(float width)
     {
         var size = Cfg.BrushSize;
         ImGui.SetNextItemWidth(width);
-        if (ImGui.SliderFloat("##brushSize", ref size, MinBrushSize, 300f, size < 1 ? "%.2f px" : size < 10 ? "%.1f px" : "%.0f px", ImGuiSliderFlags.Logarithmic))
+        if (Ui.Slider("##brushSize", ref size, MinBrushSize, 300f, size < 1 ? "%.2f px" : size < 10 ? "%.1f px" : "%.0f px", ImGuiSliderFlags.Logarithmic))
             Cfg.BrushSize = size;
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.SaveConfig();
@@ -200,8 +216,9 @@ internal sealed partial class MainWindow
     private void OpacitySlider(string label, float value, Action<float> set)
     {
         using var indent = ImRaii.PushIndent(ImGui.GetFrameHeight() + S(4));
-        ImGui.SetNextItemWidth(S(130));
-        if (ImGui.SliderFloat(label, ref value, 0.1f, 1f, "%.2f"))
+        ImGui.TextColored(Muted, label);
+        ImGui.SetNextItemWidth(S(200));
+        if (Ui.Slider("##" + label, ref value, 0.1f, 1f, "%.2f"))
             set(value);
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.SaveConfig();
@@ -249,36 +266,38 @@ internal sealed partial class MainWindow
         plugin.SaveConfig();
     }
 
-    /// <summary>The camera's buttons, over the 3D view as the zoom is over the texture.</summary>
+    private const string CameraMenu = "##camera";
+
+    /// <summary>The camera's menu, over the 3D view as the zoom is over the texture.</summary>
     private void DrawCameraControls(Vector2 origin, Vector2 avail)
     {
-        using var dark = PluginTheme.OverDark();
-        var sides = new[]
+        var label = T("Camera", "Cámara");
+        using (PluginTheme.OverDark())
+        using (ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.06f, 0.06f, 0.06f, 0.75f)))
         {
-            (T("Front", "Delante"), 0f), (T("Back", "Detrás"), MathF.PI), (T("Left", "Izquierda"), -MathF.PI / 2), (T("Right", "Derecha"), MathF.PI / 2),
-        };
-        var gap = S(2);
-        var face = Ws.Scan?.Face != null;
-        var width = sides.Sum(s => PlainButtonWidth(s.Item1) + gap) + Ui.IconButtonWidth(FontAwesomeIcon.Expand) + (face ? Ui.IconButtonWidth(FontAwesomeIcon.Smile) + gap : 0);
-        ImGui.SetCursorScreenPos(new Vector2(Math.Max(origin.X + S(4), origin.X + avail.X - width - S(8)), origin.Y + S(6)));
-        using var sp = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(gap, 0));
-        using var bg = ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.06f, 0.06f, 0.06f, 0.75f));
-        foreach (var (label, yaw) in sides)
-        {
-            if (ImGui.Button(label + "##cam"))
-            {
-                cam.Yaw = yaw;
-                cam.Pitch = 0;
-            }
-            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(Math.Max(origin.X + S(4), origin.X + avail.X - Ui.MenuButtonWidth(FontAwesomeIcon.Video, label) - S(8)), origin.Y + S(6)));
+            if (Ui.MenuButton("camera", FontAwesomeIcon.Video, label, T("See your body from one side, or the face up close. Dragging turns it too.",
+                                                                       "Ver tu cuerpo desde un lado, o la cara de cerca. Arrastrar también lo gira.")))
+                ImGui.OpenPopup(CameraMenu);
         }
-        if (face)
+        using var menu = Ui.Menu(CameraMenu);
+        if (!menu)
+            return;
+        void Side(FontAwesomeIcon icon, string name, float yaw)
         {
-            if (Ui.IconButton("camFace", FontAwesomeIcon.Smile, T("The face up close", "La cara de cerca")))
-                FocusFace();
-            ImGui.SameLine();
+            if (!Ui.MenuRow(icon, name, string.Empty, Ui.Accent))
+                return;
+            cam.Yaw = yaw;
+            cam.Pitch = 0;
         }
-        if (Ui.IconButton("camReset", FontAwesomeIcon.Expand, T("Reset view: the whole body (double-click does it too)", "Restablecer vista: el cuerpo entero (también con doble clic)")))
+        Side(FontAwesomeIcon.ArrowDown, T("Front", "Delante"), 0f);
+        Side(FontAwesomeIcon.ArrowUp, T("Back", "Detrás"), MathF.PI);
+        Side(FontAwesomeIcon.ArrowLeft, T("Left", "Izquierda"), -MathF.PI / 2);
+        Side(FontAwesomeIcon.ArrowRight, T("Right", "Derecha"), MathF.PI / 2);
+        ImGui.Separator();
+        if (Ws.Scan?.Face != null && Ui.MenuRow(FontAwesomeIcon.Smile, T("The face up close", "La cara de cerca"), string.Empty, Ui.Accent))
+            FocusFace();
+        if (Ui.MenuRow(FontAwesomeIcon.Expand, T("The whole body", "El cuerpo entero"), T("Double-click on the view does it too.", "También con doble clic en la vista."), Ui.Accent))
             ResetCamera();
     }
 

@@ -11,7 +11,7 @@ namespace SkinStudio.Windows;
 internal static partial class Ui
 {
     /// <summary>A button that opens a menu under it: it carries a small arrow, so it is told apart from one that acts at once.</summary>
-    public static bool MenuButton(string id, FontAwesomeIcon? icon, string text, string tooltip, bool primary = false, float width = 0, bool lit = false)
+    public static bool MenuButton(string id, FontAwesomeIcon? icon, string text, string tooltip, bool primary = false, float width = 0, bool lit = false, bool quiet = false)
     {
         var size = new Vector2(Math.Max(width, MenuButtonWidth(icon, text)), ImGui.GetFrameHeight());
         var pos = ImGui.GetCursorScreenPos();
@@ -19,7 +19,8 @@ internal static partial class Ui
         bool clicked;
         using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f), coloured)
                      .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.75f), coloured)
-                     .Push(ImGuiCol.ButtonActive, PluginTheme.Fill(Accent, 0.90f), coloured))
+                     .Push(ImGuiCol.ButtonActive, PluginTheme.Fill(Accent, 0.90f), coloured)
+                     .Push(ImGuiCol.Button, Vector4.Zero, quiet))
             clicked = ImGui.Button("##" + id, size);
         // Only text and icons are drawn over the button, which keeps being the last item.
         var dl = ImGui.GetWindowDrawList();
@@ -245,12 +246,6 @@ internal static partial class Ui
         var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
         if (ImGui.GetItemRectMax().X + gap + width <= right + 1)
             ImGui.SameLine(0, gap);
-    }
-
-    public static float SegmentedWidth((FontAwesomeIcon? Icon, string Label, string? Tip)[] items)
-    {
-        var style = ImGui.GetStyle();
-        return items.Sum(i => ImGui.CalcTextSize(i.Label).X + style.FramePadding.X * 2 + (i.Icon is { } icon ? IconWidth(icon) + style.ItemInnerSpacing.X : 0)) + S(1) * (items.Length - 1);
     }
 
     /// <summary>The title of the first part of a panel, with a button at its right.</summary>

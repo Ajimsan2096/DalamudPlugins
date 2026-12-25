@@ -378,7 +378,7 @@ internal sealed partial class MainWindow
         var changed = false;
         void Slider(string label, string help, float value, float min, float max, string format, Action<float> set, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
         {
-            if (ImGui.SliderFloat(Field(label), ref value, min, max, format, flags))
+            if (Ui.Slider(Field(label), ref value, min, max, format, flags))
                 set(value);
             changed |= ImGui.IsItemDeactivatedAfterEdit();
             Tooltip(help);

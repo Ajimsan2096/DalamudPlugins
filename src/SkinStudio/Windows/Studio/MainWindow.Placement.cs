@@ -73,7 +73,7 @@ internal sealed partial class MainWindow
                 (FontAwesomeIcon.Cube, T("On the body (3D)", "En el cuerpo (3D)"),
                  T("Projected like a sticker from the 3D view, so it can cross from one part to another without cuts.",
                    "Se proyecta como una calcomanía desde la vista 3D, así puede pasar de una parte a otra sin cortes.")),
-            }, ref mode))
+            }, ref mode, fill: true))
         {
             if (mode == (int)PlacementMode.Projected && l.Size.X * l.Size.Y >= 0.25f)
                 ImGui.OpenPopup(OverlayDialog);

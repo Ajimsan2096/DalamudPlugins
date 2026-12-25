@@ -82,7 +82,7 @@ internal sealed partial class MainWindow
                                                  "Todo lo que pinta la capa emite luz, sea del color que sea. Para tatuajes y para lo que pintas.")),
                 (null, T("Light parts", "Partes claras"), T("Light by how light the picture is: white gives off all of it, black none. For pictures with outlines and shadows.",
                                                           "Luz según lo clara que es la imagen: el blanco la emite entera y el negro nada. Para imágenes con contornos y sombras.")),
-            }, ref from))
+            }, ref from, fill: true))
             Edit(() => l.GlowFrom = (GlowSource)from);
         SliderEdit(T("Amount of light", "Cantidad de luz"), l.Glow, 0.02f, 1f, "%.2f", v => l.Glow = Math.Clamp(v, 0.02f, 1f));
         Tooltip(T("How much light this layer gives off, next to the others on the same skin. The layer's opacity counts too.",

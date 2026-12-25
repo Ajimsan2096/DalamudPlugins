@@ -96,7 +96,7 @@ internal sealed partial class MainWindow
                 (FontAwesomeIcon.Cube, T("Repeated in 3D (any body)", "Repetido en 3D (cualquier cuerpo)"),
                  T("A seamless piece of the pattern repeated over the body in 3D, the drips always running down: for female bodies, other body mods and any UV layout.",
                    "Un trozo sin costuras del patrón repetido por el cuerpo en 3D, con las gotas siempre cayendo hacia abajo: para cuerpos femeninos, otros mods de cuerpo y cualquier mapa UV.")),
-            }, ref fit))
+            }, ref fit, fill: true))
             wetRepeat = fit == 1;
         Ui.Hint(group.IsFace
             ? T("The face: use “Repeated in 3D” for the patterns and drips.", "La cara: usa «Repetido en 3D» para los patrones y las gotas.")
