@@ -1,5 +1,26 @@
 [
   {
+    "Version": "1.0.3",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Very bright light keeps soft edges: thin lines no longer look jagged or lumpy on your character, near or far. Save your mod again to see it. Up to a brightness of 1 nothing changes."
+      ],
+      "es": [
+        "La luz muy intensa conserva los bordes suaves: las líneas finas ya no se ven dentadas ni con bultos en tu personaje, ni de cerca ni de lejos. Vuelve a guardar tu mod para verlo. Hasta una luminosidad de 1 no cambia nada."
+      ],
+      "de": [
+        "Sehr helles Licht behält weiche Ränder: Dünne Linien wirken auf deinem Charakter nicht mehr gezackt oder klumpig, weder nah noch fern. Speichere deinen Mod erneut, um es zu sehen. Bis zu einer Helligkeit von 1 ändert sich nichts."
+      ],
+      "fr": [
+        "Une lumière très forte garde des bords doux : les lignes fines ne paraissent plus dentelées ni bosselées sur ton personnage, de près comme de loin. Enregistre à nouveau ton mod pour le voir. Jusqu'à une luminosité de 1, rien ne change."
+      ],
+      "ja": [
+        "とても明るい光でも縁がなめらかになりました。細い線が、近くでも遠くでもギザギザやでこぼこに見えなくなります。反映するにはModをもう一度保存してください。明るさ1までは変わりません。"
+      ]
+    }
+  },
+  {
     "Version": "1.0.2",
     "Date": "2026-12-25",
     "Changes": {

@@ -24,6 +24,8 @@ public sealed class TextureJob
     public bool Dark => Glows && !OwnLight;
     /// <summary>The one light the skin can have, as its material holds it.</summary>
     public Vector3 Light => Layers.LastOrDefault(l => l.Lights) is { } top ? Layer.LightOf(top.GlowColour, top.GlowPower) : Vector3.Zero;
+    /// <summary>How bright its light is, to compress it with care; null when it has none.</summary>
+    public float? Dazzle => Lit || OwnLight ? LightFade.Dazzle(Light) : null;
     /// <summary>Whether the last <see cref="Bake"/> left light on the skin.</summary>
     public bool Lit { get; private set; }
 
@@ -139,6 +141,7 @@ public sealed class TextureJob
             light.FromHeight = false;
             light.OpenGlNormal = false;
             light.Strength = l.Glow;
+            light.Dazzle = LightFade.Dazzle(Layer.LightOf(l.GlowColour, l.GlowPower) * Math.Clamp(l.Glow, 0f, 1f) * Math.Clamp(l.Opacity, 0f, 1f));
             yield return light;
         }
     }

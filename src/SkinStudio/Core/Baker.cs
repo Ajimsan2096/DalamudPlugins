@@ -489,7 +489,11 @@ public static partial class Baker
             hits[i] = true;
             if (l.Layer.Lights)
             {
-                var ink = Math.Min(1f, Ink(l, st, pos, nrm, weight, out var colour)) * Math.Clamp(l.Layer.Strength, 0f, 1f);
+                var ink = Math.Min(1f, Ink(l, st, pos, nrm, weight, out var colour));
+                // Only the shape fades: how much light the layer gives stays as it was chosen.
+                if (l.Layer.Dazzle > 0f && ink > 0f)
+                    ink = Math.Clamp(l.Layer.Opacity, 0f, 1f) is var whole && ink < whole ? whole * LightFade.Fade(ink / whole, l.Layer.Dazzle) : ink;
+                ink *= Math.Clamp(l.Layer.Strength, 0f, 1f);
                 if (l.Layer.GlowFrom == GlowSource.LightParts)
                     ink *= Math.Clamp(0.2126f * colour.X + 0.7152f * colour.Y + 0.0722f * colour.Z, 0f, 1f);
                 light = MathF.Max(light, ink);

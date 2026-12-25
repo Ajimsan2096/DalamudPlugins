@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
@@ -19,7 +20,7 @@ internal sealed class LivePreview
     private Guid? collection;
     private int counter;
     private readonly Dictionary<string, (object Content, int Size, string File)> once = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (Seen Content, int Divisor, string File)> written = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (Seen Content, int Divisor, float Dazzle, string File)> written = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string>? shown;
     private bool stale;
 
@@ -56,27 +57,28 @@ internal sealed class LivePreview
     }
 
     public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face = null,
-                                            IReadOnlySet<string>? facePaints = null)
+                                            IReadOnlySet<string>? facePaints = null, IReadOnlyDictionary<string, Vector3>? lights = null)
     {
         Directory.CreateDirectory(folder);
         var n = Interlocked.Increment(ref counter);
         var files = new Dictionary<string, string>();
-        void WriteTexture(string file, RgbaImage img)
+        void WriteTexture(string file, RgbaImage img, float dazzle = 0f)
         {
             for (var d = divisor; d > 1 && img.Width > 256; d /= 2)
             {
-                var (px, w, h) = TexWriter.Downsample(img.Pixels, img.Width, img.Height);
+                var (px, w, h) = TexWriter.Downsample(img.Pixels, img.Width, img.Height, dazzle);
                 img = new RgbaImage { Width = w, Height = h, Pixels = px };
             }
-            TexWriter.Write(file, img);
+            TexWriter.Write(file, img, dazzle);
         }
         foreach (var (game, img) in textures)
         {
             var now = Seen.Now(img.Pixels);
-            if (!written.TryGetValue(game, out var known) || !now.Same(known.Content) || known.Divisor != divisor || !File.Exists(known.File))
+            var dazzle = lights != null && lights.TryGetValue(game, out var light) ? LightFade.Dazzle(light) : 0f;
+            if (!written.TryGetValue(game, out var known) || !now.Same(known.Content) || known.Divisor != divisor || known.Dazzle != dazzle || !File.Exists(known.File))
             {
-                known = (now, divisor, FileFor(game, n, ".tex"));
-                WriteTexture(known.File, facePaints?.Contains(game) == true ? FacePaintSkin.ForGame(img) : img);
+                known = (now, divisor, dazzle, FileFor(game, n, ".tex"));
+                WriteTexture(known.File, facePaints?.Contains(game) == true ? FacePaintSkin.ForGame(img) : img, dazzle);
                 written[game] = known;
             }
             files[game] = known.File;

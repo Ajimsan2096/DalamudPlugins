@@ -108,6 +108,9 @@ public sealed class Layer
     /// <summary>The part of a colour layer that goes to the light of the skin (the normal map's alpha), only while painting.</summary>
     [JsonIgnore]
     public bool Lights { get; set; }
+    /// <summary>How bright the light of such a layer is where it is whole (<see cref="LightFade.Dazzle"/>), only while painting.</summary>
+    [JsonIgnore]
+    public float Dazzle { get; set; }
 
     /// <summary>The light as the game's materials hold it: linear, not as colours are chosen.</summary>
     public static Vector3 LightOf(Vector3 colour, float power)

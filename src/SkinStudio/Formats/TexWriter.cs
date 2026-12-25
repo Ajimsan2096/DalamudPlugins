@@ -12,22 +12,23 @@ public static class TexWriter
     private const uint Type2D = 0x00800000;
     private const uint FormatB8G8R8A8 = 0x1450;
 
-    public static void Write(string file, RgbaImage image)
+    /// <param name="dazzle">How bright the light in its alpha is (<see cref="LightFade.Dazzle"/>), for the smaller copies.</param>
+    public static void Write(string file, RgbaImage image, float dazzle = 0f)
     {
         var tmp = file + ".tmp";
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
-            Write(fs, image);
+            Write(fs, image, dazzle);
         File.Move(tmp, file, true);
     }
 
-    public static byte[] ToBytes(RgbaImage image)
+    public static byte[] ToBytes(RgbaImage image, float dazzle = 0f)
     {
         using var ms = new MemoryStream();
-        Write(ms, image);
+        Write(ms, image, dazzle);
         return ms.ToArray();
     }
 
-    public static void Write(Stream s, RgbaImage image)
+    public static void Write(Stream s, RgbaImage image, float dazzle = 0f)
     {
         int w = image.Width, h = image.Height;
         var levels = 1;
@@ -71,12 +72,14 @@ public static class TexWriter
             s.Write(bgra, 0, lw * lh * 4);
             ArrayPool<byte>.Shared.Return(bgra);
             if (i + 1 < levels)
-                (level, lw, lh) = Downsample(level, lw, lh);
+                (level, lw, lh) = Downsample(level, lw, lh, dazzle);
         }
     }
 
-    public static (byte[] Pixels, int Width, int Height) Downsample(byte[] src, int w, int h)
+    /// <summary>Half the size. Bright light is averaged as it is seen: else a thin line of it grows wider in each copy.</summary>
+    public static (byte[] Pixels, int Width, int Height) Downsample(byte[] src, int w, int h, float dazzle = 0f)
     {
+        var seen = dazzle > 0f ? LightFade.Table(dazzle) : null;
         int nw = Math.Max(1, w / 2), nh = Math.Max(1, h / 2);
         var dst = new byte[nw * nh * 4];
         Parallel.For(0, nh, Work.Calm(), y =>
@@ -88,6 +91,8 @@ public static class TexWriter
                 int a = (y0 * w + x0) * 4, b = (y0 * w + x1) * 4, c = (y1 * w + x0) * 4, d = (y1 * w + x1) * 4, o = (y * nw + x) * 4;
                 for (var k = 0; k < 4; k++)
                     dst[o + k] = (byte)((src[a + k] + src[b + k] + src[c + k] + src[d + k] + 2) / 4);
+                if (seen != null)
+                    dst[o + 3] = (byte)MathF.Round(255f * LightFade.Fade(MathF.Min(1f, (seen[src[a + 3]] + seen[src[b + 3]] + seen[src[c + 3]] + seen[src[d + 3]]) / 4f), dazzle));
             }
         });
         return (dst, nw, nh);

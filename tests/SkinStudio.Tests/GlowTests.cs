@@ -38,6 +38,120 @@ public static class GlowTests
         DesignPictures();
         Kept();
         Compressed();
+        Bright();
+    }
+
+    /// <summary>Light that is far over white: soft at its edges, in the smaller copies and once compressed.</summary>
+    private static void Bright()
+    {
+        const int side = 64;
+        const float bright = 19f;
+        Check(Enumerable.Range(0, 256).All(v => LightFade.Fade(v / 255f, 0f) == v / 255f) && LightFade.Dazzle(new(1f, 0.5f, 0f)) == 0f && LightFade.Dazzle(new(20f, 3f, 1f)) == bright,
+              "bright light: up to 1 it is left as it was painted");
+        Check(LightFade.Fade(0f, bright) == 0f && LightFade.Fade(1f, bright) == 1f && Enumerable.Range(0, 256).All(v => MathF.Abs(LightFade.Seen(LightFade.Fade(v / 255f, bright), bright) - v / 255f) < 1e-4f)
+              && MathF.Abs(LightFade.Fade(0.5f, bright) * 20f - 0.95f) < 0.01f, "bright light: half of the paint looks like half of the light");
+
+        var half = Builders.Solid(side, side, 255, 255, 255, 128);
+        byte At(float power, float glow, float opacity)
+        {
+            var layer = new Layer { Kind = LayerKind.Color, Mode = PlacementMode.Uv, GroupKey = "a", Center = new(0.5f, 0.5f), Size = Vector2.One, Image = half, Glow = glow, Opacity = opacity, GlowColour = Vector3.One, GlowPower = power };
+            var job = TextureJob.Plan(new[] { Skin("a") }, new[] { layer }).Single(j => j.Kind == LayerKind.Normal);
+            return Builders.Px(job.Bake(new BakeOptions { GameNormalGreenDown = true }, default), side, side)[3];
+        }
+        Check(At(1f, 1f, 1f) is 128 && At(20f, 1f, 1f) is 12 && At(20f, 0.05f, 1f) is 6 && At(20f, 0.5f, 1f) is 11 or 12 or 13 && At(20f, 1f, 0.5f) is 11 or 12 or 13, "bright light: its paint fades by how bright it is, with the amount of light it was given");
+
+        Layer Half(float power) => new() { Id = new Guid(1, 2, 3, new byte[8]), Kind = LayerKind.Color, Mode = PlacementMode.Uv, GroupKey = "a", Center = new(0.5f, 0.5f), Size = Vector2.One, Image = half, Glow = 1f, GlowColour = Vector3.One, GlowPower = power };
+        var options = new BakeOptions { GameNormalGreenDown = true };
+        TileSet Update(LiveBake bake, LayerKind kind, float power)
+        {
+            var job = TextureJob.Plan(new[] { Skin("a") }, new[] { Half(power) }).Single(j => j.Kind == kind);
+            return bake.Update(job.Layers, options.With(false, job.Body, job.Dark));
+        }
+        LiveBake Live(LayerKind kind)
+        {
+            var job = TextureJob.Plan(new[] { Skin("a") }, new[] { Half(1f) }).Single(j => j.Kind == kind);
+            return new LiveBake(job.Texture.Image, kind, job.Surfaces);
+        }
+        LiveBake normal = Live(LayerKind.Normal), colour = Live(LayerKind.Color);
+        Update(normal, LayerKind.Normal, 1f);
+        Update(colour, LayerKind.Color, 1f);
+        var was = Builders.Px(normal.Output, side, side)[3];
+        Check(Update(normal, LayerKind.Normal, 20f).Any && was == 128 && Builders.Px(normal.Output, side, side)[3] == 12 && !Update(colour, LayerKind.Color, 20f).Any,
+              "bright light: moving the brightness repaints the light, and only the light");
+        var drawn = Design.Paint(new[] { Skin("a") }, new[] { Half(20f) }, TextureSize.Original).Single(p => p.Light);
+        Check(Builders.Px(drawn.Image, side, side)[3] is 127 or 128, "bright light: a design keeps it as it was painted");
+
+        var line = Builders.Solid(side, side, 0, 0, 0, 0);
+        for (var y = 0; y < side; y++)
+            for (var x = 0; x < side; x++)
+            {
+                var o = (y * side + x) * 4;
+                var part = Math.Clamp(3.5f - MathF.Abs(y - 20.3f - x * 0.21f), 0f, 1f);
+                (line.Pixels[o], line.Pixels[o + 1], line.Pixels[o + 2]) = ((byte)(128 + 20 * MathF.Sin(x / 9f)), (byte)(128 + 20 * MathF.Cos(y / 7f)), 250);
+                line.Pixels[o + 3] = (byte)MathF.Round(255f * LightFade.Fade(part, bright));
+            }
+        var hard = Builders.Solid(2, 2, 9, 9, 9, 0);
+        hard.Pixels[3] = hard.Pixels[7] = 255;
+        Check(TexWriter.Downsample(hard.Pixels, 2, 2, bright).Pixels[3] == 12 && TexWriter.Downsample(hard.Pixels, 2, 2).Pixels[3] == 128, "bright light: a smaller copy averages it as it is seen");
+        Check(TexWriter.ToBytes(line, bright).AsSpan(0, 80 + side * side * 4).SequenceEqual(TexWriter.ToBytes(line).AsSpan(0, 80 + side * side * 4)) && !TexWriter.ToBytes(line, bright).SequenceEqual(TexWriter.ToBytes(line)),
+              "bright light: only the smaller copies of the preview change");
+
+        var tex = Bc7(side, 6, new Random(9));
+        Bc7Light.Repair(tex, line, bright);
+        var copies = Copies(tex, side);
+        var want = line;
+        var light = 0f;
+        var relief = new List<float>();
+        var ghosts = 0;
+        for (var c = 0; c < 4; c++)
+        {
+            var w = want.Width;
+            float off = 0f;
+            var lit = 0;
+            for (var b = 0; b < w * w / 16; b++)
+            {
+                var texels = Enumerable.Range(0, 16).Select(k => ((b / (w / 4) * 4 + k / 4) * w + b % (w / 4) * 4 + k % 4) * 4).ToArray();
+                if (texels.All(t => want.Pixels[t + 3] == 0))
+                {
+                    ghosts += texels.Count(t => copies[c].Pixels[t + 3] != 0);
+                    continue;
+                }
+                foreach (var t in texels)
+                {
+                    light = MathF.Max(light, MathF.Abs(LightFade.Seen(copies[c].Pixels[t + 3] / 255f, bright) - LightFade.Seen(want.Pixels[t + 3] / 255f, bright)));
+                    if (LightFade.Seen(want.Pixels[t + 3] / 255f, bright) > 0.5f)
+                        continue;
+                    off += (float)Enumerable.Range(0, 3).Average(k => Math.Abs(copies[c].Pixels[t + k] - want.Pixels[t + k]));
+                    lit++;
+                }
+            }
+            relief.Add(off / lit);
+            var (px, nw, nh) = TexWriter.Downsample(want.Pixels, w, w, bright);
+            want = new RgbaImage { Width = nw, Height = nh, Pixels = px };
+        }
+        Check(light < 0.25f && ghosts == 0, $"bright light: compressed again, it looks as painted in every copy (at most {light:0.00} off)");
+        Check(relief[0] < 1f && relief[1] < 2f && relief[2] < 4f, $"bright light: and the relief stays where the light doesn't hide it ({string.Join(", ", relief.Select(r => r.ToString("0.0")))} of 255 off in each copy)");
+        // Relief one way and light the other, in many steps or in few: they can't share theirs.
+        int Kinds(int mode, int many)
+        {
+            var crossed = Builders.Solid(side, side, 0, 0, 250, 0);
+            for (var i = 0; i < side * side; i++)
+            {
+                var (x, y) = (i % 4, i / side % 4);
+                crossed.Pixels[i * 4] = (byte)(x < 2 ? 103 : 161);
+                crossed.Pixels[i * 4 + 1] = (byte)(x < 2 ? 161 : 103);
+                crossed.Pixels[i * 4 + 3] = many == 8 ? (byte)MathF.Round(255f * LightFade.Fade((y * 2 + x % 2) / 14f, bright)) : (byte)(y * 21);
+            }
+            var made = Bc7(side, 6, new Random(9));
+            Bc7Light.Repair(made, crossed, bright);
+            var off = TexReader.Read(made).Pixels.Zip(crossed.Pixels, (g, w) => Math.Abs(g - w)).Max();
+            return off > 8 ? -off : Enumerable.Range(0, side * side / 16).Count(k => BitOperations.TrailingZeroCount(made[80 + k * 16]) == mode);
+        }
+        int fours = Kinds(4, 8), fives = Kinds(5, 4);
+        Check(fours > 200 && fives > 200, $"bright light: with relief across it, it gets steps of its own ({fours} and {fives} of 256 blocks)");
+        var good = Bc7(side, 6, new Random(9));
+        var before = (byte[])good.Clone();
+        Check(Bc7Light.Repair(good, Copies(good, side)[0], 0f) >= 0 && good.AsSpan(80, side * side).SequenceEqual(before.AsSpan(80, side * side)), "bright light: a block that is already right is not touched");
     }
 
     /// <summary>A .tex of random BC7 blocks of one mode, with its smaller copies.</summary>
@@ -82,32 +196,31 @@ public static class GlowTests
         {
             var tex = Bc7(side, mode, random);
             var before = Copies(tex, side);
-            var specks = Bc7Dark.Clean(tex, none);
+            var specks = Bc7Light.Repair(tex, none, null);
             var after = Copies(tex, side);
             var moved = before.Zip(after, (a, b) => a.Pixels.Zip(b.Pixels, (x, y) => Math.Abs(x - y)).Where((_, i) => i % 4 != 3).Max()).Max();
             Check(specks > 300 && before.All(i => i.Pixels.Where((_, k) => k % 4 == 3).Any(a => a > 0)) && after.All(i => i.Pixels.Where((_, k) => k % 4 == 3).All(a => a == 0)),
                   $"compressed light, mode {mode}: dark again where it was, also in the {after.Count - 1} smaller copies");
             Check(moved <= step, $"compressed light, mode {mode}: the relief stays (at most {moved} of 255)");
-            Check(Bc7Dark.Clean(tex, none) == 0, $"compressed light, mode {mode}: nothing left to do the second time");
+            Check(Bc7Light.Repair(tex, none, null) == 0, $"compressed light, mode {mode}: nothing left to do the second time");
         }
 
         var spot = Builders.Solid(side, side, 0, 0, 0, 0);
-        spot.Pixels[(21 * side + 32) * 4 + 3] = 1;
+        spot.Pixels[(21 * side + 32) * 4 + 3] = 255;
         var lit = Bc7(side, 6, random);
         var was = Copies(lit, side);
-        Bc7Dark.Clean(lit, spot);
+        Bc7Light.Repair(lit, spot, null);
         var now = Copies(lit, side);
         bool Same(int copy, int x, int y) => Enumerable.Range(0, 64).All(k => (y * 4 + k / 16) * (side >> copy) + x * 4 + k / 4 % 4 is var t && was[copy].Pixels[t * 4 + k % 4] == now[copy].Pixels[t * 4 + k % 4]);
         bool Dark(int copy, int x, int y) => Enumerable.Range(0, 16).All(k => now[copy].Pixels[((y * 4 + k / 4) * (side >> copy) + x * 4 + k % 4) * 4 + 3] == 0);
-        Check(Same(0, 8, 5) && Same(1, 4, 2) && Same(2, 2, 1) && Same(4, 0, 0), "compressed light: what has some light is not touched, in any copy");
-        Check(Same(1, 3, 2) && Same(2, 1, 1), "compressed light: nor what touches it in a smaller copy, which is blurred");
-        Check(Dark(0, 7, 5) && Dark(0, 9, 5) && Dark(0, 8, 6) && Dark(1, 2, 2) && Dark(2, 0, 3), "compressed light: what is around it is dark");
+        Check(Same(0, 8, 5) && Same(1, 4, 2) && Same(2, 2, 1) && Same(3, 1, 0) && Same(4, 0, 0), "compressed light: what has some light is not touched, in any copy");
+        Check(Dark(0, 7, 5) && Dark(0, 9, 5) && Dark(0, 8, 6) && Dark(1, 3, 2) && Dark(2, 0, 3), "compressed light: what is around it is dark");
 
         var plain = TexWriter.ToBytes(Builders.Solid(side, side, 255, 255, 64, 255));
         var copy2 = (byte[])plain.Clone();
-        Check(Bc7Dark.Clean(plain, none) == 0 && plain.SequenceEqual(copy2) && Bc7Dark.Clean(new byte[10], none) == 0, "compressed light: another kind of file is left alone");
+        Check(Bc7Light.Repair(plain, none, null) == 0 && plain.SequenceEqual(copy2) && Bc7Light.Repair(new byte[10], none, null) == 0, "compressed light: another kind of file is left alone");
         var opaque = Bc7(side, 1, random);
-        Check(Bc7Dark.Clean(opaque, none) == 0 && Bc7Dark.Clean(Bc7(side, 6, random)[..200], none) == 0, "compressed light: a block without alpha, or a file cut short, breaks nothing");
+        Check(Bc7Light.Repair(opaque, none, null) == 0 && Bc7Light.Repair(Bc7(side, 6, random)[..200], none, null) == 0, "compressed light: a block without alpha, or a file cut short, breaks nothing");
     }
 
     private static uint? TypeOf(byte[] mtrl) => MtrlEditor.Keys(mtrl).Where(k => k.Key == MtrlEditor.SkinTypeKey).Select(k => (uint?)k.Value).SingleOrDefault();

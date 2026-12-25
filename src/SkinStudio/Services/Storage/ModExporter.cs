@@ -80,10 +80,10 @@ internal sealed class ModExporter
             var finish = materials.Count > 0 && layers.Any(l => l.Visible && l.Kind == LayerKind.Material);
             var split = scan?.FaceSplit;
             var face = split?.Complete(results.Select(r => r.Job.Texture.GamePath), materials.Keys);
-            var textures = results.Select(r => (r.Job.Texture.GamePath, Image: r.Job.Texture.Overlay ? FacePaintSkin.ForGame(r.Image) : r.Image)).ToList();
+            var textures = results.Select(r => (r.Job.Texture.GamePath, Image: r.Job.Texture.Overlay ? FacePaintSkin.ForGame(r.Image) : r.Image, r.Job.Dazzle)).ToList();
             if (face != null)
             {
-                textures.AddRange(face.Textures.Select(t => (t.Key, t.Value)));
+                textures.AddRange(face.Textures.Select(t => (t.Key, t.Value, (float?)null)));
                 foreach (var (game, data) in face.Materials)
                     materials[game] = data;
             }
@@ -99,7 +99,7 @@ internal sealed class ModExporter
             using var mod = new ModWriter(dir);
             var i = 0;
             long bytes = 0;
-            foreach (var (gamePath, image) in textures)
+            foreach (var (gamePath, image, dazzle) in textures)
             {
                 i++;
                 SetStatus(Text.TF("Compressing texture {0} of {1}…", "Comprimiendo textura {0} de {1}…", i, textures.Count),
@@ -116,17 +116,17 @@ internal sealed class ModExporter
                     await Task.Run(() =>
                     {
                         var data = File.ReadAllBytes(file);
-                        var specks = Bc7Dark.Clean(data, image);
-                        if (specks == 0)
+                        var repaired = Bc7Light.Repair(data, image, dazzle);
+                        if (repaired == 0)
                             return;
                         File.WriteAllBytes(file, data);
-                        DiagLog.Debug($"Body Studio: {specks} block(s) had alpha from the compression alone");
+                        DiagLog.Debug($"Body Studio: {repaired} block(s) had light the compression got wrong");
                     });
                 }
                 catch (Exception ex)
                 {
                     DiagLog.Warning(ex, "Body Studio: BC7 conversion failed, saving uncompressed");
-                    TexWriter.Write(file, image);
+                    TexWriter.Write(file, image, dazzle ?? 0f);
                 }
                 var size = new FileInfo(file).Length;
                 bytes += size;

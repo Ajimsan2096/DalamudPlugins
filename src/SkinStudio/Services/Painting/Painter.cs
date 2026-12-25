@@ -241,7 +241,7 @@ internal sealed class Painter
                 DiagLog.Warning($"Body Studio: could not change a material: {p}");
             ct.ThrowIfCancellationRequested();
             var facePaints = jobs.Where(j => j.Texture.Overlay).Select(j => j.Texture.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor, s.Scan.FaceSplit?.Complete(result.Keys, materials.Keys), facePaints) : null;
+            var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor, s.Scan.FaceSplit?.Complete(result.Keys, materials.Keys), facePaints, lights) : null;
             ct.ThrowIfCancellationRequested();
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {

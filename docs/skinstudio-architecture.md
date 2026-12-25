@@ -194,6 +194,10 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      `Lights`, misma id, colocación, máscara y simetría; nunca se guarda). Su fuerza es la opacidad de la capa por la
      *Cantidad de luz*, y con *Partes claras* también por lo clara que es la imagen; donde se juntan varias gana la más
      fuerte. *Solo la luz* no planifica la capa de color.
+     - **Borde suave** (`Core/LightFade`): a 20, una décima parte de la luz ya se ve blanca, y todo el difuminado del pincel
+       quedaría blanco con un borde dentado. Cuanto más pasa la luz de 1, antes cae (`Fade`); hasta 1 no cambia. Solo afecta
+       a la forma: la cantidad de luz y la opacidad de la capa siguen siendo lineales. Los mipmaps promedian la luz como se
+       ve (`TexWriter.Downsample`); si no, las líneas engordan de lejos. Al exportar un diseño no se aplica.
      - **Una luz por piel**: el juego solo tiene un color por material. Manda la capa con luz visible más alta, y la
        interfaz cambia a la vez el color de todas las que iluminan esa piel (`TextureJob.SameLight`).
      - Una piel que ya emite luz (un mod de cuerpo con resplandor, `SkinGlow.Own`) conserva la suya y se le suma lo
@@ -259,11 +263,11 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      `skinstudio/new/`, se mueven a su sitio cuando están todos y solo entonces se borran las texturas que listaba el
      `default_mod.json` anterior y ya no se pintan (solo archivos del juego dentro del mod, `ModFolder.FileFor`). Todo archivo de texto se escribe con
      `AtomicFile` (temporal y mover).
-   - **Sin luz inventada** (`Formats/Bc7Dark`): en los modos 6 y 7 de BC7 el último bit del alfa es también el de los
-     colores, así que en los bloques con relieve brusco un alfa 0 vuelve como 1 a 4 de 255. En la piel que emite luz eso
-     se multiplica por la luminosidad (hasta 20) y salen motas en los pliegues, distintas en cada mipmap. Tras comprimir,
-     los bloques de cada mipmap donde la imagen no tenía nada de alfa se dejan a 0 sin volver a comprimirlos; el relieve
-     cambia como mucho 4 de 255. Los bloques que comparten luz y piel no se tocan. La vista previa no se comprime.
+   - **La luz, bien comprimida** (`Formats/Bc7Light`): el compresor cuida el alfa igual que los colores, pero en la piel
+     que emite luz el alfa se multiplica por la luminosidad (hasta 20). Un error de 1 a 4 de 255 son motas en los pliegues
+     y bultos en los bordes de lo pintado, distintos en cada mipmap. Tras comprimir, en cada mipmap: los bloques sin luz se
+     dejan a 0 sin recomprimirlos (el relieve cambia como mucho 4 de 255) y los que tienen luz se vuelven a comprimir
+     (modos 4, 5 y 6) si así se acercan más, midiendo la luz como se ve (`LightFade.Seen`). La vista previa no se comprime.
    - **Solo lo pintado**: una calcomanía en 3D se planea en todas las pieles a las que podría llegar;
      `Painter.PaintForSave` descarta las texturas que quedan idénticas, que solo pesarían y taparían otros mods.
    - **Cuánto ocupará** (`Painting/ModWeight`, `Core/TextureWeight`): BC7 con sus mipmaps es un byte por píxel y un
@@ -583,7 +587,7 @@ src/SkinStudio/
 ├─ Config/Configuration.cs    Ajustes y capas del proyecto actual
 ├─ Localization/              Text.cs: T(inglés, español); de/fr/ja.json: alemán, francés y japonés por texto inglés
 ├─ Ipc/PenumbraIpc.cs         Lo que se usa de Penumbra (recursos, resolver rutas, mod temporal, guardar)
-├─ Formats/                   Archivos del juego, sin Lumina: MdlReader, MtrlReader, TexWriter, Bc7Dark. El lector de .tex
+├─ Formats/                   Archivos del juego, sin Lumina: MdlReader, MtrlReader, TexWriter, Bc7Light. El lector de .tex
 │                             (BC1–BC7) está en src/Shared/Textures, compartido con Mod Curator
 ├─ Core/                      Independiente del juego (con pruebas): Layer, Projection, Baker, NormalMath, Sampler,
 │                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe, FacePose

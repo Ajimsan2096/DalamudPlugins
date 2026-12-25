@@ -269,7 +269,8 @@ public static class TexReader
         return v | v >> bits;
     }
 
-    private static void Bc7(ReadOnlySpan<byte> src, Span<byte> o)
+    /// <summary>One block of 16 bytes into its 4×4 texels, as RGBA.</summary>
+    public static void Bc7(ReadOnlySpan<byte> src, Span<byte> o)
     {
         var bit = new Bits(src);
         var mode = 0;

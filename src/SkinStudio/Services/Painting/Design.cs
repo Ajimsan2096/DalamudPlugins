@@ -54,7 +54,7 @@ internal static class Design
                     yield return new DesignPicture(skin, job.Texture, job.Kind, null, relief);
                 if (job.Glows)
                 {
-                    var light = Baker.Bake(Even(w, h, 0, 0, 0), job.Kind, job.Surfaces, job.Layers.Where(l => l.Lights).ToList(), options, ct);
+                    var light = Baker.Bake(Even(w, h, 0, 0, 0), job.Kind, job.Surfaces, job.Layers.Where(l => l.Lights).Select(Plain).ToList(), options, ct);
                     if (Any(light))
                         yield return new DesignPicture(skin, job.Texture, LayerKind.Color, null, InColour(light, job.Layers.Last(l => l.Lights).GlowColour), true);
                 }
@@ -67,6 +67,14 @@ internal static class Design
                         yield return new DesignPicture(skin, job.Texture, job.Kind, channel, shine);
             }
         }
+    }
+
+    /// <summary>The light as it was painted: how it fades depends on its brightness, which a picture doesn't have.</summary>
+    private static Layer Plain(Layer light)
+    {
+        var plain = light.Snapshot();
+        plain.Dazzle = 0f;
+        return plain;
     }
 
     private static RgbaImage Even(int w, int h, byte rgb, byte blue, byte alpha)
