@@ -1073,5 +1073,8 @@
   "The whole body": "体全体",
   "Double-click on the view does it too.": "ビューのダブルクリックでもできます。",
   "+ and − also change it.": "+ と − でも変更できます。",
-  "The mod was saved, but its .pmp could not be made: {0}": "Modは保存しましたが、.pmpを作成できませんでした: {0}"
+  "The mod was saved, but its .pmp could not be made: {0}": "Modは保存しましたが、.pmpを作成できませんでした: {0}",
+  "Cursor colour": "カーソルの色",
+  "The circle and the cross that show where the brush is. Choose one that stands out on your character's skin.": "ブラシの位置を示す円と十字の色です。キャラクターの肌の上で目立つ色を選んでください。",
+  "Back to neon green": "ネオングリーンに戻す"
 }

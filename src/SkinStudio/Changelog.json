@@ -1,5 +1,26 @@
 [
   {
+    "Version": "1.0.4",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "The brush's circle and cross are now neon green, so you can see where you paint even with dark colours. Choose another colour in Settings › Views › Brush."
+      ],
+      "es": [
+        "El círculo y la cruz del pincel ahora son verde neón, para ver dónde pintas también con colores oscuros. Elige otro color en Ajustes › Vistas › Pincel."
+      ],
+      "de": [
+        "Kreis und Kreuz des Pinsels sind jetzt neongrün, damit du auch bei dunklen Farben siehst, wo du malst. Eine andere Farbe wählst du unter Einstellungen › Ansichten › Pinsel."
+      ],
+      "fr": [
+        "Le cercle et la croix du pinceau sont maintenant vert néon, pour voir où tu peins même avec des couleurs sombres. Choisis une autre couleur dans Réglages › Vues › Pinceau."
+      ],
+      "ja": [
+        "ブラシの円と十字がネオングリーンになり、暗い色でも塗る位置が見やすくなりました。色は設定 › ビュー › ブラシで変えられます。"
+      ]
+    }
+  },
+  {
     "Version": "1.0.3",
     "Date": "2026-12-25",
     "Changes": {

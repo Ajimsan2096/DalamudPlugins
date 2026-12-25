@@ -117,7 +117,7 @@ internal sealed partial class MainWindow
 
     private void DrawMirrorCursor(ImDrawListPtr dl, Vector2 at)
     {
-        var col = tool == Tool.Erase ? 0x907F7FFFu : 0x907FFF9Fu;
+        var col = tool == Tool.Erase ? 0x907F7FFFu : CursorColor(0.56f);
         dl.AddCircle(at, BrushPixels, 0x60000000, 48, S(3));
         dl.AddCircle(at, BrushPixels, col, 48, S(1.5f));
         dl.AddLine(at - new Vector2(S(4), 0), at + new Vector2(S(4), 0), col, S(1));

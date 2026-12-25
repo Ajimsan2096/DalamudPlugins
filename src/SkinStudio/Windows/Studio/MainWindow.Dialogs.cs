@@ -184,12 +184,34 @@ internal sealed partial class MainWindow
         DrawSnapOption();
         Ui.Section(T("3D view", "Vista 3D"), FontAwesomeIcon.Cube);
         DrawLookOptions();
+        Ui.Section(T("Brush", "Pincel"), FontAwesomeIcon.PaintBrush);
+        DrawCursorColor();
         Ui.Section(T("Panels", "Paneles"), FontAwesomeIcon.Columns);
         if (Ui.Button(FontAwesomeIcon.Undo, T("Panels back to their size", "Paneles a su tamaño original"),
                       tooltip: T("Drag the lines between the panels to make them wider or narrower.", "Arrastra las líneas entre los paneles para ensancharlos o estrecharlos.")))
         {
             Cfg.LayersPanelWidth = Configuration.DefaultLayersWidth;
             Cfg.InspectorWidth = Configuration.DefaultInspectorWidth;
+            plugin.SaveConfig();
+        }
+    }
+
+    private void DrawCursorColor()
+    {
+        var reset = Cfg.BrushCursorColor != Configuration.DefaultBrushCursorColor;
+        var colour = Cfg.BrushCursorColor;
+        if (ImGui.ColorEdit3(Field(T("Cursor colour", "Color del cursor"), reset ? Ui.IconButtonWidth(FontAwesomeIcon.Undo) + S(4) : 0), ref colour, ImGuiColorEditFlags.DisplayHex))
+            Cfg.BrushCursorColor = colour;
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.SaveConfig();
+        Ui.Tooltip(T("The circle and the cross that show where the brush is. Choose one that stands out on your character's skin.",
+                     "El círculo y la cruz que muestran dónde está el pincel. Elige uno que destaque sobre la piel de tu personaje."));
+        if (!reset)
+            return;
+        ImGui.SameLine(0, S(4));
+        if (Ui.GhostButton("cursorReset", FontAwesomeIcon.Undo, T("Back to neon green", "Volver al verde neón")))
+        {
+            Cfg.BrushCursorColor = Configuration.DefaultBrushCursorColor;
             plugin.SaveConfig();
         }
     }

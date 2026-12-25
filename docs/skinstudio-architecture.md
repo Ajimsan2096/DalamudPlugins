@@ -427,6 +427,7 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    (las tenues, realzadas solo en la miniatura); marcar varios y borrarlos, borrar un paquete o todo (con doble pulsación), ajustes de la punta y
    una vista previa (un trazo en S pintado con `PaintStroke` tal como está el pincel, para todas las puntas). El
    cursor muestra la imagen de la punta y, si el pincel es tan pequeño que no se ve, una cruz cuyo hueco es el pincel.
+   El círculo y la cruz usan `Cfg.BrushCursorColor` (verde neón de serie); la punta y el punto central, el color que se pinta.
    `tools/SkinStudio/SortBrushes.bat` (+ `.ps1`, PowerShell 5.1): arrastrando comprimidos o carpetas, los abre (7-Zip o
    el `tar.exe` de Windows para RAR/7z), se queda con los pinceles y los deja en `Brushes/<paquete>/` (un .abr o .brushset
    suelto es su propio paquete; un zip de Procreate se guarda como .brushset; repetido, salta lo que ya está).

@@ -11,6 +11,8 @@ namespace SkinStudio;
 public sealed class Configuration : IPluginConfiguration
 {
     public const float DefaultLayersWidth = 290f, DefaultInspectorWidth = 330f;
+    /// <summary>Neon green: skin, make-up and ink are hardly ever this colour.</summary>
+    public static readonly Vector3 DefaultBrushCursorColor = new(0.2f, 1f, 0.1f);
 
     public int Version { get; set; } = 1;
 
@@ -50,6 +52,7 @@ public sealed class Configuration : IPluginConfiguration
     public float BrushTaper { get; set; }
     public bool BrushHold { get; set; } = true;
     public Vector4 BrushColor { get; set; } = new(0.12f, 0.1f, 0.1f, 1f);
+    public Vector3 BrushCursorColor { get; set; } = DefaultBrushCursorColor;
     public bool BrushRaises { get; set; } = true;
     public float BrushShine { get; set; } = 1f;
     public bool BrushMirror { get; set; }

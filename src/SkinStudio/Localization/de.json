@@ -1073,5 +1073,8 @@
   "The whole body": "Der ganze Körper",
   "Double-click on the view does it too.": "Ein Doppelklick auf die Ansicht macht das auch.",
   "+ and − also change it.": "+ und − ändern sie auch.",
-  "The mod was saved, but its .pmp could not be made: {0}": "Der Mod wurde gespeichert, aber seine .pmp konnte nicht erstellt werden: {0}"
+  "The mod was saved, but its .pmp could not be made: {0}": "Der Mod wurde gespeichert, aber seine .pmp konnte nicht erstellt werden: {0}",
+  "Cursor colour": "Cursorfarbe",
+  "The circle and the cross that show where the brush is. Choose one that stands out on your character's skin.": "Der Kreis und das Kreuz, die zeigen, wo der Pinsel ist. Wähle eine Farbe, die sich von der Haut deines Charakters abhebt.",
+  "Back to neon green": "Zurück zu Neongrün"
 }

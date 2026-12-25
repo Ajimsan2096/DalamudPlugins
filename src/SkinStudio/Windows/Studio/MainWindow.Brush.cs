@@ -466,11 +466,16 @@ internal sealed partial class MainWindow
         return true;
     }
 
+    private uint CursorColor(float alpha = 1f) => ImGui.ColorConvertFloat4ToU32(new Vector4(Cfg.BrushCursorColor, alpha));
+
+    /// <summary>The ring and the cross have the colour of the settings, to be seen on any skin; the tip and the dot, the colour that is painted.</summary>
     private void DrawBrushCursor(ImDrawListPtr dl, Vector2 mouse)
     {
         var col = tool == Tool.Erase ? 0xFF7F7FFFu : 0xFF7FFF9Fu;
         if (tool == Tool.Brush && Ed.Selected is { Painted: true, Kind: LayerKind.Color } painted)
             col = ImGui.ColorConvertFloat4ToU32(PaintColor(painted) with { W = 1 });
+        var cross = CursorColor();
+        var ring = tool == Tool.Erase ? col : cross;
         var r = BrushPixels;
         if (CurrentStamp is { Loaded: true } stamp && Ws.Brushes.Thumb(stamp) is { } wrap && r >= S(6))
         {
@@ -480,9 +485,9 @@ internal sealed partial class MainWindow
                             new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), (col & 0x00FFFFFF) | 0x70000000);
         }
         dl.AddCircle(mouse, MathF.Max(r, S(1)), 0xA0000000, 48, S(3));
-        dl.AddCircle(mouse, MathF.Max(r, S(1)), col, 48, S(1.5f));
+        dl.AddCircle(mouse, MathF.Max(r, S(1)), ring, 48, S(1.5f));
         if (Cfg.BrushTip is BrushTip.Round or BrushTip.Chalk && Cfg.BrushSoftness > 0.05f)
-            dl.AddCircle(mouse, r * (1f - Cfg.BrushSoftness), col & 0x80FFFFFF, 48, S(1));
+            dl.AddCircle(mouse, r * (1f - Cfg.BrushSoftness), ring & 0x80FFFFFF, 48, S(1));
         if (r < S(6))
         {
             var gap = r + S(3);
@@ -490,7 +495,7 @@ internal sealed partial class MainWindow
             foreach (var d in new[] { Vector2.UnitX, -Vector2.UnitX, Vector2.UnitY, -Vector2.UnitY })
             {
                 dl.AddLine(mouse + d * gap, mouse + d * (gap + arm), 0xC0000000, S(3));
-                dl.AddLine(mouse + d * gap, mouse + d * (gap + arm), col, S(1.2f));
+                dl.AddLine(mouse + d * gap, mouse + d * (gap + arm), cross, S(1.5f));
             }
             dl.AddCircleFilled(mouse, MathF.Max(r, S(0.8f)), col, 12);
         }
