@@ -46,6 +46,8 @@ public sealed class Configuration : IPluginConfiguration
     public float BrushSize { get; set; } = 24f;
     public float BrushSoftness { get; set; } = 0.5f;
     public float BrushStrength { get; set; } = 1f;
+    public float SmudgeStrength { get; set; } = 0.6f;
+    public float BlurStrength { get; set; } = 0.4f;
     public BrushTip BrushTip { get; set; } = BrushTip.Round;
     public string BrushStampId { get; set; } = string.Empty;
     public float BrushFlow { get; set; } = 0.15f;

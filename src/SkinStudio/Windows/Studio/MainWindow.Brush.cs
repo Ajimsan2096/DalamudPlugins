@@ -14,11 +14,11 @@ namespace SkinStudio.Windows;
 
 internal sealed partial class MainWindow
 {
-    private enum Tool { Move, Erase, Brush }
+    private enum Tool { Move, Erase, Brush, Smudge, Blur }
     private Tool tool = Tool.Move;
 
     private MaskStroke? stroke;
-    private readonly List<(Layer Layer, PaintStroke Stroke)> paintStrokes = new();
+    private readonly List<(Layer Layer, ICanvasStroke Stroke)> paintStrokes = new();
     private Layer? strokeLayer;
     private Projection strokeProjection;
     private Vector2 lastBrushMouse = new(float.NaN);
@@ -40,11 +40,20 @@ internal sealed partial class MainWindow
 
     private bool Painting => tool != Tool.Move && Ed.Selected is { Image: not null };
 
+    /// <summary>The tools that work with the paint that is already on the layer.</summary>
+    private bool Blending => tool is Tool.Smudge or Tool.Blur;
+
+    private static string OnlyOnPaint =>
+        T("Smudge and Blur work with paint: a layer painted by hand or the make-up taken from a mod. This layer is a picture, so there is nothing to mix.",
+          "Difuminar y Desenfocar trabajan con pintura: una capa pintada a mano o el maquillaje sacado de un mod. Esta capa es una imagen, así que no hay nada que mezclar.");
+
     private float BrushPixels => S(Cfg.BrushSize);
 
+    private float StrengthNow => tool switch { Tool.Smudge => Cfg.SmudgeStrength, Tool.Blur => Cfg.BlurStrength, _ => Cfg.BrushStrength };
+
     private BrushSettings BrushNow() =>
-        new(Cfg.BrushTip, 1f - Cfg.BrushSoftness, Cfg.BrushStrength, Math.Clamp(Cfg.BrushFlow, 0.02f, 1f), Environment.TickCount, CurrentStamp,
-            Math.Clamp(Cfg.BrushTaper, 0f, 0.5f));
+        new(Cfg.BrushTip, 1f - Cfg.BrushSoftness, StrengthNow, Math.Clamp(Cfg.BrushFlow, 0.02f, 1f), Environment.TickCount, CurrentStamp,
+            Blending ? 0f : Math.Clamp(Cfg.BrushTaper, 0f, 0.5f));
 
     private static string TipName(BrushTip t) => t switch
     {
@@ -99,6 +108,15 @@ internal sealed partial class MainWindow
                 if (ImGui.SmallButton(T("Show", "Mostrar")))
                     Edit(() => targets.ForEach(x => x.Visible = true));
             });
+        if (Blending && !l.Painted)
+        {
+            Ui.Hint(OnlyOnPaint);
+            return;
+        }
+        if (Blending)
+            Ui.Hint(tool == Tool.Smudge
+                ? T("Drags and mixes the colours already on this layer, like a finger on wet paint.", "Arrastra y mezcla los colores que ya hay en esta capa, como un dedo sobre pintura fresca.")
+                : T("Softens the edges and colours under the brush without moving them.", "Suaviza los bordes y colores que hay bajo el pincel sin moverlos."));
         if (tool == Tool.Brush && !l.Painted && !hidden)
             Ui.Hint(T("Nothing is hidden on this picture, so the brush has nothing to bring back. To paint, add a layer to paint by hand with “Add”.",
                       "No hay nada oculto en esta imagen, así que el pincel no tiene nada que recuperar. Para pintar, añade una capa para pintar a mano con “Añadir”."));
@@ -131,12 +149,21 @@ internal sealed partial class MainWindow
         BrushSizeSlider(-1);
         ImGui.EndGroup();
         Tooltip(T("+ and − also change it.", "+ y − también lo cambian."));
-        BrushSlider(T("Strength", "Fuerza"), l.Painted
-            ? T("How much one stroke paints or erases (its opacity). Going over the same spot in one stroke doesn't add up; a new stroke does.",
-                "Cuánto pinta o borra cada trazo (su opacidad). Pasar por el mismo sitio en un trazo no suma; un trazo nuevo sí.")
-            : T("How much one stroke erases or brings back. Lower it to fade parts of the tattoo little by little.",
-                "Cuánto borra o recupera cada trazo. Bájala para ir desvaneciendo partes del tatuaje poco a poco."),
-            Cfg.BrushStrength, 0.05f, 1f, "%.2f", v => Cfg.BrushStrength = v);
+        if (tool == Tool.Smudge)
+            BrushSlider(T("Strength", "Fuerza"), T("How far the colours are dragged. Low: a gentle, controlled blend. High: long smears.",
+                                                   "Hasta dónde se arrastran los colores. Baja: una mezcla suave y controlada. Alta: arrastres largos."),
+                        Cfg.SmudgeStrength, 0.05f, 1f, "%.2f", v => Cfg.SmudgeStrength = v);
+        else if (tool == Tool.Blur)
+            BrushSlider(T("Strength", "Fuerza"), T("How much one stroke softens; a larger brush also softens more. Going over the same spot in one stroke doesn't add up; a new stroke does.",
+                                                   "Cuánto suaviza cada trazo; un pincel más grande también suaviza más. Pasar por el mismo sitio en un trazo no suma; un trazo nuevo sí."),
+                        Cfg.BlurStrength, 0.05f, 1f, "%.2f", v => Cfg.BlurStrength = v);
+        else
+            BrushSlider(T("Strength", "Fuerza"), l.Painted
+                ? T("How much one stroke paints or erases (its opacity). Going over the same spot in one stroke doesn't add up; a new stroke does.",
+                    "Cuánto pinta o borra cada trazo (su opacidad). Pasar por el mismo sitio en un trazo no suma; un trazo nuevo sí.")
+                : T("How much one stroke erases or brings back. Lower it to fade parts of the tattoo little by little.",
+                    "Cuánto borra o recupera cada trazo. Bájala para ir desvaneciendo partes del tatuaje poco a poco."),
+                Cfg.BrushStrength, 0.05f, 1f, "%.2f", v => Cfg.BrushStrength = v);
         if (Cfg.BrushTip is BrushTip.Round or BrushTip.Chalk)
             BrushSlider(T("Softness", "Suavidad"), T("0: a hard edge. 1: fades from the centre out.", "0: borde duro. 1: se difumina desde el centro."),
                         Cfg.BrushSoftness, 0f, 1f, "%.2f", v => Cfg.BrushSoftness = v);
@@ -144,10 +171,19 @@ internal sealed partial class MainWindow
             BrushSlider(T("Flow", "Flujo"), T("How much each pass adds: low builds up slowly as you go over the same spot.",
                                               "Cuánto añade cada pasada: bajo se acumula poco a poco al pasar por el mismo sitio."),
                         Cfg.BrushFlow, 0.02f, 1f, "%.2f", v => Cfg.BrushFlow = v, ImGuiSliderFlags.Logarithmic);
-        if (l.Painted && !(Cfg.BrushTip == BrushTip.Image && CurrentStamp is { Loaded: true }))
+        if (l.Painted && !Blending && !(Cfg.BrushTip == BrushTip.Image && CurrentStamp is { Loaded: true }))
             BrushSlider(T("Taper", "Afinar puntas"), T("How much of each stroke narrows to a point at both ends, like a cut or a scar. It is applied when you lift the brush. 0: the same width all along.",
                                                        "Cuánto de cada trazo se estrecha hasta acabar en punta por los dos extremos, como un corte o una cicatriz. Se aplica al levantar el pincel. 0: el mismo ancho en todo el trazo."),
                         Cfg.BrushTaper * 100f, 0f, 50f, "%.0f %%", v => Cfg.BrushTaper = v / 100f);
+        if (tool != Tool.Smudge)
+            DrawHoldOption();
+        if (CurrentStamp is { } stampNow)
+            DrawStampSettings(stampNow);
+        DrawSharedSides(l);
+    }
+
+    private void DrawHoldOption()
+    {
         var hold = Cfg.BrushHold;
         if (ImGui.Checkbox(T("Keep painting while held", "Seguir pintando al mantener pulsado"), ref hold))
         {
@@ -156,9 +192,6 @@ internal sealed partial class MainWindow
         }
         Tooltip(T("With the button down and the mouse still, the brush keeps adding paint there, up to its strength: soft edges fill in, the airbrush builds up and the spray keeps spraying.",
                   "Con el botón pulsado y el ratón quieto, el pincel sigue echando pintura ahí, hasta su fuerza: los bordes suaves se rellenan, el aerógrafo se acumula y el spray sigue echando motas."));
-        if (CurrentStamp is { } stampNow)
-            DrawStampSettings(stampNow);
-        DrawSharedSides(l);
     }
 
     private void DrawShowAllAgain(Layer l, bool hidden)
@@ -256,6 +289,10 @@ internal sealed partial class MainWindow
             SetTool(Tool.Erase);
         else if (ImGui.IsKeyPressed(ImGuiKey.B) && Ed.Selected is { NeedsPicture: true })
             SetTool(Tool.Brush);
+        else if (ImGui.IsKeyPressed(ImGuiKey.S) && Ed.Selected is { NeedsPicture: true })
+            SetTool(Tool.Smudge);
+        else if (ImGui.IsKeyPressed(ImGuiKey.R) && Ed.Selected is { NeedsPicture: true })
+            SetTool(Tool.Blur);
         else if (ImGui.IsKeyPressed(ImGuiKey.M, false))
         {
             Cfg.BrushMirror = !Cfg.BrushMirror;
@@ -355,6 +392,8 @@ internal sealed partial class MainWindow
     private void BeginStroke(Layer l, Projection projection)
     {
         EndStroke();
+        if (Blending && !l.Painted)
+            return;
         Ed.Begin();
         strokeLayer = l;
         strokeProjection = projection;
@@ -372,7 +411,9 @@ internal sealed partial class MainWindow
                 var canvas = Ws.Strokes.Take(before);
                 p.Image = canvas;
                 var own = p.Kind == LayerKind.Normal && p.LinkId.Length > 0 ? brush with { Hardness = MathF.Min(brush.Hardness, ScarHardness) } : brush;
-                paintStrokes.Add((p, new PaintStroke(canvas, own, PaintColor(p), tool == Tool.Erase, p.Kind == LayerKind.Normal, before.Pixels)));
+                paintStrokes.Add((p, Blending
+                    ? new BlendStroke(canvas, brush, tool == Tool.Blur ? BlendTool.Blur : BlendTool.Smudge, before.Pixels)
+                    : new PaintStroke(canvas, own, PaintColor(p), tool == Tool.Erase, p.Kind == LayerKind.Normal, before.Pixels)));
             }
             return;
         }
@@ -393,7 +434,7 @@ internal sealed partial class MainWindow
         StrokeWith(ps => ps.OnSurface(skin, map, dab, path), ms => ms.OnSurface(skin, map, dab, path));
     }
 
-    private void StrokeWith(Func<PaintStroke, bool> paint, Func<MaskStroke, bool> mask)
+    private void StrokeWith(Func<ICanvasStroke, bool> paint, Func<MaskStroke, bool> mask)
     {
         var painted = paintStrokes.Select(p => p.Stroke).ToArray();
         var masked = stroke;
@@ -476,6 +517,8 @@ internal sealed partial class MainWindow
             col = ImGui.ColorConvertFloat4ToU32(PaintColor(painted) with { W = 1 });
         var cross = CursorColor();
         var ring = tool == Tool.Erase ? col : cross;
+        if (Blending)
+            col = cross;
         var r = BrushPixels;
         if (CurrentStamp is { Loaded: true } stamp && Ws.Brushes.Thumb(stamp) is { } wrap && r >= S(6))
         {

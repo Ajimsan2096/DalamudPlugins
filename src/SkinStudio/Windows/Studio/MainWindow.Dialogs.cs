@@ -251,6 +251,7 @@ internal sealed partial class MainWindow
             (T("Page Up / Page Down (3D)", "Re Pág / Av Pág (3D)"), T("Out of / into the skin", "Fuera de / dentro de la piel")),
             (T("Alt + drag (3D)", "Alt + arrastrar (3D)"), T("Move the sticker without sticking it to the skin", "Mover la calcomanía sin pegarla a la piel")),
             ("V / E / B", T("Move · Eraser · Brush", "Mover · Borrador · Pincel")),
+            ("S / R", T("Smudge · Blur", "Difuminar · Desenfocar")),
             ("+ / −    ] / [", T("Brush size", "Tamaño del pincel")),
             ("M", T("Mirror strokes (the other side too)", "Trazos en espejo (también el otro lado)")),
             ("G", T("Show or hide the UV layout on the texture", "Mostrar u ocultar el mapa UV sobre la textura")),

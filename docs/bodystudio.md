@@ -33,6 +33,7 @@ program. Interface in English, Spanish, German, French and Japanese. It used to 
 | Page Up / Page Down | In 3D: out of and into the skin |
 | Tab | Switch between texture and 3D |
 | E · B · V | Eraser · brush · move |
+| S · R | Smudge · blur |
 | + and −, or ] and [ | Brush size |
 | M | Mirrored strokes |
 | G | Show or hide the UV layout on the texture |
@@ -47,7 +48,7 @@ game's, so you can keep walking.
   settings and *Save as mod*.
 - **Left**: the skins, the *Add* button and the layers, with their buttons under the list. Right-click a layer for everything you
   can do with it.
-- **Middle**: the texture or your body in 3D. Over it, the tools (*Move*, *Brush*, *Eraser*), *Before* (hold it to see your skin
+- **Middle**: the texture or your body in 3D. Over it, the tools (*Move*, *Brush*, *Eraser*, *Smudge*, *Blur*), *Before* (hold it to see your skin
   without your layers) and *Show* (grid, hair, colours, snapping).
 - **Right**: everything about the selected layer, in tabs: *Look*, *Adjust*, *Placement* and *Brush*.
 - **Bottom**: the collection in use, warnings, and what the mouse does in the view.
@@ -106,6 +107,11 @@ picture. What you erase is saved with the layer and inside the mod.
 - **Cursor**: the circle and the cross are neon green so they stand out on skin. Another colour: *Settings › Views › Brush*.
 - **Ready-made *Scar* layer**: it comes with its brush set up (*Fine scar*: colour, size, softness and taper already chosen). In the
   *Brush* tab, one click changes it to *Wide scar* or *Fresh cut* (sunken and dark red).
+- **Smudge** (S) drags and mixes the colours already on the layer, like a finger on wet paint. *Strength* is how far it drags them:
+  low for a gentle blend, high for long smears.
+- **Blur** (R) softens edges and colours without moving them. More strength or a larger brush softens more, and so does another stroke.
+- Smudge and blur use every tip, and the tip changes the texture they leave. They work on layers painted by hand and on make-up
+  taken from a mod, not on pictures. In 3D they also blend across the texture's seams.
 - **Mirrored strokes** (M): the brush and the eraser paint the same spot on the other side of the body at the same time.
 
 ## Face and make-up

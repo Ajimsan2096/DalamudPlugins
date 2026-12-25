@@ -45,6 +45,7 @@ Run("What the mod weighs", WeightTests.Run);
 Run("The design without the skin", DesignTests.Run);
 Run("Brushes: picture tips and imported brushes", BrushTests.Run);
 Run("Painting in 3D over the texture's seams", SurfacePaintTests.Run);
+Run("Smudge and blur", BlendTests.Run);
 Run("Cybersigilism designs", SigilTests.Run);
 Run("One side of the face: the face paint", FacePaintTests.Run);
 Run("Each side of the face on its own", FaceSplitTests.Run);

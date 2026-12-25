@@ -131,11 +131,13 @@ internal static class TourContent
                 T("Hide part of a tattoo without touching the picture: pick the eraser (E) and paint over the layer, on the texture or on the body in 3D. The brush (B) brings back what you erased, and V goes back to moving.\n\n" +
                   "• The size ([ and ]) is next to the tools; the Brush tab has the tip (round, airbrush, pencil, spray, chalk), softness and strength (lower it to fade parts little by little).\n" +
                   "• To paint freely (make-up, freckles, scars, shine), add a layer to paint by hand with “Add”: there the brush paints and the eraser takes paint away.\n" +
+                  "• Smudge (S) drags and mixes the paint of a layer like a finger, and Blur (R) softens it: good for blending make-up.\n" +
                   "• Each stroke can be undone with Ctrl+Z; “Show all again” brings back the whole picture.\n" +
                   "• What you erase is kept with the layer and saved in the mod.",
                   "Oculta parte de un tatuaje sin tocar la imagen: coge el borrador (E) y pinta sobre la capa, en la textura o sobre el cuerpo en 3D. El pincel (B) recupera lo borrado, y V vuelve a mover.\n\n" +
                   "• El tamaño ([ y ]) está junto a las herramientas; la pestaña Pincel tiene la punta (redondo, aerógrafo, lápiz, spray, tiza), suavidad y fuerza (bájala para ir desvaneciendo partes poco a poco).\n" +
                   "• Para pintar libremente (maquillaje, pecas, cicatrices, brillo), añade una capa para pintar a mano con “Añadir”: ahí el pincel pinta y el borrador quita pintura.\n" +
+                  "• Difuminar (S) arrastra y mezcla la pintura de una capa como un dedo, y Desenfocar (R) la suaviza: van bien para fundir el maquillaje.\n" +
                   "• Cada trazo se deshace con Ctrl+Z; “Mostrar todo” recupera la imagen entera.\n" +
                   "• Lo que borras se guarda con la capa y dentro del mod."),
                 "view.tools", TryIt: T("erase part of a layer.", "borra parte de una capa."), Done: () => cfg.Layers.Any(l => l.Mask is { IsFull: false }),

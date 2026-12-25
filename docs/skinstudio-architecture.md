@@ -428,6 +428,12 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    una vista previa (un trazo en S pintado con `PaintStroke` tal como está el pincel, para todas las puntas). El
    cursor muestra la imagen de la punta y, si el pincel es tan pequeño que no se ve, una cruz cuyo hueco es el pincel.
    El círculo y la cruz usan `Cfg.BrushCursorColor` (verde neón de serie); la punta y el punto central, el color que se pinta.
+   **Difuminar y desenfocar** (`Core/BlendStroke.cs`): trazos sobre capas pintadas que no añaden pintura; con `PaintStroke`
+   comparten `ICanvasStroke` y las puntas (`Dabs.Flat`, `SurfaceDabs.Dab`). Cada impresión reúne la pintura de alrededor en una
+   rejilla plana centrada en el pincel (`PaintGrid`, color multiplicado por el alfa); en 3D la rejilla está sobre la piel, así
+   que cruza las costuras del UV. Desenfocar parte siempre de la capa como estaba al empezar el trazo (no se acumula ni pierde
+   por redondeo) y su fuerza es la anchura del gaussiano. Difuminar lleva la rejilla con el pincel y en cada impresión conserva
+   una parte (la fuerza) y toma el resto de lo que hay debajo. En una capa de imagen (`Painted` falso) no hacen nada.
    `tools/SkinStudio/SortBrushes.bat` (+ `.ps1`, PowerShell 5.1): arrastrando comprimidos o carpetas, los abre (7-Zip o
    el `tar.exe` de Windows para RAR/7z), se queda con los pinceles y los deja en `Brushes/<paquete>/` (un .abr o .brushset
    suelto es su propio paquete; un zip de Procreate se guarda como .brushset; repetido, salta lo que ya está).

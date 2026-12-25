@@ -160,7 +160,7 @@ public sealed class MaskStroke
         var changed = SurfaceDabs.Along(lastDab[path], dab, brush, (d, direction) =>
         {
             heading[path] = direction;
-            return SurfaceDabs.Dab(skin, uvToPicture, w, h, d, direction, brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow));
+            return SurfaceDabs.Dab(skin, uvToPicture, w, h, d, direction, brush, ref random, (x, y, _, f, flow) => Cover(x, y, f, flow));
         });
         lastDab[path] = SurfaceDabs.Advance(lastDab[path], dab, brush);
         return Logged(changed);
@@ -181,7 +181,7 @@ public sealed class MaskStroke
                 if (p.Dab is { } on)
                 {
                     var d = SurfaceDabs.AtLeast(skin!, uvToPicture, w, h, on, 0.5f, out thin);
-                    changed |= SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, heading[p.Path], brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow));
+                    changed |= SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, heading[p.Path], brush, ref random, (x, y, _, f, flow) => Cover(x, y, f, flow));
                     continue;
                 }
                 thin = PaintStroke.Thinness(p.Radius, w, h, 0.5f);
@@ -212,52 +212,8 @@ public sealed class MaskStroke
         lastDab[path] = null;
     }
 
-    private bool Dab(Vector2 c, Vector2 direction, Vector2 r)
-    {
-        if (brush.Stamped)
-        {
-            int w = mask.Width, h = mask.Height;
-            return brush.Stamp!.Step(w, h, c * new Vector2(w, h), direction * new Vector2(w, h), (r.X * w + r.Y * h) / 2, ref random,
-                                     (x, y, f) => Cover(x, y, f, 1f));
-        }
-        if (brush.Tip == BrushTip.Spray)
-        {
-            var any = false;
-            foreach (var p in Dabs.Speckles(ref random, out var size))
-                any |= Disc(c + p * r, r * size, 1f);
-            return any;
-        }
-        return Disc(c, r, brush.Tip == BrushTip.Airbrush ? brush.Flow : 1f);
-    }
-
-    private bool Disc(Vector2 c, Vector2 r, float flow)
-    {
-        int w = mask.Width, h = mask.Height;
-        var x0 = Math.Max(0, (int)MathF.Floor((c.X - r.X) * w));
-        var x1 = Math.Min(w - 1, (int)MathF.Ceiling((c.X + r.X) * w));
-        var y0 = Math.Max(0, (int)MathF.Floor((c.Y - r.Y) * h));
-        var y1 = Math.Min(h - 1, (int)MathF.Ceiling((c.Y + r.Y) * h));
-        var changed = false;
-        for (var y = y0; y <= y1; y++)
-        {
-            var dy = ((y + 0.5f) / h - c.Y) / r.Y;
-            for (var x = x0; x <= x1; x++)
-            {
-                var dx = ((x + 0.5f) / w - c.X) / r.X;
-                var f = brush.Falloff(MathF.Sqrt(dx * dx + dy * dy));
-                if (f <= 0)
-                    continue;
-                if (brush.Tip == BrushTip.Chalk)
-                {
-                    f = BrushSettings.Chalk(f, x, y);
-                    if (f <= 0)
-                        continue;
-                }
-                changed |= Cover(x, y, f, flow);
-            }
-        }
-        return changed;
-    }
+    private bool Dab(Vector2 c, Vector2 direction, Vector2 r) =>
+        Dabs.Flat(mask.Width, mask.Height, c, direction, r, brush, ref random, Cover);
 
     private bool Cover(int x, int y, float f, float flow)
     {

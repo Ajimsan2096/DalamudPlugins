@@ -432,13 +432,21 @@ internal sealed partial class MainWindow
     private void DrawStrokePreview(float width)
     {
         var stamp = CurrentStamp;
-        var brush = BrushNow() with { Seed = 7, Strength = 1f };
-        var key = $"{brush.Tip}|{brush.Hardness:0.00}|{brush.Flow:0.00}|{brush.Taper:0.00}|{(stamp == null ? "" : JsonConvert.SerializeObject(stamp))}";
+        var brush = BrushNow() with { Seed = 7 };
+        if (!Blending)
+            brush = brush with { Strength = 1f };
+        var blend = Blending ? tool == Tool.Blur ? BlendTool.Blur : BlendTool.Smudge : (BlendTool?)null;
+        var key = $"{blend}|{brush.Strength:0.00}|{brush.Tip}|{brush.Hardness:0.00}|{brush.Flow:0.00}|{brush.Taper:0.00}|{(stamp == null ? "" : JsonConvert.SerializeObject(stamp))}";
         const int pw = 320, ph = 84;
         var wrap = strokePreview.Show(key, "SkinStudio brush preview", () =>
         {
             var img = new RgbaImage { Width = pw, Height = ph, Pixels = new byte[pw * ph * 4] };
-            var stroke = new PaintStroke(img, brush, Vector4.One, false);
+            // Something to smudge or blur: bars, with nothing between them.
+            if (blend != null)
+                for (var i = 0; i < pw * ph; i++)
+                    if (i % pw / 16 % 2 == 0)
+                        Array.Fill(img.Pixels, (byte)255, i * 4, 4);
+            ICanvasStroke stroke = blend is { } tool ? new BlendStroke(img, brush, tool) : new PaintStroke(img, brush, Vector4.One, false);
             var radius = new Vector2(13f / pw, 13f / ph);
             for (var i = 0; i <= 120; i++)
             {
@@ -456,7 +464,9 @@ internal sealed partial class MainWindow
         if (wrap != null)
             dl.AddImage(wrap.Handle, pos, pos + size);
         ImGui.Dummy(size);
-        Tooltip(T("What one stroke of this brush paints (at full strength).", "Lo que pinta un trazo de este pincel (a toda fuerza)."));
+        Tooltip(blend != null
+            ? T("What one stroke does to some white bars.", "Lo que hace un trazo sobre unas barras blancas.")
+            : T("What one stroke of this brush paints (at full strength).", "Lo que pinta un trazo de este pincel (a toda fuerza)."));
     }
 
     private void DisposeBrushPreview() => strokePreview.Dispose();

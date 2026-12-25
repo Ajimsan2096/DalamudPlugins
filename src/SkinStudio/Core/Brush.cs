@@ -119,6 +119,44 @@ internal static class Dabs
         return pts;
     }
 
+    /// <summary>One print of the tip on a flat picture: how much of each pixel it covers, and its flow.</summary>
+    public static bool Flat(int w, int h, Vector2 c, Vector2 direction, Vector2 r, BrushSettings brush, ref uint random,
+                            Func<int, int, float, float, bool> cover)
+    {
+        if (brush.Stamped)
+            return brush.Stamp!.Step(w, h, c * new Vector2(w, h), direction * new Vector2(w, h), (r.X * w + r.Y * h) / 2, ref random,
+                                     (x, y, f) => cover(x, y, f, 1f));
+        if (brush.Tip != BrushTip.Spray)
+            return Disc(w, h, c, r, brush, brush.Tip == BrushTip.Airbrush ? brush.Flow : 1f, cover);
+        var changed = false;
+        foreach (var p in Speckles(ref random, out var size))
+            changed |= Disc(w, h, c + p * r, r * size, brush, 1f, cover);
+        return changed;
+    }
+
+    private static bool Disc(int w, int h, Vector2 c, Vector2 r, BrushSettings brush, float flow, Func<int, int, float, float, bool> cover)
+    {
+        var x0 = Math.Max(0, (int)MathF.Floor((c.X - r.X) * w));
+        var x1 = Math.Min(w - 1, (int)MathF.Ceiling((c.X + r.X) * w));
+        var y0 = Math.Max(0, (int)MathF.Floor((c.Y - r.Y) * h));
+        var y1 = Math.Min(h - 1, (int)MathF.Ceiling((c.Y + r.Y) * h));
+        var changed = false;
+        for (var y = y0; y <= y1; y++)
+        {
+            var dy = ((y + 0.5f) / h - c.Y) / r.Y;
+            for (var x = x0; x <= x1; x++)
+            {
+                var dx = ((x + 0.5f) / w - c.X) / r.X;
+                var f = brush.Falloff(MathF.Sqrt(dx * dx + dy * dy));
+                if (f > 0 && brush.Tip == BrushTip.Chalk)
+                    f = BrushSettings.Chalk(f, x, y);
+                if (f > 0)
+                    changed |= cover(x, y, f, flow);
+            }
+        }
+        return changed;
+    }
+
     public static float Next(ref uint state)
     {
         state ^= state << 13;
@@ -161,7 +199,7 @@ internal sealed class StrokeCover
     }
 }
 
-public sealed class PaintStroke
+public sealed class PaintStroke : ICanvasStroke
 {
     private readonly RgbaImage canvas;
     private readonly byte[] start;
@@ -246,7 +284,7 @@ public sealed class PaintStroke
             if (p.Dab is { } d)
             {
                 d = SurfaceDabs.AtLeast(skin!, uvToPicture, w, h, d with { Radius = d.Radius * scale }, MinRadius, out thin);
-                return SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, heading[p.Path], brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow, Strength));
+                return SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, heading[p.Path], brush, ref random, (x, y, _, f, flow) => Cover(x, y, f, flow, Strength));
             }
             var radius = p.Radius * scale;
             thin = Thinness(radius, w, h, MinRadius);
@@ -272,7 +310,7 @@ public sealed class PaintStroke
         var changed = SurfaceDabs.Along(lastDab[path], dab, brush, (d, direction) =>
         {
             heading[path] = direction;
-            return SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, direction, brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow, Strength));
+            return SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, direction, brush, ref random, (x, y, _, f, flow) => Cover(x, y, f, flow, Strength));
         });
         lastDab[path] = SurfaceDabs.Advance(lastDab[path], dab, brush);
         return changed;
@@ -398,51 +436,8 @@ public sealed class PaintStroke
 
     private bool Dab(Vector2 c, Vector2 direction, Vector2 r)
     {
-        if (brush.Stamped)
-        {
-            int w = canvas.Width, h = canvas.Height;
-            var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f) * thin;
-            return brush.Stamp!.Step(w, h, c * new Vector2(w, h), direction * new Vector2(w, h), (r.X * w + r.Y * h) / 2, ref random,
-                                     (x, y, f) => Cover(x, y, f, 1f, strength));
-        }
-        if (brush.Tip == BrushTip.Spray)
-        {
-            var changed = false;
-            foreach (var p in Dabs.Speckles(ref random, out var size))
-                changed |= Disc(c + p * r, r * size, 1f);
-            return changed;
-        }
-        return Disc(c, r, brush.Tip == BrushTip.Airbrush ? brush.Flow : 1f);
-    }
-
-    private bool Disc(Vector2 c, Vector2 r, float flow)
-    {
-        int w = canvas.Width, h = canvas.Height;
-        var x0 = Math.Max(0, (int)MathF.Floor((c.X - r.X) * w));
-        var x1 = Math.Min(w - 1, (int)MathF.Ceiling((c.X + r.X) * w));
-        var y0 = Math.Max(0, (int)MathF.Floor((c.Y - r.Y) * h));
-        var y1 = Math.Min(h - 1, (int)MathF.Ceiling((c.Y + r.Y) * h));
-        var changed = false;
-        var strength = Math.Clamp(brush.Strength * (erase ? 1f : color.W), 0f, 1f) * thin;
-        for (var y = y0; y <= y1; y++)
-        {
-            var dy = ((y + 0.5f) / h - c.Y) / r.Y;
-            for (var x = x0; x <= x1; x++)
-            {
-                var dx = ((x + 0.5f) / w - c.X) / r.X;
-                var f = brush.Falloff(MathF.Sqrt(dx * dx + dy * dy));
-                if (f <= 0)
-                    continue;
-                if (brush.Tip == BrushTip.Chalk)
-                {
-                    f = BrushSettings.Chalk(f, x, y);
-                    if (f <= 0)
-                        continue;
-                }
-                changed |= Cover(x, y, f, flow, strength);
-            }
-        }
-        return changed;
+        var strength = Strength;
+        return Dabs.Flat(canvas.Width, canvas.Height, c, direction, r, brush, ref random, (x, y, f, flow) => Cover(x, y, f, flow, strength));
     }
 
     private bool Cover(int x, int y, float f, float flow, float strength)

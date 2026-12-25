@@ -112,21 +112,36 @@ internal sealed partial class MainWindow
         var paintable = l is { NeedsPicture: true };
         var painted = l is { Painted: true };
         var choose = T("Choose a layer first.", "Primero elige una capa.");
-        var t = tool switch { Tool.Brush => 1, Tool.Erase => 2, _ => 0 };
+        var order = new[] { Tool.Move, Tool.Brush, Tool.Erase, Tool.Smudge, Tool.Blur };
+        var t = Array.IndexOf(order, tool);
+        var tools = new (FontAwesomeIcon? Icon, string Label, string? Tip)[]
+        {
+            (FontAwesomeIcon.ArrowsAlt, BarName(T("Move", "Mover")), T("Move and place (V)", "Mover y colocar (V)")),
+            (FontAwesomeIcon.PaintBrush, BarName(T("Brush", "Pincel")), !paintable ? choose : painted
+                ? T("Brush (B): paints on this layer.", "Pincel (B): pinta en esta capa.")
+                : T("Brush (B): brings back what the eraser hid. To paint freely, add a layer to paint by hand (“Add”).",
+                    "Pincel (B): recupera lo que ocultó el borrador. Para pintar libremente, añade una capa para pintar a mano (“Añadir”).")),
+            (FontAwesomeIcon.Eraser, BarName(T("Eraser", "Borrador")), !paintable ? choose : painted
+                ? T("Eraser (E): takes away what you painted.", "Borrador (E): quita lo que pintaste.")
+                : T("Eraser (E): hides part of the picture. Nothing is lost: the brush brings it back.",
+                    "Borrador (E): oculta parte de la imagen. No se pierde nada: el pincel la recupera.")),
+            (FontAwesomeIcon.HandPointUp, BarName(T("Smudge", "Difuminar")), !paintable ? choose : painted
+                ? T("Smudge (S): drags and mixes the colours of this layer, like a finger on wet paint.",
+                    "Difuminar (S): arrastra y mezcla los colores de esta capa, como un dedo sobre pintura fresca.")
+                : OnlyOnPaint),
+            (FontAwesomeIcon.Tint, BarName(T("Blur", "Desenfocar")), !paintable ? choose : painted
+                ? T("Blur (R): softens the edges and colours of this layer under the brush.",
+                    "Desenfocar (R): suaviza los bordes y colores de esta capa bajo el pincel.")
+                : OnlyOnPaint),
+        };
+        // With no room for every name next to the size and the mirror, only the tool in hand keeps its own.
+        if (Ui.SegmentedWidth(tools) + S(330) > ImGui.GetContentRegionAvail().X)
+            for (var i = 0; i < tools.Length; i++)
+                if (i != t)
+                    tools[i].Label = string.Empty;
         using (ImRaii.Disabled(!paintable && tool == Tool.Move))
-            if (Ui.Segmented("tools", new (FontAwesomeIcon?, string, string?)[]
-                {
-                    (FontAwesomeIcon.ArrowsAlt, BarName(T("Move", "Mover")), T("Move and place (V)", "Mover y colocar (V)")),
-                    (FontAwesomeIcon.PaintBrush, BarName(T("Brush", "Pincel")), !paintable ? choose : painted
-                        ? T("Brush (B): paints on this layer.", "Pincel (B): pinta en esta capa.")
-                        : T("Brush (B): brings back what the eraser hid. To paint freely, add a layer to paint by hand (“Add”).",
-                            "Pincel (B): recupera lo que ocultó el borrador. Para pintar libremente, añade una capa para pintar a mano (“Añadir”).")),
-                    (FontAwesomeIcon.Eraser, BarName(T("Eraser", "Borrador")), !paintable ? choose : painted
-                        ? T("Eraser (E): takes away what you painted.", "Borrador (E): quita lo que pintaste.")
-                        : T("Eraser (E): hides part of the picture. Nothing is lost: the brush brings it back.",
-                            "Borrador (E): oculta parte de la imagen. No se pierde nada: el pincel la recupera.")),
-                }, ref t))
-                SetTool(t switch { 1 => Tool.Brush, 2 => Tool.Erase, _ => Tool.Move });
+            if (Ui.Segmented("tools", tools, ref t))
+                SetTool(order[t]);
         if (tool == Tool.Move)
             return;
         // What the brush needs, at the other end of the row.

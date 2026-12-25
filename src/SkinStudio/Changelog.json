@@ -1,5 +1,31 @@
 [
   {
+    "Version": "1.1.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Two new tools for paint and make-up, on the texture and in 3D. Smudge (S) drags and mixes the colours already on the layer, like a finger on wet paint. Blur (R) softens edges and colours without moving them.",
+        "Both use every brush tip, the size, the softness and mirrored strokes, and each has its own strength. They work on layers painted by hand and on make-up taken from a mod."
+      ],
+      "es": [
+        "Dos herramientas nuevas para pintura y maquillaje, en la textura y en 3D. Difuminar (S) arrastra y mezcla los colores que ya hay en la capa, como un dedo sobre pintura fresca. Desenfocar (R) suaviza bordes y colores sin moverlos.",
+        "Las dos usan todas las puntas, el tamaño, la suavidad y los trazos en espejo, y cada una tiene su propia fuerza. Funcionan en capas pintadas a mano y en el maquillaje sacado de un mod."
+      ],
+      "de": [
+        "Zwei neue Werkzeuge für Farbe und Make-up, auf der Textur und in 3D. Verwischen (S) zieht und mischt die Farben, die schon auf der Ebene sind, wie ein Finger auf nasser Farbe. Weichzeichnen (R) macht Kanten und Farben weicher, ohne sie zu verschieben.",
+        "Beide nutzen alle Pinselspitzen, Größe, Weichheit und gespiegelte Striche, und jedes hat seine eigene Stärke. Sie funktionieren auf von Hand bemalten Ebenen und auf Make-up aus einem Mod."
+      ],
+      "fr": [
+        "Deux nouveaux outils pour la peinture et le maquillage, sur la texture et en 3D. Doigt (S) étire et mélange les couleurs déjà présentes sur le calque, comme un doigt sur de la peinture fraîche. Flou (R) adoucit les bords et les couleurs sans les déplacer.",
+        "Les deux utilisent toutes les pointes, la taille, la douceur et les traits en miroir, et chacun a sa propre force. Ils fonctionnent sur les calques peints à la main et sur le maquillage tiré d'un mod."
+      ],
+      "ja": [
+        "塗りとメイク用の新しいツールが2つ、テクスチャでも3Dでも使えます。指先（S）は濡れた絵の具を指でこするように、レイヤーにある色を伸ばして混ぜます。ぼかし（R）は縁と色を動かさずにやわらかくします。",
+        "どちらもすべてのブラシ先端、サイズ、柔らかさ、ミラーストロークに対応し、強さは別々に設定できます。手描きのレイヤーと、Modから取り出したメイクで使えます。"
+      ]
+    }
+  },
+  {
     "Version": "1.0.4",
     "Date": "2026-12-25",
     "Changes": {

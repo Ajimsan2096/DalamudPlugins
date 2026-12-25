@@ -503,7 +503,7 @@ internal static class SurfaceDabs
     }
 
     public static bool Dab(SurfaceFootprint skin, Matrix3x2 uvToPicture, int w, int h, SurfaceDab d, Vector2 direction,
-                           BrushSettings brush, ref uint random, Func<int, int, float, float, bool> cover)
+                           BrushSettings brush, ref uint random, Func<int, int, Vector2, float, float, bool> cover)
     {
         if (brush.Stamped)
         {
@@ -519,7 +519,7 @@ internal static class SurfaceDabs
                 {
                     var f = stamp.At(local, p);
                     if (f > 0)
-                        any |= cover(x, y, f, 1f);
+                        any |= cover(x, y, local, f, 1f);
                 }
                 return any;
             });
@@ -534,7 +534,7 @@ internal static class SurfaceDabs
                 {
                     var f = brush.Falloff(Vector2.Distance(local, s) / size);
                     if (f > 0)
-                        any |= cover(x, y, f, 1f);
+                        any |= cover(x, y, local, f, 1f);
                 }
                 return any;
             });
@@ -545,7 +545,7 @@ internal static class SurfaceDabs
             var f = brush.Falloff(local.Length());
             if (f > 0 && brush.Tip == BrushTip.Chalk)
                 f = BrushSettings.Chalk(f, x, y);
-            return f > 0 && cover(x, y, f, flow);
+            return f > 0 && cover(x, y, local, f, flow);
         });
     }
 
