@@ -106,6 +106,8 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
      juego sale del archivo cargado o del número elegido (`CharacterColors.FacePaintId`), y se lee siempre como la
      resuelve la colección (no la de la vista previa). Una calcomanía con `Layer.OneSide` pinta solo ahí. Solo color;
      el juego la tiñe con el color de pintura facial (blanco para verla tal cual), y la vista 3D la pone sobre la cara.
+     Al juego (vista previa y mod guardado) va con el color multiplicado por el alfa (`FacePaintSkin.ForGame`): donde no
+     hay pintura, el blanco del lienzo teñía toda la cara.
  de las asas planas (esquinas y bordes, escala anclada, libre o desde el
      centro, y el ajuste del borde que se mueve), sin ImGui y con pruebas.
 3. **Horneado** (`Core/Baker.cs`). Cada triángulo se rasteriza en el espacio de la textura. Para cada texel cubierto

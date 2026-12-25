@@ -240,7 +240,8 @@ internal sealed class Painter
             foreach (var p in problems)
                 DiagLog.Warning($"Body Studio: could not change a material: {p}");
             ct.ThrowIfCancellationRequested();
-            var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor, s.Scan.FaceSplit?.Complete(result.Keys, materials.Keys)) : null;
+            var facePaints = jobs.Where(j => j.Texture.Overlay).Select(j => j.Texture.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var files = live && (result.Count > 0 || materials.Count > 0) ? preview.Write(result, materials, divisor, s.Scan.FaceSplit?.Complete(result.Keys, materials.Keys), facePaints) : null;
             ct.ThrowIfCancellationRequested();
             await Plugin.Framework.RunOnFrameworkThread(() =>
             {

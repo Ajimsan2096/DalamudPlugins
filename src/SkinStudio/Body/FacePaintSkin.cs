@@ -48,6 +48,19 @@ public static class FacePaintSkin
         return new RgbaImage { Width = shape.Width, Height = shape.Height, Pixels = px };
     }
 
+    /// <summary>
+    /// The face paint as the game gets it, its colour multiplied by its alpha. The game also takes the colour channels where the
+    /// alpha is 0: the white that <see cref="Canvas"/> has there would tint the whole face with the face paint's colour.
+    /// </summary>
+    public static RgbaImage ForGame(RgbaImage painted)
+    {
+        var px = (byte[])painted.Pixels.Clone();
+        for (var i = 0; i < px.Length; i += 4)
+            for (var k = 0; k < 3; k++)
+                px[i + k] = (byte)((px[i + k] * px[i + 3] + 127) / 255);
+        return new RgbaImage { Width = painted.Width, Height = painted.Height, Pixels = px };
+    }
+
     public static bool ColourIsWhite(Vector4 facePaint) => facePaint.W > 0.01f && MathF.Min(facePaint.X, MathF.Min(facePaint.Y, facePaint.Z)) > 0.9f;
 
     public static string GamePathOf(int id) => $"chara/common/texture/decal_face/_decal_{id}.tex";

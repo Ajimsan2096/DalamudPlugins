@@ -80,7 +80,7 @@ internal sealed class ModExporter
             var finish = materials.Count > 0 && layers.Any(l => l.Visible && l.Kind == LayerKind.Material);
             var split = scan?.FaceSplit;
             var face = split?.Complete(results.Select(r => r.Job.Texture.GamePath), materials.Keys);
-            var textures = results.Select(r => (r.Job.Texture.GamePath, r.Image)).ToList();
+            var textures = results.Select(r => (r.Job.Texture.GamePath, Image: r.Job.Texture.Overlay ? FacePaintSkin.ForGame(r.Image) : r.Image)).ToList();
             if (face != null)
             {
                 textures.AddRange(face.Textures.Select(t => (t.Key, t.Value)));

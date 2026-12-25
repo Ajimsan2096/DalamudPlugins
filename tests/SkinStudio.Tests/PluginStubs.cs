@@ -48,7 +48,8 @@ namespace SkinStudio.Services
         public int Shown;
         public Dictionary<string, byte[]> Textures = new(), Materials = new();
 
-        public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face)
+        public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face,
+                                                IReadOnlySet<string>? facePaints = null)
         {
             Textures = textures.ToDictionary(t => t.Key, t => (byte[])t.Value.Pixels.Clone());
             Materials = new(materials);

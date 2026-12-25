@@ -47,6 +47,12 @@ internal static class FacePaintTests
         var canvas = FacePaintSkin.Canvas(alphaOnly);
         Check(canvas.Pixels[0] == 255 && canvas.Pixels[3] == 255 && canvas.Pixels[7] == 0, "face paint: an alpha-only paint is white where it shows");
 
+        var sent = FacePaintSkin.ForGame(canvas);
+        Check(sent.Pixels.Take(4).All(b => b == 255) && sent.Pixels.Skip(4).All(b => b == 0) && canvas.Pixels[4] == 255,
+              "face paint: the game gets nothing in any channel where there is no paint, and the canvas stays as it was");
+        var soft = FacePaintSkin.ForGame(Builders.Solid(2, 2, 255, 100, 0, 128));
+        Check(Builders.Px(soft, 0, 0) is [128, 50, 0, 128], "face paint: soft paint is sent as soft in its colour too");
+
         var face = Face();
         var skin = FacePaintSkin.Build(face, Decal, Decal, Builders.Solid(16, 16, 255, 255, 255, 0), null)!;
         Check(skin != null && skin.Diffuse!.Overlay && skin.Normal == null && skin.Surfaces.First().Uvs[1] == new Vector2(0, 0),

@@ -55,7 +55,8 @@ internal sealed class LivePreview
         return Path.Combine(folder, $"{(name.Length > 80 ? name[..80] : name)}_{n}{extension}");
     }
 
-    public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face = null)
+    public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face = null,
+                                            IReadOnlySet<string>? facePaints = null)
     {
         Directory.CreateDirectory(folder);
         var n = Interlocked.Increment(ref counter);
@@ -75,7 +76,7 @@ internal sealed class LivePreview
             if (!written.TryGetValue(game, out var known) || !now.Same(known.Content) || known.Divisor != divisor || !File.Exists(known.File))
             {
                 known = (now, divisor, FileFor(game, n, ".tex"));
-                WriteTexture(known.File, img);
+                WriteTexture(known.File, facePaints?.Contains(game) == true ? FacePaintSkin.ForGame(img) : img);
                 written[game] = known;
             }
             files[game] = known.File;

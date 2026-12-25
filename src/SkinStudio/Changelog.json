@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.29.1",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Turning on or painting a layer on “Face paint · one side” no longer darkens the whole face in game. If you saved a mod with one, save it again."
+      ],
+      "es": [
+        "Activar o pintar una capa en «Pintura facial · un lado» ya no oscurece toda la cara en el juego. Si guardaste un mod con una, guárdalo otra vez."
+      ],
+      "de": [
+        "Eine Ebene auf „Gesichtsbemalung · eine Seite“ einzuschalten oder zu bemalen verdunkelt im Spiel nicht mehr das ganze Gesicht. Wenn du eine Mod damit gespeichert hast, speichere sie noch einmal."
+      ],
+      "fr": [
+        "Activer ou peindre un calque sur « Peinture faciale · un côté » n'assombrit plus tout le visage en jeu. Si tu as enregistré un mod avec un tel calque, enregistre-le à nouveau."
+      ],
+      "ja": [
+        "「フェイスペイント・片側」のレイヤーを表示したり描いたりしても、ゲーム内で顔全体が暗くならないようになりました。該当するレイヤーを含むMODを保存していた場合は、もう一度保存してください。"
+      ]
+    }
+  },
+  {
     "Version": "0.29.0",
     "Date": "2026-12-25",
     "Changes": {
