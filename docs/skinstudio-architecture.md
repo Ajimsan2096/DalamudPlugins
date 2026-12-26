@@ -421,7 +421,9 @@ texturas de la piel del cuerpo que lleva tu personaje, y guarda el resultado com
    **paquete** (`BrushStamp.Pack`); *Importar una carpeta* hace un paquete de cada subcarpeta. Una huella de la imagen
    (`BrushStamp.Hash`) evita importar dos veces la misma punta en el mismo paquete. Lo que se deja fuera vuelve como `BrushProblem` y la ventana lo
    redacta. `Services/Storage/BrushLibrary.cs` guarda lo importado en `brushes/` (ajustes en `index.json`, cada
-   imagen en `{id}.tip` comprimida) con miniaturas; `Cfg.BrushStampId` es la punta en uso. Los paquetes de pinceles
+   imagen en `{id}.tip` comprimida y su miniatura en `{id}.thumb`, `Core/BrushFiles.cs`). Al empezar solo se lee el
+   índice: la imagen completa se lee al usar el pincel (`FindLoaded`) y las miniaturas, en segundo plano y solo las que se
+   ven (la última pedida, primero). `Cfg.BrushStampId` es la punta en uso. Los paquetes de pinceles
    de terceros **no** van en el repositorio (son obra de sus autores): cada usuario importa los suyos.
    `MainWindow.Brushes.cs`: selector con los paquetes a la izquierda (renombrar, borrar) y sus miniaturas a la derecha
    (las tenues, realzadas solo en la miniatura); marcar varios y borrarlos, borrar un paquete o todo (con doble pulsación), ajustes de la punta y

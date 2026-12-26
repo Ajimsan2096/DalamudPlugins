@@ -1,5 +1,31 @@
 [
   {
+    "Version": "1.1.1",
+    "Date": "2026-12-26",
+    "Changes": {
+      "en": [
+        "The brush library opens at once, even with thousands of brushes: only the brushes on screen are loaded, in the background, and their small pictures are kept for next time. It also uses much less memory. Brushes paint with the same quality.",
+        "Choosing a brush in the library closes its window."
+      ],
+      "es": [
+        "La biblioteca de pinceles se abre al momento, incluso con miles de pinceles: solo se cargan los que se ven, en segundo plano, y sus miniaturas se guardan para la próxima vez. También usa mucha menos memoria. Los pinceles pintan con la misma calidad.",
+        "Al elegir un pincel en la biblioteca, su ventana se cierra."
+      ],
+      "de": [
+        "Die Pinselbibliothek öffnet sich sofort, auch mit Tausenden von Pinseln: Nur die sichtbaren werden geladen, im Hintergrund, und ihre Vorschaubilder bleiben für das nächste Mal gespeichert. Sie braucht auch viel weniger Speicher. Die Pinsel malen in derselben Qualität.",
+        "Wenn du in der Bibliothek einen Pinsel wählst, schließt sich ihr Fenster."
+      ],
+      "fr": [
+        "La bibliothèque de pinceaux s'ouvre aussitôt, même avec des milliers de pinceaux : seuls ceux à l'écran sont chargés, en arrière-plan, et leurs miniatures sont gardées pour la prochaine fois. Elle utilise aussi beaucoup moins de mémoire. Les pinceaux peignent avec la même qualité.",
+        "Choisir un pinceau dans la bibliothèque ferme sa fenêtre."
+      ],
+      "ja": [
+        "ブラシライブラリが、何千ものブラシがあってもすぐに開きます。画面に見えるブラシだけをバックグラウンドで読み込み、サムネイルは次回のために保存します。メモリの使用量も大きく減りました。ブラシの描画品質は変わりません。",
+        "ライブラリでブラシを選ぶと、ウィンドウが閉じます。"
+      ]
+    }
+  },
+  {
     "Version": "1.1.0",
     "Date": "2026-12-25",
     "Changes": {

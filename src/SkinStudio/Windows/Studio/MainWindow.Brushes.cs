@@ -31,7 +31,7 @@ internal sealed partial class MainWindow
 
     private readonly LazyPicture strokePreview = new();
 
-    private BrushStamp? CurrentStamp => Cfg.BrushTip == BrushTip.Image ? Ws.Brushes.Find(Cfg.BrushStampId) : null;
+    private BrushStamp? CurrentStamp => Cfg.BrushTip == BrushTip.Image ? Ws.Brushes.FindLoaded(Cfg.BrushStampId) : null;
 
     private static string BrushFilter =>
         T("Brushes", "Pinceles") + "{" + string.Join(',', BrushImport.Extensions) + "}";
@@ -184,10 +184,26 @@ internal sealed partial class MainWindow
         return false;
     }
 
+    private (IReadOnlyList<BrushStamp> Tips, string? Pack, string Filter, List<BrushStamp> Shown)? brushesShown;
+
+    /// <summary>The brushes of the chosen pack that match the search, in order. Sorted again only when something changes, not every frame.</summary>
+    private List<BrushStamp> ShownBrushes(BrushLibrary lib)
+    {
+        var tips = lib.Tips;
+        if (brushesShown is { } last && ReferenceEquals(last.Tips, tips) && last.Pack == brushPack && last.Filter == brushFilter)
+            return last.Shown;
+        bool Matches(string text) => text.Contains(brushFilter, StringComparison.OrdinalIgnoreCase);
+        var shown = tips.Where(t => (brushPack == null || t.Pack == brushPack) &&
+                                    (brushFilter.Length == 0 || Matches(t.Name) || Matches(t.Pack) || Matches(t.Source)))
+                        .OrderBy(t => t.Pack, StringComparer.CurrentCultureIgnoreCase).ToList();
+        brushesShown = (tips, brushPack, brushFilter, shown);
+        return shown;
+    }
+
     private void DrawBrushLibrary()
     {
         var lib = Ws.Brushes;
-        var packs = lib.Packs();
+        var packs = lib.Packs;
         if (brushPack != null && packs.All(p => p.Pack != brushPack))
             brushPack = null;
         brushTicked.RemoveWhere(id => lib.Find(id) == null);
@@ -246,11 +262,7 @@ internal sealed partial class MainWindow
         }
         ImGui.SameLine();
 
-        var shown = lib.Tips.Where(t => (brushPack == null || t.Pack == brushPack) &&
-                                        (brushFilter.Length == 0 || t.Name.Contains(brushFilter, StringComparison.OrdinalIgnoreCase) ||
-                                         t.Pack.Contains(brushFilter, StringComparison.OrdinalIgnoreCase) ||
-                                         t.Source.Contains(brushFilter, StringComparison.OrdinalIgnoreCase)))
-                            .OrderBy(t => t.Pack, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var shown = ShownBrushes(lib);
         var side = S(56);
         var gap = S(4);
         using (var right = ImRaii.Child("##tips", new Vector2(0, listH), true))
@@ -273,6 +285,13 @@ internal sealed partial class MainWindow
                     }
                     if (col > 0)
                         ImGui.SameLine(0, gap);
+                    col = (col + 1) % perRow;
+                    // Out of sight it only takes up its place, so its picture isn't read until it is scrolled to.
+                    if (!ImGui.IsRectVisible(new Vector2(side)))
+                    {
+                        ImGui.Dummy(new Vector2(side));
+                        continue;
+                    }
                     using var id = ImRaii.PushId(t.Id);
                     var pos = ImGui.GetCursorScreenPos();
                     var ticked = brushTicked.Contains(t.Id);
@@ -288,6 +307,7 @@ internal sealed partial class MainWindow
                             Cfg.BrushStampId = t.Id;
                             Cfg.BrushTip = BrushTip.Image;
                             plugin.SaveConfig();
+                            Close(Panel.Brushes);
                         }
                     }
                     var dl = ImGui.GetWindowDrawList();
@@ -299,7 +319,7 @@ internal sealed partial class MainWindow
                             dl.AddText(pos + new Vector2(S(4), S(2)), ImGui.GetColorU32(Ui.Danger), FontAwesomeIcon.CheckSquare.ToIconString());
                     }
                     if (ImGui.IsItemHovered())
-                        Tooltip($"{t.Name}\n{t.Pack} · {t.Source} · {t.Width}×{t.Height}\n" +
+                        Tooltip($"{t.Name}\n{t.Pack} · {t.Source}{(t.Width > 0 ? $" · {t.Width}×{t.Height}" : "")}\n" +
                                 T("Click: use it. Ctrl+click: tick it. Right click: more.", "Clic: usarlo. Ctrl+clic: marcarlo. Clic derecho: más."));
                     using (var ctx = ImRaii.ContextPopupItem("##tipMenu"))
                     {
@@ -322,7 +342,6 @@ internal sealed partial class MainWindow
                             }
                         }
                     }
-                    col = (col + 1) % perRow;
                 }
                 if (shown.Count == 0)
                     Ui.Hint(lib.Tips.Count == 0 ? T("No brushes yet: import some above.", "Aún no hay pinceles: importa algunos arriba.")

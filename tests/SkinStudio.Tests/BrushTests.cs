@@ -24,6 +24,47 @@ internal static class BrushTests
         RunTaper();
         RunImport().GetAwaiter().GetResult();
         RunSamples().GetAwaiter().GetResult();
+        RunFiles();
+    }
+
+    private static void RunFiles()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "brushfiles" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var files = new BrushFiles(dir);
+            var tip = new BrushStamp { Width = 300, Height = 200, Alpha = Enumerable.Range(0, 60000).Select(i => (byte)(i % 300 / 2)).ToArray() };
+            files.WriteTip(tip);
+
+            var back = new BrushStamp { Id = tip.Id };
+            Check(files.ReadTip(back) && back.Loaded && back.Width == 300 && back.Height == 200 && back.Alpha.SequenceEqual(tip.Alpha), "a brush's full picture comes back exactly");
+
+            var expected = BrushThumb.Of(tip);
+            var thumbPath = Path.Combine(dir, tip.Id + ".thumb");
+            var first = files.Thumb(tip.Id);
+            Check(first != null && first.Alpha.SequenceEqual(expected.Alpha) && File.Exists(thumbPath), "the small picture is made the first time and kept");
+            Check(expected.Alpha.Max() == 255 && expected.Alpha[0] == 0, "the small picture is brightened and leaves the rest of the square empty");
+
+            var tipPath = Path.Combine(dir, tip.Id + ".tip");
+            File.Move(tipPath, tipPath + "x");
+            var kept = files.Thumb(tip.Id);
+            Check(kept is { Width: 300, Height: 200 } && kept.Alpha.SequenceEqual(expected.Alpha), "later it is read without the full picture");
+            File.Move(tipPath + "x", tipPath);
+
+            File.WriteAllBytes(thumbPath, new byte[50]);
+            Check(files.Thumb(tip.Id)?.Alpha.SequenceEqual(expected.Alpha) == true && new FileInfo(thumbPath).Length > 50, "a damaged small picture is made again");
+
+            File.WriteAllBytes(tipPath, new byte[] { 1, 2, 3 });
+            var damaged = new BrushStamp { Id = tip.Id };
+            Check(!files.ReadTip(damaged) && !damaged.Loaded, "a damaged brush is not loaded");
+            files.Delete(tip.Id);
+            Check(!Directory.EnumerateFiles(dir).Any(), "deleting a brush removes both files");
+            Check(files.Thumb(tip.Id) == null, "a missing brush has no small picture");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
 
     private static BrushStamp HalfTip(int w, int h)
