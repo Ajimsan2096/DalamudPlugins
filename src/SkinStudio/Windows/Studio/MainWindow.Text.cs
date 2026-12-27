@@ -343,10 +343,13 @@ internal sealed partial class MainWindow
         using (ImRaii.PushFont(UiBuilder.IconFont))
             ImGui.GetWindowDrawList().AddText(new Vector2(pos.X + width - S(18), pos.Y + (height - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(Muted), FontAwesomeIcon.CaretDown.ToIconString());
         ImGui.SameLine(0, S(4));
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (height - ImGui.GetFrameHeight()) / 2);
+        var middle = ImGui.GetCursorPosY() + (height - ImGui.GetFrameHeight()) / 2;
+        ImGui.SetCursorPosY(middle);
         if (Ui.IconButton("prevFont", FontAwesomeIcon.ChevronLeft, T("The font before, of those the library shows", "La fuente anterior, de las que muestra la biblioteca")))
             StepFont(l, -1);
         ImGui.SameLine(0, S(4));
+        // The line starts at the top of the button of the font.
+        ImGui.SetCursorPosY(middle);
         if (Ui.IconButton("nextFont", FontAwesomeIcon.ChevronRight, T("The next font, of those the library shows", "La fuente siguiente, de las que muestra la biblioteca")))
             StepFont(l, 1);
 
@@ -482,7 +485,12 @@ internal sealed partial class MainWindow
         var after = ImGui.GetCursorPos();
         ImGui.SetCursorScreenPos(new Vector2(at.X, row.Y));
         var now = on;
-        if (ImGui.Checkbox("##on" + key, ref now))
+        bool turned;
+        // Without a border, the empty box can't be told from what is behind.
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f))
+        using (ImRaii.PushColor(ImGuiCol.Border, Ui.Muted with { W = 0.7f }))
+            turned = ImGui.Checkbox("##on" + key, ref now);
+        if (turned)
         {
             WriteLook(l, k => turn(k, now));
             if (now)
@@ -691,6 +699,16 @@ internal sealed partial class MainWindow
         TextCombo(l, T("Edges", "Bordes"), (int)t.Edge, new[] { T("Smooth", "Suaves"), T("Crisp", "Nítidos"), T("Strong", "Fuertes"), T("Hard, without smoothing", "Duros, sin suavizar") }, (x, v) => x with { Edge = (TextEdge)v });
         if (l.Image is { } img)
             Ui.Hint(TF("Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.", "Imagen de {0}×{1} píxeles. Su nitidez en la piel también depende del tamaño de textura en Ajustes.", img.Width, img.Height));
+        if (Cfg.LivePreview && Cfg.PreviewDivisor > 1)
+        {
+            Ui.Hint(T("On your character the live preview is smaller than the saved mod, so small letters look softer.", "En tu personaje, la vista previa es más pequeña que el mod guardado, y las letras pequeñas se ven más borrosas."));
+            if (Ui.Button(FontAwesomeIcon.Eye, T("Preview at full size", "Vista previa a tamaño completo"), tooltip: T("As sharp as the saved mod, the slowest to update.", "Tan nítida como el mod guardado; la más lenta en actualizarse.")))
+            {
+                Cfg.PreviewDivisor = 1;
+                plugin.SaveConfig();
+                Ws.Painter.MarkDirty();
+            }
+        }
         using (ImRaii.Disabled(l.Image == null || Ws.Texts.Waits(l)))
             if (Ui.Button(FontAwesomeIcon.Image, T("Turn into a picture", "Convertir en imagen"), tooltip: FixTextTip))
                 FixText(l);

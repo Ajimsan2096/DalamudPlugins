@@ -1,5 +1,31 @@
 [
   {
+    "Version": "1.2.2",
+    "Date": "2026-12-27",
+    "Changes": {
+      "en": [
+        "Smooth edges: text and any picture painted smaller than it is no longer look jagged on the skin, neither in the preview nor in the saved mod.",
+        "Text, Quality: a button to see the live preview at full size."
+      ],
+      "es": [
+        "Bordes suaves: el texto y cualquier imagen que se pinte más pequeña de lo que es ya no salen con dientes de sierra en la piel, ni en la vista previa ni en el mod guardado.",
+        "Texto, Calidad: un botón para ver la vista previa a tamaño completo."
+      ],
+      "de": [
+        "Glatte Kanten: Text und jedes Bild, das kleiner gemalt wird, als es ist, wirken auf der Haut nicht mehr gezackt, weder in der Vorschau noch in der gespeicherten Mod.",
+        "Text, Qualität: ein Knopf für die Live-Vorschau in voller Größe."
+      ],
+      "fr": [
+        "Bords lisses : le texte et toute image peinte plus petite qu'elle ne l'est n'ont plus de bords en escalier sur la peau, ni dans l'aperçu ni dans le mod enregistré.",
+        "Texte, Qualité : un bouton pour voir l'aperçu en direct en taille réelle."
+      ],
+      "ja": [
+        "なめらかな縁：テキストや、元より小さく描かれる画像が、プレビューでも保存した Mod でも肌の上でギザギザに見えなくなりました。",
+        "テキストの「品質」に、ライブプレビューを原寸で表示するボタンを追加しました。"
+      ]
+    }
+  },
+  {
     "Version": "1.2.1",
     "Date": "2026-12-27",
     "Changes": {

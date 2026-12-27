@@ -1431,5 +1431,7 @@
   "Crisp": "Scharf",
   "Strong": "Kräftig",
   "Hard, without smoothing": "Hart, ohne Glättung",
-  "Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.": "Bild mit {0}×{1} Pixeln. Wie scharf es auf der Haut ist, hängt auch von der Texturgröße in den Einstellungen ab."
+  "Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.": "Bild mit {0}×{1} Pixeln. Wie scharf es auf der Haut ist, hängt auch von der Texturgröße in den Einstellungen ab.",
+  "On your character the live preview is smaller than the saved mod, so small letters look softer.": "Auf deinem Charakter ist die Live-Vorschau kleiner als die gespeicherte Mod, daher wirken kleine Buchstaben weicher.",
+  "Preview at full size": "Vorschau in voller Größe"
 }

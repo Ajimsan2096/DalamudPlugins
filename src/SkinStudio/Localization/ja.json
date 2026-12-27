@@ -1431,5 +1431,7 @@
   "Crisp": "シャープ",
   "Strong": "強め",
   "Hard, without smoothing": "くっきり（なめらかにしない）",
-  "Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.": "{0}×{1} ピクセルの画像です。肌の上での鮮明さは、設定のテクスチャサイズにも左右されます。"
+  "Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.": "{0}×{1} ピクセルの画像です。肌の上での鮮明さは、設定のテクスチャサイズにも左右されます。",
+  "On your character the live preview is smaller than the saved mod, so small letters look softer.": "キャラクター上のライブプレビューは保存した Mod より小さいため、小さな文字は少しぼやけて見えます。",
+  "Preview at full size": "原寸でプレビュー"
 }

@@ -47,5 +47,39 @@ public static class QualityTests
         for (var x = 0; x < 16; x++)
             plainPeak = Math.Max(plainPeak, Builders.Px(plain, x, 8)[0]);
         Check(peak >= 250 && plainPeak < peak, $"sharp: a thin line keeps its strength ({plainPeak} → {peak})");
+        RunSmoothEdges();
+    }
+
+    /// <summary>Small letters: the picture has much more detail than its place on the skin.</summary>
+    private static void RunSmoothEdges()
+    {
+        const int side = 1024, skin = 128;
+        var pic = Builders.Solid(side, side, 0, 0, 0, 0);
+        for (var y = 0; y < side; y++)
+            for (var x = 0; x < side / 2 + (y - side / 2) / 4; x++)
+                (pic.Pixels[(y * side + x) * 4], pic.Pixels[(y * side + x) * 4 + 3]) = (255, 255);
+        foreach (var (name, layer) in new[]
+                 {
+                     ("flat", new Layer { Image = pic, Mode = PlacementMode.Uv, Center = new Vector2(0.5f), Size = Vector2.One }),
+                     ("mirrored and turned", new Layer { Image = pic, Mode = PlacementMode.Uv, Center = new Vector2(0.5f), Size = Vector2.One, Mirror = true, Rotation = MathF.PI }),
+                     ("bent", new Layer { Image = pic, Mode = PlacementMode.Uv, Center = new Vector2(0.5f), Size = Vector2.One, Bend = 0.05f }),
+                     ("on the body", new Layer { Image = pic, Mode = PlacementMode.Projected, Origin = new Vector3(0.5f, -0.5f, 0), Direction = -Vector3.UnitZ, Up = Vector3.UnitY, WorldSize = Vector2.One, Depth = 0.5f }),
+                 })
+        {
+            // How much of each row is painted has to go little by little from one to the next, as the edge does.
+            var made = Baker.Bake(Builders.Solid(skin, skin, 0, 0, 0), LayerKind.Color, new List<BakeSurface> { Builders.Quad() }, new[] { layer }, new BakeOptions());
+            float Painted(int y)
+            {
+                var sum = 0f;
+                for (var x = 0; x < skin; x++)
+                    sum += Builders.Px(made, x, y)[0] / 255f;
+                return sum;
+            }
+            var worst = 0f;
+            for (var y = 24; y < skin - 24; y++)
+                worst = Math.Max(worst, Math.Abs(Math.Abs(Painted(y + 1) - Painted(y)) - 0.25f));
+            // Bent, the slope itself changes a little.
+            Check(worst < (layer.Bend != 0 ? 0.18f : 0.12f), $"smooth: a slanted edge painted 8 times smaller has no steps, {name} ({worst:0.000})");
+        }
     }
 }

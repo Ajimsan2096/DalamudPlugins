@@ -67,6 +67,13 @@ public static partial class Baker
         public Adjust Adjust;
         public bool OpenGl;
         public Triplanar? Tiles;
+
+        public Footprint Over(Vector2 uv, Vector3 pos, Vector3 nrm, Vector2 st, in TexelStep texel)
+        {
+            var (right, down) = Projection.Step(uv, pos, nrm, st, texel);
+            // Aged ink is blurred, so it is averaged already: fewer points are enough.
+            return new Footprint(right, down, Image, Adjust.Blurs ? Footprint.MostInDraft : texel.Most);
+        }
     }
 
     private static IEnumerable<Layer> Painted(IEnumerable<Layer> layers, LayerKind kind) =>
@@ -365,6 +372,9 @@ public static partial class Baker
         var sign = area > 0 ? 1f : -1f;
         float lbc = Vector2.Distance(b, c), lca = Vector2.Distance(c, a), lab = Vector2.Distance(a, b);
         var invArea = 1f / area;
+        Vector3 v0 = s.Positions[tri.I0], v1 = s.Positions[tri.I1], v2 = s.Positions[tri.I2];
+        var step = new TexelStep(new Vector2(1f / w, 1f / h), (v0 * (b.Y - c.Y) + v1 * (c.Y - a.Y) + v2 * (a.Y - b.Y)) * invArea,
+                                 (v0 * (c.X - b.X) + v1 * (a.X - c.X) + v2 * (b.X - a.X)) * invArea, o.KeepInk ? Footprint.MostInDraft : Footprint.Most);
 
         for (var py = tri.MinY; py <= tri.MaxY; py++)
         {
@@ -388,23 +398,23 @@ public static partial class Baker
                     continue;
                 done[di] = true;
                 float b0 = Edge(b, c, p) * invArea, b1 = Edge(c, a, p) * invArea, b2 = 1f - b0 - b1;
-                var pos = s.Positions[tri.I0] * b0 + s.Positions[tri.I1] * b1 + s.Positions[tri.I2] * b2;
+                var pos = v0 * b0 + v1 * b1 + v2 * b2;
                 var nrm = s.Normals[tri.I0] * b0 + s.Normals[tri.I1] * b1 + s.Normals[tri.I2] * b2;
                 var uv = new Vector2((wx + 0.5f) / w, (wy + 0.5f) / h);
                 int o4 = (wy * w + wx) * 4, d4 = di * 4;
                 if (kind == LayerKind.Color)
-                    ShadeColor(uv, pos, nrm, tri.Layers, layers, hits, src, dst, o4, d4, o.PaintAlpha, o.Isolated);
+                    ShadeColor(uv, pos, nrm, step, tri.Layers, layers, hits, src, dst, o4, d4, o.PaintAlpha, o.Isolated);
                 else if (kind == LayerKind.Normal)
-                    ShadeNormal(uv, pos, nrm, tri, layers, hits, o, src, dst, o4, d4);
+                    ShadeNormal(uv, pos, nrm, step, tri, layers, hits, o, src, dst, o4, d4);
                 else
-                    ShadeMask(uv, pos, nrm, tri.Layers, layers, hits, dst, d4);
+                    ShadeMask(uv, pos, nrm, step, tri.Layers, layers, hits, dst, d4);
             }
         }
     }
 
     private static float Edge(Vector2 a, Vector2 b, Vector2 p) => (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X);
 
-    private static void ShadeColor(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] src, byte[] dst, int o4, int d4,
+    private static void ShadeColor(Vector2 uv, Vector3 pos, Vector3 nrm, in TexelStep step, ulong mask, Prepared[] layers, bool[] hits, byte[] src, byte[] dst, int o4, int d4,
                                    bool paintAlpha = false, bool isolated = false)
     {
         var col = new Vector3(src[o4], src[o4 + 1], src[o4 + 2]) / 255f;
@@ -418,7 +428,7 @@ public static partial class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
-            var alpha = Ink(l, st, pos, nrm, weight, out var s);
+            var alpha = Ink(l, uv, st, pos, nrm, weight, step, out var s);
             if (alpha <= 0)
                 continue;
             var blended = l.Layer.Blend switch
@@ -452,25 +462,94 @@ public static partial class Baker
     }
 
     /// <summary>How opaque a colour layer is at a point, over 1 where it is more than solid, and its colour there.</summary>
-    private static float Ink(Prepared l, Vector2 st, Vector3 pos, Vector3 nrm, float weight, out Vector3 colour)
+    private static float Ink(Prepared l, Vector2 uv, Vector2 st, Vector3 pos, Vector3 nrm, float weight, in TexelStep step, out Vector3 colour)
     {
         colour = default;
-        var raw = l.Tiles is { } tiles ? tiles.Sample(l.Image, pos, nrm) : l.Adjust.Sample(l.Image, st);
-        var alpha = Layer.Solidify(raw.W, l.Layer.Solidity) * l.Layer.Tint.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
-        if (alpha > 0 && !l.Adjust.None && l.Tiles == null)
+        var whole = l.Layer.Tint.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
+        if (whole <= 0)
+            return 0f;
+        float alpha;
+        if (l.Tiles is { } tiles)
+        {
+            var raw = tiles.Sample(l.Image, pos, nrm);
+            alpha = Layer.Solidify(raw.W, l.Layer.Solidity);
+            colour = Tinted(l, raw);
+        }
+        else if (l.Over(uv, pos, nrm, st, step) is { Single: false } over)
+        {
+            var sum = Vector3.Zero;
+            alpha = 0f;
+            for (var y = 0; y < over.Rows; y++)
+                for (var x = 0; x < over.Columns; x++)
+                {
+                    var a = InkAt(l, over.At(st, x, y), out var c);
+                    alpha += a;
+                    sum += c * a;
+                }
+            if (alpha <= 0)
+                return 0f;
+            colour = sum / alpha;
+            alpha /= over.Rows * over.Columns;
+        }
+        else
+            alpha = InkAt(l, st, out colour);
+        return alpha * whole;
+    }
+
+    private static float InkAt(Prepared l, Vector2 st, out Vector3 colour)
+    {
+        colour = default;
+        // Outside the picture there is nothing, not its last pixel again.
+        if (st.X is < 0f or > 1f || st.Y is < 0f or > 1f)
+            return 0f;
+        var raw = l.Adjust.Sample(l.Image, st);
+        var alpha = Layer.Solidify(raw.W, l.Layer.Solidity);
+        if (alpha > 0 && !l.Adjust.None)
             alpha *= l.Adjust.Alpha(st, raw);
         if (alpha <= 0)
             return 0f;
-        var tint = new Vector3(l.Layer.Tint.X, l.Layer.Tint.Y, l.Layer.Tint.Z);
-        colour = l.Layer.TintMode == TintMode.Replace ? tint : l.Adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z)) * tint;
+        colour = Tinted(l, raw);
         return alpha;
+    }
+
+    private static Vector3 Tinted(Prepared l, Vector4 raw)
+    {
+        var tint = new Vector3(l.Layer.Tint.X, l.Layer.Tint.Y, l.Layer.Tint.Z);
+        return l.Layer.TintMode == TintMode.Replace ? tint : l.Adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z)) * tint;
+    }
+
+    /// <summary>The picture of a layer at a texel, with what its adjustments take away from it.</summary>
+    private static Vector4 Look(Prepared l, Vector2 uv, Vector2 st, Vector3 pos, Vector3 nrm, in TexelStep step)
+    {
+        var over = l.Over(uv, pos, nrm, st, step);
+        if (over.Single)
+            return LookAt(l, st);
+        var sum = Vector4.Zero;
+        for (var y = 0; y < over.Rows; y++)
+            for (var x = 0; x < over.Columns; x++)
+            {
+                var at = over.At(st, x, y);
+                if (at.X is < 0f or > 1f || at.Y is < 0f or > 1f)
+                    continue;
+                var px = LookAt(l, at);
+                sum += new Vector4(px.X * px.W, px.Y * px.W, px.Z * px.W, px.W);
+            }
+        return sum.W <= 1e-6f ? Vector4.Zero : new Vector4(sum.X / sum.W, sum.Y / sum.W, sum.Z / sum.W, sum.W / (over.Rows * over.Columns));
+    }
+
+    private static Vector4 LookAt(Prepared l, Vector2 st)
+    {
+        var px = l.Adjust.Sample(l.Image, st);
+        if (px.W > 0 && !l.Adjust.None)
+            px.W *= l.Adjust.Alpha(st, px);
+        return px;
     }
 
     private static float Overlay(float b, float s) => b < 0.5f ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s);
 
     private static byte ToByte(float v) => (byte)Math.Clamp((int)MathF.Round(v * 255f), 0, 255);
 
-    private static void ShadeNormal(Vector2 uv, Vector3 pos, Vector3 nrm, in Tri tri, Prepared[] layers, bool[] hits, BakeOptions o, byte[] src, byte[] dst, int o4, int d4)
+    private static void ShadeNormal(Vector2 uv, Vector3 pos, Vector3 nrm, in TexelStep step, in Tri tri, Prepared[] layers, bool[] hits, BakeOptions o, byte[] src, byte[] dst, int o4, int d4)
     {
         var flipBase = !o.GameNormalGreenDown;
         var baseN = NormalMath.Decode(src[o4], src[o4 + 1], flipBase);
@@ -489,7 +568,7 @@ public static partial class Baker
             hits[i] = true;
             if (l.Layer.Lights)
             {
-                var ink = Math.Min(1f, Ink(l, st, pos, nrm, weight, out var colour));
+                var ink = Math.Min(1f, Ink(l, uv, st, pos, nrm, weight, step, out var colour));
                 // Only the shape fades: how much light the layer gives stays as it was chosen.
                 if (l.Layer.Dazzle > 0f && ink > 0f)
                     ink = Math.Clamp(l.Layer.Opacity, 0f, 1f) is var whole && ink < whole ? whole * LightFade.Fade(ink / whole, l.Layer.Dazzle) : ink;
@@ -516,10 +595,8 @@ public static partial class Baker
                 changed = true;
                 continue;
             }
-            var px = l.Adjust.Sample(l.Image, st);
+            var px = Look(l, uv, st, pos, nrm, step);
             var amount = px.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
-            if (amount > 0 && !l.Adjust.None)
-                amount *= l.Adjust.Alpha(st, px);
             if (amount <= 0)
                 continue;
             var detail = NormalMath.FromPicture(px.X, px.Y, l.OpenGl, l.Layer.Strength * Math.Min(1f, amount));
@@ -543,7 +620,7 @@ public static partial class Baker
         dst[d4 + 1] = g;
     }
 
-    private static void ShadeMask(Vector2 uv, Vector3 pos, Vector3 nrm, ulong mask, Prepared[] layers, bool[] hits, byte[] dst, int o4)
+    private static void ShadeMask(Vector2 uv, Vector3 pos, Vector3 nrm, in TexelStep step, ulong mask, Prepared[] layers, bool[] hits, byte[] dst, int o4)
     {
         for (var i = 0; i < layers.Length; i++)
         {
@@ -553,10 +630,8 @@ public static partial class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
-            var raw = l.Tiles is { } tiles ? tiles.Sample(l.Image, pos, nrm) : l.Adjust.Sample(l.Image, st);
+            var raw = l.Tiles is { } tiles ? tiles.Sample(l.Image, pos, nrm) : Look(l, uv, st, pos, nrm, step);
             var cover = raw.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
-            if (cover > 0 && !l.Adjust.None && l.Tiles == null)
-                cover *= l.Adjust.Alpha(st, raw);
             if (cover <= 0)
                 continue;
             var c = l.Adjust.Colour(new Vector3(raw.X, raw.Y, raw.Z));

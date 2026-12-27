@@ -113,6 +113,34 @@ public readonly struct Projection
         return st.X is >= 0f and <= 1f && st.Y is >= 0f and <= 1f;
     }
 
+    /// <summary>How far the next texel to the right and the next one down fall on the picture.</summary>
+    internal (Vector2 Right, Vector2 Down) Step(Vector2 uv, Vector3 position, Vector3 normal, Vector2 st, in TexelStep texel)
+    {
+        Vector2 a, b;
+        if (mode == PlacementMode.Uv && !bender.Active)
+        {
+            a = new Vector2(uvRight.X, uvDown.X) * texel.Uv.X * invSize;
+            b = new Vector2(uvRight.Y, uvDown.Y) * texel.Uv.Y * invSize;
+        }
+        else if (mode == PlacementMode.Projected && !wrapped && !bender.Active)
+        {
+            var size = new Vector2(invW, invH);
+            a = new Vector2(Vector3.Dot(texel.Right, right), Vector3.Dot(texel.Right, down)) * size;
+            b = new Vector2(Vector3.Dot(texel.Down, right), Vector3.Dot(texel.Down, down)) * size;
+        }
+        else
+            return (Moved(uv + new Vector2(texel.Uv.X, 0), position + texel.Right, normal, st), Moved(uv + new Vector2(0, texel.Uv.Y), position + texel.Down, normal, st));
+        return mirror ? (a with { X = -a.X }, b with { X = -b.X }) : (a, b);
+    }
+
+    private Vector2 Moved(Vector2 uv, Vector3 position, Vector3 normal, Vector2 from)
+    {
+        Map(uv, position, normal, out var next, out _);
+        var d = next - from;
+        // Where it turns round, or is no longer on the layer, there is no next one to compare with.
+        return next == default || d.LengthSquared() > 0.04f ? Vector2.Zero : d;
+    }
+
     public Vector3 ToSkinTangent(Vector3 pic, Vector3 t, Vector3 b, Vector3 n, Vector2? st = null)
     {
         if (mirror)

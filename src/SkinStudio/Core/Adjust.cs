@@ -37,6 +37,8 @@ public readonly struct Adjust
 
     public bool None => !colour && !blur && !key && !edge && !gradient;
 
+    public bool Blurs => blur;
+
     public Vector4 Sample(RgbaImage img, Vector2 st)
     {
         if (!blur)

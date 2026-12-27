@@ -1431,5 +1431,7 @@
   "Crisp": "Nets",
   "Strong": "Marqués",
   "Hard, without smoothing": "Durs, sans lissage",
-  "Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.": "Image de {0}×{1} pixels. Sa netteté sur la peau dépend aussi de la taille des textures dans les réglages."
+  "Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.": "Image de {0}×{1} pixels. Sa netteté sur la peau dépend aussi de la taille des textures dans les réglages.",
+  "On your character the live preview is smaller than the saved mod, so small letters look softer.": "Sur ton personnage, l'aperçu en direct est plus petit que le mod enregistré : les petites lettres paraissent plus floues.",
+  "Preview at full size": "Aperçu en taille réelle"
 }

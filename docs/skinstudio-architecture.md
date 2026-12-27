@@ -545,6 +545,13 @@ piel: modelo, apariencia, parámetros (colores), diseño y reinicio. `Workspace.
 estado muestra «¿Volver a leer?» con el botón de leer otra vez destacado. Si Penumbra se recarga, sus mods temporales
 desaparecen: `LivePreview.Forget` olvida la vista previa y el siguiente pintado la vuelve a poner.
 
+### Imágenes más grandes que su sitio en la piel
+
+Un texel de la piel puede cubrir muchos píxeles de la imagen de una capa (unas letras pequeñas dibujadas a 2048). `Core/Footprint`
+calcula cuánto cubre (`Projection.Step`: lo que se mueve la imagen de un texel al siguiente) y `Baker` promedia hasta 8×8 puntos
+ahí; con uno solo, los bordes salen dentados. El borrador usa menos puntos para seguir al ratón. Si imagen y piel tienen el mismo
+detalle se toma un punto, como siempre.
+
 ### Texto
 
 Una capa de texto es una capa de imagen con `Layer.Text` (`TextStyle`, un registro inmutable: texto, fuente, forma y efectos). La
