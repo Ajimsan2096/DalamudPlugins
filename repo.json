@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "1.2.2.0",
+    "AssemblyVersion": "1.2.3.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- Write in any language, with thousands of fonts and effects.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798394977,
+    "LastUpdate": 1798399563,
     "DownloadCount": 0,
-    "Changelog": "- Smooth edges: text and any picture painted smaller than it is no longer look jagged on the skin, neither in the preview nor in the saved mod.\n- Text, Quality: a button to see the live preview at full size."
+    "Changelog": "- Font library: the names of the online fonts now show at once in their own font. They come already drawn in one small file (about 4 MB) downloaded once, instead of a download for each font.\n- Font library: hovering a font, or going through them with the arrows, brings the next ones beforehand, so they are painted sooner.\n- About 200 online fonts that could not be opened now work, and .woff2 fonts can be imported."
   }
 ]
