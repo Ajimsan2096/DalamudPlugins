@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "1.2.0.0",
+    "AssemblyVersion": "1.2.1.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- Write in any language, with thousands of fonts and effects.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798388274,
+    "LastUpdate": 1798389021,
     "DownloadCount": 0,
-    "Changelog": "- New: text layers. Write on the skin from Add, Text, or with the T key. The text can be changed at any time, and its letters keep their size and place while you write.\n- Thousands of free fonts in the new font library, downloaded one by one as you use them. You can also import fonts from sites like DaFont (.ttf, .otf, .ttc, .woff or their .zip) and use the ones on your computer. Mark your favourites with a star.\n- Any language: Arabic, Hebrew, Hindi, Thai, Japanese, Chinese, Korean and many more, also in columns, with emojis, runes and hieroglyphs. What a font lacks is taken from another. A panel has the symbols that are hard to type.\n- Colour, gradients, two outlines, shadows, glows, bevel and worn ink. 30 ready-made styles (inks, scar, gold, neon\u2026), and you can save your own.\n- Letter and line spacing, width, weight, ligatures and swashes, justified text, and 16 shapes to bend it: arcs, waves, a circle\u2026 A text can also be relief or shine.\n- Downloading fonts can be turned off in Settings. What you write is never sent."
+    "Changelog": "- Fixed: version 1.2.0 could not be loaded in the game."
   }
 ]
