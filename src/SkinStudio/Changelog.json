@@ -1,5 +1,51 @@
 [
   {
+    "Version": "1.2.0",
+    "Date": "2026-12-27",
+    "Changes": {
+      "en": [
+        "New: text layers. Write on the skin from Add, Text, or with the T key. The text can be changed at any time, and its letters keep their size and place while you write.",
+        "Thousands of free fonts in the new font library, downloaded one by one as you use them. You can also import fonts from sites like DaFont (.ttf, .otf, .ttc, .woff or their .zip) and use the ones on your computer. Mark your favourites with a star.",
+        "Any language: Arabic, Hebrew, Hindi, Thai, Japanese, Chinese, Korean and many more, also in columns, with emojis, runes and hieroglyphs. What a font lacks is taken from another. A panel has the symbols that are hard to type.",
+        "Colour, gradients, two outlines, shadows, glows, bevel and worn ink. 30 ready-made styles (inks, scar, gold, neon…), and you can save your own.",
+        "Letter and line spacing, width, weight, ligatures and swashes, justified text, and 16 shapes to bend it: arcs, waves, a circle… A text can also be relief or shine.",
+        "Downloading fonts can be turned off in Settings. What you write is never sent."
+      ],
+      "es": [
+        "Nuevo: capas de texto. Escribe en la piel desde Añadir, Texto, o con la tecla T. El texto se puede cambiar en cualquier momento, y sus letras conservan su tamaño y su sitio mientras escribes.",
+        "Miles de fuentes libres en la nueva biblioteca de fuentes, que se descargan una a una al usarlas. También puedes importar fuentes de páginas como DaFont (.ttf, .otf, .ttc, .woff o su .zip) y usar las de tu ordenador. Marca tus favoritas con una estrella.",
+        "Cualquier idioma: árabe, hebreo, hindi, tailandés, japonés, chino, coreano y muchos más, también en columnas, con emojis, runas y jeroglíficos. Lo que le falta a una fuente se toma de otra. Un panel tiene los símbolos difíciles de escribir.",
+        "Color, degradados, dos contornos, sombras, resplandores, bisel y tinta gastada. 30 estilos ya hechos (tintas, cicatriz, oro, neón…), y puedes guardar los tuyos.",
+        "Espacio entre letras y líneas, anchura, grosor, ligaduras y florituras, texto justificado y 16 formas para deformarlo: arcos, ondas, un círculo… Un texto también puede ser relieve o brillo.",
+        "La descarga de fuentes se puede desactivar en Ajustes. Lo que escribes nunca se envía."
+      ],
+      "de": [
+        "Neu: Textebenen. Schreibe über Hinzufügen, Text oder mit der Taste T auf die Haut. Der Text lässt sich jederzeit ändern, und seine Buchstaben behalten beim Schreiben Größe und Platz.",
+        "Tausende freie Schriften in der neuen Schriftbibliothek, die beim Benutzen einzeln heruntergeladen werden. Du kannst auch Schriften von Seiten wie DaFont importieren (.ttf, .otf, .ttc, .woff oder ihr .zip) und die deines Computers benutzen. Markiere deine Favoriten mit einem Stern.",
+        "Jede Sprache: Arabisch, Hebräisch, Hindi, Thailändisch, Japanisch, Chinesisch, Koreanisch und viele mehr, auch in Spalten, mit Emojis, Runen und Hieroglyphen. Was einer Schrift fehlt, kommt aus einer anderen. Ein Fenster enthält die schwer zu tippenden Symbole.",
+        "Farbe, Verläufe, zwei Konturen, Schatten, Leuchten, Abschrägung und abgenutzte Tinte. 30 fertige Stile (Tinten, Narbe, Gold, Neon…), und du kannst eigene speichern.",
+        "Buchstaben- und Zeilenabstand, Breite, Stärke, Ligaturen und Zierformen, Blocksatz und 16 Formen zum Verformen: Bögen, Wellen, ein Kreis… Ein Text kann auch Relief oder Glanz sein.",
+        "Das Herunterladen von Schriften lässt sich in den Einstellungen ausschalten. Was du schreibst, wird nie gesendet."
+      ],
+      "fr": [
+        "Nouveau : les calques de texte. Écris sur la peau depuis Ajouter, Texte, ou avec la touche T. Le texte peut être modifié à tout moment, et ses lettres gardent leur taille et leur place pendant que tu écris.",
+        "Des milliers de polices libres dans la nouvelle bibliothèque de polices, téléchargées une par une quand tu les utilises. Tu peux aussi importer des polices de sites comme DaFont (.ttf, .otf, .ttc, .woff ou leur .zip) et utiliser celles de ton ordinateur. Marque tes favorites avec une étoile.",
+        "N'importe quelle langue : arabe, hébreu, hindi, thaï, japonais, chinois, coréen et bien d'autres, aussi en colonnes, avec des emojis, des runes et des hiéroglyphes. Ce qui manque à une police est pris dans une autre. Un panneau contient les symboles difficiles à taper.",
+        "Couleur, dégradés, deux contours, ombres, lueurs, biseau et encre usée. 30 styles tout prêts (encres, cicatrice, or, néon…), et tu peux enregistrer les tiens.",
+        "Espace entre les lettres et les lignes, largeur, graisse, ligatures et lettres ornées, texte justifié et 16 formes pour le déformer : arcs, vagues, un cercle… Un texte peut aussi être du relief ou de la brillance.",
+        "Le téléchargement de polices peut être désactivé dans les réglages. Ce que tu écris n'est jamais envoyé."
+      ],
+      "ja": [
+        "新機能：テキストレイヤー。「追加」の「テキスト」、または T キーで肌に文字を書けます。あとからいつでも変更でき、入力中も文字の大きさと位置は変わりません。",
+        "新しいフォントライブラリに数千の無料フォントを用意しました。使うたびに一つずつダウンロードされます。DaFont などのフォント（.ttf、.otf、.ttc、.woff、または .zip）のインポートや、パソコンのフォントの使用もできます。お気に入りには星を付けられます。",
+        "どんな言語でも：アラビア語、ヘブライ語、ヒンディー語、タイ語、日本語、中国語、韓国語など。縦書き、絵文字、ルーン、ヒエログリフにも対応します。フォントにない文字は別のフォントで補います。入力しにくい記号の一覧もあります。",
+        "色、グラデーション、2本の輪郭、影、光彩、ベベル、かすれたインク。30種類のスタイル（インク、傷あと、ゴールド、ネオンなど）を用意し、自分のスタイルも保存できます。",
+        "文字間隔、行間、幅、太さ、合字、スワッシュ、両端揃え、そして円弧・波・円など16種類の変形。テキストは凹凸やツヤにもできます。",
+        "フォントのダウンロードは設定でオフにできます。書いた内容は送信されません。"
+      ]
+    }
+  },
+  {
     "Version": "1.1.1",
     "Date": "2026-12-26",
     "Changes": {

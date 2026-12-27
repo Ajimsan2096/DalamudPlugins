@@ -10,6 +10,7 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using DalamudPlugins.Shared.Changelog;
+using SkinStudio.Core;
 using SkinStudio.Ipc;
 using SkinStudio.Services;
 using SkinStudio.Tutorial;
@@ -55,6 +56,8 @@ public sealed class Plugin : IDalamudPlugin
         PluginTheme.Use(Configuration.Theme);
         Penumbra = new PenumbraIpc(PluginInterface);
         Glamourer = new GlamourerIpc(PluginInterface);
+        if (PluginInterface.AssemblyLocation.DirectoryName is { } here)
+            HarfBuzz.Folder = here;
         Workspace = new Workspace(this);
         Exporter = new ModExporter(this);
         mainWindow = new MainWindow(this);

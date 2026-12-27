@@ -26,7 +26,11 @@ internal sealed class Workspace : IProjectHost, IDisposable
     public UnsavedStore Unsaved { get; }
     public OtherBody OtherBody { get; }
 
+    public FontStore Fonts { get; }
+    public TextPainter Texts { get; }
+
     private readonly LayerSaver saver;
+    private readonly Task? opening;
     private readonly ModsAside aside;
     private Task reading = Task.CompletedTask;
     private bool projectChanged;
@@ -54,10 +58,14 @@ internal sealed class Workspace : IProjectHost, IDisposable
         saver = new LayerSaver(Masks, Paintings, Strokes);
         Wet = new WetLibrary(Path.Combine(folder, "wet"));
         Brushes = new BrushLibrary(Path.Combine(folder, "brushes"));
+        Fonts = new FontStore(Path.Combine(folder, "fonts"), new OnlineFonts(Path.Combine(folder, "fonts", "online")) { Allowed = () => plugin.Configuration.DownloadFonts });
+        Texts = new TextPainter(Fonts, Path.Combine(folder, "texts"), TextDrawn);
         Painter = new Painter(plugin.Configuration, Preview, () => disposed);
         Pictures = new PictureStore(l =>
         {
-            Masks.Load(l);
+            // The picture of a text is also read again when undoing, and what was undone may be the mask: later the one it has is the good one.
+            if (l.Text == null || opening is not { IsCompleted: true })
+                Masks.Load(l);
             Painter.MarkDirty();
         }, () => disposed);
         Editor = new ProjectEditor(plugin.Configuration.Layers, this);
@@ -72,10 +80,11 @@ internal sealed class Workspace : IProjectHost, IDisposable
             Masks.RemoveOrphans(Layers);
             Paintings.RemoveOrphans(Layers);
             MakeupFiles.RemoveOrphans(Layers);
+            Texts.RemoveOrphans(Layers);
         }
         var open = Layers.ToList();
         Task.Run(() => Unsaved.Tidy(open));
-        _ = Pictures.LoadAll(open);
+        opening = LoadAll(open);
     }
 
     public void Dispose()
@@ -91,6 +100,8 @@ internal sealed class Workspace : IProjectHost, IDisposable
         saver.Done.Wait(TimeSpan.FromSeconds(20));
         Unsaved.Done.Wait(TimeSpan.FromSeconds(20));
         OtherBody.Store.Done.Wait(TimeSpan.FromSeconds(20));
+        Texts.Dispose();
+        Fonts.Dispose();
         Wet.Dispose();
         Brushes.Dispose();
         Preview.Stop();
@@ -101,11 +112,33 @@ internal sealed class Workspace : IProjectHost, IDisposable
     private void Tick(IFramework _)
     {
         Editor.Tick();
+        // What a drawn text saves must not be missing what is still being read.
+        if (opening is { IsCompleted: true })
+            Texts.Tick(Layers);
         if (Scanning)
             return;
         if (Scan is { } scan && FaceSides.Convert(plugin.Configuration.Layers, scan.Skins, scan.MainFaceKey, scan.FaceSplit?.SharedKey))
             Save();
         Painter.Tick(Scan, Layers);
+    }
+
+    private async Task LoadAll(List<Layer> layers)
+    {
+        await Pictures.LoadAll(layers);
+        // A text whose picture is lost will be drawn again, and what was erased of it is still here.
+        await Plugin.Framework.RunOnFrameworkThread(() =>
+        {
+            foreach (var l in layers.Where(l => l.Text != null))
+                Masks.Load(l);
+        });
+    }
+
+    private void TextDrawn(Layer layer, bool last)
+    {
+        if (last)
+            Save();
+        else
+            Painter.MarkDirty();
     }
 
     public ProjectName Project

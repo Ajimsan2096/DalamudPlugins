@@ -126,10 +126,14 @@ internal static class DiagnosticReport
                 if (l.CheckPlace) state.Add("placed on another body");
                 if (l.From.Length > 0) state.Add(ws.OtherBody.Origin(l) != null ? "can be brought from it" : "from a body never read");
                 Line($"[{i}] {l.Name} · {l.Kind} · {l.Mode}{(l.Fixed ? " (fixed)" : string.Empty)} · picture {(l.Image is { } im ? $"{im.Width}×{im.Height}" : "-")} · mask {(l.Mask is { } m ? (m.IsFull ? "untouched" : "erased/painted") : "none")}" +
+                     (l.Text != null && ws.Texts.Of(l) is var drawing ? $" · text{(drawing.Busy ? " being drawn" : string.Empty)}{(drawing.Problem != null ? ": " + Redactor.Clean(drawing.Problem) : string.Empty)}" : string.Empty) +
                      (state.Count > 0 ? " · " + string.Join(" · ", state) : string.Empty));
                 var json = JObject.FromObject(l.Snapshot(), JsonSerializer.Create(new JsonSerializerSettings { ReferenceLoopHandling = ReferenceLoopHandling.Ignore }));
-                foreach (var drop in new[] { "Image", "Mask", "ImageError" })
+                foreach (var drop in new[] { "Image", "Mask", "ImageError", "TextKey" })
                     json.Remove(drop);
+                // What the user writes on their skin is nobody else's business.
+                if (json["Text"] is JObject said)
+                    said["Text"] = $"({l.Text!.Text.Length} characters)";
                 json["ImagePath"] = Redactor.Clean(l.ImagePath);
                 Line("    " + json.ToString(Formatting.None));
             }
@@ -153,7 +157,7 @@ internal static class DiagnosticReport
         Try("settings", () =>
         {
             var json = JObject.FromObject(cfg);
-            foreach (var drop in new[] { "Layers", "ModAuthor", "LastImageFolder", "PmpFolder" })
+            foreach (var drop in new[] { "Layers", "ModAuthor", "LastImageFolder", "PmpFolder", "TextLooks" })
                 json.Remove(drop);
             Line(json.ToString(Formatting.None));
         });

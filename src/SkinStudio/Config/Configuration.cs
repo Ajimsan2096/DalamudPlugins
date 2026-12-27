@@ -58,6 +58,12 @@ public sealed class Configuration : IPluginConfiguration
     public bool BrushRaises { get; set; } = true;
     public float BrushShine { get; set; } = 1f;
     public bool BrushMirror { get; set; }
+    /// <summary>Text layers may bring their fonts from the online library.</summary>
+    public bool DownloadFonts { get; set; } = true;
+    public List<FontChoice> FavouriteFonts { get; set; } = new();
+    public List<FontChoice> RecentFonts { get; set; } = new();
+    public List<SavedTextLook> TextLooks { get; set; } = new();
+
     public bool Snap { get; set; } = true;
 
     public TextureSize TextureSize { get; set; } = TextureSize.Sharp;

@@ -636,6 +636,7 @@ public static class BodyMove
         m.CheckPlace = false;
         m.Image = canvas.Image;
         m.ImageError = null;
+        m.FixText();
         (m.Center, m.Size, m.Rotation, m.Mirror, m.Bend, m.Tall) = (new Vector2(0.5f), Vector2.One, 0f, false, 0f, null);
         if (job.Flat)
         {

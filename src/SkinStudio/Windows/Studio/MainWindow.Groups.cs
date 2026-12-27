@@ -286,10 +286,10 @@ internal sealed partial class MainWindow
                            T("Show or hide this layer.", "Muestra u oculta esta capa."), m.Visible ? null : Muted))
             Edit(() => m.Visible = !m.Visible);
         ImGui.SameLine();
-        Ui.Icon(KindIcon(m.Kind), m.Visible ? KindColor(m.Kind) : KindColor(m.Kind) with { W = 0.45f });
+        Ui.Icon(IconOf(m), m.Visible ? KindColor(m.Kind) : KindColor(m.Kind) with { W = 0.45f });
         ImGui.SameLine();
         var openW = Ui.IconButtonWidth(FontAwesomeIcon.SlidersH);
-        var label = m.Name.Length > 0 ? m.Name : Path.GetFileName(m.ImagePath);
+        var label = NameOf(m);
         ImGui.TextColored(m.Visible ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Muted, Fit(label, ImGui.GetContentRegionAvail().X - openW - S(8)));
         Ui.AlignRight(openW);
         if (Ui.GhostButton("open", FontAwesomeIcon.SlidersH, T("Open this layer alone: all its settings, and the brush paints on it.",

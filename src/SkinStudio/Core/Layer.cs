@@ -207,6 +207,13 @@ public sealed class Layer
 
     public bool Painted { get; set; }
 
+    /// <summary>What a text layer says and how: its picture is drawn from it. Null in the rest.</summary>
+    public TextStyle? Text { get; set; }
+    /// <summary>The text its picture was drawn from. Another than that of <see cref="Text"/>: it is to be drawn again.</summary>
+    public string TextKey { get; set; } = string.Empty;
+    /// <summary>What its picture takes, in sizes of the letters.</summary>
+    public Vector2 TextSize { get; set; }
+
     /// <summary>What this layer is in an imported make-up.</summary>
     public MakeupPart Makeup { get; set; }
 
@@ -238,6 +245,9 @@ public sealed class Layer
         c.GroupId = string.Empty;
         return c;
     }
+
+    /// <summary>Leaves the picture as one like any other, that no longer changes with its text.</summary>
+    public void FixText() => (Text, TextKey, TextSize) = (null, string.Empty, Vector2.Zero);
 
     public Layer Snapshot() => (Layer)MemberwiseClone();
 }

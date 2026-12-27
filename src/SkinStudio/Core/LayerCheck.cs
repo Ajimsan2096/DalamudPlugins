@@ -40,6 +40,7 @@ public static class LayerCheck
             if (!Equals(good, value))
                 p.SetValue(layer, good);
         }
+        layer.Text = layer.Text?.Repaired();
     }
 
     private static float One(float value, float normal) => float.IsFinite(value) ? Math.Clamp(value, -Max, Max) : normal;

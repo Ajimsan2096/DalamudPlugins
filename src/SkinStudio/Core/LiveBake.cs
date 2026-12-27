@@ -15,6 +15,7 @@ public static class LayerLook
         nameof(Layer.Id), nameof(Layer.Name), nameof(Layer.ImagePath), nameof(Layer.ImageError), nameof(Layer.LinkId), nameof(Layer.LinkName),
         nameof(Layer.GroupId), nameof(Layer.PaintValue), nameof(Layer.Image), nameof(Layer.Mask), nameof(Layer.InkRelief), nameof(Layer.Makeup),
         nameof(Layer.CheckPlace), nameof(Layer.From), nameof(Layer.Glow), nameof(Layer.GlowOnly), nameof(Layer.GlowColour), nameof(Layer.GlowPower),
+        nameof(Layer.Text), nameof(Layer.TextKey), nameof(Layer.TextSize),
     };
 
     private static readonly PropertyInfo[] Properties =
@@ -25,7 +26,22 @@ public static class LayerLook
                      .Where(p => p.CanWrite && p.GetCustomAttribute<Newtonsoft.Json.JsonIgnoreAttribute>() == null).ToArray();
 
     /// <summary>Whether everything that is saved with the project is equal.</summary>
-    public static bool Stored(Layer a, Layer b) => Kept.All(p => Equals(p.GetValue(a), p.GetValue(b)));
+    public static bool Stored(Layer a, Layer b) =>
+        a.Text != null && b.Text != null ? Kept.All(p => Drawn.Contains(p.Name) || Equals(p.GetValue(a), p.GetValue(b))) && Near(a.Size, a, b.Size, b) && Near(a.WorldSize, a, b.WorldSize, b)
+                                         : Kept.All(p => Equals(p.GetValue(a), p.GetValue(b)));
+
+    /// <summary>What changes by itself when the picture of a text is drawn. Its size does too, but not that of its letters.</summary>
+    private static readonly HashSet<string> Drawn = new() { nameof(Layer.TextKey), nameof(Layer.TextSize), nameof(Layer.ImagePath), nameof(Layer.Size), nameof(Layer.WorldSize) };
+
+    private static bool Near(Vector2 a, Layer of, Vector2 b, Layer other)
+    {
+        // One that has no picture yet has no size either.
+        if (of.TextSize == Vector2.Zero || other.TextSize == Vector2.Zero)
+            return true;
+        a /= of.TextSize;
+        b /= other.TextSize;
+        return Vector2.Distance(a, b) <= 1e-4f * MathF.Max(a.Length(), b.Length());
+    }
 
     /// <summary>Whether both paint the same, leaving aside their picture and mask.</summary>
     public static bool Same(Layer a, Layer b) => Properties.All(p => Equals(p.GetValue(a), p.GetValue(b)));

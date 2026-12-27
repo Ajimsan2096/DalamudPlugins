@@ -76,7 +76,10 @@ internal sealed class UndoStack
         from.RemoveAt(from.Count - 1);
         to.Add(new Step(Copy(current), Tag));
         Tag = state.Tag;
-        return Copy(state.Layers);
+        var back = Copy(state.Layers);
+        foreach (var l in back.Where(l => l.Text != null))
+            l.Image = current.FirstOrDefault(c => c.Id == l.Id && c.TextKey == l.TextKey)?.Image;
+        return back;
     }
 
     /// <summary>The painted pictures only the history keeps: those the project still shows cost nothing more.</summary>
@@ -87,7 +90,16 @@ internal sealed class UndoStack
                     .Distinct<RgbaImage>(ReferenceEqualityComparer.Instance).ToList();
     }
 
-    private static List<Layer> Copy(List<Layer> layers) => layers.Select(l => l.Snapshot()).ToList();
+    private static List<Layer> Copy(List<Layer> layers) => layers.Select(Copy).ToList();
+
+    /// <summary>The picture of a text is in a file or can be drawn again: keeping it for every change of it would fill the memory.</summary>
+    private static Layer Copy(Layer layer)
+    {
+        var copy = layer.Snapshot();
+        if (copy.Text != null)
+            copy.Image = null;
+        return copy;
+    }
 
     public static bool Same(IReadOnlyList<Layer> a, IReadOnlyList<Layer> b)
     {

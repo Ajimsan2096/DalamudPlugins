@@ -3,12 +3,22 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>disable</ImplicitUsings>
     <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(DALAMUD_HOME)</DalamudLibPath>
     <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(HOME)/.xlcore/dalamud/Hooks/dev/</DalamudLibPath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="15.0.0.100" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" ExcludeAssets="all" GeneratePathProperty="true" />
+    <None Include="$(PkgHarfBuzzSharp_NativeAssets_Win32)/runtimes/win-x64/native/libHarfBuzzSharp.dll" Link="libHarfBuzzSharp.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(PkgHarfBuzzSharp_NativeAssets_Linux)/runtimes/linux-x64/native/libHarfBuzzSharp.so" Link="libHarfBuzzSharp.so" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <EmbeddedResource Include="../../src/SkinStudio/Assets/FontFallbacks.txt" LogicalName="SkinStudio.FontFallbacks.txt" />
+    <Compile Include="../../src/SkinStudio/Core/Text/*.cs" Link="Plugin/Core/Text/%(Filename)%(Extension)" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/OnlineFonts.cs" Link="Plugin/Services/OnlineFonts.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Painting/TextPainter.cs" Link="Plugin/Services/TextPainter.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/FontStore.cs" Link="Plugin/Services/FontStore.cs" />
     <Compile Include="../../src/SkinStudio/Formats/*.cs" Link="Plugin/Formats/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Core/*.cs" Link="Plugin/Core/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Body/*.cs" Link="Plugin/Body/%(Filename)%(Extension)" />

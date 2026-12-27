@@ -293,6 +293,8 @@ internal sealed partial class MainWindow
             SetTool(Tool.Smudge);
         else if (ImGui.IsKeyPressed(ImGuiKey.R) && Ed.Selected is { NeedsPicture: true })
             SetTool(Tool.Blur);
+        else if (ImGui.IsKeyPressed(ImGuiKey.T, false))
+            WriteText();
         else if (ImGui.IsKeyPressed(ImGuiKey.M, false))
         {
             Cfg.BrushMirror = !Cfg.BrushMirror;

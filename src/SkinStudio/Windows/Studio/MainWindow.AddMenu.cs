@@ -37,12 +37,17 @@ internal sealed partial class MainWindow
         var column = S(250);
         using (ImRaii.Group())
         {
-            Ui.MenuTitle(T("From a file", "Desde un archivo"));
+            Ui.MenuTitle(T("Text, or from a file", "Texto, o desde un archivo"));
             if (Ui.MenuRow(FontAwesomeIcon.Image, T("Picture or tattoo…", "Imagen o tatuaje…"),
                            T("Add a picture (tattoo, freckles, make-up…). PNG with transparency works best. Several files at once make several layers.",
                              "Añade una imagen (tatuaje, pecas, maquillaje…). Mejor un PNG con transparencia. Varios archivos a la vez crean varias capas."),
                            Ui.Ink, width: column))
                 AddLayer(LayerKind.Color);
+            if (Ui.MenuRow(FontAwesomeIcon.Font, T("Text", "Texto"),
+                           T("Write on the skin in any language, with thousands of fonts, colours and effects. The text can be changed at any time.",
+                             "Escribe en la piel en cualquier idioma, con miles de fuentes, colores y efectos. El texto se puede cambiar en cualquier momento."),
+                           Ui.Ink, "T", problem: group.TextureFor(LayerKind.Color) == null ? noTexture : null, width: column))
+                AddText(group);
             if (Ui.MenuRow(FontAwesomeIcon.Mountain, T("Relief (normal map)…", "Relieve (normal map)…"),
                            T("Add a normal map (scars, muscles, stitches…): it is blended with the skin's own relief. A black-and-white height map works too.",
                              "Añade un normal map (cicatrices, músculos, costuras…): se mezcla con el relieve propio de la piel. También sirve un mapa de alturas en blanco y negro."),

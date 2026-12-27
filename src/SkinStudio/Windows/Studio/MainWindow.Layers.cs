@@ -350,7 +350,7 @@ internal sealed partial class MainWindow
         var onOther = l.Mode == PlacementMode.Uv && l.GroupKey != selectedGroup;
         var kindColor = KindColor(l.Kind);
         var rowStart = ImGui.GetCursorScreenPos();
-        var name = l.Name.Length > 0 ? l.Name : Path.GetFileName(l.ImagePath);
+        var name = NameOf(l);
         var status = LayerStatus(l, onOther);
         var statusW = status is { } st ? Ui.IconWidth(st.Icon) + S(6) : 0;
         var placementIcon = l.Mode == PlacementMode.Projected ? FontAwesomeIcon.Cube : FontAwesomeIcon.BorderAll;
@@ -377,7 +377,7 @@ internal sealed partial class MainWindow
         var y = rowStart.Y + (ImGui.GetFrameHeight() - ImGui.GetTextLineHeight()) / 2;
         var x = rowStart.X + S(4);
         using (ImRaii.PushFont(UiBuilder.IconFont))
-            dl.AddText(new Vector2(x, y), ImGui.GetColorU32(l.Visible ? kindColor : kindColor with { W = 0.45f }), KindIcon(l.Kind).ToIconString());
+            dl.AddText(new Vector2(x, y), ImGui.GetColorU32(l.Visible ? kindColor : kindColor with { W = 0.45f }), IconOf(l).ToIconString());
         x += Ui.IconWidth(FontAwesomeIcon.Image) + S(6);
         var nameWidth = rowMax.X - x - iconsW;
         var text = Fit(name + (l.NeedsPicture && l.Image == null && l.ImageError == null ? "  " + T("(loading…)", "(cargando…)") : string.Empty), nameWidth);
@@ -481,11 +481,13 @@ internal sealed partial class MainWindow
         if (l.NeedsPicture)
         {
             ImGui.Separator();
-            if (!l.Painted && l.PatternId.Length == 0 && Ui.MenuRow(FontAwesomeIcon.FolderOpen, T("Change the picture…", "Cambiar la imagen…"), l.ImagePath, Ui.Accent))
+            if (l.Text != null)
+                TextMenuItems(l);
+            else if (!l.Painted && l.PatternId.Length == 0 && Ui.MenuRow(FontAwesomeIcon.FolderOpen, T("Change the picture…", "Cambiar la imagen…"), l.ImagePath, Ui.Accent))
                 ChangePicture(l);
             if (l.Image != null && Ui.MenuRow(FontAwesomeIcon.FileExport, T("Save as PNG…", "Guardar como PNG…"), T("What this layer paints, as a picture with a transparent background.",
                                                                                                                     "Lo que pinta esta capa, como imagen con el fondo transparente."), Ui.Accent))
-                ExportLayers(new[] { l }, l.Name.Length > 0 ? l.Name : Path.GetFileNameWithoutExtension(l.ImagePath));
+                ExportLayers(new[] { l }, l.Name.Length > 0 || l.Text != null ? NameOf(l) : Path.GetFileNameWithoutExtension(l.ImagePath));
         }
         ImGui.Separator();
         if (Ui.MenuRow(FontAwesomeIcon.Trash, T("Delete", "Borrar"), T("Delete (Del). Ctrl+Z brings it back.", "Borrar (Supr). Ctrl+Z la recupera."), Ui.Danger, T("Del", "Supr")))
@@ -498,9 +500,9 @@ internal sealed partial class MainWindow
         {
             draggedLayer = l.Id;
             ImGui.SetDragDropPayload(LayerPayload, ReadOnlySpan<byte>.Empty, ImGuiCond.None);
-            Ui.Icon(KindIcon(l.Kind), KindColor(l.Kind));
+            Ui.Icon(IconOf(l), KindColor(l.Kind));
             ImGui.SameLine();
-            ImGui.TextUnformatted(l.Name.Length > 0 ? l.Name : Path.GetFileName(l.ImagePath));
+            ImGui.TextUnformatted(NameOf(l));
             ImGui.TextColored(Muted, T("Drop on another layer to put it there.", "Suéltala sobre otra capa para ponerla ahí."));
             ImGui.EndDragDropSource();
         }
@@ -650,6 +652,11 @@ internal sealed partial class MainWindow
         var changed = false;
         foreach (var l in Layers.Where(l => l.Image != null))
         {
+            if (l.Text != null)
+            {
+                changed |= FitNewText(l);
+                continue;
+            }
             if (l.Mode == PlacementMode.Uv && l.Size == Vector2.Zero)
             {
                 FitAspect(l, 0.25f);

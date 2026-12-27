@@ -63,6 +63,7 @@ internal sealed class ModExporter
                 await ws.Rescan();
             }
             SetStatus(Text.T("Painting at full size…", "Pintando a tamaño completo…"), progress: 0.05f);
+            await ws.Texts.Settle(f => Plugin.Framework.RunOnFrameworkThread(f), () => ws.Layers);
             BodyScan? scan = null;
             List<Layer> layers = new();
             Task<PaintedSkin>? painting = null;

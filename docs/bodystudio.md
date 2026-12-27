@@ -7,7 +7,7 @@ program. Interface in English, Spanish, German, French and Japanese. It used to 
 
 **Contents:** [Commands and shortcuts](#commands-and-shortcuts) · [The window](#the-window) · [How it works](#how-it-works) ·
 [Placing layers](#placing-layers) · [Brushes](#brushes-and-eraser) · [Face and make-up](#face-and-make-up) ·
-[Sigils](#sigils-cybersigilism) · [Relief and shine](#relief-and-shine) · [Wet skin](#wet-and-oiled-skin) ·
+[Sigils](#sigils-cybersigilism) · [Text](#text) · [Relief and shine](#relief-and-shine) · [Wet skin](#wet-and-oiled-skin) ·
 [Layers and groups](#layers-and-groups) · [Saving](#saving-and-sharing)
 
 ## Commands and shortcuts
@@ -35,6 +35,7 @@ program. Interface in English, Spanish, German, French and Japanese. It used to 
 | E · B · V | Eraser · brush · move |
 | S · R | Smudge · blur |
 | + and −, or ] and [ | Brush size |
+| T | Write: a new text, or the selected one |
 | M | Mirrored strokes |
 | G | Show or hide the UV layout on the texture |
 | Esc | Leave the brush, or close the menu or window |
@@ -50,7 +51,7 @@ game's, so you can keep walking.
   can do with it.
 - **Middle**: the texture or your body in 3D. Over it, the tools (*Move*, *Brush*, *Eraser*, *Smudge*, *Blur*), *Before* (hold it to see your skin
   without your layers) and *Show* (grid, hair, colours, snapping).
-- **Right**: everything about the selected layer, in tabs: *Look*, *Adjust*, *Placement* and *Brush*.
+- **Right**: everything about the selected layer, in tabs: *Look*, *Adjust*, *Placement* and *Brush*, and *Text* if it is one.
 - **Bottom**: the collection in use, warnings, and what the mouse does in the view.
 
 ## How it works
@@ -137,6 +138,38 @@ the layers, on the texture or in 3D, seeing it right away.
 200 ready-made designs of sharp, thorny lines (spines, gothic crosses, wings, bracelets, crescents, spirals) under *Add ›
 Sigils*. One click adds them as a black ink tattoo or as a pale pink **scar** raised in the relief, and they move, rotate and scale
 like any picture.
+
+## Text
+
+*Add › Text*, or the T key, puts a text layer where you are looking. It moves, bends and mirrors like any picture, but it is still
+text: change what it says, its font or its colours at any time, and its letters keep their size and place while you write.
+
+**Fonts**
+
+- The **font library** has more than 3,000 free fonts from [Fontsource](https://fontsource.org), by type, by writing system or by name, with a
+  sample of each one. They are downloaded one by one, when they are shown or used, and stay on your computer.
+- *Import fonts…* takes what you have downloaded from pages like DaFont: .ttf, .otf, .ttc, .woff or the .zip as it comes. The fonts
+  installed on your computer are there too. A star keeps your favourites at hand.
+- **Any language works with any font**: what it lacks (Arabic, Hindi, Japanese, emojis, runes, hieroglyphs…) is taken from one that has
+  it. Letters are joined and ordered as each writing needs, from right to left or in columns if you like.
+- *Symbols and characters* has the ones that are hard to type, and any other by its Unicode number. ImGui, the game's interface for plugins,
+  can't show every writing in the box where you type: the picture above it shows the text as it will be.
+- Check the licence of a font, shown in the library, before you share a mod that uses it. The mod has the picture of the text, never the font.
+
+**Look**
+
+- **Colour**: solid, a gradient of two or three colours in any direction or from the centre, or no fill at all.
+- **Effects**: two outlines, shadow, inner shadow, outer and inner glow, bevel (raised or engraved) and worn ink.
+- **Styles**: 30 ready-made ones (inks, scar, gold, holographic, neon…), and the ones you save. They never change the text or its font.
+- **Letters and lines**: size, weight (real if the font has it, *Fatter* if not), slant, width, spacing, kerning, ligatures, swashes, style sets,
+  small capitals, alignment, justified text and automatic line breaks.
+- **Shape**: 16 warps (arcs, arch, wave, flag, fish, twist, circle…), with the letters bent or only turned.
+- **Quality**: up to 4096 pixels, with smooth, crisp, strong or hard edges.
+
+A text can also be **relief** or **shine**. *Turn into a picture* fixes it as it is. If someone opens your project without one of its imported
+fonts, the text stays as it was last drawn, and can be edited after importing the font.
+
+What you write is never sent anywhere. To download no fonts at all, turn it off in *Settings*: yours and those of your computer still work.
 
 ## Relief and shine
 

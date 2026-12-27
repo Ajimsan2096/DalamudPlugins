@@ -2,7 +2,7 @@
   "Author": "Ajimsan2096",
   "Name": "Body Studio",
   "Punchline": "Put tattoos and normal-map details on your character's skin, without Photoshop or a 3D painter.",
-  "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
+  "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- Write in any language, with thousands of fonts and effects.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
   "Tags": ["penumbra", "tattoo", "skin", "texture", "normal map", "body", "mods"],
   "CategoryTags": ["utility"],
   "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",

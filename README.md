@@ -93,6 +93,7 @@ Place pictures or paint directly on your character's body and face, on the textu
 - **See it right away** on your character, with nothing installed until you like it.
 - **Saved as a Penumbra mod**, which you can open and edit again or share as a `.pmp`.
 - **200 sigils included** (the picture shows three of them), as a tattoo or as a raised scar.
+- **Text in any language**: 3,000 free fonts or your own, with gradients, outlines, glows, metal and worn ink.
 - **Relief**: scars, muscles and stitches blend with the skin's own normal map.
 - **Make-up**: take it from another mod and adjust its colour, its strength or its parts.
 - **Glowing skin**: tattoos and sigils that give off light in game.
@@ -105,7 +106,7 @@ Place pictures or paint directly on your character's body and face, on the textu
 
 - **LinguaBridge** sends the text it translates to the service you choose: Google by default, DeepL or an AI. You pick which channels are translated, tells included, and nothing is sent until you finish or close the first-time setup. Your keys are stored encrypted with your Windows account.
 - **Mod Curator** never connects to the internet.
-- **Body Studio** only downloads the wet skin patterns from this repository, when you use them.
+- **Body Studio** only downloads the wet skin patterns from this repository and, for text layers, the list of fonts and the fonts themselves from [Fontsource](https://fontsource.org) (served by jsDelivr), when you use them. What you write is never sent, and downloading fonts can be turned off.
 - **No statistics**: none of them collects data about you.
 - **Logs and reports** leave out keys, your Windows user name and e-mail addresses. Still, have a look before you paste one in public.
 
@@ -119,5 +120,6 @@ Found a security problem? See [SECURITY.md](SECURITY.md). Latest review: [securi
 
 ## Credits
 
+- Body Studio lays out text with [HarfBuzz](https://github.com/harfbuzz/harfbuzz) ([licence](src/SkinStudio/Assets/licenses/HarfBuzz.txt)). Its online fonts come from [Fontsource](https://fontsource.org), each under its own open licence.
 - Body Studio's wet skin patterns come from *Drenched*, by [Silentbunny](https://ko-fi.com/silentbunny), used with permission ([terms](assets/SkinStudio/wet/CREDITS.md)).
 - The wet and oily material values come from *[SB] Wet Skin*, by skateboards.

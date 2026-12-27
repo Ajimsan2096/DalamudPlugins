@@ -19,7 +19,7 @@ namespace SkinStudio.Windows;
 /// </summary>
 internal sealed partial class MainWindow
 {
-    private enum InspectorTab { Look, Adjust, Placement, Brush }
+    private enum InspectorTab { Text, Look, Adjust, Placement, Brush }
 
     private const string InspectorMenu = "##inspectorMenu";
     private InspectorTab inspectorTab = InspectorTab.Look, tabBeforeBrush = InspectorTab.Look;
@@ -84,20 +84,26 @@ internal sealed partial class MainWindow
     private void DrawLayerInspector(Layer l)
     {
         using var id = ImRaii.PushId("layer" + l.Id);
-        InspectorHeader(KindIcon(l.Kind), KindColor(l.Kind), l.Name, v => l.Name = v, LayerSummary(l), () => LayerMenuItems(l));
+        InspectorHeader(IconOf(l), KindColor(l.Kind), l.Name, v => l.Name = v, LayerSummary(l), () => LayerMenuItems(l));
         DrawLayerProblems(l);
         if (l.Kind == LayerKind.Material)
         {
             DrawMaterialProperties(l);
             return;
         }
-        var tabs = new List<InspectorTab> { InspectorTab.Look };
+        var tabs = new List<InspectorTab>();
+        if (l.Text != null)
+            tabs.Add(InspectorTab.Text);
+        tabs.Add(InspectorTab.Look);
         if (!l.Fixed || l.Painted && l.Kind == LayerKind.Color)
             tabs.Add(InspectorTab.Adjust);
         tabs.Add(InspectorTab.Placement);
         tabs.Add(InspectorTab.Brush);
         switch (InspectorTabs(tabs, l))
         {
+            case InspectorTab.Text:
+                DrawText(l);
+                break;
             case InspectorTab.Look:
                 DrawLook(l);
                 break;
@@ -172,7 +178,7 @@ internal sealed partial class MainWindow
 
     private string LayerSummary(Layer l)
     {
-        var kind = l.Kind == LayerKind.Material ? T("Skin material", "Material de la piel") : l.Painted
+        var kind = l.Text != null ? T("Text", "Texto") : l.Kind == LayerKind.Material ? T("Skin material", "Material de la piel") : l.Painted
             ? l.Kind switch
             {
                 LayerKind.Color => T("Colour painted by hand", "Color pintado a mano"),
@@ -197,6 +203,7 @@ internal sealed partial class MainWindow
         var index = Math.Max(0, tabs.IndexOf(inspectorTab));
         if (Ui.Tabs("tabs", tabs.Select(t => t switch
             {
+                InspectorTab.Text => (T("Text", "Texto"), T("What it says, its font, its colours and its effects.", "Lo que dice, su fuente, sus colores y sus efectos."), false),
                 InspectorTab.Look => (T("Look", "Aspecto"), T("What it paints and how: opacity, colour, blend, relief, light.", "Qué pinta y cómo: opacidad, color, fusión, relieve, luz."), false),
                 InspectorTab.Adjust => (T("Adjust", "Ajustes"), T("Corrects the picture without changing its file: colours, fades, background, aged ink.",
                                                                   "Corrige la imagen sin cambiar su archivo: colores, desvanecidos, fondo, tinta envejecida."), adjusted),
@@ -217,6 +224,8 @@ internal sealed partial class MainWindow
     /// <summary>What keeps the layer from being painted, whichever tab is open.</summary>
     private void DrawLayerProblems(Layer l)
     {
+        if (l.Text != null)
+            DrawTextProblems(l);
         if (l.ImageError != null)
             Ui.Callout(FontAwesomeIcon.TimesCircle, Ui.Danger, T("The picture can't be opened", "La imagen no se puede abrir"), () =>
             {
@@ -239,7 +248,8 @@ internal sealed partial class MainWindow
         var start = ImGui.GetCursorScreenPos();
         if (!l.Painted && l.PatternId.Length == 0)
         {
-            DrawPictureRow(l);
+            if (l.Text == null)
+                DrawPictureRow(l);
             var kind = (int)l.Kind;
             if (Choice(T("Paints", "Pinta"), "kind", new (FontAwesomeIcon?, string, string?)[]
                 {
@@ -247,7 +257,13 @@ internal sealed partial class MainWindow
                     (null, T("Relief", "Relieve"), T("Paints the skin's normal map (relief and shading).", "Pinta el normal map de la piel (relieve y sombreado).")),
                     (null, T("Shine", "Brillo"), T("Paints one channel of the skin's mask texture (usually shine).", "Pinta un canal de la textura de máscara de la piel (normalmente el brillo).")),
                 }, ref kind))
-                Edit(() => l.Kind = (LayerKind)kind);
+                Edit(() =>
+                {
+                    l.Kind = (LayerKind)kind;
+                    // The letters are drawn in white, as high as they get.
+                    if (l.Text != null)
+                        l.FromHeight = l.Kind == LayerKind.Normal;
+                });
         }
         SliderEdit(T("Opacity", "Opacidad"), l.Opacity, 0f, 1f, "%.2f", v => l.Opacity = v);
         switch (l.Kind)
@@ -346,7 +362,7 @@ internal sealed partial class MainWindow
         SliderEdit(T("Relief depth", "Profundidad del relieve"), l.Strength, 0f, 2f, "%.2f", v => l.Strength = v);
         Tooltip(T("How raised (or sunk) the relief is: 0 flat, 1 as painted, 2 twice as deep.",
                   "Cuánto sobresale (o se hunde) el relieve: 0 plano, 1 como se pintó, 2 el doble."));
-        if (l.Painted)
+        if (l.Painted || l.Text != null)
             return;
         Ui.Section(T("Type of picture", "Tipo de imagen"), FontAwesomeIcon.Mountain);
         var height = l.FromHeight;

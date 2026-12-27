@@ -545,6 +545,31 @@ piel: modelo, apariencia, parámetros (colores), diseño y reinicio. `Workspace.
 estado muestra «¿Volver a leer?» con el botón de leer otra vez destacado. Si Penumbra se recarga, sus mods temporales
 desaparecen: `LivePreview.Forget` olvida la vista previa y el siguiente pintado la vuelve a poner.
 
+### Texto
+
+Una capa de texto es una capa de imagen con `Layer.Text` (`TextStyle`, un registro inmutable: texto, fuente, forma y efectos). La
+imagen es un derivado: `Painting/TextPainter` la dibuja en segundo plano (borrador de hasta 1024 px al momento, final 0,35 s después
+del último cambio) y la guarda como PNG en la carpeta `texts`; `Layer.TextKey` es la huella de lo dibujado y `TextSize` el tamaño de la
+letra, que mantiene su medida en la piel aunque la imagen crezca. Deshacer guarda el estilo, no la imagen. Guardar el mod espera a los
+textos pendientes (`Settle`). Sin la fuente, o sin conexión, queda la última imagen y un aviso.
+
+El motor vive en `Core/Text/`, sin nada del juego ni de GDI:
+
+| Archivo | Qué hace |
+|---|---|
+| `FontFile` | Lee .ttf, .otf, .ttc y .woff: tablas, nombre, grosor, cursiva y caracteres. |
+| `HarfBuzz`, `TextFace` | Llamadas a `libHarfBuzzSharp.dll` (el HarfBuzz de SkiaSharp, sin Skia): formas de cada escritura, contornos y variaciones. |
+| `TextOrder` | Orden bidireccional (UAX #9), escrituras y cortes de línea. |
+| `TextLayout` | Reparte el texto por fuentes, compone líneas o columnas y da contornos en tamaños de letra. |
+| `FontFallbacks` | Qué familia tiene cada carácter (`Assets/FontFallbacks.txt`, generado por `scripts/make_font_fallbacks.py`). |
+| `TextWarper`, `TextRaster`, `TextDrawing` | Deformaciones, cobertura y distancias, y los efectos. |
+| `TextPresets`, `TextSymbols`, `TextBox` | Estilos hechos, símbolos, y los caracteres de más de 16 bits en los campos de ImGui. |
+
+Las fuentes: `Storage/FontStore` las une (en línea, importadas y de Windows) y `Storage/OnlineFonts` habla con Fontsource
+(`api.fontsource.org` para las listas, `cdn.jsdelivr.net` para los archivos, solo https y con tamaños máximos). Solo se envía el nombre
+de la fuente. `FontChoice` guarda una fuente por origen e id, nunca una ruta: un proyecto puede venir de cualquiera. La interfaz está en
+`MainWindow.Text.cs` (pestaña *Texto*) y `MainWindow.Fonts.cs` (biblioteca, estilos y símbolos); `Painting/TextThumbs` hace las muestras.
+
 ### Servicios
 
 `Services/Workspace.cs` es solo un coordinador: crea los servicios, los une y los expone. Cada trabajo vive en su
@@ -564,6 +589,8 @@ clase, cada una con una sola responsabilidad:
 | `Storage/BodyStore`, `Body/OtherBody` | Los modelos de los cuerpos ya leídos, y llevar al cuerpo actual las capas hechas en otro. |
 | `Storage/ModFolder` | Nombres de mod: carpeta de un nombre, nombres libres y los de por defecto. |
 | `Painting/Painter`, `TextureJob` | Borrador inmediato y horneado completo en segundo plano, imágenes para la ventana, capas fuera del cuerpo y capas que sobran. |
+| `Painting/TextPainter`, `TextThumbs` | Las imágenes de las capas de texto y las muestras de la biblioteca (ver *Texto*). |
+| `Storage/FontStore`, `OnlineFonts` | Las fuentes en línea, importadas y del ordenador. |
 | `Painting/StrokeQueue`, `Storage/LayerSaver` | Trazos en orden y guardado de capas, fuera del hilo del juego. |
 | `Preview/LivePreview` | Escribe las texturas pequeñas y las pone en tu personaje como mod temporal. |
 | `Storage/WetLibrary` | Descarga los patrones de piel mojada la primera vez, a tamaño completo, y comprueba su hash. |
@@ -572,7 +599,7 @@ clase, cada una con una sola responsabilidad:
 
 La ventana principal es una clase parcial repartida por responsabilidad en `Windows/Studio/` (`MainWindow.cs` estado
 y atajos, `Toolbar`, `Dialogs`, `Project`, `Layers`, `Adjust`, `Brush`, `Brushes`, `Canvas`, `Body3D`, `Transform`, `Groups`, `Mirror`, `OtherBody`, `Face`, `Material`, `Wet`,
-`Sigils`, `Makeup`, `FaceEditor`, `AddMenu`, `ViewBar`, `Inspector`, `Placement`, `Panels`).
+`Sigils`, `Makeup`, `FaceEditor`, `AddMenu`, `ViewBar`, `Inspector`, `Placement`, `Panels`, `Text`, `Fonts`).
 
 **Reparto de la ventana**: cabecera (proyecto entero, `DrawHeader`), izquierda (pieles, *Añadir* y capas, `DrawLeft`), centro
 (barra de la vista y lienzo, `DrawViewBar`), derecha (la capa o el grupo seleccionado, en pestañas, `DrawInspector`) y línea de
@@ -599,7 +626,7 @@ src/SkinStudio/
 ├─ Formats/                   Archivos del juego, sin Lumina: MdlReader, MtrlReader, TexWriter, Bc7Light. El lector de .tex
 │                             (BC1–BC7) está en src/Shared/Textures, compartido con Mod Curator
 ├─ Core/                      Independiente del juego (con pruebas): Layer, Projection, Baker, NormalMath, Sampler,
-│                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe, FacePose
+│                             Symmetry, UvBox, Placement, SoftRenderer, OrbitCamera, Wireframe, FacePose. Core/Text: el motor de texto
 ├─ Body/                      SkinModel (piel, pieza, textura), IGameFiles, BodyLoader, SkinGlow, SkinRemap, SavedBody, BodyShape, BodyMove, SavedMod
 ├─ Services/
 │  ├─ Workspace.cs            Coordinador: crea y une los servicios

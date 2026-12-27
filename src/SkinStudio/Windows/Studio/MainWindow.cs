@@ -43,6 +43,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         DisposeBrushPreview();
         DisposeSigils();
         DisposeMakeup();
+        DisposeText();
     }
 
     private Workspace Ws => plugin.Workspace;
@@ -142,6 +143,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             Ws.Painter.Hold();
         PrepareSkins();
         PrepareStroke();
+        textThumbs.Tick();
         fileDialog.Draw();
     }
 
