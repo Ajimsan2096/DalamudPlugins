@@ -62,6 +62,8 @@ Run("Text: letters, lines and directions", TextTests.RunLayout);
 Run("Text: drawing it", TextTests.RunDrawing);
 Run("Text: styles, symbols and old projects", TextTests.RunStyles);
 Run("Fonts: files, imported and online", TextTests.RunFonts);
+Run("Fonts: .woff2", TextTests.RunCompressed);
+Run("Fonts: the samples of the library", TextTests.RunSamples);
 Run("Text layers: their picture, undo and saving", TextTests.RunLayers);
 Run("Projects and names from strangers", SecurityTests.RunProjects);
 Run("Damaged and hostile files", SecurityTests.RunReaders);

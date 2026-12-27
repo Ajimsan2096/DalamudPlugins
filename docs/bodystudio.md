@@ -147,8 +147,9 @@ text: change what it says, its font or its colours at any time, and its letters 
 **Fonts**
 
 - The **font library** has more than 3,000 free fonts from [Fontsource](https://fontsource.org), by type, by writing system or by name, with a
-  sample of each one. They are downloaded one by one, when they are shown or used, and stay on your computer.
-- *Import fonts…* takes what you have downloaded from pages like DaFont: .ttf, .otf, .ttc, .woff or the .zip as it comes. The fonts
+  sample of each one. Their names come already drawn in one file of about 4 MB, downloaded once; the fonts themselves are downloaded one
+  by one, when you use them or write another sample, and stay on your computer.
+- *Import fonts…* takes what you have downloaded from pages like DaFont: .ttf, .otf, .ttc, .woff, .woff2 or the .zip as it comes. The fonts
   installed on your computer are there too. A star keeps your favourites at hand.
 - **Any language works with any font**: what it lacks (Arabic, Hindi, Japanese, emojis, runes, hieroglyphs…) is taken from one that has
   it. Letters are joined and ordered as each writing needs, from right to left or in columns if you like.

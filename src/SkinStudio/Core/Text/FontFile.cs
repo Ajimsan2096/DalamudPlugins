@@ -18,7 +18,7 @@ public static class FontFile
     private const uint Collection = 0x74746366, Woff = 0x774F4646;
 
     public static bool IsFont(ReadOnlySpan<byte> data) =>
-        data.Length > 12 && BinaryPrimitives.ReadUInt32BigEndian(data) is 0x00010000 or 0x4F54544F or 0x74727565 or Collection or Woff;
+        data.Length > 12 && BinaryPrimitives.ReadUInt32BigEndian(data) is 0x00010000 or 0x4F54544F or 0x74727565 or Collection or Woff or Woff2.Signature;
 
     /// <summary>The fonts in a file. Empty for one that can't be read.</summary>
     public static IReadOnlyList<FontFace> Faces(Stream file)
@@ -92,9 +92,11 @@ public static class FontFile
         return best;
     }
 
-    /// <summary>A .woff is a font with each of its tables compressed: this undoes it.</summary>
+    /// <summary>A .woff is a font with each of its tables compressed, and a .woff2 with all of them together: this undoes both.</summary>
     public static byte[] Unpacked(byte[] d)
     {
+        if (d.Length > 48 && U32(d, 0) == Woff2.Signature)
+            return Woff2.Unpacked(d);
         if (d.Length < 44 || U32(d, 0) != Woff)
             return d;
         var tables = new List<(byte[] Tag, byte[] Data)>();

@@ -11,11 +11,11 @@ namespace SkinStudio.Services;
 
 /// <summary>
 /// Small pictures of texts for lists: names of fonts written in them, symbols, looks. Each is made in the background when it is on
-/// screen, the last one asked for first, and those that went off screen before their turn aren't.
+/// screen, from the top down, and those that went off screen before their turn aren't.
 /// </summary>
 internal sealed class TextThumbs : IDisposable
 {
-    private const int MaxKept = 500, Workers = 4;
+    private const int MaxKept = 500, Workers = 6;
 
     private sealed class Thumb
     {
@@ -62,7 +62,7 @@ internal sealed class TextThumbs : IDisposable
                 DiagLog.Debug(task.Exception!, "Body Studio: a sample of a text could not be drawn");
         }
         if (running < Workers)
-            foreach (var t in all.Values.Where(t => !t.Done && t.Making == null && now - t.Asked < 300).OrderByDescending(t => t.Order).Take(Workers - running).ToList())
+            foreach (var t in all.Values.Where(t => !t.Done && t.Making == null && now - t.Asked < 150).OrderBy(t => t.Order).Take(Workers - running).ToList())
                 t.Making = Task.Run(() => Make(t.Draw, stop.Token));
         if (all.Count > MaxKept)
             foreach (var (key, t) in all.Where(t => t.Value.Making == null && now - t.Value.Asked > 2000).OrderBy(t => t.Value.Asked).Take(MaxKept / 5).ToList())

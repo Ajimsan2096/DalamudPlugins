@@ -9,6 +9,7 @@ using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 using SkinStudio.Formats;
 using SkinStudio.Services;
@@ -206,8 +207,46 @@ internal static class TextTests
                 data = TestFont.Make("Boxy", "ĀāĂ");
             else if (url.Contains("boxy@5.1.2/latin-", StringComparison.Ordinal))
                 data = Broken-- > 0 ? "<html>"u8.ToArray() : TestFont.Make("Boxy", Latin, url.Contains("700") ? 700 : 400);
+            else if (url.EndsWith("/fonts/fresh", StringComparison.Ordinal))
+                data = """
+                    {"id":"fresh","family":"Fresh","defSubset":"latin","subsets":["latin"],"category":"display","weights":[400],"styles":["normal"],"npmVersion":"6.0.0","unicodeRange":{"latin":"U+0000-00FF"},"variants":{}}
+                    """u8.ToArray();
+            else if (url.Contains("fresh@6.0.0/latin-400-normal.woff2", StringComparison.Ordinal))
+                data = Packed(TestFont.Make("Fresh", Latin));
             return Task.FromResult(data == null ? new HttpResponseMessage(HttpStatusCode.NotFound) : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(data) });
         }
+    }
+
+    /// <summary>The same font as a .woff.</summary>
+    private static byte[] Packed(byte[] font)
+    {
+        static uint U32(byte[] d, int o) => System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(d.AsSpan(o));
+        int count = font[4] << 8 | font[5], at = 44 + count * 20;
+        using var body = new MemoryStream();
+        var made = new byte[at];
+        void Put(int o, uint v) => System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(made.AsSpan(o), v);
+        "wOFF"u8.CopyTo(made);
+        font.AsSpan(0, 4).CopyTo(made.AsSpan(4));
+        made[13] = (byte)count;
+        Put(16, (uint)font.Length);
+        for (var i = 0; i < count; i++)
+        {
+            int from = 12 + i * 16, to = 44 + i * 20, length = (int)U32(font, from + 12);
+            var table = font.AsSpan((int)U32(font, from + 8), length);
+            using var zip = new MemoryStream();
+            using (var z = new ZLibStream(zip, CompressionLevel.SmallestSize, true))
+                z.Write(table);
+            var data = zip.Length < length ? zip.ToArray() : table.ToArray();
+            font.AsSpan(from, 4).CopyTo(made.AsSpan(to));
+            Put(to + 4, (uint)(at + body.Length));
+            Put(to + 8, (uint)data.Length);
+            Put(to + 12, (uint)length);
+            Put(to + 16, U32(font, from + 4));
+            body.Write(data);
+            while (body.Length % 4 != 0)
+                body.WriteByte(0);
+        }
+        return made.Concat(body.ToArray()).ToArray();
     }
 
     private static string Folder() => Directory.CreateTempSubdirectory("bodystudio-text").FullName;
@@ -276,6 +315,7 @@ internal static class TextTests
 
             store.Prepare();
             store.Retry().Wait();
+            SpinWait.SpinUntil(() => !store.Samples.Coming, 20000);
             Assert.Check(store.Online.Count == 1 && store.Online[0] is { Id: "boxy", Family: "Boxy" }, "the online list, without what isn't letters or has a strange name");
             net.Broken = 2;
             var open = Now(store.Open(Say("abc Ā") with { Font = Boxy }));
@@ -283,6 +323,9 @@ internal static class TextTests
             Assert.Check(net.Urls.Count(u => u.Contains("/latin-400")) == 3, "the server answers with a page now and then: it is asked again");
             Assert.Check(net.Urls.All(u => !u.Contains("abc", StringComparison.Ordinal)), "what is written is never sent");
             var asked = net.Asked;
+            Assert.Check(Now(store.Open(Say("abc") with { Font = new FontChoice { Id = "fresh", Family = "Fresh" } })).Missing.Count == 0,
+                         "a font whose files aren't listed yet, and is only there compressed");
+            asked = net.Asked;
             net.Down = true;
             using (var again = Store(folder, net))
                 Assert.Check(Now(again.Open(Say("abc") with { Font = Boxy })).Missing.Count == 0 && net.Asked == asked, "what was downloaded works without a connection");
@@ -295,6 +338,101 @@ internal static class TextTests
                 asked = net.Asked;
                 Assert.Check(Fails(() => off.Open(Say("abc") with { Font = Boxy })) is NoFontException { NotAllowed: true } && net.Asked == asked, "with downloads off nothing is asked for");
             }
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // The same font in both formats, made for this: a triangle, curves with near and far points, and a letter made of the other two.
+    private const string SmallWoff =
+        "d09GRgABAAAAAAKQAAoAAAAAArAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAABPUy8yAAABaAAAACQAAABgQRdB32NtYXAAAAGYAAAANQAAADwAdgBcZ2x5ZgAAAdwAAABgAAAAYBLuC0ZoZWFkAAAA9AAAADYAAAA2MAlxW2hoZWEAAAEsAAAA" +
+        "IAAAACQFZwF+aG10eAAAAYwAAAAMAAAADAIwAGRsb2NhAAAB0AAAAAwAAAAMACMAPG1heHAAAAFMAAAAHAAAACAADQAWbmFtZQAAAjwAAABIAAAAVOcYJZpwb3N0AAAChAAAAAwAAAAgAAMAAAABAAAAAQAAvsrOgV8PPPUAAwPoAAAAAOdX" +
+        "FJYAAAAA51cUl//Y/+ICbAdsAAAAAwACAAAAAAAAeJxjYGRgYFb4b8HAwBTx/8b/N0w5DEARFMAIAI5hBeh4nGNgZGBgYGXgYGBi4GZgBpLIgImBEQADBQAkeJxjYGaKYJzAwMrAwkAYMCJz7IEASCkwOONUr8DAAACIzgJ4AlgAAAAAADL/" +
+        "2AAyeJxjYGBgYmBgYAZiESDJCKZZGDSANBuQZgTKKjA4//8P5CswOP7////h/4NgVUAAAIw7CMwAAAAAAAAAAAAADAAjADAAAQAyAAACJgK8AAIAADMTEzL6+gK8/UQAAv/Y/+ICbAdsAAQABwAAIxIFEgMlNxMoZAG4eIz+6AoKA4TI/nD+" +
+        "tuYFBp8A//8AMgAAAmIDygAmAAIAAAAPAAMBLAAUIAB4nC2IwQnAIBTF8lUUPZRO00HEBTyIF0EQxPWrpTk88gIYHoSDoL89KNx+GjF+F0v4XXFxp9VjqbPlQWLRiRQqk0ZmvLHLCLh4nGNgZsALAAB9AAQ=";
+
+    private const string SmallWoff2 =
+        "d09GMgABAAAAAAFYAAoAAAAAArQAAAEQAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAPApkbwE2AiRDDAMLDAAEIAVUByAb+wHILgfiMTdR0gqNFJSJebtPQCjX7vHrIoj2+83efhWkvoQnrRqqSvRSSJnaSRAK+U1eW4COaPwgr81RIRCJ" +
+        "WOIvsPvG+cTOVl//tXhbCLsZLM7uBqdFFIDkGhBEMOBgg+qwAQdJYMO4yRtluYxJU4MK8MCFyolHVKAgsSAFFjSsoaUhFJWTOipH9fqnJgDQBD0k+ljGBAMAodSzmf2Hu96vfakvD5RlwVrr5OvVjPjlb/MtsKJgLGPLQqUD25TnfAWCl6fJ" +
+        "acz9y/yDX5Ucac/VlbAdAlIBQVY1lMuBp4MAgMhyCaKpo+hLBQAUgYZ9AUIiQNGWUjS6QkuvUYxMTpvPy9T1JI2EwOKohDQ5DAA=";
+
+    public static void RunCompressed()
+    {
+        var packed = Convert.FromBase64String(SmallWoff2);
+        RgbaImage Drawn(byte[] font) => TextDrawing.Draw(Say("ABC CBA"), new TextFonts(new TextFace(font), Array.Empty<TextFace>()), 512, true, default, 64)!.Image;
+        var (one, two) = (Drawn(Convert.FromBase64String(SmallWoff)), Drawn(packed));
+        Assert.Check(one.Width == two.Width && one.Height == two.Height && one.Pixels.SequenceEqual(two.Pixels) && one.Pixels.Any(p => p > 0), "a .woff2 has the same letters as the .woff");
+        Assert.Check(FontFile.IsFont(packed) && FontFile.Faces(new MemoryStream(FontFile.Unpacked(packed))) is [{ Family: "Two" }], "and says its name");
+        var random = new Random(5);
+        var strange = 0;
+        for (var i = 0; i < 3000; i++)
+        {
+            var broken = i < packed.Length ? packed[..i] : (byte[])packed.Clone();
+            for (var n = i < packed.Length ? 0 : 2; n > 0; n--)
+                broken[random.Next(broken.Length)] = (byte)random.Next(256);
+            try
+            {
+                FontFile.Unpacked(broken);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or OverflowException or KeyNotFoundException or ArgumentException)
+            {
+            }
+            catch (Exception)
+            {
+                strange++;
+            }
+        }
+        Assert.Check(strange == 0, "a broken .woff2 is refused without harm");
+    }
+
+    /// <summary>The names of the fonts, drawn beforehand.</summary>
+    public static void RunSamples()
+    {
+        var picture = TextDrawing.Draw(Say("Boxy"), Fonts.Value, FontSamples.MaxWidth, true, default, FontSamples.PerEm)!.Image;
+        var file = FontSamples.Write(new[] { ("boxy", picture), ("alpha", picture) });
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file));
+        var folder = Folder();
+        try
+        {
+            var path = Path.Combine(folder, "samples.bin");
+            var asked = 0;
+            FontSamples Open(byte[] server)
+            {
+                var made = new FontSamples(path, (_, _, good) =>
+                {
+                    asked++;
+                    return good(server) ? Task.FromResult(server) : Task.FromException<byte[]>(new InvalidDataException());
+                }, hash);
+                made.Prepare();
+                SpinWait.SpinUntil(() => !made.Coming, 20000);
+                return made;
+            }
+            var other = (byte[])file.Clone();
+            other[^1] ^= 1;
+            Assert.Check(!Open(other).Has("boxy") && !File.Exists(path), "samples: another file is never taken for it");
+            var samples = Open(file);
+            var back = samples.Get("boxy")!;
+            var worst = 0;
+            for (var i = 3; i < picture.Pixels.Length; i += 4)
+                worst = Math.Max(worst, Math.Abs(picture.Pixels[i] - back.Pixels[i]));
+            Assert.Check(samples.Has("alpha") && !samples.Has("gamma") && samples.Get("gamma") == null && back.Width == picture.Width && back.Height == picture.Height && worst <= 9, $"samples: the names come out as they were drawn ({worst})");
+            asked = 0;
+            Assert.Check(Open(file).Has("boxy") && asked == 0, "samples: downloaded once");
+            File.WriteAllBytes(path, file[..^10]);
+            Assert.Check(Open(file).Has("boxy") && asked == 1, "samples: a damaged file is downloaded again");
+            var refused = true;
+            for (var cut = 0; cut < file.Length; cut += 7)
+                try
+                {
+                    FontSamples.Read(file[..cut]);
+                    refused = false;
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException)
+                {
+                }
+            Assert.Check(refused, "samples: one cut short is refused");
         }
         finally
         {

@@ -1,5 +1,36 @@
 [
   {
+    "Version": "1.2.3",
+    "Date": "2026-12-27",
+    "Changes": {
+      "en": [
+        "Font library: the names of the online fonts now show at once in their own font. They come already drawn in one small file (about 4 MB) downloaded once, instead of a download for each font.",
+        "Font library: hovering a font, or going through them with the arrows, brings the next ones beforehand, so they are painted sooner.",
+        "About 200 online fonts that could not be opened now work, and .woff2 fonts can be imported."
+      ],
+      "es": [
+        "Biblioteca de fuentes: los nombres de las fuentes en línea se ven al momento con su propia letra. Vienen ya dibujados en un solo archivo pequeño (unos 4 MB) que se descarga una vez, en lugar de una descarga por fuente.",
+        "Biblioteca de fuentes: al pasar el ratón por una fuente, o al recorrerlas con las flechas, las siguientes se traen antes de tiempo y se pintan antes.",
+        "Unas 200 fuentes en línea que no se podían abrir ya funcionan, y se pueden importar fuentes .woff2."
+      ],
+      "de": [
+        "Schriftbibliothek: Die Namen der Online-Schriften erscheinen sofort in ihrer eigenen Schrift. Sie kommen fertig gezeichnet in einer kleinen Datei (etwa 4 MB), die einmal geladen wird, statt eines Downloads pro Schrift.",
+        "Schriftbibliothek: Beim Zeigen auf eine Schrift oder beim Durchgehen mit den Pfeilen werden die nächsten im Voraus geladen und so schneller gemalt.",
+        "Etwa 200 Online-Schriften, die sich nicht öffnen ließen, funktionieren jetzt, und .woff2-Schriften können importiert werden."
+      ],
+      "fr": [
+        "Bibliothèque de polices : les noms des polices en ligne s'affichent aussitôt dans leur propre police. Ils arrivent déjà dessinés dans un seul petit fichier (environ 4 Mo) téléchargé une fois, au lieu d'un téléchargement par police.",
+        "Bibliothèque de polices : survoler une police, ou les parcourir avec les flèches, charge les suivantes à l'avance, et elles sont peintes plus vite.",
+        "Environ 200 polices en ligne impossibles à ouvrir fonctionnent maintenant, et les polices .woff2 peuvent être importées."
+      ],
+      "ja": [
+        "フォントライブラリ：オンラインフォントの名前が、すぐにそのフォントで表示されます。フォントごとにダウンロードする代わりに、描画済みの小さなファイル（約 4 MB）を一度だけダウンロードします。",
+        "フォントライブラリ：フォントにマウスを重ねたり矢印で切り替えたりすると、次のフォントを先に読み込み、より早く描画されます。",
+        "開けなかった約 200 のオンラインフォントが使えるようになり、.woff2 フォントも読み込めます。"
+      ]
+    }
+  },
+  {
     "Version": "1.2.2",
     "Date": "2026-12-27",
     "Changes": {

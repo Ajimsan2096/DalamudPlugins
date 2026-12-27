@@ -1151,7 +1151,7 @@
   "Take it out of the favourites": "La retirer des favorites",
   "Keep it in the favourites": "La garder dans les favorites",
   "Import fonts…": "Importer des polices…",
-  "Fonts you have downloaded: .ttf, .otf, .ttc, .woff, or the .zip as the page gives it. Several at once if you like.": "Des polices que tu as téléchargées : .ttf, .otf, .ttc, .woff, ou le .zip tel que le site le donne. Plusieurs à la fois si tu veux.",
+  "Fonts you have downloaded: .ttf, .otf, .ttc, .woff, .woff2, or the .zip as the page gives it. Several at once if you like.": "Des polices que tu as téléchargées : .ttf, .otf, .ttc, .woff, .woff2, ou le .zip tel que le site le donne. Plusieurs à la fois si tu veux.",
   "Delete this font": "Supprimer cette police",
   "Press again to delete it": "Appuie encore pour la supprimer",
   "Deletes the plugin's copy of the font. Texts made with it stay as they are, but can't be changed until it is imported again.": "Supprime la copie de la police gardée par le plugin. Les textes faits avec elle restent tels quels, mais ne peuvent plus être modifiés tant qu'elle n'est pas réimportée.",

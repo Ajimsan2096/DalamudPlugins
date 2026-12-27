@@ -1151,7 +1151,7 @@
   "Take it out of the favourites": "お気に入りから外す",
   "Keep it in the favourites": "お気に入りに追加",
   "Import fonts…": "フォントをインポート…",
-  "Fonts you have downloaded: .ttf, .otf, .ttc, .woff, or the .zip as the page gives it. Several at once if you like.": "ダウンロードしたフォント：.ttf、.otf、.ttc、.woff、または配布ページの .zip をそのまま。複数まとめて選べます。",
+  "Fonts you have downloaded: .ttf, .otf, .ttc, .woff, .woff2, or the .zip as the page gives it. Several at once if you like.": "ダウンロードしたフォント：.ttf、.otf、.ttc、.woff、.woff2、または配布ページの .zip をそのまま。複数まとめて選べます。",
   "Delete this font": "このフォントを削除",
   "Press again to delete it": "もう一度押すと削除します",
   "Deletes the plugin's copy of the font. Texts made with it stay as they are, but can't be changed until it is imported again.": "プラグイン内のフォントのコピーを削除します。このフォントで作ったテキストはそのまま残りますが、再びインポートするまで変更できません。",

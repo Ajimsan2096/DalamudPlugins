@@ -40,7 +40,7 @@ internal sealed partial class OnlineFonts : IDisposable
 
     private readonly string folder;
     private readonly HttpClient http;
-    private readonly SemaphoreSlim slots = new(6);
+    private readonly SemaphoreSlim slots = new(10);
     private readonly Dictionary<string, Task<byte[]>> running = new();
     private readonly Dictionary<string, Detail> details = new();
 
@@ -52,7 +52,12 @@ internal sealed partial class OnlineFonts : IDisposable
     public OnlineFonts(string folder, HttpMessageHandler? handler = null)
     {
         this.folder = folder;
-        http = new HttpClient(handler ?? new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(60) };
+        http = new HttpClient(handler ?? new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All, EnableMultipleHttp2Connections = true })
+        {
+            Timeout = TimeSpan.FromSeconds(60),
+            // Many small files at once over the same connection.
+            DefaultRequestVersion = HttpVersion.Version20,
+        };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("SkinStudio-DalamudPlugin");
     }
 
@@ -67,7 +72,7 @@ internal sealed partial class OnlineFonts : IDisposable
     public static bool IsId(string id) => Name().IsMatch(id);
 
     /// <summary>What each file of a family has.</summary>
-    public sealed record Detail(string Id, string Version, bool Serif, IReadOnlyList<int> Weights, bool HasItalic, IReadOnlyList<Chunk> Chunks)
+    public sealed record Detail(string Id, string Version, bool Serif, IReadOnlyList<int> Weights, bool HasItalic, bool OnlyItalic, IReadOnlyList<Chunk> Chunks)
     {
         /// <summary>Where its Latin letters are, or whatever it was made for.</summary>
         public Chunk Main => Chunks.FirstOrDefault(c => c.Name == "latin") ?? Chunks.FirstOrDefault(c => !char.IsAsciiDigit(c.Name[0])) ?? Chunks[0];
@@ -170,10 +175,16 @@ internal sealed partial class OnlineFonts : IDisposable
         var f = JObject.Parse(System.Text.Encoding.UTF8.GetString(data));
         var variants = f["variants"] as JObject ?? throw new InvalidDataException("the font has no files");
         var version = VersionInUrl().Match(variants.ToString()).Groups[1].Value;
+        // The newest ones come without the list of their files, that are in their last version.
+        var listed = version.Length > 0;
+        if (!listed && (string?)f["npmVersion"] is { } last && VersionInUrl().Match($"@{last}/") is { Success: true } same)
+            version = same.Groups[1].Value;
         if (version.Length == 0)
             throw new InvalidDataException("the font has no version");
         var names = variants.Properties().SelectMany(w => (w.Value as JObject)?.Properties() ?? Enumerable.Empty<JProperty>())
                             .SelectMany(s => (s.Value as JObject)?.Properties() ?? Enumerable.Empty<JProperty>()).Select(c => c.Name).Where(IsId).ToHashSet();
+        if (!listed)
+            names.UnionWith(Words(f["subsets"]).Where(IsId));
         var chunks = new List<Chunk>();
         foreach (var r in (f["unicodeRange"] as JObject)?.Properties() ?? Enumerable.Empty<JProperty>())
             if (r.Name.Trim('[', ']') is var name && names.Contains(name) && r.Value.Type == JTokenType.String)
@@ -184,7 +195,8 @@ internal sealed partial class OnlineFonts : IDisposable
             chunks.AddRange(names.Order().OrderByDescending(n => n == preferred).Select(n => new Chunk(n, Array.Empty<(int, int)>())));
         if (chunks.Count == 0)
             throw new InvalidDataException("the font has no files");
-        return new Detail(id, version, (string?)f["category"] == "serif", Weights(f), Words(f["styles"]).Contains("italic"), chunks);
+        var styles = Words(f["styles"]).ToArray();
+        return new Detail(id, version, (string?)f["category"] == "serif", Weights(f), styles.Contains("italic"), styles.Length > 0 && !styles.Contains("normal"), chunks);
     }
 
     /// <summary>One file of a family.</summary>
@@ -202,7 +214,17 @@ internal sealed partial class OnlineFonts : IDisposable
                 {
                     try
                     {
-                        var data = await Download($"{Files}{family.Id}@{family.Version}/{name}", MaxFont, d => FontFile.IsFont(d), CancellationToken.None).ConfigureAwait(false);
+                        var url = $"{Files}{family.Id}@{family.Version}/{name}";
+                        byte[] data;
+                        try
+                        {
+                            data = await Download(url, MaxFont, d => FontFile.IsFont(d), CancellationToken.None).ConfigureAwait(false);
+                        }
+                        catch (FileNotFoundException)
+                        {
+                            // Some are only there compressed.
+                            data = FontFile.Unpacked(await Download(url[..^4] + ".woff2", MaxFont, d => FontFile.IsFont(d), CancellationToken.None).ConfigureAwait(false));
+                        }
                         Keep(path, data);
                         return data;
                     }
@@ -231,7 +253,7 @@ internal sealed partial class OnlineFonts : IDisposable
     }
 
     /// <summary>The server now and then answers with a page of its own instead of the file, and the next time gives it.</summary>
-    private async Task<byte[]> Download(string url, int most, Func<byte[], bool> good, CancellationToken ct)
+    public async Task<byte[]> Download(string url, int most, Func<byte[], bool> good, CancellationToken ct = default)
     {
         if (!Allowed())
             throw new FontsNotAllowedException();

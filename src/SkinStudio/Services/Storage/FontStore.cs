@@ -34,7 +34,7 @@ internal sealed class FontStore : IDisposable
 {
     private const int MaxFaces = 60, MaxOthers = 24;
     private const long MaxFile = 80L * 1024 * 1024, MaxZip = 400L * 1024 * 1024;
-    public static readonly string[] Extensions = { ".ttf", ".otf", ".ttc", ".otc", ".woff" };
+    public static readonly string[] Extensions = { ".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2" };
 
     private static readonly int[] AllWeights = { 100, 200, 300, 400, 500, 600, 700, 800, 900 };
 
@@ -58,6 +58,9 @@ internal sealed class FontStore : IDisposable
 
     public OnlineFonts Library { get; }
 
+    /// <summary>The names of the online fonts, already drawn.</summary>
+    public FontSamples Samples { get; }
+
     public IReadOnlyList<FontFamilyInfo> Online => online;
     public IReadOnlyList<FontFamilyInfo> Mine => own.Families;
     public IReadOnlyList<FontFamilyInfo> Installed => installed.Families;
@@ -74,6 +77,7 @@ internal sealed class FontStore : IDisposable
     {
         mine = Path.Combine(folder, "mine");
         Library = library ?? new OnlineFonts(Path.Combine(folder, "online"));
+        Samples = new FontSamples(Path.Combine(folder, "samples.bin"), (url, most, good) => Library.Download(url, most, good));
         this.systemFolders = systemFolders ?? new[]
         {
             Environment.GetFolderPath(Environment.SpecialFolder.Fonts),
@@ -94,6 +98,7 @@ internal sealed class FontStore : IDisposable
     public void Prepare()
     {
         _ = reading.Value;
+        Samples.Prepare();
         if (listing != null)
             return;
         listing = Task.Run(async () =>
@@ -109,7 +114,35 @@ internal sealed class FontStore : IDisposable
         });
     }
 
-    public Task Retry() => listing = Task.Run(Refresh);
+    public Task Retry()
+    {
+        Samples.Prepare(true);
+        return listing = Task.Run(Refresh);
+    }
+
+    private readonly HashSet<(FontSource, string, int, bool)> warmed = new();
+
+    /// <summary>Brings the font of a text that is likely to be used next, so there is no wait when it is.</summary>
+    public void Warm(TextStyle style)
+    {
+        var f = style.Font;
+        lock (warmed)
+            if (f.Source != FontSource.Online || !Library.Allowed() || !warmed.Add((f.Source, f.Id, f.Weight, f.Italic)))
+                return;
+        Task.Run(async () =>
+        {
+            try
+            {
+                await Open(style).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                DiagLog.Debug(ex, "Body Studio: a font could not be brought beforehand");
+                lock (warmed)
+                    warmed.Remove((f.Source, f.Id, f.Weight, f.Italic));
+            }
+        });
+    }
 
     private async Task Refresh()
     {
@@ -170,7 +203,7 @@ internal sealed class FontStore : IDisposable
     {
         try
         {
-            if (!Path.GetExtension(path).Equals(".woff", StringComparison.OrdinalIgnoreCase))
+            if (!Path.GetExtension(path).StartsWith(".woff", StringComparison.OrdinalIgnoreCase))
             {
                 using var file = File.OpenRead(path);
                 return FontFile.Faces(file);
@@ -338,7 +371,7 @@ internal sealed class FontStore : IDisposable
                         continue;
                     var family = await Library.Family(id, ct).ConfigureAwait(false);
                     serif = family.Serif;
-                    var leans = style.Font.Italic && family.HasItalic;
+                    var leans = family.OnlyItalic || style.Font.Italic && family.HasItalic;
                     var weight = Nearest(family.Weights, style.Font.Weight);
                     chosen.Add(await FromLibrary(family, family.Main, weight, leans, ct).ConfigureAwait(false));
                     offline |= !await Cover(chosen, family, needed, weight, leans, ct).ConfigureAwait(false);
@@ -379,7 +412,7 @@ internal sealed class FontStore : IDisposable
             try
             {
                 var family = await Library.Family(next.Id, ct).ConfigureAwait(false);
-                offline |= !await Cover(chosen, family, missing, Nearest(family.Weights, style.Font.Weight), false, ct).ConfigureAwait(false);
+                offline |= !await Cover(chosen, family, missing, Nearest(family.Weights, style.Font.Weight), family.OnlyItalic, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {

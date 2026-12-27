@@ -577,6 +577,11 @@ Las fuentes: `Storage/FontStore` las une (en línea, importadas y de Windows) y 
 de la fuente. `FontChoice` guarda una fuente por origen e id, nunca una ruta: un proyecto puede venir de cualquiera. La interfaz está en
 `MainWindow.Text.cs` (pestaña *Texto*) y `MainWindow.Fonts.cs` (biblioteca, estilos y símbolos); `Painting/TextThumbs` hace las muestras.
 
+Los nombres de las fuentes en línea vienen ya dibujados en `assets/SkinStudio/fonts/samples.bin` (`Storage/FontSamples`), que se descarga
+una vez de este repositorio y se comprueba con su SHA-256. Lo genera `scripts/FontSamples` (sus instrucciones están en `Program.cs`): al
+rehacerlo hay que cambiar `FontSamples.Hash`. Una fuente más nueva que el archivo se dibuja como antes, desde la propia fuente.
+Fontsource solo tiene algunas fuentes en .woff2: `Core/Text/Woff2` lo convierte en una fuente normal.
+
 ### Servicios
 
 `Services/Workspace.cs` es solo un coordinador: crea los servicios, los une y los expone. Cada trabajo vive en su

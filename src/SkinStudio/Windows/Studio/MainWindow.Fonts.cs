@@ -7,6 +7,7 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
 using SkinStudio.Core;
 using SkinStudio.Services;
@@ -19,7 +20,7 @@ internal sealed partial class MainWindow
 {
     private enum FontShelf { All, Favourites, Recent, Online, Mine, Installed }
 
-    private const int MaxRecentFonts = 24, FontSampleHeight = 64;
+    private const int MaxRecentFonts = 24, FontSampleHeight = 64, FontsAhead = 8;
 
     private int fontShelf, fontSays;
     private string fontFilter = string.Empty, fontCategory = string.Empty, fontScript = string.Empty;
@@ -29,37 +30,57 @@ internal sealed partial class MainWindow
     private (object Key, List<FontFamilyInfo> Shown)? fontsShown;
     private (string What, long Until)? textArmed;
     private int fontsSeen = -1;
+    private (string Id, long Since) fontPointed = (string.Empty, 0);
 
     private Layer? SelectedText => Ed.Selected is { Text: not null } l ? l : null;
 
     // ---------------------------------------------------------------- fonts
 
-    /// <summary>A text written in a font, over what is behind. Its name in the font of the window while there is no picture of it.</summary>
+    /// <summary>A text written in a font, over what is behind. Meanwhile, the name of the font as it was drawn beforehand.</summary>
     private void FontSample(ImDrawListPtr dl, FontChoice font, string says, Vector2 at, Vector2 room, uint colour)
+    {
+        var wrap = FontPicture(font, says, out var done);
+        var em = (float)FontSampleHeight;
+        if (wrap == null && FontName(font) is { } name)
+            (wrap, em, colour) = (name, FontSamples.PerEm, says == font.Family ? colour : ImGui.GetColorU32(Muted));
+        if (wrap != null)
+        {
+            // Of the size of the letters, and smaller only when it doesn't fit.
+            var fit = MathF.Min(room.Y / MathF.Max(wrap.Height, em * 1.1f), room.X / wrap.Width);
+            var size = new Vector2(wrap.Width, wrap.Height) * fit;
+            var from = at + new Vector2(0, (room.Y - size.Y) / 2);
+            dl.AddImage(wrap.Handle, from, from + size, Vector2.Zero, Vector2.One, colour);
+            return;
+        }
+        dl.AddText(at + new Vector2(0, (room.Y - ImGui.GetTextLineHeight()) / 2), done ? colour : ImGui.GetColorU32(Muted), Fit(font.Family, room.X));
+    }
+
+    /// <summary>What a font looks like saying something, or null while there is no picture. Asking for it beforehand makes it be there in time.</summary>
+    private IDalamudTextureWrap? FontPicture(FontChoice font, string says, out bool done)
     {
         if (fontsSeen != Ws.Fonts.Revision)
         {
             fontsSeen = Ws.Fonts.Revision;
             textThumbs.Retry();
         }
-        var style = new TextStyle { Text = says, Font = font, Align = TextAlign.Left };
         var fonts = Ws.Fonts;
-        var wrap = textThumbs.Get($"font|{font.Source}|{font.Id}|{font.Weight}|{font.Italic}|{says}", async ct =>
+        done = false;
+        // Its name was drawn beforehand, so the font itself isn't needed for the list.
+        if (font.Source == FontSource.Online && says == font.Family && !font.Italic && (fonts.Samples.Coming || fonts.Samples.Has(font.Id)) &&
+            (Ws.Fonts.Find(font) is not { } family || ChoiceOf(family).Weight == font.Weight))
+            return FontName(font);
+        var style = new TextStyle { Text = says, Font = font, Align = TextAlign.Left };
+        return textThumbs.Get($"font|{font.Source}|{font.Id}|{font.Weight}|{font.Italic}|{says}", async ct =>
         {
             var ready = await fonts.Open(style, ct).ConfigureAwait(false);
             return TextDrawing.Draw(ready.Style, ready.Fonts, 1024, true, ct, FontSampleHeight)?.Image;
-        }, out var done);
-        if (wrap != null)
-        {
-            // Of the size of the letters, and smaller only when it doesn't fit.
-            var fit = MathF.Min(room.Y / MathF.Max(wrap.Height, FontSampleHeight * 1.1f), room.X / wrap.Width);
-            var size = new Vector2(wrap.Width, wrap.Height) * fit;
-            var from = at + new Vector2(0, (room.Y - size.Y) / 2);
-            dl.AddImage(wrap.Handle, from, from + size, Vector2.Zero, Vector2.One, colour);
-            return;
-        }
-        var name = Fit(font.Family, room.X);
-        dl.AddText(at + new Vector2(0, (room.Y - ImGui.GetTextLineHeight()) / 2), done ? colour : ImGui.GetColorU32(Muted), name);
+        }, out done);
+    }
+
+    private IDalamudTextureWrap? FontName(FontChoice font)
+    {
+        var samples = Ws.Fonts.Samples;
+        return font.Source == FontSource.Online && samples.Has(font.Id) ? fontNames.Get(font.Id, _ => Task.FromResult(samples.Get(font.Id)), out _) : null;
     }
 
     private static FontChoice ChoiceOf(FontFamilyInfo f, FontChoice? like = null) => new()
@@ -92,7 +113,10 @@ internal sealed partial class MainWindow
             return;
         var at = shown.FindIndex(f => f.Source == l.Text!.Font.Source && f.Id == l.Text.Font.Id);
         // The recent ones would change places while going through them.
-        UseFont(l, shown[at < 0 ? 0 : ((at + by) % shown.Count + shown.Count) % shown.Count]);
+        FontFamilyInfo Far(int steps) => shown[((at + steps) % shown.Count + shown.Count) % shown.Count];
+        UseFont(l, at < 0 ? shown[0] : Far(by));
+        for (var i = 2; i <= 4 && at >= 0; i++)
+            Ws.Fonts.Warm(l.Text! with { Font = ChoiceOf(Far(by * i), l.Text!.Font) });
     }
 
     private List<FontFamilyInfo> ShownFonts()
@@ -354,6 +378,7 @@ internal sealed partial class MainWindow
         var dl = ImGui.GetWindowDrawList();
         var starW = Ui.IconButtonWidth(FontAwesomeIcon.Star);
         var infoW = MathF.Min(S(190), width * 0.32f);
+        string Says(FontFamilyInfo f) => fontSays switch { 1 when mine.Length > 0 => mine, 2 => "Abc 123", _ => SampleOf(fontScript) ?? f.Family };
         for (var i = first; i <= last; i++)
         {
             var f = shown[i];
@@ -364,6 +389,14 @@ internal sealed partial class MainWindow
             var on = layer != null && SameFont(layer.Text!.Font, choice);
             if (ImGui.Selectable("##row", on, ImGuiSelectableFlags.AllowItemOverlap, new Vector2(width, row - S(2))) && layer != null)
                 UseFont(layer, f);
+            if (layer != null && ImGui.IsItemHovered())
+            {
+                // The mouse stops on the one that is going to be chosen.
+                if (fontPointed.Id != f.Id)
+                    fontPointed = (f.Id, Environment.TickCount64);
+                else if (Environment.TickCount64 - fontPointed.Since > 120)
+                    Ws.Fonts.Warm(layer.Text! with { Font = ChoiceOf(f, layer.Text!.Font) });
+            }
             Tooltip(string.Join("\n", new[]
             {
                 f.Family,
@@ -371,8 +404,7 @@ internal sealed partial class MainWindow
                 f.License.Length > 0 ? T("Licence: ", "Licencia: ") + f.License : string.Empty,
                 layer == null ? T("Select a text layer to use it.", "Selecciona una capa de texto para usarla.") : string.Empty,
             }.Where(x => x.Length > 0)));
-            var says = fontSays switch { 1 when mine.Length > 0 => mine, 2 => "Abc 123", _ => SampleOf(fontScript) ?? f.Family };
-            FontSample(dl, choice, says, pos + S2(6, 3), new Vector2(width - infoW - starW - S(20), row - S(8)), ImGui.GetColorU32(ImGuiCol.Text));
+            FontSample(dl, choice, Says(f), pos + S2(6, 3), new Vector2(width - infoW - starW - S(20), row - S(8)), ImGui.GetColorU32(ImGuiCol.Text));
             var x = pos.X + width - infoW - starW - S(4);
             dl.AddText(new Vector2(x, pos.Y + S(5)), ImGui.GetColorU32(ImGuiCol.Text), Fit(f.Family, infoW));
             var about = f.Source switch { FontSource.Mine => T("Mine", "Mía"), FontSource.System => T("This computer", "Este ordenador"), _ => CategoryName(f.Category) } +
@@ -389,6 +421,9 @@ internal sealed partial class MainWindow
                 plugin.SaveConfig();
             }
         }
+        // The next ones, after those that are seen.
+        for (var i = last + 1; i < Math.Min(shown.Count, last + 1 + FontsAhead); i++)
+            FontPicture(ChoiceOf(shown[i]), Says(shown[i]), out _);
         ImGui.SetCursorScreenPos(top);
         ImGui.Dummy(new Vector2(1, shown.Count * row));
     }
@@ -398,8 +433,8 @@ internal sealed partial class MainWindow
         ImGui.Dummy(Ui.S(0, 1));
         using (ImRaii.Disabled(fontImporting))
             if (Ui.Button(FontAwesomeIcon.FileImport, fontImporting ? T("Importing…", "Importando…") : T("Import fonts…", "Importar fuentes…"),
-                          tooltip: T("Fonts you have downloaded: .ttf, .otf, .ttc, .woff, or the .zip as the page gives it. Several at once if you like.",
-                                     "Fuentes que hayas descargado: .ttf, .otf, .ttc, .woff, o el .zip tal como lo da la página. Varias a la vez si quieres.")))
+                          tooltip: T("Fonts you have downloaded: .ttf, .otf, .ttc, .woff, .woff2, or the .zip as the page gives it. Several at once if you like.",
+                                     "Fuentes que hayas descargado: .ttf, .otf, .ttc, .woff, .woff2, o el .zip tal como lo da la página. Varias a la vez si quieres.")))
                 ImportFonts();
         if (layer != null && layer.Text!.Font.Source == FontSource.Mine && Ws.Fonts.Find(layer.Text.Font) is { } own)
         {

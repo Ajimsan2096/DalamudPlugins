@@ -19,6 +19,8 @@ internal sealed partial class MainWindow
     private const float TextWidth = 0.35f, TextWorldWidth = 0.14f;
 
     private readonly TextThumbs textThumbs = new();
+    /// <summary>Apart, so they don't wait behind those that download something.</summary>
+    private readonly TextThumbs fontNames = new();
     private readonly LazyPicture textPreview = new();
     /// <summary>The text just added: it says something to be seen by, that goes with the first thing that is typed.</summary>
     private Guid? textFresh;
@@ -27,6 +29,7 @@ internal sealed partial class MainWindow
     private void DisposeText()
     {
         textThumbs.Dispose();
+        fontNames.Dispose();
         textPreview.Dispose();
     }
 

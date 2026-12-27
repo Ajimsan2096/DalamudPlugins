@@ -1151,7 +1151,7 @@
   "Take it out of the favourites": "Aus den Favoriten nehmen",
   "Keep it in the favourites": "Zu den Favoriten hinzufügen",
   "Import fonts…": "Schriften importieren…",
-  "Fonts you have downloaded: .ttf, .otf, .ttc, .woff, or the .zip as the page gives it. Several at once if you like.": "Schriften, die du heruntergeladen hast: .ttf, .otf, .ttc, .woff oder das .zip, wie die Seite es liefert. Auch mehrere auf einmal.",
+  "Fonts you have downloaded: .ttf, .otf, .ttc, .woff, .woff2, or the .zip as the page gives it. Several at once if you like.": "Schriften, die du heruntergeladen hast: .ttf, .otf, .ttc, .woff, .woff2 oder das .zip, wie die Seite es liefert. Auch mehrere auf einmal.",
   "Delete this font": "Diese Schrift löschen",
   "Press again to delete it": "Zum Löschen noch einmal drücken",
   "Deletes the plugin's copy of the font. Texts made with it stay as they are, but can't be changed until it is imported again.": "Löscht die Kopie der Schrift im Plugin. Texte damit bleiben, wie sie sind, lassen sich aber erst wieder ändern, wenn sie erneut importiert ist.",

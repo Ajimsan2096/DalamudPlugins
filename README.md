@@ -106,7 +106,7 @@ Place pictures or paint directly on your character's body and face, on the textu
 
 - **LinguaBridge** sends the text it translates to the service you choose: Google by default, DeepL or an AI. You pick which channels are translated, tells included, and nothing is sent until you finish or close the first-time setup. Your keys are stored encrypted with your Windows account.
 - **Mod Curator** never connects to the internet.
-- **Body Studio** only downloads the wet skin patterns from this repository and, for text layers, the list of fonts and the fonts themselves from [Fontsource](https://fontsource.org) (served by jsDelivr), when you use them. What you write is never sent, and downloading fonts can be turned off.
+- **Body Studio** only downloads the wet skin patterns and the drawn names of the fonts from this repository and, for text layers, the list of fonts and the fonts themselves from [Fontsource](https://fontsource.org) (served by jsDelivr), when you use them. What you write is never sent, and downloading fonts can be turned off.
 - **No statistics**: none of them collects data about you.
 - **Logs and reports** leave out keys, your Windows user name and e-mail addresses. Still, have a look before you paste one in public.
 

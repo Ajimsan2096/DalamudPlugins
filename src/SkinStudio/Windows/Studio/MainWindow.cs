@@ -144,6 +144,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         PrepareSkins();
         PrepareStroke();
         textThumbs.Tick();
+        fontNames.Tick();
         fileDialog.Draw();
     }
 

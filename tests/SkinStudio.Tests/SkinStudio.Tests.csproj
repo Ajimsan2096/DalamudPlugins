@@ -19,6 +19,7 @@
     <Compile Include="../../src/SkinStudio/Services/Storage/OnlineFonts.cs" Link="Plugin/Services/OnlineFonts.cs" />
     <Compile Include="../../src/SkinStudio/Services/Painting/TextPainter.cs" Link="Plugin/Services/TextPainter.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/FontStore.cs" Link="Plugin/Services/FontStore.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/FontSamples.cs" Link="Plugin/Services/FontSamples.cs" />
     <Compile Include="../../src/SkinStudio/Formats/*.cs" Link="Plugin/Formats/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Core/*.cs" Link="Plugin/Core/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Body/*.cs" Link="Plugin/Body/%(Filename)%(Extension)" />
