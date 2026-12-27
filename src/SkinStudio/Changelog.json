@@ -1,5 +1,26 @@
 [
   {
+    "Version": "1.2.1",
+    "Date": "2026-12-27",
+    "Changes": {
+      "en": [
+        "Fixed: version 1.2.0 could not be loaded in the game."
+      ],
+      "es": [
+        "Corregido: la versión 1.2.0 no se podía cargar en el juego."
+      ],
+      "de": [
+        "Behoben: Version 1.2.0 ließ sich im Spiel nicht laden."
+      ],
+      "fr": [
+        "Corrigé : la version 1.2.0 ne pouvait pas être chargée dans le jeu."
+      ],
+      "ja": [
+        "修正：バージョン 1.2.0 がゲーム内で読み込めない問題を修正しました。"
+      ]
+    }
+  },
+  {
     "Version": "1.2.0",
     "Date": "2026-12-27",
     "Changes": {

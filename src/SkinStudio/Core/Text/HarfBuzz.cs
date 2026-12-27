@@ -11,15 +11,21 @@ using System.Threading;
 namespace SkinStudio.Core;
 
 /// <summary>
+/// Where the file of HarfBuzz is. Apart from <see cref="HarfBuzz"/>: touching that class already loads the file, so the folder
+/// has to be known before.
+/// </summary>
+internal static class HarfBuzzFile
+{
+    public static string Folder { get; set; } = AppContext.BaseDirectory;
+}
+
+/// <summary>
 /// HarfBuzz, that browsers use too: which glyphs write a text in any script, where each one goes, and their outlines.
 /// Its file comes with the plugin.
 /// </summary>
 internal static unsafe class HarfBuzz
 {
     private const string Lib = "harfbuzz";
-
-    /// <summary>Where its file is.</summary>
-    public static string Folder { get; set; } = AppContext.BaseDirectory;
 
     private static readonly nint drawing;
 
@@ -41,7 +47,7 @@ internal static unsafe class HarfBuzz
             return 0;
         var file = OperatingSystem.IsWindows() ? "libHarfBuzzSharp.dll" : "libHarfBuzzSharp.so";
         // By its whole path: a file of the same name elsewhere is never taken for it.
-        return NativeLibrary.Load(Path.Combine(Folder, file));
+        return NativeLibrary.Load(Path.Combine(HarfBuzzFile.Folder, file));
     }
 
     [StructLayout(LayoutKind.Sequential)]

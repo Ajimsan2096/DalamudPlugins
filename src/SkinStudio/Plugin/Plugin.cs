@@ -57,7 +57,7 @@ public sealed class Plugin : IDalamudPlugin
         Penumbra = new PenumbraIpc(PluginInterface);
         Glamourer = new GlamourerIpc(PluginInterface);
         if (PluginInterface.AssemblyLocation.DirectoryName is { } here)
-            HarfBuzz.Folder = here;
+            HarfBuzzFile.Folder = here;
         Workspace = new Workspace(this);
         Exporter = new ModExporter(this);
         mainWindow = new MainWindow(this);

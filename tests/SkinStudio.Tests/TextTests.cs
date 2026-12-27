@@ -30,8 +30,29 @@ internal static class TextTests
 
     private static float Tall(TextStyle style) => Lay(style) is var s ? s.InkMax.Y - s.InkMin.Y : 0;
 
+    /// <summary>In the game the program's folder is another one: the file must be looked for in the plugin's, and only when a text needs it.</summary>
+    private static void RunLoading()
+    {
+        var apart = new System.Runtime.Loader.AssemblyLoadContext("another program", true);
+        var here = apart.LoadFromAssemblyPath(typeof(TextTests).Assembly.Location);
+        var elsewhere = Path.Combine(Path.GetTempPath(), "bodystudio-" + Guid.NewGuid().ToString("N"));
+        here.GetType(typeof(HarfBuzzFile).FullName!)!.GetProperty(nameof(HarfBuzzFile.Folder))!.SetValue(null, elsewhere);
+        string? said = null;
+        try
+        {
+            here.GetType(typeof(HarfBuzz).FullName!)!.GetMethod(nameof(HarfBuzz.hb_buffer_create))!.Invoke(null, null);
+        }
+        catch (Exception ex)
+        {
+            said = ex.ToString();
+        }
+        Assert.Check(said?.Contains(elsewhere, StringComparison.Ordinal) == true, "HarfBuzz is looked for in the folder of the plugin, and not before a text needs it");
+        apart.Unload();
+    }
+
     public static void RunLayout()
     {
+        RunLoading();
         Assert.Check(Lay(Say("abc")).Outlines.Count == 3, "each letter is drawn once");
         Assert.Check(Assert.Near(Wide(Say("abc")), 1.7f, 0.01f), $"three letters are as wide as the font says ({Wide(Say("abc")):0.000})");
         Assert.Check(Lay(Say("  \n ")).Empty, "only spaces draw nothing");
