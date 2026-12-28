@@ -70,6 +70,7 @@ Run("Text layers: their picture, undo and saving", TextTests.RunLayers);
 Run("Projects and names from strangers", SecurityTests.RunProjects);
 Run("Damaged and hostile files", SecurityTests.RunReaders);
 Run("Archives that unpack to too much", SecurityTests.RunArchives);
+Run("Memory that is let go", MemoryTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

@@ -61,6 +61,14 @@ internal sealed class StrokeQueue
             return PaintCanvas.Copy(picture);
         var copy = spares[i].Copy;
         spares.RemoveAt(i);
-        return copy.Result;
+        try
+        {
+            return copy.Result;
+        }
+        catch (AggregateException)
+        {
+            // Said when it failed; without it the stroke only starts a little later.
+            return PaintCanvas.Copy(picture);
+        }
     }
 }

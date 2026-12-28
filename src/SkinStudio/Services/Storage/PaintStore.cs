@@ -15,6 +15,9 @@ internal sealed class PaintStore
 
     public PaintStore(string folder) => this.folder = folder;
 
+    /// <summary>How many pictures are being kept in memory, to know whether they changed.</summary>
+    internal int Remembered => written.Count;
+
     public string FileOf(Guid id) => Path.Combine(folder, $"{id:N}.tex");
 
     /// <summary>Points each painted layer to its own file, written afterwards by <see cref="Save"/>.</summary>
@@ -27,7 +30,12 @@ internal sealed class PaintStore
 
     public void Save(IEnumerable<Layer> layers)
     {
-        foreach (var l in layers.Where(l => l.Painted && l.Image != null))
+        var painted = layers.Where(l => l.Painted && l.Image != null).ToList();
+        // What is noted here holds the whole picture: a deleted layer's would stay in memory.
+        var ids = painted.Select(l => l.Id).ToHashSet();
+        foreach (var id in written.Keys.Where(id => !ids.Contains(id)).ToList())
+            written.Remove(id);
+        foreach (var l in painted)
         {
             var now = Seen.Now(l.Image!.Pixels);
             if (written.TryGetValue(l.Id, out var w) && now.Same(w))

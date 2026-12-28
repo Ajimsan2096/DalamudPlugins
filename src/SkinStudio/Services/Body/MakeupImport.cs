@@ -224,6 +224,21 @@ internal sealed class MakeupImport : IDisposable
         }
     }
 
+    /// <summary>With the window closed, forgets what was made for a body that has been read again since.</summary>
+    public void LetGo(BodyScan? now)
+    {
+        if (loading != null)
+            return;
+        if (game is { } g && g.Scan != now && g.Face.IsCompleted)
+            game = null;
+        if (Loaded is { } made && made.Scan != now)
+            (Work, Loaded) = (null, null);
+        if (asked is { } a && a.Scan != now)
+            asked = null;
+        if (wanted is { } w && w.Scan != now)
+            wanted = null;
+    }
+
     private void Fail(AggregateException ex)
     {
         var inner = ex.GetBaseException();

@@ -6,6 +6,7 @@ using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 using SkinStudio.Services;
 using SkinStudio.Tutorial;
@@ -38,13 +39,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     public void Dispose()
     {
         Ws.Settling -= SettlePainted;
-        DisposeCanvas();
-        DisposeBody3D();
-        DisposeBrushPreview();
-        DisposeSigils();
-        DisposeCleanSkin();
-        DisposeMakeup();
-        DisposeText();
+        Closing.Each(DisposeCanvas, DisposeBody3D, DisposeBrushPreview, DisposeSigils, DisposeCleanSkin, DisposeMakeup, DisposeText);
     }
 
     private Workspace Ws => plugin.Workspace;
@@ -123,6 +118,8 @@ internal sealed partial class MainWindow : Window, IDisposable
     {
         FinishDrags();
         SettlePainted();
+        // The copies made ahead for the next stroke are as big as what is painted.
+        Ws.Strokes.Prepare(Array.Empty<RgbaImage>());
     }
 
     private void FinishDrags()
@@ -144,6 +141,8 @@ internal sealed partial class MainWindow : Window, IDisposable
             Ws.Painter.Hold();
         PrepareSkins();
         PrepareStroke();
+        PrunePictures();
+        LetGoOfOldBody();
         textThumbs.Tick();
         fontNames.Tick();
         fileDialog.Draw();

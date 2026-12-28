@@ -59,7 +59,11 @@ internal sealed partial class MainWindow
         FinishMakeup();
         makeup.Tick();
         if (!makeupOpen)
+        {
+            if (makeupAdding == null && makeupMaking == null)
+                makeup.LetGo(Ws.Scan);
             return;
+        }
         if (makeupGrow)
             ImGui.SetNextWindowSize(Vector2.Min(Vector2.Max(makeupSize, Ui.S(1240, 780)), ImGui.GetMainViewport().WorkSize));
         else

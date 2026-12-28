@@ -53,7 +53,7 @@ public static class WorkSize
         var dst = new byte[w * h * 4];
         var sp = src.Pixels;
         int sw = src.Width, sh = src.Height;
-        Parallel.For(0, h, y =>
+        Parallel.For(0, h, Work.Quick(), y =>
         {
             var fy = (y + 0.5f) * sh / h - 0.5f;
             var y0 = (int)MathF.Floor(fy);

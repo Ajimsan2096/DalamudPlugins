@@ -203,11 +203,16 @@ internal sealed class LivePreview
 
     public void Clean(Dictionary<string, string>? keep)
     {
+        var inUse = new HashSet<string>(keep?.Values ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        // What is noted of each file holds its whole picture, which goes with the file.
+        foreach (var game in written.Where(w => !inUse.Contains(w.Value.File)).Select(w => w.Key).ToList())
+            written.Remove(game);
+        foreach (var game in once.Where(o => !inUse.Contains(o.Value.File)).Select(o => o.Key).ToList())
+            once.Remove(game);
         try
         {
             if (!Directory.Exists(folder))
                 return;
-            var inUse = new HashSet<string>(keep?.Values ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
             foreach (var f in Directory.EnumerateFiles(folder))
                 if (!inUse.Contains(f))
                     try { File.Delete(f); } catch {  }

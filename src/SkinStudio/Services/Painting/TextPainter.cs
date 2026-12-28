@@ -142,11 +142,30 @@ internal sealed class TextPainter : IDisposable
                 continue;
             Start(j, l.Text, j.Height, key, !rested);
         }
+        LetGo(layers);
         if (jobs.Count > layers.Count + 50)
             foreach (var id in jobs.Keys.Except(layers.Select(l => l.Id)).ToList())
                 if (jobs[id].Running == null)
                     jobs.Remove(id);
     }
+
+    /// <summary>Stops drawing for layers that are gone, and lets go of what was drawn for them. If they come back it is drawn again.</summary>
+    private void LetGo(IReadOnlyList<Layer> layers)
+    {
+        foreach (var (id, j) in jobs)
+        {
+            if (j.Running is not { } running || layers.Any(l => l.Id == id && l.Text != null))
+                continue;
+            j.Stop?.Cancel();
+            if (!running.IsCompleted)
+                continue;
+            _ = running.Exception;
+            j.Running = null;
+        }
+    }
+
+    /// <summary>How many pictures are being drawn, or wait to be given to their layer.</summary>
+    internal int Pending => jobs.Values.Count(j => j.Running != null);
 
     private void Start(Job j, TextStyle style, bool height, string key, bool draft)
     {

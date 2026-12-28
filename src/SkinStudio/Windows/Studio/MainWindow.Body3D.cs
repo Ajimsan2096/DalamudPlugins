@@ -75,6 +75,33 @@ internal sealed partial class MainWindow
         frameWrap = null;
     }
 
+    /// <summary>When the body is read again while the 3D view isn't showing, the one it showed would stay in memory until it is opened.</summary>
+    private void LetGoOfOldBody()
+    {
+        if (sceneScan == null || ReferenceEquals(sceneScan, Ws.Scan) || DateTime.UtcNow - canvasShown < TimeSpan.FromSeconds(1))
+            return;
+        if (renderTask is { } running)
+        {
+            renderCts?.Cancel();
+            if (!running.IsCompleted)
+                return;
+            if (running.IsCompletedSuccessfully)
+                running.Result.Wrap?.Dispose();
+            _ = running.Exception;
+            renderTask = null;
+        }
+        (sceneScan, scene) = (null, null);
+        (frame, spareFrame) = (null, null);
+        (frameKey, requestedKey) = (null, null);
+        sceneLook = new();
+        lookCache = new();
+        tints = new();
+        liveView = new();
+        wrapOutlines.Clear();
+        frameWrap?.Dispose();
+        frameWrap = null;
+    }
+
     private void ResetCamera()
     {
         if (scene != null)
