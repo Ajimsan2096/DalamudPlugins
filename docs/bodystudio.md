@@ -120,14 +120,17 @@ picture. What you erase is saved with the layer and inside the mod.
 A tattoo that comes in your skin's texture is part of it: the game can't tell one from the other. To erase it, or only parts of it,
 Body Studio needs the skin that was under it. *Add › Erase from my skin…* looks for it:
 
-1. It lists the other skins you have for the same texture: other mods, on or off, other options of the same mod and, if the body is the
-   game's, the game's own skin. The most like yours go first. A skin that is the same but for the tattoo is nearly always the right one.
+1. It lists the skins for the same texture in the mods you have on, with all their options and, if the body is the game's, the game's own
+   skin. The second picture marks in pink what each one can erase from yours: the tattoo has to be there. If your skin comes from a mod
+   saved with Body Studio, the skin it was painted on goes last: it still has the tattoo.
 2. Choose the one without the tattoo. It goes under all your layers, hidden: nothing changes yet.
 3. Paint over the tattoo with the brush, on the texture or in 3D. The clean skin comes out there, and the eraser brings the tattoo back.
    *Erase everything* does it on the whole body at once.
 
 - It works on **any body**, because it looks for the same texture, not for a body in particular.
-- If you don't have that skin installed, *Open a mod or a picture…* takes the body mod or its colour texture, without installing it.
+- If the tattoo doesn't go away, the skin you chose has it too: *Another skin…* changes it and keeps what you painted.
+- *Mirror* is off to begin with here, whatever the other brushes have.
+- If you don't have that skin on or installed, *Open a mod or a picture…* takes the body mod or its colour texture, without installing it.
 - The **relief and shine** come back too when they are of the same mod as the tattoo. Those of other mods are left as they are.
 - If the edges show because the tone is not quite the same, change it in the *Look* tab, or use a softer brush.
 - Without the skin that was under it there is nothing to bring back: then cover the tattoo with a layer painted by hand.

@@ -9,6 +9,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Body;
 using SkinStudio.Core;
 using SkinStudio.Formats;
@@ -24,8 +25,10 @@ internal sealed partial class MainWindow
     private const float MuchAlike = 0.5f;
 
     private readonly SkinEraser eraser = new();
-    private readonly Dictionary<CleanSkin, IDalamudTextureWrap> cleanThumbs = new();
+    private readonly Dictionary<CleanSkin, (IDalamudTextureWrap Skin, IDalamudTextureWrap Changes)> cleanThumbs = new();
     private bool cleanBusy;
+    /// <summary>The layers another skin is being chosen for.</summary>
+    private readonly HashSet<Guid> cleanReplaces = new();
 
     private void DisposeCleanSkin()
     {
@@ -35,8 +38,11 @@ internal sealed partial class MainWindow
 
     private void ForgetCleanThumbs()
     {
-        foreach (var wrap in cleanThumbs.Values)
-            wrap.Dispose();
+        foreach (var (skin, changes) in cleanThumbs.Values)
+        {
+            skin.Dispose();
+            changes.Dispose();
+        }
         cleanThumbs.Clear();
     }
 
@@ -75,13 +81,13 @@ internal sealed partial class MainWindow
         }
         if (!eraser.Looked(scan, group))
             LookForCleanSkin(group);
-        Ui.Hint(T("A tattoo that comes in your skin is part of it, so to erase it the skin that was under it is needed. These are the other skins you have for the same texture: choose the one without the tattoo.",
-                  "Un tatuaje que viene en tu piel es parte de ella, así que para borrarlo hace falta la piel que había debajo. Estas son las otras pieles que tienes para la misma textura: elige la que no lleva el tatuaje."));
+        Ui.Hint(T("A tattoo that comes in your skin is part of it, so to erase it the skin that was under it is needed. These are the skins for the same texture in the mods you have on: choose the one without the tattoo. The second picture marks in pink what each one can erase.",
+                  "Un tatuaje que viene en tu piel es parte de ella, así que para borrarlo hace falta la piel que había debajo. Estas son las pieles para la misma textura de los mods que tienes activados: elige la que no lleva el tatuaje. La segunda imagen marca en rosa lo que puede borrar cada una."));
         using (ImRaii.Disabled(eraser.Busy))
         {
             if (Ui.Button(FontAwesomeIcon.FolderOpen, T("Open a mod or a picture…", "Abrir un mod o una imagen…"),
-                          tooltip: T("If you don't have it installed: the body mod (.pmp, .ttmp2, zip…) or its colour texture (.tex, .png, .dds…). Nothing is installed.",
-                                     "Si no la tienes instalada: el mod del cuerpo (.pmp, .ttmp2, zip…) o su textura de color (.tex, .png, .dds…). No se instala nada.")))
+                          tooltip: T("If you don't have it on or installed: the body mod (.pmp, .ttmp2, zip…) or its colour texture (.tex, .png, .dds…). Nothing is installed.",
+                                     "Si no la tienes activada o instalada: el mod del cuerpo (.pmp, .ttmp2, zip…) o su textura de color (.tex, .png, .dds…). No se instala nada.")))
                 OpenCleanSkin();
             Ui.Flow(Ui.ButtonWidth(FontAwesomeIcon.Sync, T("Look again", "Buscar otra vez")));
             if (Ui.Button(FontAwesomeIcon.Sync, T("Look again", "Buscar otra vez")))
@@ -94,8 +100,8 @@ internal sealed partial class MainWindow
         var found = eraser.Found;
         if (found.Count == 0 && !eraser.Busy)
             Ui.Callout(FontAwesomeIcon.InfoCircle, Ui.Accent, T("No other skin was found", "No se encontró otra piel"),
-                       T("None of your mods has another skin for this texture. Open the body mod the tattoo was made on. If you can't find it, add a layer to paint by hand and cover the tattoo with the colour of the skin.",
-                         "Ninguno de tus mods tiene otra piel para esta textura. Abre el mod del cuerpo sobre el que se hizo el tatuaje. Si no lo encuentras, añade una capa para pintar a mano y tapa el tatuaje con el color de la piel."));
+                       T("None of the mods you have on has another skin for this texture. Turn on the body mod the tattoo was made on and look again, or open it here. If you can't find it, add a layer to paint by hand and cover the tattoo with the colour of the skin.",
+                         "Ninguno de los mods que tienes activados tiene otra piel para esta textura. Activa el mod del cuerpo sobre el que se hizo el tatuaje y busca otra vez, o ábrelo aquí. Si no lo encuentras, añade una capa para pintar a mano y tapa el tatuaje con el color de la piel."));
         ImGui.Dummy(Ui.S(0, 2));
         using var child = ImRaii.Child("##cleanSkins", new Vector2(-1, -1), false);
         if (!child)
@@ -103,11 +109,18 @@ internal sealed partial class MainWindow
         for (var i = 0; i < found.Count; i++)
         {
             using var id = ImRaii.PushId(i);
-            DrawCleanSkinRow(group, found[i]);
+            DrawCleanSkinRow(group, found[i].Skin, found[i].PaintedOn);
         }
     }
 
-    private void DrawCleanSkinRow(SkinGroup group, CleanSkin skin)
+    private (IDalamudTextureWrap Skin, IDalamudTextureWrap Changes) CleanThumbs(CleanSkin skin)
+    {
+        static IDalamudTextureWrap Wrap(RgbaImage img) =>
+            Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(img.Width, img.Height), img.Pixels, "SkinStudio clean skin");
+        return cleanThumbs.TryGetValue(skin, out var both) ? both : cleanThumbs[skin] = (Wrap(skin.Thumb), Wrap(skin.Changes));
+    }
+
+    private void DrawCleanSkinRow(SkinGroup group, CleanSkin skin, bool paintedOn)
     {
         var side = S(72);
         var at = ImGui.GetCursorScreenPos();
@@ -118,33 +131,40 @@ internal sealed partial class MainWindow
         var hovered = ImGui.IsItemHovered();
         if (!ImGui.IsItemVisible())
             return;
-        if (!cleanThumbs.TryGetValue(skin, out var wrap))
-            cleanThumbs[skin] = wrap = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(skin.Thumb.Width, skin.Thumb.Height), skin.Thumb.Pixels, "SkinStudio clean skin");
+        var (picture, changes) = CleanThumbs(skin);
         var dl = ImGui.GetWindowDrawList();
-        var shown = new Vector2(wrap.Width, wrap.Height) * (side / Math.Max(wrap.Width, wrap.Height));
+        var shown = new Vector2(picture.Width, picture.Height) * (side / Math.Max(picture.Width, picture.Height));
         var corner = at + new Vector2(S(4)) + (new Vector2(side) - shown) / 2;
-        dl.AddImage(wrap.Handle, corner, corner + shown);
-        var x = at.X + side + S(16);
+        dl.AddImage(picture.Handle, corner, corner + shown);
+        corner.X += side + S(6);
+        dl.AddImage(changes.Handle, corner, corner + shown);
+        var x = at.X + side * 2 + S(22);
         var room = at.X + size.X - x - S(6);
         var line = ImGui.GetTextLineHeightWithSpacing();
         var y = at.Y + S(8);
         var name = skin.Mod.Length > 0 ? skin.Mod : T("The game's own skin", "La piel del propio juego");
         dl.AddText(new Vector2(x, y), ImGui.GetColorU32(ImGuiCol.Text), Fit(name, room));
         var detail = skin.Option.Length > 0 ? skin.Option : skin.Mod.Length > 0 ? Path.GetFileName(skin.Colour.Name.Replace('\\', '/')) : string.Empty;
-        if (skin.On)
-            detail = detail.Length > 0 ? detail + " · " + T("mod on", "mod activado") : T("mod on", "mod activado");
         if (detail.Length > 0)
             dl.AddText(new Vector2(x, y + line), ImGui.GetColorU32(Muted), Fit(detail, room));
         var alike = skin.Same >= MuchAlike;
-        var match = TF("{0:0} % the same as yours", "Igual a la tuya en un {0:0} %", MathF.Floor(skin.Same * 100f));
-        dl.AddText(new Vector2(x, y + line * 2), ImGui.GetColorU32(alike ? Ui.Accent : Ui.Warning), Fit(match, room));
+        var match = paintedOn ? T("Only erases what you painted", "Solo borra lo que pintaste tú") : TF("{0:0} % the same as yours", "Igual a la tuya en un {0:0} %", MathF.Floor(skin.Same * 100f));
+        dl.AddText(new Vector2(x, y + line * 2), ImGui.GetColorU32(alike && !paintedOn ? Ui.Accent : Ui.Warning), Fit(match, room));
         if (hovered)
         {
             using var tip = ImRaii.Tooltip();
-            ImGui.Image(wrap.Handle, new Vector2(wrap.Width, wrap.Height) * S(1));
-            using var wrapAt = ImRaii.TextWrapPos(ImGui.GetCursorPosX() + S(320));
+            var large = new Vector2(picture.Width, picture.Height) * S(1);
+            ImGui.Image(picture.Handle, large);
+            ImGui.SameLine();
+            ImGui.Image(changes.Handle, large);
+            using var wrapAt = ImRaii.TextWrapPos(ImGui.GetCursorPosX() + large.X * 2);
             ImGui.TextWrapped(name + (skin.Option.Length > 0 ? "\n" + skin.Option : string.Empty));
-            ImGui.TextWrapped(alike
+            ImGui.TextWrapped(T("Left, that skin. Right, in pink, all it can erase from yours: the tattoo has to be there.",
+                                "A la izquierda, esa piel. A la derecha, en rosa, todo lo que puede borrar de la tuya: ahí tiene que salir el tatuaje."));
+            ImGui.TextWrapped(paintedOn
+                ? T("Your skin comes from a mod you saved with Body Studio, and this is the skin it was painted on. It only takes away what you painted: a tattoo that was already there stays.",
+                    "Tu piel sale de un mod que guardaste con Body Studio, y esta es la piel sobre la que lo pintaste. Solo quita lo que pintaste tú: un tatuaje que ya estaba ahí se queda.")
+                : alike
                 ? T("Most of it is the same as your skin, so what you erase will blend in.", "Casi toda es igual que tu piel, así que lo que borres no se notará.")
                 : T("It is quite different from your skin. It can be another skin, which will show at the edges, or be laid out for another body, which will paint it out of place.",
                     "Es bastante distinta de tu piel. Puede ser otra piel, que se notará en los bordes, o estar hecha para otro cuerpo, y entonces quedará fuera de sitio."));
@@ -175,7 +195,10 @@ internal sealed partial class MainWindow
             {
                 if (ready.Count == 0 || Ws.Scan != scan)
                     return;
-                var title = T("Clean skin", "Piel limpia");
+                var title = T("Clean skin", "Piel limpia") + (skin.Mod.Length > 0 ? " · " + skin.Mod : string.Empty);
+                // Choosing another skin keeps what was already painted.
+                var before = Layers.Where(l => l.Restores && l.GroupKey == group.Key && cleanReplaces.Contains(l.Id)).ToList();
+                var painted = before.FirstOrDefault(l => l.Kind == LayerKind.Color) ?? before.FirstOrDefault();
                 var added = ready.Select(r => CleanSkinFinder.LayerOf(group, r.Kind, title + " · " + r.Kind switch
                 {
                     LayerKind.Color => T("colour", "color"),
@@ -186,8 +209,16 @@ internal sealed partial class MainWindow
                 var link = added.Count > 1 ? Guid.NewGuid().ToString("N") : string.Empty;
                 foreach (var l in added)
                     (l.LinkId, l.LinkName) = (link, added.Count > 1 ? name : string.Empty);
+                foreach (var l in added.Where(_ => painted != null))
+                    l.Mask = painted!.Mask?.Clone();
+                if (before.Count > 0)
+                {
+                    Ed.Exchange(before.Select((l, i) => (l.Id, i == 0 ? (IReadOnlyList<Layer>)added : Array.Empty<Layer>())).ToList());
+                    Ed.Selected = added[^1];
+                }
                 // Under everything else: tattoos added here stay on the clean skin.
-                Ed.AddBelow(added);
+                else
+                    Ed.AddBelow(added);
                 foreach (var l in added)
                     _ = Ws.Pictures.Load(l);
                 selectedGroup = group.Key;
@@ -195,6 +226,7 @@ internal sealed partial class MainWindow
                     SelectGroup(link, added);
                 else
                     selectedLink = null;
+                cleanSkinMirror = false;
                 SetTool(Tool.Brush);
                 viewKind = LayerKind.Color;
                 Close(Panel.CleanSkin);
@@ -234,6 +266,14 @@ internal sealed partial class MainWindow
         if (Ui.Button(FontAwesomeIcon.Eraser, T("Erase everything", "Borrar todo"),
                       tooltip: T("Shows the clean skin on the whole body. Then use the eraser to keep only what you want.", "Muestra la piel limpia en todo el cuerpo. Después usa el borrador para conservar solo lo que quieras.")))
             Edit(() => layers.ForEach(x => x.Mask = null));
+        Ui.Flow(Ui.ButtonWidth(FontAwesomeIcon.ExchangeAlt, T("Another skin…", "Otra piel…")));
+        if (Ui.Button(FontAwesomeIcon.ExchangeAlt, T("Another skin…", "Otra piel…"),
+                      tooltip: T("If the tattoo doesn't go away, that skin has it too: choose another. What you painted stays.", "Si el tatuaje no se va, es que esa piel también lo tiene: elige otra. Lo que pintaste se conserva.")))
+        {
+            Open(Panel.CleanSkin);
+            cleanReplaces.Clear();
+            cleanReplaces.UnionWith(Layers.Where(x => x == l || x.Restores && l.LinkId.Length > 0 && x.LinkId == l.LinkId).Select(x => x.Id));
+        }
     }
 
     private void DrawCleanSkinLook(IReadOnlyList<Layer> layers)

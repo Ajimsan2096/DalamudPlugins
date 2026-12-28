@@ -62,6 +62,7 @@ internal sealed partial class MainWindow
         if (p == Panel.CleanSkin)
         {
             eraser.Close();
+            cleanReplaces.Clear();
             ForgetCleanThumbs();
         }
     }

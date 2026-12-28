@@ -114,10 +114,13 @@ internal sealed partial class MainWindow
                            Ui.Ink, problem: group.TextureFor(LayerKind.Color) == null ? noTexture : null, width: column))
                 AddGlow(group);
             if (Ui.MenuRow(FontAwesomeIcon.Eraser, T("Erase from my skin…", "Borrar de mi piel…"),
-                           T("Erases a tattoo, or parts of it, that is already in your skin's texture. It looks in your mods for the same skin without it, and the brush brings that skin out where you paint.",
-                             "Borra un tatuaje, o partes de él, que ya viene en la textura de tu piel. Busca en tus mods la misma piel sin él, y el pincel saca esa piel donde pintas."),
+                           T("Erases a tattoo, or parts of it, that is already in your skin's texture. It looks in the mods you have on for the same skin without it, and the brush brings that skin out where you paint.",
+                             "Borra un tatuaje, o partes de él, que ya viene en la textura de tu piel. Busca en los mods que tienes activados la misma piel sin él, y el pincel saca esa piel donde pintas."),
                            Ui.Ink, problem: CleanSkinProblem(group), width: column))
+            {
+                cleanReplaces.Clear();
                 Open(Panel.CleanSkin);
+            }
             var noMask = group.TextureFor(LayerKind.Mask) == null ? noTexture : null;
             foreach (var (made, icon, label, name, tip, gloss, darken) in new[]
                      {

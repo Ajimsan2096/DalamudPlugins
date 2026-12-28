@@ -298,10 +298,7 @@ internal sealed partial class MainWindow
         else if (ImGui.IsKeyPressed(ImGuiKey.T, false))
             WriteText();
         else if (ImGui.IsKeyPressed(ImGuiKey.M, false))
-        {
-            Cfg.BrushMirror = !Cfg.BrushMirror;
-            plugin.SaveConfig();
-        }
+            SwitchMirrorStrokes(Ed.Selected);
         else if (Painting && ImGui.IsKeyPressed(ImGuiKey.Escape, false))
             SetTool(Tool.Move);
     }

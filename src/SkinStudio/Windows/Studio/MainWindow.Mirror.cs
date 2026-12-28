@@ -17,6 +17,22 @@ internal sealed partial class MainWindow
 
     private MirrorMap? MirrorOf(string groupKey) => PrepareSkins().Mirrors.GetValueOrDefault(groupKey)?.Value;
 
+    /// <summary>Erasing from the skin has its own, off to begin with: a tattoo is rarely the same on both sides.</summary>
+    private bool cleanSkinMirror;
+
+    private bool MirrorStrokes(Layer? l) => l is { Restores: true } ? cleanSkinMirror : Cfg.BrushMirror;
+
+    private void SwitchMirrorStrokes(Layer? l)
+    {
+        if (l is { Restores: true })
+        {
+            cleanSkinMirror = !cleanSkinMirror;
+            return;
+        }
+        Cfg.BrushMirror = !Cfg.BrushMirror;
+        plugin.SaveConfig();
+    }
+
     private bool SidesShared(Layer l) => l.Mode == PlacementMode.Uv && MirrorOf(l.GroupKey) is { SidesShareTexture: true };
 
     private readonly record struct BrushHit(Vector2? St, Vector2? Mirror, Vector2 Radius, Vector3? MirrorWorld = null,
@@ -28,7 +44,7 @@ internal sealed partial class MainWindow
     private Vector2? MirrorFromUv(Layer l, Projection projection, Vector2 uv, out Vector2 otherUv)
     {
         otherUv = default;
-        if (!Cfg.BrushMirror || l.Mode != PlacementMode.Uv || MirrorOf(l.GroupKey) is not { } map || !map.OtherUv(uv, out otherUv))
+        if (!MirrorStrokes(l) || l.Mode != PlacementMode.Uv || MirrorOf(l.GroupKey) is not { } map || !map.OtherUv(uv, out otherUv))
             return null;
         projection.Map(otherUv, default, default, out var st, out _);
         return st;
@@ -39,13 +55,13 @@ internal sealed partial class MainWindow
         world = null;
         if (l.Mode == PlacementMode.Projected)
         {
-            if (!Cfg.BrushMirror && !l.Symmetric)
+            if (!MirrorStrokes(l) && !l.Symmetric)
                 return null;
             var rp = Symmetry.Reflect(p);
             world = rp;
             return projection.Map(default, rp, Symmetry.Reflect(n), out var st, out _) ? st : null;
         }
-        if (!Cfg.BrushMirror || MirrorOf(l.GroupKey) is not { } map || !map.Other(p, out var op, out _, out var ouv))
+        if (!MirrorStrokes(l) || MirrorOf(l.GroupKey) is not { } map || !map.Other(p, out var op, out _, out var ouv))
             return null;
         world = op;
         projection.Map(ouv, default, default, out var st2, out _);
@@ -135,14 +151,11 @@ internal sealed partial class MainWindow
 
     private void MirrorStrokeToggle()
     {
-        var on = Cfg.BrushMirror;
+        var on = MirrorStrokes(Ed.Selected);
         var help = T("Mirror strokes (M): the brush and the eraser also paint the same spot on the other side of the body (left ↔ right), on the texture and in 3D.",
                             "Trazos en espejo (M): el pincel y el borrador pintan también el mismo sitio en el otro lado del cuerpo (izquierda ↔ derecha), en la textura y en 3D.");
         if (barNarrow ? Ui.IconButton("mirror", FontAwesomeIcon.ArrowsAltH, help, on) : Ui.IconButtonWithState(FontAwesomeIcon.ArrowsAltH, T("Mirror", "Espejo"), on, help))
-        {
-            Cfg.BrushMirror = !on;
-            plugin.SaveConfig();
-        }
+            SwitchMirrorStrokes(Ed.Selected);
     }
 
     private void DrawOtherSide(Layer l)

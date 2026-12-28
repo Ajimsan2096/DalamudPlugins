@@ -22,6 +22,7 @@ public static class CleanSkinTests
     public static void Run()
     {
         Painting();
+        PictureTip();
         Tone();
         Light();
         Live();
@@ -107,6 +108,22 @@ public static class CleanSkinTests
 
     }
 
+    /// <summary>With the picture tip of a brush library, on a mask smaller than the skin, as with real skins.</summary>
+    private static void PictureTip()
+    {
+        const int size = 256;
+        RgbaImage worn = Skin(3, true, size), clean = Skin(3, false, size);
+        var l = Restoring(LayerKind.Color, clean);
+        l.Mask = new LayerMask { Width = size / 2, Height = size / 2, Alpha = new byte[size * size / 4] };
+        var tip = new BrushStamp { Width = 64, Height = 64, Alpha = Enumerable.Range(0, 64 * 64).Select(i => (byte)(MathF.Pow(i % 64 - 31.5f, 2) + MathF.Pow(i / 64 - 31.5f, 2) < 1000 ? 255 : 0)).ToArray() };
+        var stroke = new MaskStroke(l.Mask, false, new BrushSettings(BrushTip.Image, 0.6f, 1f, 0.15f, 1, tip));
+        stroke.To(new Vector2(0.4f, 0.5f), new Vector2(0.12f));
+        stroke.To(new Vector2(0.6f, 0.5f), new Vector2(0.12f));
+        var after = Baker.Bake(worn, LayerKind.Color, new List<BakeSurface> { Builders.Quad() }, new[] { l });
+        bool On(int i) => i / 4 % size is > 110 and < 146 && i / 4 / size is > 118 and < 138 && i % 4 != 3;
+        Check(Furthest(after, clean, On) <= 1 && Furthest(after, worn, On) > 10, "clean skin: a picture tip erases the tattoo in one stroke");
+    }
+
     private static void Tone()
     {
         var quad = new List<BakeSurface> { Builders.Quad() };
@@ -171,9 +188,9 @@ public static class CleanSkinTests
                 var found = CleanSkinFinder.In(pack, skin, root);
                 Check(found.Count == 2, "finding: each skin of a mod once, however many options use it");
                 Check(found[1].Relief?.Name == "cn.tex" && found[1].Shine == null, "finding: with the relief of its own option");
-                CleanSkin? Compared(int i) => CleanSkinFinder.Compare(skin, found[i], TexReader.Read(found[i].Colour.Read()!), pack.Name, true);
+                CleanSkin? Compared(int i) => CleanSkinFinder.Compare(skin, found[i], TexReader.Read(found[i].Colour.Read()!), pack.Name);
                 Check(Compared(0) == null, "finding: the skin that is worn is not offered");
-                Check(Compared(1) is { Option: "Skin: None", On: true, Mod: "Tattooed mod" }, "finding: the option without the tattoo is, with its name");
+                Check(Compared(1) is { Option: "Skin: None", Mod: "Tattooed mod" }, "finding: the option without the tattoo is, with its name");
                 Check(CleanSkinFinder.In(pack, Worn(root, reliefMod: "Muscles"), root)[1].Relief == null, "finding: a relief of another mod has nothing to do with the tattoo, and is left alone");
                 Check(CleanSkinFinder.In(pack, Worn("/elsewhere"), root)[1].Relief == null, "finding: nor one that nobody knows where it is from");
             }
@@ -186,15 +203,25 @@ public static class CleanSkinTests
             using (var pack = ModPack.Open(new[] { loose }))
                 Check(CleanSkinFinder.In(pack, skin, root).Count == 0 && CleanSkinFinder.In(pack, skin, root, true).Count == 1, "finding: a loose picture counts only when it is the user who opens it");
 
-            float Same(RgbaImage picture) => CleanSkinFinder.Compare(Fine(root), Files(picture), picture, "m", false)!.Same;
+            float Same(RgbaImage picture) => CleanSkinFinder.Compare(Fine(root), Files(picture), picture, "m")!.Same;
             var alike = Same(Skin(0, false));
             Check(alike is > 0.65f and < 0.85f && Same(Builders.Solid(N, N, 10, 20, 30)) < 0.01f, $"finding: the skin under the tattoo is the most like the one that is worn ({alike:0.00})");
-            Check(Same(Skin(0, false, N * 2)) >= 0f && CleanSkinFinder.Compare(skin, Files(skin.Diffuse!.Image), Builders.Solid(N, N / 2, 1, 2, 3), "m", false) == null,
+            Check(Same(Skin(0, false, N * 2)) >= 0f && CleanSkinFinder.Compare(skin, Files(skin.Diffuse!.Image), Builders.Solid(N, N / 2, 1, 2, 3), "m") == null,
                   "finding: another size is fine, another shape is not this texture");
+
+            var marked = CleanSkinFinder.Compare(skin, Files(Skin(0, false)), Skin(0, false), "m")!.Changes;
+            Check(Builders.Px(marked, N / 2, N / 2)[0] == 255 && Builders.Px(marked, 3, 3)[0] < 80, "finding: what a skin can erase is marked, and only that");
+
+            // A mole painted with Body Studio over a tattooed skin: the most alike is the tattooed one.
+            CleanSkin Alike(string mod, float same) => new() { Mod = mod, Option = "", Colour = Files(Skin(0, false)).Item1, Same = same, Thumb = marked, Changes = marked };
+            var both = new[] { Alike("Body", 0.92f), Alike("Tattoo", 0.99f), Alike("Other", 0.4f) };
+            var order = CleanSkinFinder.Order(both, true);
+            Check(order[0] is { Skin.Mod: "Body", PaintedOn: false } && order[^1] is { Skin.Mod: "Tattoo", PaintedOn: true }, "finding: under a mod saved here, the skin it was painted on goes last and is told apart");
+            Check(CleanSkinFinder.Order(both, false)[0] is { Skin.Mod: "Tattoo", PaintedOn: false } && CleanSkinFinder.Order(both.Take(1), true)[0] is { PaintedOn: false }, "finding: otherwise the most alike goes first");
             var again = Skin(0, true);
             for (var i = 0; i < again.Pixels.Length; i++)
                 again.Pixels[i] = (byte)Math.Min(255, again.Pixels[i] + i % 5);
-            Check(CleanSkinFinder.Compare(skin, Files(again), again, "m", false) == null, "finding: the same skin compressed again is not another skin");
+            Check(CleanSkinFinder.Compare(skin, Files(again), again, "m") == null, "finding: the same skin compressed again is not another skin");
             Check(CleanSkinFinder.Fits(skin) && !CleanSkinFinder.Fits(Worn(root, slot: BodySlot.Face)) && !CleanSkinFinder.Fits(Worn(root, overlay: true)), "finding: not for faces or face paints");
         }
         finally

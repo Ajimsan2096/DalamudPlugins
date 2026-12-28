@@ -20,11 +20,11 @@ public sealed class CleanSkin
     /// <summary>The relief and the shine that go with it, when those that are worn come with the tattoo.</summary>
     public PackFile? Relief { get; init; }
     public PackFile? Shine { get; init; }
-    /// <summary>Its mod is on in the collection.</summary>
-    public bool On { get; init; }
     /// <summary>How much of the body is the same on the skin that is worn, from 0 to 1. The skin a tattoo was made on is nearly all the same.</summary>
     public required float Same { get; init; }
     public required RgbaImage Thumb { get; init; }
+    /// <summary>The worn skin, dimmed, with what this one would change marked: what the brush can erase.</summary>
+    public required RgbaImage Changes { get; init; }
 }
 
 /// <summary>
@@ -39,6 +39,8 @@ public static class CleanSkinFinder
     private const int FewPixels = 16;
     private const int ThumbSide = 320;
     private const int MaxPoints = 20_000;
+    /// <summary>From here on, a skin is the worn one but for small things.</summary>
+    private const float NearlyAll = 0.95f;
 
     /// <summary>Faces have make-up instead, which knows their parts, and a face paint has no skin.</summary>
     public static bool Fits(SkinGroup skin) => !skin.IsFace && skin.Diffuse is { Overlay: false };
@@ -87,7 +89,7 @@ public static class CleanSkinFinder
     }
 
     /// <summary>What a picture has to offer as clean skin, or null when it is the one that is worn or can't be laid out like it.</summary>
-    public static CleanSkin? Compare(SkinGroup skin, (PackFile Colour, PackFile? Relief, PackFile? Shine) files, RgbaImage picture, string mod, bool on)
+    public static CleanSkin? Compare(SkinGroup skin, (PackFile Colour, PackFile? Relief, PackFile? Shine) files, RgbaImage picture, string mod)
     {
         var worn = skin.Diffuse!.Image;
         if (!SameShape(worn, picture) || !Differ(worn, picture, 3))
@@ -98,8 +100,48 @@ public static class CleanSkinFinder
             thumb.Pixels[o] = 255;
         return new CleanSkin
         {
-            Mod = mod, Option = files.Colour.Option, Colour = files.Colour, Relief = files.Relief, Shine = files.Shine, On = on, Same = Same(worn, picture, skin.Surfaces), Thumb = thumb,
+            Mod = mod, Option = files.Colour.Option, Colour = files.Colour, Relief = files.Relief, Shine = files.Shine, Same = Same(worn, picture, skin.Surfaces), Thumb = thumb,
+            Changes = Marked(worn, picture, thumb.Width, thumb.Height),
         };
+    }
+
+    /// <summary>
+    /// The skins to choose from, the most like the worn one first. When what is worn was saved with Body Studio, the most alike of all
+    /// is the skin it was painted on, which has the tattoo too: that one goes last, and is told apart.
+    /// </summary>
+    public static List<(CleanSkin Skin, bool PaintedOn)> Order(IEnumerable<CleanSkin> found, bool ownMod)
+    {
+        var list = found.OrderByDescending(f => f.Same).ThenBy(f => f.Mod, StringComparer.CurrentCultureIgnoreCase).Select(f => (f, false)).ToList();
+        if (!ownMod || list.Count == 0 || list[0].f.Same < NearlyAll)
+            return list;
+        var under = list[0].f;
+        list.RemoveAt(0);
+        list.Add((under, true));
+        return list;
+    }
+
+    private static RgbaImage Marked(RgbaImage worn, RgbaImage picture, int width, int height)
+    {
+        var small = WorkSize.Resize(worn, width, height);
+        for (var o = 0; o < small.Pixels.Length; o += 4)
+        {
+            for (var c = 0; c < 3; c++)
+                small.Pixels[o + c] = (byte)(small.Pixels[o + c] / 3);
+            small.Pixels[o + 3] = 255;
+        }
+        // Every pixel of the skin counts: the lines of a tattoo are thinner than those of the small picture.
+        for (var y = 0; y < worn.Height; y++)
+        {
+            var py = Math.Min(picture.Height - 1, y * picture.Height / worn.Height) * picture.Width;
+            for (var x = 0; x < worn.Width; x++)
+            {
+                if (!Apart(worn, (y * worn.Width + x) * 4, picture, (py + Math.Min(picture.Width - 1, x * picture.Width / worn.Width)) * 4, 3))
+                    continue;
+                var o = (y * height / worn.Height * width + x * width / worn.Width) * 4;
+                (small.Pixels[o], small.Pixels[o + 1], small.Pixels[o + 2]) = (255, 70, 110);
+            }
+        }
+        return small;
     }
 
     public static bool SameShape(RgbaImage a, RgbaImage b) => Math.Abs(a.Width / (float)a.Height - b.Width / (float)b.Height) < 0.01f;

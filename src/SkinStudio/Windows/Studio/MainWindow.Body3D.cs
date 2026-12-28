@@ -524,7 +524,7 @@ internal sealed partial class MainWindow
                 }
             }
             var hit = drag3D == Drag3D.Paint ? BrushOnBody(brush, strokeProjection, mouse, origin, avail)
-                : Cfg.BrushMirror || brush.Symmetric ? BrushOnBody(brush, BodyProjection(brush), mouse, origin, avail) : default;
+                : MirrorStrokes(brush) || brush.Symmetric ? BrushOnBody(brush, BodyProjection(brush), mouse, origin, avail) : default;
             if (drag3D == Drag3D.Paint)
             {
                 if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || strokeLayer != brush)

@@ -509,11 +509,12 @@ si se vuelve al cuerpo de antes.
 ### Borrar un tatuaje de la piel
 
 - **Qué hace falta.** Un tatuaje que viene en la textura no se distingue de la piel: se borra sacando la piel que había debajo.
-  `Body/CleanSkin.cs` (`CleanSkinFinder`) la busca en los demás mods (y opciones) que cambian la misma ruta de juego; no hay que saber
+  `Body/CleanSkin.cs` (`CleanSkinFinder`) la busca en los mods activados (con todas sus opciones) que cambian la misma ruta de juego; no hay que saber
   qué cuerpo es ni apagar ningún mod. La del juego solo se ofrece si el modelo también es el del juego.
 - **Cuál es la buena.** `CleanSkin.Same`: cuántos triángulos del cuerpo tienen el mismo color en las dos. La piel sobre la que se hizo
   el tatuaje es casi igual; por debajo de la mitad se avisa, porque es otra piel u otra distribución. La que se lleva no se ofrece, tampoco
-  recomprimida.
+  recomprimida. Si la que se lleva es de un mod guardado con Body Studio, la más parecida es la que tenía debajo, con el tatuaje: `Order` la
+  pone la última y lo dice. `CleanSkin.Changes` marca lo que cambiaría cada una.
 - **Relieve y brillo.** Solo si los que se llevan son del mismo mod que el color y cambian: los de otro mod no son del tatuaje.
 - **Capas.** Hasta tres (color, relieve, brillo) enlazadas, debajo de todo, con `Layer.Restores` y la máscara a cero. Un trazo pinta las
   tres máscaras (`RestoredTogether`). En `Baker` sustituyen todos los canales en vez de mezclarse: el relieve no se suma, y el alfa no es

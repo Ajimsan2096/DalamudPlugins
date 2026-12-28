@@ -26,6 +26,7 @@ internal sealed class SkinEraser : IDisposable
         public required BodyScan Scan;
         public required SkinGroup Skin;
         public required string Root;
+        public required bool OwnMod;
         public readonly CancellationTokenSource Stop = new();
         public readonly List<CleanSkin> Found = new();
         public readonly List<ModPack> Packs = new();
@@ -55,32 +56,34 @@ internal sealed class SkinEraser : IDisposable
     }
 
     private Search? now;
-    private List<CleanSkin> shown = new();
+    private List<(CleanSkin Skin, bool PaintedOn)> shown = new();
     private int shownRevision;
 
     public bool Busy => now?.Tasks.Any(t => !t.IsCompleted) == true;
     public string? Error => now?.Error;
 
-    /// <summary>What was found, the most like the skin that is worn first.</summary>
-    public IReadOnlyList<CleanSkin> Found
+    /// <summary>What was found, the best first.</summary>
+    public IReadOnlyList<(CleanSkin Skin, bool PaintedOn)> Found
     {
         get
         {
             if (now is not { } s)
-                return Array.Empty<CleanSkin>();
+                return Array.Empty<(CleanSkin, bool)>();
             lock (s.Found)
                 if (s.Revision != shownRevision)
-                    (shown, shownRevision) = (s.Found.OrderByDescending(f => f.Same).ThenByDescending(f => f.On).ThenBy(f => f.Mod, StringComparer.CurrentCultureIgnoreCase).ToList(), s.Revision);
+                    (shown, shownRevision) = (CleanSkinFinder.Order(s.Found, s.OwnMod), s.Revision);
             return shown;
         }
     }
 
     public bool Looked(BodyScan scan, SkinGroup skin) => now is { } s && s.Scan == scan && s.Skin == skin;
 
+    /// <param name="on">The folders of the mods that are on: the only ones looked into.</param>
     public void Look(BodyScan scan, SkinGroup skin, string root, IReadOnlySet<string> on)
     {
         Close();
-        var s = now = new Search { Scan = scan, Skin = skin, Root = root };
+        var owner = CleanSkinFinder.OwnerOf(root, skin.Diffuse!.Source);
+        var s = now = new Search { Scan = scan, Skin = skin, Root = root, OwnMod = scan.SavedMods.Any(m => string.Equals(m.Folder, owner, StringComparison.OrdinalIgnoreCase)) };
         Run(s, () => LookIn(s, on));
     }
 
@@ -97,7 +100,7 @@ internal sealed class SkinEraser : IDisposable
             var before = Count(s);
             var pieces = CleanSkinFinder.In(pack, s.Skin, s.Root, true);
             foreach (var p in pieces.Take(MaxLoose))
-                Try(s, p, p.Colour.Pack.Length > 0 ? p.Colour.Pack : Path.GetFileName(p.Colour.Name), false);
+                Try(s, p, p.Colour.Pack.Length > 0 ? p.Colour.Pack : Path.GetFileName(p.Colour.Name));
             if (Count(s) == before)
                 s.Error = Text.T("Nothing in that file fits this skin: it has to be the same texture, laid out the same way, and not the one you are wearing.",
                                  "Nada de ese archivo sirve para esta piel: tiene que ser la misma textura, con la misma distribución, y no la que llevas puesta.");
@@ -134,10 +137,10 @@ internal sealed class SkinEraser : IDisposable
     {
         var path = s.Skin.Diffuse!.GamePath;
         if (CleanSkinFinder.OfGame(s.Skin, s.Root, new GameFiles(null, p => p).Read) is { } game)
-            Try(s, game, string.Empty, false);
+            Try(s, game, string.Empty);
         if (s.Root.Length == 0 || !Directory.Exists(s.Root))
             return;
-        Parallel.ForEach(Directory.EnumerateDirectories(s.Root), new ParallelOptions { MaxDegreeOfParallelism = AtOnce, CancellationToken = s.Stop.Token }, folder =>
+        Parallel.ForEach(on.Select(m => Path.Combine(s.Root, m)).Where(Directory.Exists), new ParallelOptions { MaxDegreeOfParallelism = AtOnce, CancellationToken = s.Stop.Token }, folder =>
         {
             try
             {
@@ -148,7 +151,7 @@ internal sealed class SkinEraser : IDisposable
                 // The files of a folder are only opened while they are read: there is nothing to keep.
                 using var pack = ModPack.Open(new[] { folder });
                 foreach (var p in CleanSkinFinder.In(pack, s.Skin, s.Root))
-                    Try(s, p, pack.Name, on.Contains(Path.GetFileName(folder)));
+                    Try(s, p, pack.Name);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -157,12 +160,12 @@ internal sealed class SkinEraser : IDisposable
         });
     }
 
-    private static void Try(Search s, (PackFile Colour, PackFile? Relief, PackFile? Shine) files, string mod, bool on)
+    private static void Try(Search s, (PackFile Colour, PackFile? Relief, PackFile? Shine) files, string mod)
     {
         s.Stop.Token.ThrowIfCancellationRequested();
         try
         {
-            if (CleanSkinFinder.Compare(s.Skin, files, MakeupImport.Read(files.Colour).Result, mod, on) is { } skin)
+            if (CleanSkinFinder.Compare(s.Skin, files, MakeupImport.Read(files.Colour).Result, mod) is { } skin)
                 s.Add(skin);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

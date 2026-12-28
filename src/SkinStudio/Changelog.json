@@ -1,5 +1,36 @@
 [
   {
+    "Version": "1.4.1",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "“Erase from my skin…” only shows the mods you have on, and marks in pink what each skin can erase from yours. When your skin comes from a mod saved with Body Studio, the skin under it, which still has the tattoo, no longer goes first.",
+        "If you chose the wrong skin, “Another skin…” changes it and keeps what you painted.",
+        "Erasing from the skin starts without mirror strokes, whatever the other brushes have. Turn them on with “Mirror” or M."
+      ],
+      "es": [
+        "«Borrar de mi piel…» solo muestra los mods que tienes activados y marca en rosa lo que cada piel puede borrar de la tuya. Cuando tu piel sale de un mod guardado con Body Studio, la piel de debajo, que sigue teniendo el tatuaje, ya no sale la primera.",
+        "Si elegiste la piel equivocada, «Otra piel…» la cambia y conserva lo que pintaste.",
+        "Borrar de la piel empieza sin trazos en espejo, los tengan o no los demás pinceles. Actívalos con «Espejo» o M."
+      ],
+      "de": [
+        "„Von meiner Haut löschen…“ zeigt nur deine aktiven Mods und markiert in Rosa, was jede Haut von deiner löschen kann. Wenn deine Haut aus einer mit Body Studio gespeicherten Mod kommt, steht die Haut darunter, die das Tattoo noch hat, nicht mehr oben.",
+        "Wenn du die falsche Haut gewählt hast, tauscht „Andere Haut…“ sie aus und behält, was du gemalt hast.",
+        "Das Löschen von der Haut beginnt ohne gespiegelte Striche, egal was die anderen Pinsel haben. Schalte sie mit „Spiegeln“ oder M ein."
+      ],
+      "fr": [
+        "« Effacer de ma peau… » ne montre que tes mods activés et marque en rose ce que chaque peau peut effacer de la tienne. Quand ta peau vient d'un mod enregistré avec Body Studio, la peau de dessous, qui a encore le tatouage, n'est plus la première.",
+        "Si tu as choisi la mauvaise peau, « Une autre peau… » la change et garde ce que tu as peint.",
+        "Effacer de la peau commence sans traits en miroir, quoi qu'aient les autres pinceaux. Active-les avec « Miroir » ou M."
+      ],
+      "ja": [
+        "「肌から消す…」に表示されるのは有効なModだけになり、それぞれの肌が消せる部分をピンクで示します。Body Studioで保存したModの肌を使っている場合、タトゥーが残っている下地の肌が先頭に出なくなりました。",
+        "違う肌を選んでしまっても、「別の肌…」で塗った部分を残したまま変更できます。",
+        "肌から消すときは、ほかのブラシの設定に関係なく、反転なしで始まります。「反転」かMでオンにできます。"
+      ]
+    }
+  },
+  {
     "Version": "1.4.0",
     "Date": "2026-12-28",
     "Changes": {
