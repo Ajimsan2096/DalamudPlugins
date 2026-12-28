@@ -19,8 +19,8 @@ internal sealed partial class MainWindow
     private void DrawSavedLooks(IReadOnlyList<Layer> layers)
     {
         if (Ui.MenuButton("savedLooks", FontAwesomeIcon.Bookmark, T("Saved settings", "Ajustes guardados"),
-                          T("Keep the opacity, strength, colour and brush you have now, use them again in one click, or start every new one with them.",
-                            "Guarda la opacidad, la intensidad, el color y el pincel de ahora, vuelve a usarlos con un clic o empieza con ellos cada vez que añadas otra."),
+                          T("Keep all the settings you have now (look, adjustments, text, brush), use them again in one click, or start every new one with them.",
+                            "Guarda todos los ajustes de ahora (aspecto, ajustes de imagen, texto, pincel), vuelve a usarlos con un clic o empieza con ellos cada vez que añadas otra."),
                           width: ImGui.GetContentRegionAvail().X))
         {
             savedLookName = string.Empty;
@@ -95,6 +95,9 @@ internal sealed partial class MainWindow
             Tip = Cfg.BrushTip, StampId = Cfg.BrushStampId, Size = Cfg.BrushSize, Softness = Cfg.BrushSoftness, Strength = Cfg.BrushStrength,
             Flow = Cfg.BrushFlow, Taper = Cfg.BrushTaper, Raises = Cfg.BrushRaises, Shine = Cfg.BrushShine, Colour = Cfg.BrushColor,
         });
+        // The body and the face repeat the detail of their material a different number of times: it is kept as the body's.
+        foreach (var (part, l) in look.Parts.Zip(layers).Where(p => p.First.Kind == LayerKind.Material))
+            part.DetailRepeat = l.DetailRepeat * SkinFinish.RepeatFor(false) / SkinFinish.RepeatFor(OnFaceSkin(l));
         var at = Cfg.SavedLooks.FindIndex(k => k.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase) && k.SameKinds(look));
         if (at >= 0)
         {
@@ -107,6 +110,8 @@ internal sealed partial class MainWindow
         savedLookName = string.Empty;
     }
 
+    private bool OnFaceSkin(Layer l) => Ws.Group(l.GroupKey)?.IsFace == true;
+
     private static string UseName(LookUse use) => use switch
     {
         LookUse.Scar => T("New scars", "Las cicatrices nuevas"),
@@ -114,7 +119,18 @@ internal sealed partial class MainWindow
         LookUse.PaintedColour => T("New layers of painted colour", "Las capas nuevas de color pintado"),
         LookUse.PaintedRelief => T("New layers of painted relief", "Las capas nuevas de relieve pintado"),
         LookUse.Picture => T("New pictures", "Las imágenes nuevas"),
-        _ => T("New relief pictures", "Las imágenes nuevas de relieve"),
+        LookUse.PictureRelief => T("New relief pictures", "Las imágenes nuevas de relieve"),
+        LookUse.PaintedShine => T("New layers of painted shine", "Las capas nuevas de brillo pintado"),
+        LookUse.PictureShine => T("New shine pictures", "Las imágenes nuevas de brillo"),
+        LookUse.Wet => T("New “wet” effects", "Los efectos «mojado» nuevos"),
+        LookUse.Glossy => T("New “glossy” effects", "Los efectos «lustroso» nuevos"),
+        LookUse.Satin => T("New “satin” effects", "Los efectos «satinado» nuevos"),
+        LookUse.Matte => T("New “matte” effects", "Los efectos «mate» nuevos"),
+        LookUse.Text => T("New texts", "Los textos nuevos"),
+        LookUse.Sigil => T("New sigils", "Los sigilos nuevos"),
+        LookUse.SigilScar => T("New sigils as a scar", "Los sigilos nuevos como cicatriz"),
+        LookUse.WetSkin => T("New wet skins", "Las pieles mojadas nuevas"),
+        _ => T("New make-ups", "Los maquillajes nuevos"),
     };
 
     /// <summary>Gives new layers, before they are in the list, the settings chosen for them. False when there are none.</summary>
@@ -122,6 +138,12 @@ internal sealed partial class MainWindow
     {
         if (Cfg.SavedLooks.FirstOrDefault(k => k.NewOnes == use) is not { } look)
             return false;
+        // A text can also be relief or shine: it is what it was saved as, if its skin can have it.
+        if (use == LookUse.Text && look.Parts is [{ Text: not null } part] && Ws.Group(added[0].GroupKey)?.TextureFor(part.Kind) != null)
+        {
+            added[0].Kind = part.Kind;
+            added[0].FromHeight = part.Kind == LayerKind.Normal;
+        }
         UseLook(look, added, true);
         plugin.SaveConfig();
         return true;
@@ -129,7 +151,12 @@ internal sealed partial class MainWindow
 
     private void UseLook(SavedLook look, IReadOnlyList<Layer> layers, bool added)
     {
-        look.ApplyTo(layers);
+        var repeats = layers.Where(l => l.Kind == LayerKind.Material).Select(l => (Layer: l, Was: l.DetailRepeat, l.Finish)).ToList();
+        look.ApplyTo(layers, added);
+        foreach (var (l, was, finish) in repeats)
+            // One added with another finish than the saved one was left as it is.
+            l.DetailRepeat = added && !look.Parts.Any(p => p.Kind == LayerKind.Material && p.Finish == finish) ? was
+                : Math.Clamp(l.DetailRepeat * SkinFinish.RepeatFor(OnFaceSkin(l)) / SkinFinish.RepeatFor(false), SkinFinish.RepeatMin, SkinFinish.RepeatMax);
         foreach (var l in layers.Where(l => l is { Kind: LayerKind.Color, Glow: > 0 }))
         {
             if (NoGlow(l) != null)

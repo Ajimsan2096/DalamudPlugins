@@ -256,7 +256,6 @@ internal sealed partial class MainWindow
     private void DrawGroupLook(List<Layer> members, bool together)
     {
         var start = ImGui.GetCursorScreenPos();
-        DrawSavedLooks(members);
         if (together && members.FirstOrDefault(l => l.Kind == LayerKind.Color && l.Painted && l.LinkId.Length > 0) is { } colour)
         {
             var c = GroupColour(members) ?? Vector4.One;

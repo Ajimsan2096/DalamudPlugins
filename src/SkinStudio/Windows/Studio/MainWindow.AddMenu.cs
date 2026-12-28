@@ -114,18 +114,18 @@ internal sealed partial class MainWindow
                            Ui.Ink, problem: group.TextureFor(LayerKind.Color) == null ? noTexture : null, width: column))
                 AddGlow(group);
             var noMask = group.TextureFor(LayerKind.Mask) == null ? noTexture : null;
-            foreach (var (icon, label, name, tip, gloss, darken) in new[]
+            foreach (var (made, icon, label, name, tip, gloss, darken) in new[]
                      {
-                         (FontAwesomeIcon.Tint, T("Wet", "Mojado"), T("Shine · wet", "Brillo · mojado"),
+                         (LookUse.Wet, FontAwesomeIcon.Tint, T("Wet", "Mojado"), T("Shine · wet", "Brillo · mojado"),
                           T("Wet skin, as the mod Drenched paints it: very shiny and a little darker.", "Piel mojada, como la pinta el mod Drenched: muy brillante y algo más oscura."), WetSkin.DrenchedGloss, 1f),
-                         (FontAwesomeIcon.Star, T("Glossy", "Lustroso"), T("Shine · glossy", "Brillo · lustroso"),
+                         (LookUse.Glossy, FontAwesomeIcon.Star, T("Glossy", "Lustroso"), T("Shine · glossy", "Brillo · lustroso"),
                           T("Strong shine without darkening: oiled or glossy skin, highlights on cheekbones, lips and shoulders.",
                             "Brillo fuerte sin oscurecer: piel aceitada o lustrosa, luces en pómulos, labios y hombros."), WetSkin.DrenchedGloss, 0f),
-                         (FontAwesomeIcon.StarHalfAlt, T("Satin", "Satinado"), T("Shine · satin", "Brillo · satinado"),
+                         (LookUse.Satin, FontAwesomeIcon.StarHalfAlt, T("Satin", "Satinado"), T("Shine · satin", "Brillo · satinado"),
                           T("A soft sheen: sweat, a dewy look, healthy skin.", "Un brillo suave: sudor, aspecto jugoso, piel sana."), 0.5f, 0f),
                      })
                 if (Ui.MenuRow(icon, label, tip, Ui.Shine, problem: noMask, width: column))
-                    AddShine(group, name, gloss, darken);
+                    AddShine(group, made, name, gloss, darken);
             if (Ui.MenuRow(FontAwesomeIcon.Ban, T("Matte", "Mate"), T("Takes the shine away where you paint: powdered or dry skin, a matte T-zone.", "Quita el brillo donde pintas: piel empolvada o seca, zona T mate."),
                            Ui.Shine, problem: noMask, width: column))
                 AddMatte(group);

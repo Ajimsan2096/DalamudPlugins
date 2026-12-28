@@ -60,6 +60,7 @@ internal sealed partial class MainWindow
         };
         if (view == View.Body)
             PlaceOnBody(layer);
+        StartWithSaved(LookUse.Text, new[] { layer });
         Ed.Add(layer);
         SetTool(Tool.Move);
         ShowTab(InspectorTab.Text);

@@ -1,5 +1,36 @@
 [
   {
+    "Version": "1.3.1",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Saved settings now work for everything you can add: also text, sigils, shine, wet skin and make-up. The star makes every new one start with them.",
+        "They keep all the options of the layer: the adjustments, how a picture is read, the font and style of a text and how it goes on the body. Only its place, size and shape are left out. To add them to settings saved before, save them again with the same name.",
+        "The button is over the tabs now, so it is always at hand. The windows for wet skin, sigils and make-up remember what you chose last."
+      ],
+      "es": [
+        "Los ajustes guardados sirven ahora para todo lo que puedes añadir: también texto, sigilos, brillo, piel mojada y maquillaje. Con la estrella, cada uno nuevo empieza con ellos.",
+        "Guardan todas las opciones de la capa: los ajustes de imagen, cómo se lee una imagen, la fuente y el estilo de un texto y cómo va sobre el cuerpo. Solo quedan fuera su sitio, su tamaño y su forma. Para añadirlas a unos ajustes de antes, guárdalos otra vez con el mismo nombre.",
+        "El botón está ahora encima de las pestañas, siempre a mano. Las ventanas de piel mojada, sigilos y maquillaje recuerdan lo último que elegiste."
+      ],
+      "de": [
+        "Gespeicherte Einstellungen gelten jetzt für alles, was du hinzufügen kannst: auch Text, Sigillen, Glanz, nasse Haut und Make-up. Mit dem Stern beginnt jedes neue damit.",
+        "Sie enthalten alle Optionen der Ebene: die Anpassungen, wie ein Bild gelesen wird, Schrift und Stil eines Textes und wie sie auf dem Körper liegt. Nur Ort, Größe und Form bleiben außen vor. Um sie früher gespeicherten hinzuzufügen, speichere sie noch einmal unter demselben Namen.",
+        "Der Knopf ist jetzt über den Tabs und immer zur Hand. Die Fenster für nasse Haut, Sigillen und Make-up merken sich deine letzte Auswahl."
+      ],
+      "fr": [
+        "Les réglages enregistrés servent maintenant pour tout ce que tu peux ajouter : aussi le texte, les sigils, la brillance, la peau mouillée et le maquillage. Avec l'étoile, chaque nouveau commence avec eux.",
+        "Ils gardent toutes les options du calque : les ajustements, la façon de lire une image, la police et le style d'un texte et sa pose sur le corps. Seuls sa place, sa taille et sa forme n'y sont pas. Pour les ajouter à d'anciens réglages, enregistre-les de nouveau sous le même nom.",
+        "Le bouton est maintenant au-dessus des onglets, toujours à portée de main. Les fenêtres de peau mouillée, de sigils et de maquillage se souviennent de ton dernier choix."
+      ],
+      "ja": [
+        "保存した設定が、追加できるすべてのものに使えるようになりました：テキスト、シジル、ツヤ、濡れた肌、メイクも対象です。星を付けると、新しく追加するたびにその設定で始まります。",
+        "レイヤーのすべてのオプションを保存します：調整、画像の読み取り方、テキストのフォントとスタイル、体への貼り方。位置、大きさ、形だけは含まれません。以前の設定に追加するには、同じ名前でもう一度保存してください。",
+        "ボタンはタブの上に移り、いつでも使えます。濡れた肌、シジル、メイクのウィンドウは、最後に選んだ内容を覚えています。"
+      ]
+    }
+  },
+  {
     "Version": "1.3.0",
     "Date": "2026-12-28",
     "Changes": {

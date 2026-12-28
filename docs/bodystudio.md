@@ -208,9 +208,10 @@ What you write is never sent anywhere. To download no fonts at all, turn it off 
   you can change) and a sample of its colour.
 - **Group panel**: shows each of its layers with its eye and its slider (colour strength, relief depth, shine) and a button to open
   it on its own. For a scar it also shows its colour, and one brush stroke paints the whole group.
-- **Saved settings** (*Look* tab): keep the opacity, strength, colour and light of a layer or group under a name, and the brush too if it
-  is painted by hand. One click gives them to another, also in other projects. With the star, every new scar, glow, painted
-  layer or picture starts with them. Right-click to delete them.
+- **Saved settings** (over the tabs): keep all the settings of a layer or group under a name: its look, its adjustments, the font and style of
+  a text, how it goes on the body and, if it is painted by hand, the brush. Only its place, size and shape are left out. One click gives
+  them to another, also in other projects. With the star, every new one of its kind starts with them: scars, glows, shine, painted layers,
+  pictures, texts, sigils, wet skin and make-up. Right-click to delete them.
 - **Grouping**: drag a layer onto the group's row or use the right-click menu (*Put in a group* → a group or *New group*). *Take out
   of the group* removes it; *Ungroup* separates them all.
 - **Copy and paste** (Ctrl+C / Ctrl+V, right-click or “…” under the list): into another project, on another character

@@ -21,7 +21,7 @@ internal sealed partial class MainWindow
 
     private readonly MakeupImport makeup = new();
     private readonly LazyPicture makeupPicture = new();
-    private bool makeupOpen, makeupRaise, makeupAlone, makeupListed;
+    private bool makeupOpen, makeupRaise, makeupAlone, makeupListed, makeupRecalled;
     private MakeupFrom makeupFrom;
     private string makeupSearch = string.Empty, makeupModSearch = string.Empty;
     private MakeupLook? makeupLook;
@@ -47,6 +47,9 @@ internal sealed partial class MainWindow
             return;
         makeupOpen = true;
         makeupEditing = false;
+        if (!makeupRecalled && Cfg.Makeup is { } last)
+            makeupChoices = last with { Threshold = Math.Clamp(last.Threshold, 0, MakeupExtract.MaxThreshold) };
+        makeupRecalled = true;
         if (makeupLook == null && makeup.Looks.Count == 0)
             makeupFrom = MakeupFrom.Worn;
     }
@@ -603,6 +606,9 @@ internal sealed partial class MainWindow
         if (choices.Bare && Layers.Any(l => l is { Makeup: MakeupPart.Bare, Visible: true } && l.GroupKey == face))
             choices = choices with { Bare = false };
         makeupAdding = (makeupFrom == MakeupFrom.Worn ? T("My make-up", "Mi maquillaje") : MakeupName(), choices, face, edit);
+        // What to compare it with, and what to do with what is worn, depend on each make-up.
+        Cfg.Makeup = makeupChoices with { Compare = MakeupCompare.Auto, Texture = MakeupTexture.Auto, Bare = false };
+        plugin.SaveConfig();
         makeupMaking = Task.Run(() => work.Layers(choices));
     }
 
@@ -648,6 +654,7 @@ internal sealed partial class MainWindow
             Plugin.Notify(T("There is no make-up left to add with these settings.", "Con estos ajustes no queda maquillaje que añadir."), true);
             return;
         }
+        StartWithSaved(LookUse.Makeup, layers);
         var key = LayerGroups.NewGroup(Layers, layers, adding.Name);
         if (Layers.All(l => LayerGroups.KeyOf(l).Length == 0 || LayerGroups.NameOf(LayerGroups.Members(Layers, LayerGroups.KeyOf(l))) != adding.Name))
             LayerGroups.Rename(layers, adding.Name);

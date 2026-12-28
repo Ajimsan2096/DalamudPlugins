@@ -619,8 +619,8 @@ internal sealed partial class MainWindow
                 added.Add(layer);
                 offset++;
             }
-            if (kind != LayerKind.Mask)
-                StartWithSaved(kind == LayerKind.Normal ? LookUse.PictureRelief : LookUse.Picture, added);
+            foreach (var layer in added)
+                StartWithSaved(kind switch { LayerKind.Normal => LookUse.PictureRelief, LayerKind.Mask => LookUse.PictureShine, _ => LookUse.Picture }, new[] { layer });
             Ed.Add(added);
             foreach (var layer in added)
                 _ = Ws.Pictures.Load(layer);
@@ -689,19 +689,20 @@ internal sealed partial class MainWindow
     {
         if (PaintLayer(group, kind) is not { } layer)
             return;
-        if (kind != LayerKind.Mask)
-            StartWithSaved(kind == LayerKind.Normal ? LookUse.PaintedRelief : LookUse.PaintedColour, new[] { layer });
+        StartWithSaved(kind switch { LayerKind.Normal => LookUse.PaintedRelief, LayerKind.Mask => LookUse.PaintedShine, _ => LookUse.PaintedColour }, new[] { layer });
         Ed.Add(layer);
         SetTool(Tool.Brush);
         viewKind = kind;
     }
 
-    private void AddEffect(SkinGroup group, LayerKind kind, string name, Action<Layer> setUp)
+    private void AddEffect(SkinGroup group, LayerKind kind, LookUse made, string name, Action<Layer> setUp)
     {
         if (PaintLayer(group, kind) is not { } l)
             return;
         l.Name = name;
+        l.Made = made;
         setUp(l);
+        StartWithSaved(made, new[] { l });
         openGroups.Add(LayerGroups.NewGroup(Layers, new[] { l }, name));
         selectedLink = null;
         Ed.Add(l);
@@ -709,14 +710,14 @@ internal sealed partial class MainWindow
         viewKind = kind;
     }
 
-    private void AddShine(SkinGroup group, string name, float gloss, float darken) => AddEffect(group, LayerKind.Mask, name, l =>
+    private void AddShine(SkinGroup group, LookUse made, string name, float gloss, float darken) => AddEffect(group, LayerKind.Mask, made, name, l =>
     {
         l.WetGloss = gloss;
         l.WetDarken = darken;
         l.PaintValue = Vector4.One;
     });
 
-    private void AddMatte(SkinGroup group) => AddEffect(group, LayerKind.Mask, T("Matte", "Mate"), l =>
+    private void AddMatte(SkinGroup group) => AddEffect(group, LayerKind.Mask, LookUse.Matte, T("Matte", "Mate"), l =>
     {
         l.Paint = MaskPaint.Channel;
         l.Channel = MaskChannel.Green;

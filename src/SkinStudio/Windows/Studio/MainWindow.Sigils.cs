@@ -20,7 +20,6 @@ internal sealed partial class MainWindow
     private const int SigilHeight = 1024, SigilMaxWidth = 2048;
 
     private readonly Dictionary<int, IDalamudTextureWrap> sigilThumbs = new();
-    private int sigilAs;
 
     private void DisposeSigils()
     {
@@ -54,6 +53,7 @@ internal sealed partial class MainWindow
         }
         ImGui.TextColored(Muted, TF("Cybersigilism · {0} designs", "Cybersigilism · {0} diseños", Sigils.Count) + " · " + T("click one to add it", "haz clic en uno para añadirlo"));
         var hasRelief = group.TextureFor(LayerKind.Normal) != null;
+        var sigilAs = Cfg.SigilAsScar ? 1 : 0;
         Ui.Segmented("sigilAs", new (FontAwesomeIcon?, string, string?)[]
         {
             (FontAwesomeIcon.PenNib, T("Tattoo", "Tatuaje"), T("Black ink. Change its colour with the layer's tint.", "Tinta negra. Cambia su color con el tinte de la capa.")),
@@ -63,6 +63,11 @@ internal sealed partial class MainWindow
                      "Rosa pálido y levantado en el relieve de la piel, como un corte curado. Su color y su altura se cambian en la capa.")
                  : T("Pale pink. This skin has no relief texture, so it can't be raised.", "Rosa pálido. Esta piel no tiene textura de relieve, así que no se puede levantar.")),
         }, ref sigilAs);
+        if ((sigilAs == 1) != Cfg.SigilAsScar)
+        {
+            Cfg.SigilAsScar = sigilAs == 1;
+            plugin.SaveConfig();
+        }
         ImGui.Dummy(Ui.S(0, 2));
 
         using var child = ImRaii.Child("##sigilGrid", new Vector2(-1, -1), false);
@@ -132,6 +137,7 @@ internal sealed partial class MainWindow
             GroupKey = group.Key,
             Center = ViewCenter(),
             Size = Vector2.Zero,
+            Made = scar ? LookUse.SigilScar : LookUse.Sigil,
         };
         if (scar)
         {
@@ -146,6 +152,7 @@ internal sealed partial class MainWindow
         }
         if (view == View.Body)
             PlaceOnBody(layer);
+        StartWithSaved(layer.Made.Value, new[] { layer });
         Ed.Add(layer);
         _ = Ws.Pictures.Load(layer);
         SetTool(Tool.Move);

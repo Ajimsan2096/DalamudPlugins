@@ -121,13 +121,12 @@ internal sealed partial class MainWindow
         Ws.Scan is { Colors.LipOpacity: > 0 } scan && scan.Groups.FirstOrDefault(g => g.Key == scan.MainFaceKey) is { } face && SkinGlow.Own(face) == null
         && (l.Mode != PlacementMode.Uv || l.GroupKey == face.Key) && Ws.Painter.Light(face) != null;
 
-    private void AddGlow(SkinGroup group) => AddEffect(group, LayerKind.Color, T("Glow", "Resplandor"), l =>
+    private void AddGlow(SkinGroup group) => AddEffect(group, LayerKind.Color, LookUse.Glow, T("Glow", "Resplandor"), l =>
     {
         l.Blend = BlendMode.Screen;
         l.PaintValue = GlowColour;
         Cfg.BrushTip = BrushTip.Airbrush;
         if (SkinGlow.Block(group) == GlowBlock.None)
             StartGlow(l);
-        StartWithSaved(LookUse.Glow, new[] { l });
     });
 }

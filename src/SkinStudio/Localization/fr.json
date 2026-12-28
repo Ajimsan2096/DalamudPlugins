@@ -1435,7 +1435,6 @@
   "On your character the live preview is smaller than the saved mod, so small letters look softer.": "Sur ton personnage, l'aperçu en direct est plus petit que le mod enregistré : les petites lettres paraissent plus floues.",
   "Preview at full size": "Aperçu en taille réelle",
   "Saved settings": "Réglages enregistrés",
-  "Keep the opacity, strength, colour and brush you have now, use them again in one click, or start every new one with them.": "Garde l'opacité, l'intensité, la couleur et le pinceau actuels, réutilise-les en un clic ou commence chaque nouveau calque avec eux.",
   "Nothing saved for this kind of layer yet.": "Rien d'enregistré pour ce type de calque pour l'instant.",
   "{0} start with these settings. Click to stop.": "{0} commencent avec ces réglages. Clique pour arrêter.",
   "Start with these settings from now on: {0}.": "Commencer désormais avec ces réglages : {0}.",
@@ -1447,5 +1446,17 @@
   "New layers of painted colour": "Les nouveaux calques de couleur peinte",
   "New layers of painted relief": "Les nouveaux calques de relief peint",
   "New pictures": "Les nouvelles images",
-  "New relief pictures": "Les nouvelles images de relief"
+  "New relief pictures": "Les nouvelles images de relief",
+  "Keep all the settings you have now (look, adjustments, text, brush), use them again in one click, or start every new one with them.": "Garde tous les réglages actuels (aspect, ajustements, texte, pinceau), réutilise-les en un clic ou commence chaque nouveau calque avec eux.",
+  "New layers of painted shine": "Les nouveaux calques de brillance peinte",
+  "New shine pictures": "Les nouvelles images de brillance",
+  "New “wet” effects": "Les nouveaux effets « mouillé »",
+  "New “glossy” effects": "Les nouveaux effets « lustré »",
+  "New “satin” effects": "Les nouveaux effets « satiné »",
+  "New “matte” effects": "Les nouveaux effets « mat »",
+  "New texts": "Les nouveaux textes",
+  "New sigils": "Les nouveaux sigils",
+  "New sigils as a scar": "Les nouveaux sigils en cicatrice",
+  "New wet skins": "Les nouvelles peaux mouillées",
+  "New make-ups": "Les nouveaux maquillages"
 }

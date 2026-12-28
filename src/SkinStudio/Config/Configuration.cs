@@ -7,6 +7,8 @@ using SkinStudio.Core;
 
 namespace SkinStudio;
 
+public sealed record WetChoices(FinishKind? Finish, string Shine, string Drops);
+
 [Serializable]
 public sealed class Configuration : IPluginConfiguration
 {
@@ -64,6 +66,11 @@ public sealed class Configuration : IPluginConfiguration
     public List<FontChoice> RecentFonts { get; set; } = new();
     public List<SavedTextLook> TextLooks { get; set; } = new();
     public List<SavedLook> SavedLooks { get; set; } = new();
+
+    /// <summary>What was chosen the last time in the windows that add things.</summary>
+    public bool SigilAsScar { get; set; }
+    public WetChoices? WetSkin { get; set; }
+    public Body.MakeupChoices? Makeup { get; set; }
 
     public bool Snap { get; set; } = true;
 

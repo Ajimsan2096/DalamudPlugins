@@ -33,7 +33,9 @@ internal sealed partial class MainWindow
     {
         var layout = LayoutOf(group);
         wetRepeat = layout == WetSkin.BodyLayout.Other;
-        if (layout != WetSkin.BodyLayout.Other)
+        if (Cfg.WetSkin is { } last)
+            (wetFinish, wetShine, wetDrops) = (last.Finish, last.Shine ?? string.Empty, last.Drops ?? string.Empty);
+        else if (layout != WetSkin.BodyLayout.Other)
         {
             wetFinish = null;
             wetDrops = string.Empty;
@@ -132,9 +134,13 @@ internal sealed partial class MainWindow
         var download = new[] { shineFile, dropFile }.Where(f => f != null && !Ws.Wet.Has(f.Value.File)).ToList();
         using (ImRaii.Disabled(wetBusy || problem != null))
             if (Ui.Button(FontAwesomeIcon.Plus, T("Add to this skin", "Añadir a esta piel"), true))
+            {
+                Cfg.WetSkin = new WetChoices(wetFinish, wetShine, wetDrops);
+                plugin.SaveConfig();
                 _ = AddWetSkin(group, material,
                                shine != null && shineFile is { } addShine ? (shine, addShine.File, addShine.Repeat) : null,
                                drop != null && dropFile is { } addDrop ? (drop, addDrop.File, addDrop.Repeat) : null);
+            }
         if (download.Count > 0 && !wetBusy)
         {
             ImGui.SameLine();
@@ -176,6 +182,7 @@ internal sealed partial class MainWindow
                     added.Add(WetLayer(target, sh.P, shinePath, sh.Repeat));
                 if (drops is { } dr && dropsPath != null)
                     added.Add(WetLayer(target, dr.P, dropsPath, dr.Repeat));
+                StartWithSaved(LookUse.WetSkin, added);
                 var replaced = WetLayersOn(target, added);
                 if (added.Count > 0)
                     selectedLink = LayerGroups.NewGroup(Layers.Except(replaced), added, T("Wet skin", "Piel mojada"));

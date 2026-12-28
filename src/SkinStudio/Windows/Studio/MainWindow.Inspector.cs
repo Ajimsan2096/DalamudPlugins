@@ -86,6 +86,7 @@ internal sealed partial class MainWindow
         using var id = ImRaii.PushId("layer" + l.Id);
         InspectorHeader(IconOf(l), KindColor(l.Kind), l.Name, v => l.Name = v, LayerSummary(l), () => LayerMenuItems(l));
         DrawLayerProblems(l);
+        DrawSavedLooks(new[] { l });
         if (l.Kind == LayerKind.Material)
         {
             DrawMaterialProperties(l);
@@ -128,6 +129,7 @@ internal sealed partial class MainWindow
                         v => LayerGroups.Rename(members, v),
                         together ? TF("Group of {0} layers painted together", "Grupo de {0} capas pintadas a la vez", members.Count) : TF("Group of {0} layers", "Grupo de {0} capas", members.Count),
                         () => GroupMenuItems(members));
+        DrawSavedLooks(members);
         var primary = Primary(members);
         var tabs = new List<InspectorTab> { InspectorTab.Look };
         if (primary.NeedsPicture && together)
@@ -246,7 +248,6 @@ internal sealed partial class MainWindow
     private void DrawLook(Layer l)
     {
         var start = ImGui.GetCursorScreenPos();
-        DrawSavedLooks(new[] { l });
         if (!l.Painted && l.PatternId.Length == 0)
         {
             if (l.Text == null)

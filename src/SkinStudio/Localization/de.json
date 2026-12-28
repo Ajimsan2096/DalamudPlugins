@@ -1435,7 +1435,6 @@
   "On your character the live preview is smaller than the saved mod, so small letters look softer.": "Auf deinem Charakter ist die Live-Vorschau kleiner als die gespeicherte Mod, daher wirken kleine Buchstaben weicher.",
   "Preview at full size": "Vorschau in voller Größe",
   "Saved settings": "Gespeicherte Einstellungen",
-  "Keep the opacity, strength, colour and brush you have now, use them again in one click, or start every new one with them.": "Behalte Deckkraft, Stärke, Farbe und Pinsel, wie sie jetzt sind, nutze sie mit einem Klick wieder oder beginne jede neue damit.",
   "Nothing saved for this kind of layer yet.": "Für diese Art von Ebene ist noch nichts gespeichert.",
   "{0} start with these settings. Click to stop.": "{0} beginnen mit diesen Einstellungen. Klicken, um das zu beenden.",
   "Start with these settings from now on: {0}.": "Ab jetzt mit diesen Einstellungen beginnen: {0}.",
@@ -1447,5 +1446,17 @@
   "New layers of painted colour": "Neue Ebenen mit gemalter Farbe",
   "New layers of painted relief": "Neue Ebenen mit gemaltem Relief",
   "New pictures": "Neue Bilder",
-  "New relief pictures": "Neue Reliefbilder"
+  "New relief pictures": "Neue Reliefbilder",
+  "Keep all the settings you have now (look, adjustments, text, brush), use them again in one click, or start every new one with them.": "Behalte alle jetzigen Einstellungen (Aussehen, Anpassungen, Text, Pinsel), nutze sie mit einem Klick wieder oder beginne jede neue Ebene damit.",
+  "New layers of painted shine": "Neue Ebenen mit gemaltem Glanz",
+  "New shine pictures": "Neue Glanzbilder",
+  "New “wet” effects": "Neue Effekte „Nass“",
+  "New “glossy” effects": "Neue Effekte „Glänzend“",
+  "New “satin” effects": "Neue Effekte „Satiniert“",
+  "New “matte” effects": "Neue Effekte „Matt“",
+  "New texts": "Neue Texte",
+  "New sigils": "Neue Sigillen",
+  "New sigils as a scar": "Neue Sigillen als Narbe",
+  "New wet skins": "Neue nasse Haut",
+  "New make-ups": "Neue Make-ups"
 }

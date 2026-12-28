@@ -214,6 +214,9 @@ public sealed class Layer
     /// <summary>What its picture takes, in sizes of the letters.</summary>
     public Vector2 TextSize { get; set; }
 
+    /// <summary>What it was added as, when its kind alone doesn't tell.</summary>
+    public LookUse? Made { get; set; }
+
     /// <summary>What this layer is in an imported make-up.</summary>
     public MakeupPart Makeup { get; set; }
 

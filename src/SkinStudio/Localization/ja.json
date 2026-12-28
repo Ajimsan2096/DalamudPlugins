@@ -1435,7 +1435,6 @@
   "On your character the live preview is smaller than the saved mod, so small letters look softer.": "キャラクター上のライブプレビューは保存した Mod より小さいため、小さな文字は少しぼやけて見えます。",
   "Preview at full size": "原寸でプレビュー",
   "Saved settings": "保存した設定",
-  "Keep the opacity, strength, colour and brush you have now, use them again in one click, or start every new one with them.": "今の不透明度、強さ、色、ブラシを保存して、ワンクリックで使い直したり、新しく追加するたびにその設定で始めたりできます。",
   "Nothing saved for this kind of layer yet.": "この種類のレイヤー用に保存した設定はまだありません。",
   "{0} start with these settings. Click to stop.": "{0}はこの設定で始まります。クリックで解除します。",
   "Start with these settings from now on: {0}.": "今後この設定で始める：{0}。",
@@ -1447,5 +1446,17 @@
   "New layers of painted colour": "新しい手描きの色レイヤー",
   "New layers of painted relief": "新しい手描きの凹凸レイヤー",
   "New pictures": "新しい画像",
-  "New relief pictures": "新しい凹凸画像"
+  "New relief pictures": "新しい凹凸画像",
+  "Keep all the settings you have now (look, adjustments, text, brush), use them again in one click, or start every new one with them.": "今の設定（見た目、調整、テキスト、ブラシ）をすべて保存して、ワンクリックで使い直したり、新しく追加するたびにその設定で始めたりできます。",
+  "New layers of painted shine": "新しい手描きのツヤレイヤー",
+  "New shine pictures": "新しいツヤ画像",
+  "New “wet” effects": "新しい「濡れ」効果",
+  "New “glossy” effects": "新しい「つやつや」効果",
+  "New “satin” effects": "新しい「サテン」効果",
+  "New “matte” effects": "新しい「マット」効果",
+  "New texts": "新しいテキスト",
+  "New sigils": "新しいシジル",
+  "New sigils as a scar": "傷跡としての新しいシジル",
+  "New wet skins": "新しい濡れた肌",
+  "New make-ups": "新しいメイク"
 }
