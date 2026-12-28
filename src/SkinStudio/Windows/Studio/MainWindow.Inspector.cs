@@ -246,6 +246,7 @@ internal sealed partial class MainWindow
     private void DrawLook(Layer l)
     {
         var start = ImGui.GetCursorScreenPos();
+        DrawSavedLooks(new[] { l });
         if (!l.Painted && l.PatternId.Length == 0)
         {
             if (l.Text == null)

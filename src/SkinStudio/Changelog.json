@@ -1,5 +1,31 @@
 [
   {
+    "Version": "1.3.0",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Saved settings: a button in the Look tab keeps the opacity, strength, colour and brush of a layer or a group with a name, to use them again in one click, also in other projects.",
+        "Click the star of some saved settings and every new scar, glow, painted layer or picture starts with them."
+      ],
+      "es": [
+        "Ajustes guardados: un botón de la pestaña Aspecto guarda con un nombre la opacidad, la intensidad, el color y el pincel de una capa o un grupo, para volver a usarlos con un clic, también en otros proyectos.",
+        "Haz clic en la estrella de unos ajustes guardados y cada cicatriz, resplandor, capa pintada o imagen nueva empezará con ellos."
+      ],
+      "de": [
+        "Gespeicherte Einstellungen: Ein Knopf im Tab „Aussehen“ speichert Deckkraft, Stärke, Farbe und Pinsel einer Ebene oder Gruppe unter einem Namen, um sie mit einem Klick wieder zu nutzen, auch in anderen Projekten.",
+        "Klicke auf den Stern gespeicherter Einstellungen, und jede neue Narbe, jedes Leuchten, jede gemalte Ebene oder jedes Bild beginnt damit."
+      ],
+      "fr": [
+        "Réglages enregistrés : un bouton de l'onglet Aspect garde sous un nom l'opacité, l'intensité, la couleur et le pinceau d'un calque ou d'un groupe, pour les réutiliser en un clic, même dans d'autres projets.",
+        "Clique sur l'étoile de réglages enregistrés et chaque nouvelle cicatrice, lueur, image ou calque peint commence avec eux."
+      ],
+      "ja": [
+        "保存した設定：「見た目」タブのボタンで、レイヤーやグループの不透明度、強さ、色、ブラシを名前を付けて保存し、別のプロジェクトでもワンクリックで使い直せます。",
+        "保存した設定の星をクリックすると、新しい傷跡、グロー、手描きレイヤー、画像がその設定で始まります。"
+      ]
+    }
+  },
+  {
     "Version": "1.2.3",
     "Date": "2026-12-27",
     "Changes": {

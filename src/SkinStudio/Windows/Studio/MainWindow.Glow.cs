@@ -128,5 +128,6 @@ internal sealed partial class MainWindow
         Cfg.BrushTip = BrushTip.Airbrush;
         if (SkinGlow.Block(group) == GlowBlock.None)
             StartGlow(l);
+        StartWithSaved(LookUse.Glow, new[] { l });
     });
 }

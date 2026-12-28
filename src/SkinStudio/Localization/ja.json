@@ -1433,5 +1433,19 @@
   "Hard, without smoothing": "くっきり（なめらかにしない）",
   "Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.": "{0}×{1} ピクセルの画像です。肌の上での鮮明さは、設定のテクスチャサイズにも左右されます。",
   "On your character the live preview is smaller than the saved mod, so small letters look softer.": "キャラクター上のライブプレビューは保存した Mod より小さいため、小さな文字は少しぼやけて見えます。",
-  "Preview at full size": "原寸でプレビュー"
+  "Preview at full size": "原寸でプレビュー",
+  "Saved settings": "保存した設定",
+  "Keep the opacity, strength, colour and brush you have now, use them again in one click, or start every new one with them.": "今の不透明度、強さ、色、ブラシを保存して、ワンクリックで使い直したり、新しく追加するたびにその設定で始めたりできます。",
+  "Nothing saved for this kind of layer yet.": "この種類のレイヤー用に保存した設定はまだありません。",
+  "{0} start with these settings. Click to stop.": "{0}はこの設定で始まります。クリックで解除します。",
+  "Start with these settings from now on: {0}.": "今後この設定で始める：{0}。",
+  "Delete these settings": "この設定を削除",
+  "Name for the settings of now": "今の設定の名前",
+  "Save the settings of now. The same name replaces them.": "今の設定を保存します。同じ名前なら置き換えます。",
+  "New scars": "新しい傷跡",
+  "New glows": "新しいグロー",
+  "New layers of painted colour": "新しい手描きの色レイヤー",
+  "New layers of painted relief": "新しい手描きの凹凸レイヤー",
+  "New pictures": "新しい画像",
+  "New relief pictures": "新しい凹凸画像"
 }

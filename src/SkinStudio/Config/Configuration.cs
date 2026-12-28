@@ -63,6 +63,7 @@ public sealed class Configuration : IPluginConfiguration
     public List<FontChoice> FavouriteFonts { get; set; } = new();
     public List<FontChoice> RecentFonts { get; set; } = new();
     public List<SavedTextLook> TextLooks { get; set; } = new();
+    public List<SavedLook> SavedLooks { get; set; } = new();
 
     public bool Snap { get; set; } = true;
 

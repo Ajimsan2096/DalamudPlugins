@@ -53,6 +53,7 @@ Run("Make-up: taking it out of a face", MakeupTests.RunExtract);
 Run("Make-up: layers for the face that is worn", MakeupTests.RunWork);
 Run("Make-up: reading mods", MakeupTests.RunMods);
 Run("Groups, copy and paste, PNG, colour over relief, guides", GroupTests.Run);
+Run("Saved settings", SavedLookTests.Run);
 Run("Repainting only what changes", LiveTests.Run);
 Run("The brush held down", PainterTests.Run);
 Run("Colours that read on light and dark looks", ThemeTests.Run);

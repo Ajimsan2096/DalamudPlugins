@@ -619,6 +619,8 @@ internal sealed partial class MainWindow
                 added.Add(layer);
                 offset++;
             }
+            if (kind != LayerKind.Mask)
+                StartWithSaved(kind == LayerKind.Normal ? LookUse.PictureRelief : LookUse.Picture, added);
             Ed.Add(added);
             foreach (var layer in added)
                 _ = Ws.Pictures.Load(layer);
@@ -687,6 +689,8 @@ internal sealed partial class MainWindow
     {
         if (PaintLayer(group, kind) is not { } layer)
             return;
+        if (kind != LayerKind.Mask)
+            StartWithSaved(kind == LayerKind.Normal ? LookUse.PaintedRelief : LookUse.PaintedColour, new[] { layer });
         Ed.Add(layer);
         SetTool(Tool.Brush);
         viewKind = kind;
@@ -752,10 +756,12 @@ internal sealed partial class MainWindow
             l.LinkId = link;
             l.LinkName = groupName;
         }
+        var saved = StartWithSaved(LookUse.Scar, added);
         Ed.Add(added);
         if (added.Count >= 2)
             SelectGroup(link, added);
-        ApplyScarBrush(ScarBrushes[0], added.FirstOrDefault(a => a.Kind == LayerKind.Color));
+        if (!saved)
+            ApplyScarBrush(ScarBrushes[0], added.FirstOrDefault(a => a.Kind == LayerKind.Color));
         SetTool(Tool.Brush);
         viewKind = added.Any(a => a.Kind == LayerKind.Normal) ? LayerKind.Normal : LayerKind.Color;
     }

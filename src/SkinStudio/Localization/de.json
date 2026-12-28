@@ -1433,5 +1433,19 @@
   "Hard, without smoothing": "Hart, ohne Glättung",
   "Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.": "Bild mit {0}×{1} Pixeln. Wie scharf es auf der Haut ist, hängt auch von der Texturgröße in den Einstellungen ab.",
   "On your character the live preview is smaller than the saved mod, so small letters look softer.": "Auf deinem Charakter ist die Live-Vorschau kleiner als die gespeicherte Mod, daher wirken kleine Buchstaben weicher.",
-  "Preview at full size": "Vorschau in voller Größe"
+  "Preview at full size": "Vorschau in voller Größe",
+  "Saved settings": "Gespeicherte Einstellungen",
+  "Keep the opacity, strength, colour and brush you have now, use them again in one click, or start every new one with them.": "Behalte Deckkraft, Stärke, Farbe und Pinsel, wie sie jetzt sind, nutze sie mit einem Klick wieder oder beginne jede neue damit.",
+  "Nothing saved for this kind of layer yet.": "Für diese Art von Ebene ist noch nichts gespeichert.",
+  "{0} start with these settings. Click to stop.": "{0} beginnen mit diesen Einstellungen. Klicken, um das zu beenden.",
+  "Start with these settings from now on: {0}.": "Ab jetzt mit diesen Einstellungen beginnen: {0}.",
+  "Delete these settings": "Diese Einstellungen löschen",
+  "Name for the settings of now": "Name für die jetzigen Einstellungen",
+  "Save the settings of now. The same name replaces them.": "Speichert die jetzigen Einstellungen. Derselbe Name ersetzt sie.",
+  "New scars": "Neue Narben",
+  "New glows": "Neue Leuchteffekte",
+  "New layers of painted colour": "Neue Ebenen mit gemalter Farbe",
+  "New layers of painted relief": "Neue Ebenen mit gemaltem Relief",
+  "New pictures": "Neue Bilder",
+  "New relief pictures": "Neue Reliefbilder"
 }

@@ -157,7 +157,7 @@ internal static class DiagnosticReport
         Try("settings", () =>
         {
             var json = JObject.FromObject(cfg);
-            foreach (var drop in new[] { "Layers", "ModAuthor", "LastImageFolder", "PmpFolder", "TextLooks" })
+            foreach (var drop in new[] { "Layers", "ModAuthor", "LastImageFolder", "PmpFolder", "TextLooks", "SavedLooks" })
                 json.Remove(drop);
             Line(json.ToString(Formatting.None));
         });

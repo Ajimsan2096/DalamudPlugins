@@ -1433,5 +1433,19 @@
   "Hard, without smoothing": "Durs, sans lissage",
   "Picture of {0}×{1} pixels. How sharp it is on the skin also depends on the texture size in Settings.": "Image de {0}×{1} pixels. Sa netteté sur la peau dépend aussi de la taille des textures dans les réglages.",
   "On your character the live preview is smaller than the saved mod, so small letters look softer.": "Sur ton personnage, l'aperçu en direct est plus petit que le mod enregistré : les petites lettres paraissent plus floues.",
-  "Preview at full size": "Aperçu en taille réelle"
+  "Preview at full size": "Aperçu en taille réelle",
+  "Saved settings": "Réglages enregistrés",
+  "Keep the opacity, strength, colour and brush you have now, use them again in one click, or start every new one with them.": "Garde l'opacité, l'intensité, la couleur et le pinceau actuels, réutilise-les en un clic ou commence chaque nouveau calque avec eux.",
+  "Nothing saved for this kind of layer yet.": "Rien d'enregistré pour ce type de calque pour l'instant.",
+  "{0} start with these settings. Click to stop.": "{0} commencent avec ces réglages. Clique pour arrêter.",
+  "Start with these settings from now on: {0}.": "Commencer désormais avec ces réglages : {0}.",
+  "Delete these settings": "Supprimer ces réglages",
+  "Name for the settings of now": "Nom pour les réglages actuels",
+  "Save the settings of now. The same name replaces them.": "Enregistre les réglages actuels. Le même nom les remplace.",
+  "New scars": "Les nouvelles cicatrices",
+  "New glows": "Les nouvelles lueurs",
+  "New layers of painted colour": "Les nouveaux calques de couleur peinte",
+  "New layers of painted relief": "Les nouveaux calques de relief peint",
+  "New pictures": "Les nouvelles images",
+  "New relief pictures": "Les nouvelles images de relief"
 }
