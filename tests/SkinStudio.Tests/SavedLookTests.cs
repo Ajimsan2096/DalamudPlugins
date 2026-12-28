@@ -27,6 +27,13 @@ public static class SavedLookTests
         var look = JsonConvert.DeserializeObject<SavedLook>(json)!;
         Check(look.Name == "Mine" && look.Parts.Count == 3 && look.Brush is { Size: 3, Strength: 0.4f } && look.NewOnes == null, "saved settings: they come back from the settings file");
 
+        // As Dalamud writes the plugin's settings: with the names of the types.
+        var kept = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.Objects, TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Simple };
+        look.NewOnes = LookUse.Scar;
+        var again = JsonConvert.DeserializeObject<SavedLook>(JsonConvert.SerializeObject(look, kept), kept)!;
+        Check(again.NewOnes == LookUse.Scar && again.Brush == look.Brush && again.Parts.Count == 3 && again.Parts[1].Opacity == 0.6f && again.Parts[1].PaintValue == from[1].PaintValue && again.Parts[2].Strength == 1.7f,
+              "saved settings: closing the plugin keeps them, with their star");
+
         var to = Scar("b").Reverse().ToArray();
         var ids = to.Select(l => l.Id).ToList();
         Check(look.Fits(to), "saved settings: those of a scar suit another");
