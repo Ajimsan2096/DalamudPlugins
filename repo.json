@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "1.4.1.0",
+    "AssemblyVersion": "1.4.2.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- Write in any language, with thousands of fonts and effects.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798481970,
+    "LastUpdate": 1798482664,
     "DownloadCount": 0,
-    "Changelog": "- Uses less memory in long sessions: deleted layers, the values the relief tolerance goes through, texts and bodies read before no longer stay in memory.\n- The game runs more smoothly while texts are drawn, and a project with many pictures opens without taking so much memory at once.\n- If the graphics card runs out of memory, the plugin waits a little before trying again instead of insisting on every frame."
+    "Changelog": "- \u201cErase from my skin\u2026\u201d only shows the mods you have on, and marks in pink what each skin can erase from yours. When your skin comes from a mod saved with Body Studio, the skin under it, which still has the tattoo, no longer goes first.\n- If you chose the wrong skin, \u201cAnother skin\u2026\u201d changes it and keeps what you painted.\n- Erasing from the skin starts without mirror strokes, whatever the other brushes have. Turn them on with \u201cMirror\u201d or M."
   }
 ]
