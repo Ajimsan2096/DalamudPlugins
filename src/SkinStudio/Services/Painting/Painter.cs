@@ -206,6 +206,8 @@ internal sealed class Painter
             (w, h) = (Math.Max(1, w / 2), Math.Max(1, h / 2));
         if (w > from.Width || h > from.Height)
             from = WorkSize.Resize(from, w, h);
+        foreach (var old in s.Bases.Keys.Where(k => k.Path == tex.GamePath).ToList())
+            s.Bases.Remove(old);
         return s.Bases[(tex.GamePath, size)] = from;
     }
 

@@ -15,7 +15,7 @@ namespace SkinStudio.Windows;
 /// <summary>A big texture kept on the graphics card in pieces, so that a brush stroke only uploads the pieces it touches.</summary>
 internal sealed class TiledPicture : IDisposable
 {
-    private const int Side = 256;
+    private const int Side = 256, RetryAfter = 1000;
 
     /// <summary>Writes the given part of the picture as opaque or see-through RGBA.</summary>
     public delegate void Fill(Span<byte> rgba, int x0, int y0, int width, int height);
@@ -28,6 +28,8 @@ internal sealed class TiledPicture : IDisposable
     private Task<List<(int At, IDalamudTextureWrap Wrap)>>? task;
     private Look? asked;
     private bool disposed;
+    /// <summary>When it may be tried again after a failure: every frame would only make things worse for a graphics card without memory.</summary>
+    private long retryAt;
 
     public TiledPicture(string name) => this.name = name;
 
@@ -39,7 +41,7 @@ internal sealed class TiledPicture : IDisposable
             Adopt(done);
         if (shown is { } old && (old.Texture != texture || old.Width != width || old.Height != height))
             Clear();
-        if (task != null || disposed)
+        if (task != null || disposed || Environment.TickCount64 < retryAt)
             return;
         var now = new Look(texture, style, width, height, sources.Select(s => Seen.Now(s.Pixels)).ToArray());
         var tiles = Changed(now, sources);
@@ -120,6 +122,7 @@ internal sealed class TiledPicture : IDisposable
         task = null;
         if (!done.IsCompletedSuccessfully)
         {
+            retryAt = Environment.TickCount64 + RetryAfter;
             DiagLog.Debug(done.Exception!, $"Body Studio: could not draw {name}");
             return;
         }

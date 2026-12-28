@@ -1,6 +1,6 @@
 [
   {
-    "Version": "1.4.1",
+    "Version": "1.4.2",
     "Date": "2026-12-28",
     "Changes": {
       "en": [
@@ -27,6 +27,37 @@
         "「肌から消す…」に表示されるのは有効なModだけになり、それぞれの肌が消せる部分をピンクで示します。Body Studioで保存したModの肌を使っている場合、タトゥーが残っている下地の肌が先頭に出なくなりました。",
         "違う肌を選んでしまっても、「別の肌…」で塗った部分を残したまま変更できます。",
         "肌から消すときは、ほかのブラシの設定に関係なく、反転なしで始まります。「反転」かMでオンにできます。"
+      ]
+    }
+  },
+  {
+    "Version": "1.4.1",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Uses less memory in long sessions: deleted layers, the values the relief tolerance goes through, texts and bodies read before no longer stay in memory.",
+        "The game runs more smoothly while texts are drawn, and a project with many pictures opens without taking so much memory at once.",
+        "If the graphics card runs out of memory, the plugin waits a little before trying again instead of insisting on every frame."
+      ],
+      "es": [
+        "Gasta menos memoria en sesiones largas: las capas borradas, los valores por los que pasa la tolerancia del relieve, los textos y los cuerpos leídos antes ya no se quedan en memoria.",
+        "El juego va más fluido mientras se dibujan textos, y un proyecto con muchas imágenes se abre sin ocupar tanta memoria de golpe.",
+        "Si la tarjeta gráfica se queda sin memoria, el plugin espera un poco antes de volver a intentarlo en vez de insistir en cada fotograma."
+      ],
+      "de": [
+        "Braucht in langen Sitzungen weniger Speicher: Gelöschte Ebenen, die Zwischenwerte der Relief-Toleranz, Texte und früher gelesene Körper bleiben nicht mehr im Speicher.",
+        "Das Spiel läuft flüssiger, während Texte gezeichnet werden, und ein Projekt mit vielen Bildern öffnet sich, ohne auf einmal so viel Speicher zu belegen.",
+        "Wenn der Grafikkarte der Speicher ausgeht, wartet das Plugin kurz, statt es in jedem Bild erneut zu versuchen."
+      ],
+      "fr": [
+        "Utilise moins de mémoire pendant les longues sessions : les calques supprimés, les valeurs intermédiaires de la tolérance du relief, les textes et les corps lus auparavant ne restent plus en mémoire.",
+        "Le jeu est plus fluide pendant le dessin des textes, et un projet avec beaucoup d'images s'ouvre sans occuper autant de mémoire d'un coup.",
+        "Si la carte graphique n'a plus de mémoire, le plugin attend un peu avant de réessayer au lieu d'insister à chaque image."
+      ],
+      "ja": [
+        "長時間使ったときのメモリ使用量を減らしました。削除したレイヤー、レリーフの許容値を動かした途中の結果、テキスト、以前に読み込んだ体がメモリに残らなくなりました。",
+        "テキストの描画中もゲームがより滑らかに動きます。画像の多いプロジェクトを開くときに、一度に使うメモリも減りました。",
+        "グラフィックボードのメモリが足りないときは、毎フレーム試し続けず、少し待ってからやり直します。"
       ]
     }
   },

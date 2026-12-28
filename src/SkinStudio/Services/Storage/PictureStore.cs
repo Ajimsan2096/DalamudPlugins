@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
@@ -12,6 +13,8 @@ namespace SkinStudio.Services;
 internal sealed class PictureStore
 {
     public const int MaxSide = 4096;
+
+    private static readonly SemaphoreSlim Opening = new(3);
 
     private readonly Dictionary<string, Task<RgbaImage>> cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Action<Layer> loaded;
@@ -73,16 +76,25 @@ internal sealed class PictureStore
         }
     }
 
-    private static async Task<RgbaImage> Open(string path)
+    /// <summary>A few at a time: a big project would otherwise take several times its size, in memory and in the graphics card, while it opens.</summary>
+    private static Task<RgbaImage> Open(string path) => Task.Run(async () =>
     {
-        var img = await ImageLoader.Load(path);
-        while (img.Width > MaxSide || img.Height > MaxSide)
+        await Opening.WaitAsync().ConfigureAwait(false);
+        try
         {
-            var (px, w, h) = TexWriter.Downsample(img.Pixels, img.Width, img.Height);
-            img = new RgbaImage { Width = w, Height = h, Pixels = px };
+            var img = await ImageLoader.Load(path).ConfigureAwait(false);
+            while (img.Width > MaxSide || img.Height > MaxSide)
+            {
+                var (px, w, h) = TexWriter.Downsample(img.Pixels, img.Width, img.Height);
+                img = new RgbaImage { Width = w, Height = h, Pixels = px };
+            }
+            return img;
         }
-        return img;
-    }
+        finally
+        {
+            Opening.Release();
+        }
+    });
 
     public async Task LoadAll(IReadOnlyList<Layer> layers)
     {

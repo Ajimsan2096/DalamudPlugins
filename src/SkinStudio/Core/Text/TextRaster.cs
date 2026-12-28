@@ -47,7 +47,7 @@ public static class TextRaster
                 rows[at[y]++] = i;
 
         var cover = new float[width * height];
-        Parallel.For(0, height, new ParallelOptions { CancellationToken = ct }, () => new List<(float X, int Way)>(), (y, _, crossings) =>
+        Parallel.For(0, height, Work.Quick(ct), () => new List<(float X, int Way)>(), (y, _, crossings) =>
         {
             var row = cover.AsSpan(y * width, width);
             for (var s = 0; s < Lines; s++)
@@ -102,7 +102,7 @@ public static class TextRaster
         const float far = 1e10f;
         var outside = new float[cover.Length];
         var inside = new float[cover.Length];
-        Parallel.For(0, height, y =>
+        Parallel.For(0, height, Work.Quick(), y =>
         {
             for (var i = y * width; i < (y + 1) * width; i++)
             {
@@ -114,7 +114,7 @@ public static class TextRaster
         });
         Squared(outside, width, height, ct);
         Squared(inside, width, height, ct);
-        Parallel.For(0, height, y =>
+        Parallel.For(0, height, Work.Quick(), y =>
         {
             for (var i = y * width; i < (y + 1) * width; i++)
                 outside[i] = MathF.Sqrt(Math.Min(outside[i], 1e9f)) - MathF.Sqrt(Math.Min(inside[i], 1e9f));
@@ -125,7 +125,7 @@ public static class TextRaster
     /// <summary>Felzenszwalb and Huttenlocher's distance transform, columns first and rows after.</summary>
     private static void Squared(float[] grid, int width, int height, CancellationToken ct)
     {
-        var options = new ParallelOptions { CancellationToken = ct };
+        var options = Work.Quick(ct);
         var most = Math.Max(width, height);
         (float[] F, int[] V, float[] Z) Room() => (new float[most], new int[most], new float[most + 1]);
         Parallel.For(0, width, options, Room, (x, _, r) => { Line(grid, x, width, height, r.F, r.V, r.Z); return r; }, static _ => { });
@@ -172,7 +172,7 @@ public static class TextRaster
             return;
         // A fractional box, so a slider moves smoothly.
         var half = MathF.Max(0.2f, radius * 0.58f);
-        var options = new ParallelOptions { CancellationToken = ct };
+        var options = Work.Quick(ct);
         var most = Math.Max(width, height);
         Parallel.For(0, height, options, () => (new float[most], new float[most]), (y, _, r) => { Boxes(map, y * width, 1, width, half, r.Item1, r.Item2); return r; }, static _ => { });
         Parallel.For(0, width, options, () => (new float[most], new float[most]), (x, _, r) => { Boxes(map, x, width, height, half, r.Item1, r.Item2); return r; }, static _ => { });

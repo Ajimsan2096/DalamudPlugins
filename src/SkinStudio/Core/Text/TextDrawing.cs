@@ -86,7 +86,7 @@ public static class TextDrawing
         {
             var light = Grow(cover, Far, glow.Size * glow.Spread * px);
             TextRaster.Blur(light, w, h, glow.Size * (1 - glow.Spread * 0.7f) * px, ct);
-            Parallel.For(0, light.Length, i => light[i] = MathF.Min(1, light[i] * 1.6f));
+            Parallel.For(0, light.Length, Work.Quick(), i => light[i] = MathF.Min(1, light[i] * 1.6f));
             canvas.Flat(light, glow.Colour, glow.Opacity, ct);
         }
         if (look.Stroke2.On)
@@ -108,7 +108,7 @@ public static class TextDrawing
         if (look.InnerShadow.On)
         {
             var shade = new float[cover.Length];
-            Parallel.For(0, shade.Length, i => shade[i] = 1 - cover[i]);
+            Parallel.For(0, shade.Length, Work.Quick(), i => shade[i] = 1 - cover[i]);
             var (dx, dy) = Away(look.InnerShadow, px);
             var moved = Moved(shade, w, h, dx, dy, 1f);
             TextRaster.Blur(moved, w, h, look.InnerShadow.Size * px, ct);
@@ -130,7 +130,7 @@ public static class TextDrawing
     {
         var rough = wear.On ? wear.Rough * 2.2f * px : 0f;
         var grain = 1f / MathF.Max(0.5f, (0.6f + wear.Grain * 5f) * px);
-        Parallel.For(0, h, y =>
+        Parallel.For(0, h, Work.Quick(), y =>
         {
             for (var x = 0; x < w; x++)
             {
@@ -147,7 +147,7 @@ public static class TextDrawing
     {
         if (edge == TextEdge.Smooth)
             return;
-        Parallel.For(0, cover.Length, i =>
+        Parallel.For(0, cover.Length, Work.Quick(), i =>
         {
             var a = cover[i];
             if (a is <= 0 or >= 1)
@@ -167,7 +167,7 @@ public static class TextDrawing
             return (float[])cover.Clone();
         var distance = far();
         var made = new float[cover.Length];
-        Parallel.For(0, made.Length, i => made[i] = Math.Clamp(0.5f + by - distance[i], 0, 1));
+        Parallel.For(0, made.Length, Work.Quick(), i => made[i] = Math.Clamp(0.5f + by - distance[i], 0, 1));
         return made;
     }
 
@@ -177,7 +177,7 @@ public static class TextDrawing
         var (from, to) = stroke.Place switch { StrokePlace.Outside => (0f, size), StrokePlace.Inside => (-size, 0f), _ => (-size / 2, size / 2) };
         var made = new float[cover.Length];
         // One outside goes on under the letters: with the fill over it, no thread of skin shows between both.
-        Parallel.For(0, made.Length, i => made[i] = Math.Clamp(0.5f + to - far[i], 0, 1) *
+        Parallel.For(0, made.Length, Work.Quick(), i => made[i] = Math.Clamp(0.5f + to - far[i], 0, 1) *
                                                     (stroke.Place == StrokePlace.Outside ? 1 - Math.Clamp(-far[i] - 0.5f, 0, 1) : Math.Clamp(0.5f + far[i] - from, 0, 1)) *
                                                     (stroke.Place == StrokePlace.Inside ? MathF.Min(1, cover[i] * 2) : 1));
         return made;
@@ -203,7 +203,7 @@ public static class TextDrawing
         int ix = (int)MathF.Floor(dx), iy = (int)MathF.Floor(dy);
         float tx = dx - ix, ty = dy - iy;
         float At(int x, int y) => x < 0 || y < 0 || x >= w || y >= h ? outside : map[y * w + x];
-        Parallel.For(0, h, y =>
+        Parallel.For(0, h, Work.Quick(), y =>
         {
             for (var x = 0; x < w; x++)
             {
@@ -219,7 +219,7 @@ public static class TextDrawing
         var size = MathF.Max(1f, b.Size * px);
         var outside = b.Kind == BevelKind.Outside;
         var heights = new float[far.Length];
-        Parallel.For(0, heights.Length, i =>
+        Parallel.For(0, heights.Length, Work.Quick(), i =>
         {
             var t = Math.Clamp((outside ? size - far[i] : -far[i]) / size, 0, 1);
             // Round at the top: a chisel's flat edge shows every step of the outline.
@@ -232,7 +232,7 @@ public static class TextDrawing
         var depth = b.Depth * (b.Kind == BevelKind.Engraved ? -1 : 1);
         float At(int x, int y) => heights[Math.Clamp(y, 0, h - 1) * w + Math.Clamp(x, 0, w - 1)];
         var lit = new float[heights.Length];
-        Parallel.For(0, h, y =>
+        Parallel.For(0, h, Work.Quick(), y =>
         {
             for (var x = 0; x < w; x++)
             {
@@ -251,7 +251,7 @@ public static class TextDrawing
                 return;
             }
             var map = new float[cover.Length];
-            Parallel.For(0, map.Length, i => map[i] = amount(i) * Where(i));
+            Parallel.For(0, map.Length, Work.Quick(), i => map[i] = amount(i) * Where(i));
             canvas.Flat(map, colour, opacity, ct);
         }
         Paint(i => Math.Clamp(-lit[i] / dark, 0, 1), b.Dark, b.DarkOpacity);
@@ -322,7 +322,7 @@ public static class TextDrawing
         public void Flat(float[] cover, Vector3 colour, float opacity, CancellationToken ct) => Over(cover, opacity, (_, _) => colour, ct);
 
         public void Over(float[] cover, float opacity, Func<int, int, Vector3> colour, CancellationToken ct) =>
-            Parallel.For(0, h, new ParallelOptions { CancellationToken = ct }, y =>
+            Parallel.For(0, h, Work.Quick(ct), y =>
             {
                 for (var x = 0; x < w; x++)
                 {
@@ -335,7 +335,7 @@ public static class TextDrawing
 
         /// <summary>Changes the colour of the letters without making them larger or more solid.</summary>
         public void Within(float[] cover, Func<int, float> amount, Vector3 colour, float opacity, CancellationToken ct) =>
-            Parallel.For(0, h, new ParallelOptions { CancellationToken = ct }, y =>
+            Parallel.For(0, h, Work.Quick(ct), y =>
             {
                 for (var i = y * w; i < (y + 1) * w; i++)
                 {
@@ -350,7 +350,7 @@ public static class TextDrawing
         public void Wear(TextWear wear, float px, CancellationToken ct)
         {
             var scale = 1f / MathF.Max(0.5f, (1f + wear.Grain * 14f) * px);
-            Parallel.For(0, h, new ParallelOptions { CancellationToken = ct }, y =>
+            Parallel.For(0, h, Work.Quick(ct), y =>
             {
                 for (var x = 0; x < w; x++)
                 {
@@ -368,7 +368,7 @@ public static class TextDrawing
         public RgbaImage Image()
         {
             var made = new byte[w * h * 4];
-            Parallel.For(0, h, y =>
+            Parallel.For(0, h, Work.Quick(), y =>
             {
                 for (var i = y * w; i < (y + 1) * w; i++)
                 {

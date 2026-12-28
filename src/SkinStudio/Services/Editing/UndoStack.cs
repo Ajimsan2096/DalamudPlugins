@@ -59,7 +59,7 @@ internal sealed class UndoStack
             while (undo.Count > 1)
             {
                 var copies = OldPictures(undo, current);
-                if (copies.Count <= MaxPaintedCopies && copies.Sum(i => (long)i.Pixels.Length) <= MaxPaintedBytes)
+                if (copies.Count <= MaxPaintedCopies && copies.Sum(i => (long)i.Pixels.Length) + OldMasks(undo, current) <= MaxPaintedBytes)
                     break;
                 undo.RemoveAt(0);
             }
@@ -88,6 +88,13 @@ internal sealed class UndoStack
         var used = current.Where(l => l.Image != null).Select(l => l.Image!).ToHashSet<RgbaImage>(ReferenceEqualityComparer.Instance);
         return steps.SelectMany(s => s.Layers).Where(l => l.Painted && l.Image != null && !used.Contains(l.Image)).Select(l => l.Image!)
                     .Distinct<RgbaImage>(ReferenceEqualityComparer.Instance).ToList();
+    }
+
+    /// <summary>What the masks only the history keeps take.</summary>
+    private static long OldMasks(List<Step> steps, List<Layer> current)
+    {
+        var seen = current.Where(l => l.Mask != null).Select(l => l.Mask!).ToHashSet<LayerMask>(ReferenceEqualityComparer.Instance);
+        return steps.SelectMany(s => s.Layers).Where(l => l.Mask != null && seen.Add(l.Mask)).Sum(l => (long)l.Mask!.Alpha.Length);
     }
 
     private static List<Layer> Copy(List<Layer> layers) => layers.Select(Copy).ToList();

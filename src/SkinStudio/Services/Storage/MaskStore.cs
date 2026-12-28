@@ -16,9 +16,25 @@ internal sealed class MaskStore
 
     private string FileOf(Guid id) => Path.Combine(folder, $"{id:N}.mask");
 
+    /// <summary>How many masks are being kept in memory, to know whether they changed.</summary>
+    internal int Remembered
+    {
+        get
+        {
+            lock (written)
+                return written.Count;
+        }
+    }
+
     public void Save(IEnumerable<Layer> layers)
     {
-        foreach (var l in layers)
+        var all = layers.ToList();
+        // What is noted here holds the mask: a deleted layer's would stay in memory.
+        var ids = all.Select(l => l.Id).ToHashSet();
+        lock (written)
+            foreach (var id in written.Keys.Where(id => !ids.Contains(id)).ToList())
+                written.Remove(id);
+        foreach (var l in all)
         {
             var m = l.Mask;
             bool known;

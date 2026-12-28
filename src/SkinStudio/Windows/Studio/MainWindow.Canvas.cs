@@ -72,7 +72,6 @@ internal sealed partial class MainWindow
             DrawEmptyView(origin, avail);
             return;
         }
-        PrunePictures();
 
         var tex = group.TextureFor(viewKind) ?? group.Diffuse ?? group.Normal;
         if (tex == null)

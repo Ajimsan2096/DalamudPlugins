@@ -94,17 +94,17 @@ internal sealed class Workspace : IProjectHost, IDisposable
         plugin.Penumbra.ModSettingsChanged -= OnModSettingsChanged;
         plugin.Penumbra.Restarted -= OnPenumbraRestarted;
         plugin.Glamourer.AppearanceChanged -= OnAppearanceChanged;
-        Painter.Cancel();
-        aside.Close();
-        Strokes.Wait();
-        saver.Done.Wait(TimeSpan.FromSeconds(20));
-        Unsaved.Done.Wait(TimeSpan.FromSeconds(20));
-        OtherBody.Store.Done.Wait(TimeSpan.FromSeconds(20));
-        Texts.Dispose();
-        Fonts.Dispose();
-        Wet.Dispose();
-        Brushes.Dispose();
-        Preview.Stop();
+        Closing.Each(Painter.Cancel,
+                     aside.Close,
+                     Strokes.Wait,
+                     () => saver.Done.Wait(TimeSpan.FromSeconds(20)),
+                     () => Unsaved.Done.Wait(TimeSpan.FromSeconds(20)),
+                     () => OtherBody.Store.Done.Wait(TimeSpan.FromSeconds(20)),
+                     Texts.Dispose,
+                     Fonts.Dispose,
+                     Wet.Dispose,
+                     Brushes.Dispose,
+                     Preview.Stop);
     }
 
     public IReadOnlyList<Layer> Layers => Editor.Layers;

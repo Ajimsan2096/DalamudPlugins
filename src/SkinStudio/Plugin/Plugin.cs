@@ -93,13 +93,16 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(ShortCommand);
         foreach (var old in OldCommands)
             CommandManager.RemoveHandler(old);
-        Workspace.Dispose();
-        if (Volatile.Read(ref saveAt) != 0)
-            WriteConfig();
-        Glamourer.Dispose();
-        Penumbra.Dispose();
-        mainWindow.Dispose();
-        windows.RemoveAllWindows();
+        Closing.Each(Workspace.Dispose,
+                     () =>
+                     {
+                         if (Volatile.Read(ref saveAt) != 0)
+                             WriteConfig();
+                     },
+                     Glamourer.Dispose,
+                     Penumbra.Dispose,
+                     mainWindow.Dispose,
+                     windows.RemoveAllWindows);
     }
 
     internal void ShowChangelog() => changelogWindow.ShowRecent();

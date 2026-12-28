@@ -20,6 +20,8 @@ public sealed unsafe class TextFace
 {
     private readonly nint font;
     private readonly float em;
+    /// <summary>What the font takes outside .NET, told to its collector so that it doesn't leave closed fonts for later.</summary>
+    private readonly long outside;
     private readonly ConcurrentDictionary<uint, List<Vector2[]>> outlines = new();
 
     /// <summary>From one line to the next, in sizes of the letters.</summary>
@@ -44,6 +46,8 @@ public sealed unsafe class TextFace
             HarfBuzz.hb_blob_destroy(blob);
         }
         font = HarfBuzz.hb_font_create(face);
+        outside = file.Length;
+        GC.AddMemoryPressure(outside);
         em = HarfBuzz.hb_face_get_upem(face);
         var glyphs = HarfBuzz.hb_face_get_glyph_count(face);
         HarfBuzz.hb_face_destroy(face);
@@ -60,6 +64,8 @@ public sealed unsafe class TextFace
     {
         if (font != 0)
             HarfBuzz.hb_font_destroy(font);
+        if (outside > 0)
+            GC.RemoveMemoryPressure(outside);
     }
 
     public bool Has(int character)

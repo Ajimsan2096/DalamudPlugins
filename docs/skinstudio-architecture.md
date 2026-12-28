@@ -524,6 +524,17 @@ si se vuelve al cuerpo de antes.
 - `Services/Body/SkinEraser.cs` busca en segundo plano, de dos en dos para no llenar la memoria, y copia los archivos elegidos a la carpeta
   del plugin tal como vienen. Pruebas: `CleanSkinTests`.
 
+### Memoria y procesador
+
+Una imagen de 4096² ocupa 64 MB, así que lo que la apunta tiene que soltarla:
+
+- `Seen` guarda la imagen, no solo su versión. Quien la anote por capa o por ruta (`PaintStore`, `MaskStore`, `LivePreview`) borra lo que ya no existe.
+- `NormalMath.FromInk` guarda fuerte solo los tres últimos relieves de cada imagen; los demás, mientras alguien pinta con ellos.
+- `TextPainter` suelta el dibujo de un texto borrado, y la ventana el cuerpo anterior si la vista 3D no se está viendo (`LetGoOfOldBody`).
+- `Parallel.For` siempre con `Work.Quick` o `Work.Calm`: sin límite se quedan con los núcleos del juego. Las imágenes de un proyecto se abren de
+  tres en tres (`PictureStore`).
+- Al cerrar el plugin, `Closing.Each` da todos los pasos aunque uno falle. Pruebas: `MemoryTests`.
+
 ### Novedades (changelog)
 
 Igual en los tres plugins. `src/<Plugin>/Changelog.json` es la única fuente: una entrada por versión (`Version`,

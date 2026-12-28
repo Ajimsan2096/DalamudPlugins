@@ -11,7 +11,7 @@ namespace SkinStudio.Core;
 public static class NormalMath
 {
     private static readonly ConditionalWeakTable<RgbaImage, Tuple<int, RgbaImage>> heightCache = new();
-    private static readonly ConditionalWeakTable<RgbaImage, Dictionary<(bool, Vector3, float, ReliefSource, bool), (int Revision, RgbaImage Made)>> inkCache = new();
+    private static readonly ConditionalWeakTable<RgbaImage, InkReliefs> inkCache = new();
 
     public static readonly Vector3 FlatColor = new(128 / 255f, 128 / 255f, 1f);
 
@@ -76,24 +76,52 @@ public static class NormalMath
     public static RgbaImage FromInk(RgbaImage img, Vector3? key = null, float tolerance = 0.15f,
                                     ReliefSource source = ReliefSource.Edges, bool sinks = false)
     {
-        var byKey = inkCache.GetValue(img, _ => new Dictionary<(bool, Vector3, float, ReliefSource, bool), (int, RgbaImage)>());
-        var revision = Seen.Now(img.Pixels).Revision;
         var id = (key != null, key ?? Vector3.Zero, key != null ? tolerance : 0f, source, sinks);
-        lock (byKey)
-        {
-            if (!byKey.TryGetValue(id, out var known) || known.Revision != revision)
-                byKey[id] = known = (revision, MakeFromInk(img, key, tolerance, source, sinks));
-            return known.Made;
-        }
+        return inkCache.GetValue(img, _ => new InkReliefs()).Get(id, Seen.Now(img.Pixels).Revision, () => MakeFromInk(img, key, tolerance, source, sinks));
     }
 
-    internal static bool InkReady(RgbaImage img, Vector3? key, float tolerance, ReliefSource source, bool sinks)
+    internal static bool InkReady(RgbaImage img, Vector3? key, float tolerance, ReliefSource source, bool sinks) =>
+        inkCache.TryGetValue(img, out var made) && made.Has((key != null, key ?? Vector3.Zero, key != null ? tolerance : 0f, source, sinks), Seen.Now(img.Pixels).Revision);
+
+    /// <summary>
+    /// The reliefs made of one picture. Moving a slider makes one for each value it goes through, as big as the picture:
+    /// only the last ones are kept, and the others just while something is still painted with them.
+    /// </summary>
+    private sealed class InkReliefs
     {
-        if (!inkCache.TryGetValue(img, out var byKey))
-            return false;
-        lock (byKey)
-            return byKey.TryGetValue((key != null, key ?? Vector3.Zero, key != null ? tolerance : 0f, source, sinks), out var known) &&
-                   known.Revision == Seen.Now(img.Pixels).Revision;
+        private const int Kept = 3;
+
+        private sealed record Entry((bool, Vector3, float, ReliefSource, bool) Id, int Revision, WeakReference<RgbaImage> Made);
+
+        private readonly List<Entry> entries = new();
+        private readonly List<RgbaImage> latest = new();
+
+        public RgbaImage Get((bool, Vector3, float, ReliefSource, bool) id, int revision, Func<RgbaImage> make)
+        {
+            lock (entries)
+            {
+                if (Find(id, revision) is not { } made)
+                {
+                    made = make();
+                    entries.RemoveAll(e => e.Id == id || e.Revision != revision || !e.Made.TryGetTarget(out _));
+                    entries.Add(new Entry(id, revision, new WeakReference<RgbaImage>(made)));
+                }
+                latest.Remove(made);
+                latest.Add(made);
+                if (latest.Count > Kept)
+                    latest.RemoveAt(0);
+                return made;
+            }
+        }
+
+        public bool Has((bool, Vector3, float, ReliefSource, bool) id, int revision)
+        {
+            lock (entries)
+                return Find(id, revision) != null;
+        }
+
+        private RgbaImage? Find((bool, Vector3, float, ReliefSource, bool) id, int revision) =>
+            entries.Find(e => e.Id == id && e.Revision == revision) is { } entry && entry.Made.TryGetTarget(out var made) ? made : null;
     }
 
     private static RgbaImage MakeFromInk(RgbaImage img, Vector3? key, float tolerance, ReliefSource source, bool sinks)
