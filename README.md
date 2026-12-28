@@ -96,6 +96,7 @@ Place pictures or paint directly on your character's body and face, on the textu
 - **Text in any language**: 3,000 free fonts or your own, with gradients, outlines, glows, metal and worn ink.
 - **Relief**: scars, muscles and stitches blend with the skin's own normal map.
 - **Make-up**: take it from another mod and adjust its colour, its strength or its parts.
+- **Erase tattoos** that come in your skin, or parts of them, by bringing out the same skin without them.
 - **Glowing skin**: tattoos and sigils that give off light in game.
 - **From one body to another**: a design made on Bibo+, Gen3, TBSE or the game's own body goes to the same place on yours.
 - **Wet or oiled skin** in one click.

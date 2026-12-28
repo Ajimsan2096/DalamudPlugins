@@ -6,7 +6,7 @@ Put tattoos, freckles, make-up or relief (normal maps: scars, muscles…) on you
 program. Interface in English, Spanish, German, French and Japanese. It used to be called *Skin Studio*.
 
 **Contents:** [Commands and shortcuts](#commands-and-shortcuts) · [The window](#the-window) · [How it works](#how-it-works) ·
-[Placing layers](#placing-layers) · [Brushes](#brushes-and-eraser) · [Face and make-up](#face-and-make-up) ·
+[Placing layers](#placing-layers) · [Brushes](#brushes-and-eraser) · [Erasing from your skin](#erasing-a-tattoo-from-your-skin) · [Face and make-up](#face-and-make-up) ·
 [Sigils](#sigils-cybersigilism) · [Text](#text) · [Relief and shine](#relief-and-shine) · [Wet skin](#wet-and-oiled-skin) ·
 [Layers and groups](#layers-and-groups) · [Saving](#saving-and-sharing)
 
@@ -114,6 +114,24 @@ picture. What you erase is saved with the layer and inside the mod.
 - Smudge and blur use every tip, and the tip changes the texture they leave. They work on layers painted by hand and on make-up
   taken from a mod, not on pictures. In 3D they also blend across the texture's seams.
 - **Mirrored strokes** (M): the brush and the eraser paint the same spot on the other side of the body at the same time.
+
+## Erasing a tattoo from your skin
+
+A tattoo that comes in your skin's texture is part of it: the game can't tell one from the other. To erase it, or only parts of it,
+Body Studio needs the skin that was under it. *Add › Erase from my skin…* looks for it:
+
+1. It lists the other skins you have for the same texture: other mods, on or off, other options of the same mod and, if the body is the
+   game's, the game's own skin. The most like yours go first. A skin that is the same but for the tattoo is nearly always the right one.
+2. Choose the one without the tattoo. It goes under all your layers, hidden: nothing changes yet.
+3. Paint over the tattoo with the brush, on the texture or in 3D. The clean skin comes out there, and the eraser brings the tattoo back.
+   *Erase everything* does it on the whole body at once.
+
+- It works on **any body**, because it looks for the same texture, not for a body in particular.
+- If you don't have that skin installed, *Open a mod or a picture…* takes the body mod or its colour texture, without installing it.
+- The **relief and shine** come back too when they are of the same mod as the tattoo. Those of other mods are left as they are.
+- If the edges show because the tone is not quite the same, change it in the *Look* tab, or use a softer brush.
+- Without the skin that was under it there is nothing to bring back: then cover the tattoo with a layer painted by hand.
+- It is not for the face (use *Make-up*), nor for tattoos that are not in the skin's texture.
 
 ## Face and make-up
 

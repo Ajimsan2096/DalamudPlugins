@@ -172,7 +172,7 @@ internal sealed class MakeupImport : IDisposable
         return new MakeupWork(face, map, pick.Scan.Colors, original, pictures);
     }
 
-    private static async Task<RgbaImage> Read(PackFile file)
+    internal static async Task<RgbaImage> Read(PackFile file)
     {
         var bytes = file.Read() ?? throw new FileNotFoundException(Text.TF("The mod does not have the file {0}.", "El mod no tiene el archivo {0}.", file.Name));
         return file.GamePath.Length > 0 || file.Name.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)
@@ -239,7 +239,7 @@ internal sealed class MakeupImport : IDisposable
     }
 }
 
-/// <summary>The pictures of make-up reliefs, which the layers read from a file.</summary>
+/// <summary>The pictures taken from mods (make-up reliefs, clean skin), which the layers read from a file.</summary>
 internal static class MakeupFiles
 {
     private static string Folder => Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "makeup");
@@ -252,6 +252,15 @@ internal static class MakeupFiles
         return file;
     }
 
+    /// <summary>Keeps a picture as it came, with its own compression.</summary>
+    public static string Keep(byte[] data, string extension)
+    {
+        Directory.CreateDirectory(Folder);
+        var file = Path.Combine(Folder, $"{Guid.NewGuid():N}{extension}");
+        File.WriteAllBytes(file, data);
+        return file;
+    }
+
     /// <summary>Deletes the pictures no layer uses, at the start, when there is nothing to undo.</summary>
     public static void RemoveOrphans(IEnumerable<Layer> layers)
     {
@@ -260,7 +269,7 @@ internal static class MakeupFiles
             if (!Directory.Exists(Folder))
                 return;
             var used = layers.Select(l => Path.GetFileName(l.ImagePath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var file in Directory.GetFiles(Folder, "*.tex"))
+            foreach (var file in Directory.GetFiles(Folder))
                 if (!used.Contains(Path.GetFileName(file)))
                     File.Delete(file);
         }

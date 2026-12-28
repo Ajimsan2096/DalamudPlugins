@@ -13,7 +13,7 @@ namespace SkinStudio.Windows;
 /// <summary>The small windows for one thing each: they open over the main window, stay until they are closed and don't block anything.</summary>
 internal sealed partial class MainWindow
 {
-    private enum Panel { Save, Settings, NewProject, OpenProject, Copies, Shortcuts, Face, Sigils, Wet, Brushes, Fonts, TextLooks, Symbols }
+    private enum Panel { Save, Settings, NewProject, OpenProject, Copies, Shortcuts, Face, Sigils, CleanSkin, Wet, Brushes, Fonts, TextLooks, Symbols }
 
     private readonly HashSet<Panel> panels = new();
     private readonly HashSet<Panel> panelsRaised = new();
@@ -58,6 +58,12 @@ internal sealed partial class MainWindow
     {
         if (p == Panel.Save)
             plugin.SaveConfig();
+        // What was found is big, and the mods can change until the next time.
+        if (p == Panel.CleanSkin)
+        {
+            eraser.Close();
+            ForgetCleanThumbs();
+        }
     }
 
     private void DrawPanels((Vector2 Pos, Vector2 Size)? main)
@@ -80,6 +86,7 @@ internal sealed partial class MainWindow
             Panel.Shortcuts => (T("Keyboard shortcuts", "Atajos de teclado"), FontAwesomeIcon.Keyboard, 680f, 0f, false),
             Panel.Face => (T("Face options", "Opciones de la cara"), FontAwesomeIcon.Smile, 420f, 0f, false),
             Panel.Sigils => (T("Sigil library", "Biblioteca de sigilos"), FontAwesomeIcon.Cross, 580f, 540f, true),
+            Panel.CleanSkin => (T("Erase from my skin", "Borrar de mi piel"), FontAwesomeIcon.Eraser, 520f, 540f, true),
             Panel.Wet => (T("Wet skin", "Piel mojada"), FontAwesomeIcon.Tint, 470f, 0f, false),
             Panel.Fonts => (T("Font library", "Biblioteca de fuentes"), FontAwesomeIcon.Font, 760f, 620f, true),
             Panel.TextLooks => (T("Text styles", "Estilos de texto"), FontAwesomeIcon.Magic, 620f, 520f, true),
@@ -152,6 +159,9 @@ internal sealed partial class MainWindow
                 break;
             case Panel.Sigils:
                 DrawSigils(CurrentGroup);
+                break;
+            case Panel.CleanSkin:
+                DrawCleanSkin(CurrentGroup);
                 break;
             case Panel.Wet:
                 DrawWetSkin(CurrentGroup);

@@ -42,6 +42,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         DisposeBody3D();
         DisposeBrushPreview();
         DisposeSigils();
+        DisposeCleanSkin();
         DisposeMakeup();
         DisposeText();
     }

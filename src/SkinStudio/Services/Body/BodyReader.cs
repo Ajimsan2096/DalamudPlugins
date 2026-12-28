@@ -155,7 +155,7 @@ internal static class BodyReader
             {
                 details.Add($"Body shape: {ex.Message}");
             }
-            var name = groups.SelectMany(g => g.Parts).Where(p => p.Slot is BodySlot.Body or BodySlot.Legs).Select(p => ModName(root, p.ModelSource))
+            var name = groups.SelectMany(g => g.Parts).Where(p => p.Slot is BodySlot.Body or BodySlot.Legs).Select(p => CleanSkinFinder.OwnerOf(root, p.ModelSource))
                              .GroupBy(n => n, StringComparer.OrdinalIgnoreCase).OrderByDescending(n => n.Count()).ThenByDescending(n => n.Key.Length > 0).FirstOrDefault()?.Key ?? string.Empty;
             return BodyShape.Of(groups, name, deforms, parents, details);
         }
@@ -166,9 +166,6 @@ internal static class BodyReader
             return null;
         }
     }
-
-    private static string ModName(string root, string source) =>
-        root.Length > 0 && SafePath.IsInside(root, source) ? System.IO.Path.GetRelativePath(root, source).Split('/', '\\')[0] : string.Empty;
 
     private static SkinGroup? MainFace(List<SkinGroup> groups)
     {

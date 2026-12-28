@@ -159,8 +159,8 @@ public static class BodyMove
         return layers.Select(l => results[l.Layer.Id]).ToList();
     }
 
-    /// <summary>Whether a flat layer has a place on its texture: a pattern over the whole body doesn't.</summary>
-    public static bool CanMove(Layer l) => l.Mode == PlacementMode.Uv && !l.Tiled && l.PatternId.Length == 0 && l.Kind != LayerKind.Material;
+    /// <summary>Whether a flat layer has a place on its texture: a pattern over the whole body doesn't, and the clean skin of one body is not that of another.</summary>
+    public static bool CanMove(Layer l) => l.Mode == PlacementMode.Uv && !l.Tiled && l.PatternId.Length == 0 && l.Kind != LayerKind.Material && !l.Restores;
 
     // ---------------------------------------------------------------- as a picture
 

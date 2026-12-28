@@ -188,7 +188,7 @@ internal sealed partial class MainWindow
             afterLayerList = DuplicateSelection;
         if (Ui.MenuRow(FontAwesomeIcon.Unlink, T("Ungroup", "Desagrupar"), T("Ungroup: each layer is painted on its own again.", "Desagrupar: cada capa vuelve a pintarse por separado."), Ui.Accent))
             afterLayerList = () => Ungroup(members);
-        if (members.Any(l => l.Image != null) &&
+        if (members.Any(l => l.Image != null && !l.Restores) &&
             Ui.MenuRow(FontAwesomeIcon.FileExport, T("Save as PNG…", "Guardar como PNG…"), T("Save as PNG pictures (one per layer, with a transparent background): the relief as a normal map with only the scar, to use on another body or in another program.",
                                                                                               "Guardar como imágenes PNG (una por capa, con el fondo transparente): el relieve como normal map solo con la cicatriz, para usarlo en otro cuerpo o en otro programa."), Ui.Accent))
             ExportLayers(members, LayerGroups.NameOf(members));
@@ -366,6 +366,13 @@ internal sealed partial class MainWindow
         if (clipboard is not { Count: > 0 } || Ws.Scan is not { } scan)
             return;
         var copies = LayerGroups.Copy(clipboard);
+        // Clean skin is only good for the skin it was found for.
+        if (copies.RemoveAll(c => c.Restores && Ws.Group(c.GroupKey) == null) > 0 && copies.Count == 0)
+        {
+            Plugin.Notify(T("Clean skin can't be pasted on another body: look for that of this one with “Erase from my skin…”.",
+                            "La piel limpia no se puede pegar en otro cuerpo: busca la de este con «Borrar de mi piel…»."), true);
+            return;
+        }
         var current = CurrentGroup;
         var moved = 0;
         foreach (var c in copies.Where(c => c.Mode == PlacementMode.Uv && Ws.Group(c.GroupKey) == null))
@@ -404,7 +411,8 @@ internal sealed partial class MainWindow
 
     private void ExportLayers(IReadOnlyList<Layer> layers, string name)
     {
-        var list = layers.Where(l => l.NeedsPicture && l.Image != null).ToList();
+        // The skin a layer brings back is not of who paints on it.
+        var list = layers.Where(l => l.NeedsPicture && l.Image != null && !l.Restores).ToList();
         if (list.Count == 0)
         {
             Plugin.Notify(T("Nothing to save: these layers have no picture loaded.", "Nada que guardar: estas capas no tienen imagen cargada."), true);

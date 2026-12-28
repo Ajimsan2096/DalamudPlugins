@@ -1,5 +1,36 @@
 [
   {
+    "Version": "1.4.0",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Erase tattoos that are already in your skin, or only parts of them: “Erase from my skin…”, in the Add menu. It finds the same skin without the tattoo in your mods, on any body, and the brush brings it out where you paint. The eraser brings the tattoo back.",
+        "It shows how much each skin is like yours, to find the right one. If you don't have it installed, open the body mod or its texture. The relief and the shine come back too when the tattoo had changed them.",
+        "The skin without the tattoo is needed: your body mod usually has it. For the face, use “Make-up…”."
+      ],
+      "es": [
+        "Borra tatuajes que ya vienen en tu piel, o solo partes de ellos: «Borrar de mi piel…», en el menú Añadir. Encuentra en tus mods la misma piel sin el tatuaje, con cualquier cuerpo, y el pincel la saca donde pintas. El borrador devuelve el tatuaje.",
+        "Dice cuánto se parece cada piel a la tuya, para dar con la buena. Si no la tienes instalada, abre el mod del cuerpo o su textura. El relieve y el brillo también vuelven cuando el tatuaje los había cambiado.",
+        "Hace falta la piel sin el tatuaje: tu mod de cuerpo suele tenerla. Para la cara, usa «Maquillaje…»."
+      ],
+      "de": [
+        "Lösche Tattoos, die schon in deiner Haut stecken, oder nur Teile davon: „Von meiner Haut löschen…“ im Menü Hinzufügen. Es findet in deinen Mods dieselbe Haut ohne das Tattoo, bei jedem Körper, und der Pinsel holt sie hervor, wo du malst. Der Radierer holt das Tattoo zurück.",
+        "Es zeigt, wie sehr jede Haut deiner gleicht, damit du die richtige findest. Wenn du sie nicht installiert hast, öffne die Körper-Mod oder ihre Textur. Auch Relief und Glanz kommen zurück, wenn das Tattoo sie verändert hatte.",
+        "Die Haut ohne das Tattoo wird gebraucht: Meist hat sie deine Körper-Mod. Für das Gesicht nimm „Make-up…“."
+      ],
+      "fr": [
+        "Efface des tatouages déjà dans ta peau, ou seulement des parties : « Effacer de ma peau… », dans le menu Ajouter. Il trouve dans tes mods la même peau sans le tatouage, sur n'importe quel corps, et le pinceau la fait apparaître là où tu peins. La gomme ramène le tatouage.",
+        "Il indique à quel point chaque peau ressemble à la tienne, pour trouver la bonne. Si tu ne l'as pas installée, ouvre le mod du corps ou sa texture. Le relief et la brillance reviennent aussi quand le tatouage les avait changés.",
+        "Il faut la peau sans le tatouage : ton mod de corps l'a en général. Pour le visage, utilise « Maquillage… »."
+      ],
+      "ja": [
+        "肌に最初から入っているタトゥーの全体や一部を消せるようになりました：「追加」メニューの「肌から消す…」。どのボディでも、Modの中からタトゥーのない同じ肌を探し、ブラシで塗ったところにその肌を出します。消しゴムでタトゥーが戻ります。",
+        "正しい肌を見つけられるよう、それぞれがあなたの肌とどれくらい同じかを表示します。インストールしていない場合は、ボディModかそのテクスチャを開いてください。タトゥーが凹凸やツヤを変えていた場合は、それらも元に戻ります。",
+        "タトゥーのない肌が必要です。たいていはボディModに入っています。顔には「メイク…」を使ってください。"
+      ]
+    }
+  },
+  {
     "Version": "1.3.1",
     "Date": "2026-12-28",
     "Changes": {

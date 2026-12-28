@@ -506,6 +506,23 @@ si se vuelve al cuerpo de antes.
 - Se calcula en segundo plano con copias. Al terminar, una capa que haya cambiado mientras tanto se deja como está; las demás se
   cambian en un solo paso de deshacer (`ProjectEditor.Exchange`).
 
+### Borrar un tatuaje de la piel
+
+- **Qué hace falta.** Un tatuaje que viene en la textura no se distingue de la piel: se borra sacando la piel que había debajo.
+  `Body/CleanSkin.cs` (`CleanSkinFinder`) la busca en los demás mods (y opciones) que cambian la misma ruta de juego; no hay que saber
+  qué cuerpo es ni apagar ningún mod. La del juego solo se ofrece si el modelo también es el del juego.
+- **Cuál es la buena.** `CleanSkin.Same`: cuántos triángulos del cuerpo tienen el mismo color en las dos. La piel sobre la que se hizo
+  el tatuaje es casi igual; por debajo de la mitad se avisa, porque es otra piel u otra distribución. La que se lleva no se ofrece, tampoco
+  recomprimida.
+- **Relieve y brillo.** Solo si los que se llevan son del mismo mod que el color y cambian: los de otro mod no son del tatuaje.
+- **Capas.** Hasta tres (color, relieve, brillo) enlazadas, debajo de todo, con `Layer.Restores` y la máscara a cero. Un trazo pinta las
+  tres máscaras (`RestoredTogether`). En `Baker` sustituyen todos los canales en vez de mezclarse: el relieve no se suma, y el alfa no es
+  opacidad (`Sampler.Channels`), sino un dato de la piel.
+- **Lo que no pueden hacer.** No se mueven, no pasan a otro cuerpo (`BodyMove.CanMove`, `SkinRemap`) y no salen en el diseño ni en PNG:
+  esa piel es de su autor.
+- `Services/Body/SkinEraser.cs` busca en segundo plano, de dos en dos para no llenar la memoria, y copia los archivos elegidos a la carpeta
+  del plugin tal como vienen. Pruebas: `CleanSkinTests`.
+
 ### Novedades (changelog)
 
 Igual en los tres plugins. `src/<Plugin>/Changelog.json` es la única fuente: una entrada por versión (`Version`,
@@ -690,5 +707,7 @@ Lo que las pruebas no pueden ver, porque depende de archivos reales:
 - Que el peso que se anuncia antes de guardar se parece al que se dice después, y que *Equilibrado* se ve bien en una cara.
 - La cara con Customize+: que la pose del personaje (`ModelPose`) trae los cambios de Customize+ y la local
   (`LocalPose`) no, para quitar la expresión; si no, se usa la pose entera y el estado lo dice.
+- *Borrar de mi piel*: que con Bibo+, Gen3 y TBSE la lista encuentra la piel sin tatuaje, cuánto tarda con muchos mods, y que los
+  bordes no se notan.
 - Si el color de piel del personaje tiñe la tinta: eso depende de los canales de la textura de máscara de la piel, que
   esta fase no toca.

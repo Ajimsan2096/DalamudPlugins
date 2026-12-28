@@ -32,7 +32,12 @@ public static class SkinRemap
                 }
                 if (BodyMove.CanMove(l))
                     (l.From, l.CheckPlace) = (layout.Id, true);
+                else if (l.Restores)
+                    l.CheckPlace = true;
             }
+            // Clean skin of another body is of no use on this one: without its own it is not painted.
+            if (l.Restores)
+                continue;
             if (!NoSkin(l, now))
                 continue;
             if (IsFacePaint(l.GroupKey))

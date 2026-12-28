@@ -485,7 +485,7 @@ internal sealed partial class MainWindow
                 TextMenuItems(l);
             else if (!l.Painted && l.PatternId.Length == 0 && Ui.MenuRow(FontAwesomeIcon.FolderOpen, T("Change the picture…", "Cambiar la imagen…"), l.ImagePath, Ui.Accent))
                 ChangePicture(l);
-            if (l.Image != null && Ui.MenuRow(FontAwesomeIcon.FileExport, T("Save as PNG…", "Guardar como PNG…"), T("What this layer paints, as a picture with a transparent background.",
+            if (l.Image != null && !l.Restores && Ui.MenuRow(FontAwesomeIcon.FileExport, T("Save as PNG…", "Guardar como PNG…"), T("What this layer paints, as a picture with a transparent background.",
                                                                                                                     "Lo que pinta esta capa, como imagen con el fondo transparente."), Ui.Accent))
                 ExportLayers(new[] { l }, l.Name.Length > 0 || l.Text != null ? NameOf(l) : Path.GetFileNameWithoutExtension(l.ImagePath));
         }
@@ -643,7 +643,8 @@ internal sealed partial class MainWindow
                 layer.ImagePath = files[0];
                 layer.Image = null;
                 layer.ImageError = null;
-                layer.Mask = null;
+                if (!layer.Restores)
+                    layer.Mask = null;
             });
             _ = Ws.Pictures.Load(layer);
         }, 1, StartFolder, true);

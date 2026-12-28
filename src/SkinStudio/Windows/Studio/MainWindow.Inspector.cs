@@ -86,7 +86,8 @@ internal sealed partial class MainWindow
         using var id = ImRaii.PushId("layer" + l.Id);
         InspectorHeader(IconOf(l), KindColor(l.Kind), l.Name, v => l.Name = v, LayerSummary(l), () => LayerMenuItems(l));
         DrawLayerProblems(l);
-        DrawSavedLooks(new[] { l });
+        if (!l.Restores)
+            DrawSavedLooks(new[] { l });
         if (l.Kind == LayerKind.Material)
         {
             DrawMaterialProperties(l);
@@ -98,12 +99,16 @@ internal sealed partial class MainWindow
         tabs.Add(InspectorTab.Look);
         if (!l.Fixed || l.Painted && l.Kind == LayerKind.Color)
             tabs.Add(InspectorTab.Adjust);
-        tabs.Add(InspectorTab.Placement);
+        if (!l.Restores)
+            tabs.Add(InspectorTab.Placement);
         tabs.Add(InspectorTab.Brush);
         switch (InspectorTabs(tabs, l))
         {
             case InspectorTab.Text:
                 DrawText(l);
+                break;
+            case InspectorTab.Look when l.Restores:
+                DrawCleanSkinLook(new[] { l });
                 break;
             case InspectorTab.Look:
                 DrawLook(l);
@@ -129,10 +134,12 @@ internal sealed partial class MainWindow
                         v => LayerGroups.Rename(members, v),
                         together ? TF("Group of {0} layers painted together", "Grupo de {0} capas pintadas a la vez", members.Count) : TF("Group of {0} layers", "Grupo de {0} capas", members.Count),
                         () => GroupMenuItems(members));
-        DrawSavedLooks(members);
+        var clean = members.All(l => l.Restores);
+        if (!members.Any(l => l.Restores))
+            DrawSavedLooks(members);
         var primary = Primary(members);
         var tabs = new List<InspectorTab> { InspectorTab.Look };
-        if (primary.NeedsPicture && together)
+        if (primary.NeedsPicture && together && !primary.Restores)
             tabs.Add(InspectorTab.Placement);
         if (primary.NeedsPicture)
             tabs.Add(InspectorTab.Brush);
@@ -143,6 +150,9 @@ internal sealed partial class MainWindow
                 break;
             case InspectorTab.Brush:
                 DrawBrush(primary);
+                break;
+            case InspectorTab.Look when clean:
+                DrawCleanSkinLook(members);
                 break;
             default:
                 DrawGroupLook(members, together);
@@ -180,7 +190,7 @@ internal sealed partial class MainWindow
 
     private string LayerSummary(Layer l)
     {
-        var kind = l.Text != null ? T("Text", "Texto") : l.Kind == LayerKind.Material ? T("Skin material", "Material de la piel") : l.Painted
+        var kind = l.Text != null ? T("Text", "Texto") : l.Kind == LayerKind.Material ? T("Skin material", "Material de la piel") : l.Restores ? T("Clean skin, to erase from yours", "Piel limpia, para borrar de la tuya") : l.Painted
             ? l.Kind switch
             {
                 LayerKind.Color => T("Colour painted by hand", "Color pintado a mano"),
@@ -193,7 +203,7 @@ internal sealed partial class MainWindow
                 LayerKind.Normal => T("Relief from a picture", "Relieve de una imagen"),
                 _ => T("Shine from a picture", "Brillo de una imagen"),
             };
-        var place = l.Kind == LayerKind.Material || l.Painted ? string.Empty
+        var place = l.Kind == LayerKind.Material || l.Painted || l.Restores ? string.Empty
             : l.Mode == PlacementMode.Projected ? T("on the body", "en el cuerpo")
             : l.Tiled ? T("repeated over the body", "repetida por el cuerpo") : T("on the texture", "en la textura");
         return (place.Length > 0 ? kind + " · " + place : kind) + (l.Visible ? string.Empty : " · " + T("hidden", "oculta"));
@@ -211,12 +221,12 @@ internal sealed partial class MainWindow
                                                                   "Corrige la imagen sin cambiar su archivo: colores, desvanecidos, fondo, tinta envejecida."), adjusted),
                 InspectorTab.Placement => (T("Placement", "Colocación"), T("Where it goes: move, turn, resize and bend it, on the texture or on the body.",
                                                                            "Dónde va: moverla, girarla, cambiar su tamaño y doblarla, en la textura o en el cuerpo."), false),
-                _ => (T("Brush", "Pincel"), T("How the brush and the eraser paint on it.", "Cómo pintan en ella el pincel y el borrador."), !l.Painted && l.Mask is { IsFull: false }),
+                _ => (T("Brush", "Pincel"), T("How the brush and the eraser paint on it.", "Cómo pintan en ella el pincel y el borrador."), !l.Painted && !l.Restores && l.Mask is { IsFull: false }),
             }).ToArray(), ref index))
         {
             // The brush's settings are for a brush in hand.
             if (tabs[index] == InspectorTab.Brush && tool == Tool.Move)
-                SetTool(l.Painted ? Tool.Brush : Tool.Erase);
+                SetTool(l.Painted || l.Restores ? Tool.Brush : Tool.Erase);
             else
                 ShowTab(tabs[index]);
         }

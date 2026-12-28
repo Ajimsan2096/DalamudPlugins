@@ -17,7 +17,7 @@ internal sealed partial class MainWindow
     private enum Tool { Move, Erase, Brush, Smudge, Blur }
     private Tool tool = Tool.Move;
 
-    private MaskStroke? stroke;
+    private readonly List<MaskStroke> maskStrokes = new();
     private readonly List<(Layer Layer, ICanvasStroke Stroke)> paintStrokes = new();
     private Layer? strokeLayer;
     private Projection strokeProjection;
@@ -87,20 +87,20 @@ internal sealed partial class MainWindow
 
     private void DrawBrushContents(Layer l)
     {
-        var hidden = !l.Painted && l.Mask is { IsFull: false };
+        var hidden = !l.Painted && !l.Restores && l.Mask is { IsFull: false };
         if (tool == Tool.Move)
         {
             Ui.Hint(T("Pick the brush or the eraser over the view to paint on this layer.", "Coge el pincel o el borrador, encima de la vista, para pintar en esta capa."));
-            if (Ui.Button(FontAwesomeIcon.PaintBrush, T("Pick the brush", "Coger el pincel"), l.Painted))
+            if (Ui.Button(FontAwesomeIcon.PaintBrush, T("Pick the brush", "Coger el pincel"), l.Painted || l.Restores))
                 SetTool(Tool.Brush);
             Ui.Flow(Ui.ButtonWidth(FontAwesomeIcon.Eraser, T("Pick the eraser", "Coger el borrador")));
-            if (Ui.Button(FontAwesomeIcon.Eraser, T("Pick the eraser", "Coger el borrador"), !l.Painted))
+            if (Ui.Button(FontAwesomeIcon.Eraser, T("Pick the eraser", "Coger el borrador"), !l.Painted && !l.Restores))
                 SetTool(Tool.Erase);
             DrawShowAllAgain(l, hidden);
             return;
         }
 
-        var targets = PaintedWith(l);
+        var targets = l.Restores ? RestoredTogether(l) : PaintedWith(l);
         if (targets.All(x => !x.Visible))
             Ui.Callout(FontAwesomeIcon.EyeSlash, Ui.Warning, null, () =>
             {
@@ -117,7 +117,9 @@ internal sealed partial class MainWindow
             Ui.Hint(tool == Tool.Smudge
                 ? T("Drags and mixes the colours already on this layer, like a finger on wet paint.", "Arrastra y mezcla los colores que ya hay en esta capa, como un dedo sobre pintura fresca.")
                 : T("Softens the edges and colours under the brush without moving them.", "Suaviza los bordes y colores que hay bajo el pincel sin moverlos."));
-        if (tool == Tool.Brush && !l.Painted && !hidden)
+        if (l.Restores)
+            DrawCleanSkinBrush(l);
+        else if (tool == Tool.Brush && !l.Painted && !hidden)
             Ui.Hint(T("Nothing is hidden on this picture, so the brush has nothing to bring back. To paint, add a layer to paint by hand with “Add”.",
                       "No hay nada oculto en esta imagen, así que el pincel no tiene nada que recuperar. Para pintar, añade una capa para pintar a mano con “Añadir”."));
         else if (!l.Painted)
@@ -419,9 +421,20 @@ internal sealed partial class MainWindow
             }
             return;
         }
+        if (l.Restores)
+        {
+            foreach (var r in RestoredTogether(l))
+                MaskFor(r, r.Image!.Width, r.Image.Height, brush);
+            return;
+        }
         var size = l.Tiled && Ws.Group(l.GroupKey)?.TextureFor(l.Kind)?.Image is { } tex ? (tex.Width, tex.Height) : (l.Image!.Width, l.Image.Height);
-        var mask = l.Mask?.Clone() ?? LayerMask.For(size.Item1, size.Item2);
-        stroke = new MaskStroke(mask, tool == Tool.Erase, brush, l.Mask?.Alpha);
+        MaskFor(l, size.Item1, size.Item2, brush);
+    }
+
+    private void MaskFor(Layer l, int width, int height, BrushSettings brush)
+    {
+        var mask = l.Mask?.Clone() ?? LayerMask.For(width, height);
+        maskStrokes.Add(new MaskStroke(mask, tool == Tool.Erase, brush, l.Mask?.Alpha));
         l.Mask = mask;
     }
 
@@ -439,10 +452,12 @@ internal sealed partial class MainWindow
     private void StrokeWith(Func<ICanvasStroke, bool> paint, Func<MaskStroke, bool> mask)
     {
         var painted = paintStrokes.Select(p => p.Stroke).ToArray();
-        var masked = stroke;
+        var masked = maskStrokes.ToArray();
         Ws.Strokes.Run(() =>
         {
-            var any = painted.Length == 0 && masked != null && mask(masked);
+            var any = false;
+            foreach (var ms in masked)
+                any |= mask(ms);
             foreach (var ps in painted)
                 any |= paint(ps);
             if (any)
@@ -471,7 +486,7 @@ internal sealed partial class MainWindow
 
     private void EndStroke()
     {
-        if (stroke == null && paintStrokes.Count == 0)
+        if (maskStrokes.Count == 0 && paintStrokes.Count == 0)
             return;
         var done = paintStrokes.Select(p => p.Stroke).ToArray();
         if (done.Length > 0)
@@ -483,7 +498,7 @@ internal sealed partial class MainWindow
                 if (tapered)
                     Ws.Painter.MarkDirty();
             });
-        stroke = null;
+        maskStrokes.Clear();
         paintStrokes.Clear();
         strokeLayer = null;
         Ed.End();

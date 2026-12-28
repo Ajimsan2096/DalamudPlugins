@@ -24,8 +24,8 @@ internal static class Design
     /// <summary>Relief weaker than this is kept as a fainter picture, so in other programs it doesn't cover the skin's own relief.</summary>
     private const float FullTilt = LayerExport.ReliefThreshold * 5;
 
-    /// <summary>Whether it can go in the pictures: materials are not one, and the wet patterns may only be shared inside a mod.</summary>
-    public static bool Holds(Layer l) => l.Visible && !l.IsGuide && l.Kind != LayerKind.Material && l.Image != null && WetSkin.Find(l.PatternId) == null;
+    /// <summary>Whether it can go in the pictures: materials are not one, the skin a layer brings back is its author's, and the wet patterns may only be shared inside a mod.</summary>
+    public static bool Holds(Layer l) => l.Visible && !l.IsGuide && l.Kind != LayerKind.Material && l.Image != null && !l.Restores && WetSkin.Find(l.PatternId) == null;
 
     /// <summary>Whether it changes with the colour of the skin under it, which the pictures don't have.</summary>
     public static bool NeedsSkin(Layer l) => Holds(l) && l.Kind == LayerKind.Color && l.Blend != BlendMode.Normal;

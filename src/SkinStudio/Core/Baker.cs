@@ -502,8 +502,9 @@ public static partial class Baker
         // Outside the picture there is nothing, not its last pixel again.
         if (st.X is < 0f or > 1f || st.Y is < 0f or > 1f)
             return 0f;
-        var raw = l.Adjust.Sample(l.Image, st);
-        var alpha = Layer.Solidify(raw.W, l.Layer.Solidity);
+        // The alpha of a skin is not how opaque it is.
+        var raw = l.Layer.Restores ? Sampler.Channels(l.Image, st) : l.Adjust.Sample(l.Image, st);
+        var alpha = l.Layer.Restores ? 1f : Layer.Solidify(raw.W, l.Layer.Solidity);
         if (alpha > 0 && !l.Adjust.None)
             alpha *= l.Adjust.Alpha(st, raw);
         if (alpha <= 0)
@@ -537,6 +538,28 @@ public static partial class Baker
         return sum.W <= 1e-6f ? Vector4.Zero : new Vector4(sum.X / sum.W, sum.Y / sum.W, sum.Z / sum.W, sum.W / (over.Rows * over.Columns));
     }
 
+    /// <summary>How much of the skin under it a layer that restores it brings back at a point, and all four channels of that skin.</summary>
+    private static float Restored(Prepared l, Vector2 uv, Vector2 st, Vector3 pos, Vector3 nrm, float weight, in TexelStep step, out Vector4 skin)
+    {
+        skin = default;
+        var amount = Math.Min(1f, l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f));
+        if (amount <= 0f)
+            return 0f;
+        var over = l.Over(uv, pos, nrm, st, step);
+        if (over.Single)
+        {
+            skin = Sampler.Channels(l.Image, st);
+            return amount;
+        }
+        for (var y = 0; y < over.Rows; y++)
+            for (var x = 0; x < over.Columns; x++)
+                skin += Sampler.Channels(l.Image, Vector2.Clamp(over.At(st, x, y), Vector2.Zero, Vector2.One));
+        skin /= over.Rows * over.Columns;
+        return amount;
+    }
+
+    private static byte Towards(byte from, float to, float k) => ToByte(from / 255f + (to - from / 255f) * k);
+
     private static Vector4 LookAt(Prepared l, Vector2 st)
     {
         var px = l.Adjust.Sample(l.Image, st);
@@ -566,6 +589,20 @@ public static partial class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
+            if (l.Layer.Restores)
+            {
+                var back = Restored(l, uv, st, pos, nrm, weight, step, out var skin);
+                if (back <= 0)
+                    continue;
+                var clean = NormalMath.Decode(ToByte(skin.X), ToByte(skin.Y), flipBase);
+                result = back >= 1f ? clean : Vector3.Normalize(Vector3.Lerp(result, clean, back));
+                dst[d4 + 2] = Towards(dst[d4 + 2], skin.Z, back);
+                // While only what is painted gives off light, the alpha is no longer that of the skin.
+                if (!o.Dark)
+                    dst[d4 + 3] = Towards(dst[d4 + 3], skin.W, back);
+                changed = true;
+                continue;
+            }
             if (l.Layer.Lights)
             {
                 var ink = Math.Min(1f, Ink(l, uv, st, pos, nrm, weight, step, out var colour));
@@ -630,6 +667,15 @@ public static partial class Baker
             if (!l.Projection.Map(uv, pos, nrm, out var st, out var weight))
                 continue;
             hits[i] = true;
+            if (l.Layer.Restores)
+            {
+                var back = Restored(l, uv, st, pos, nrm, weight, step, out var skin);
+                if (back <= 0)
+                    continue;
+                for (var channel = 0; channel < 4; channel++)
+                    dst[o4 + channel] = Towards(dst[o4 + channel], skin[channel], back);
+                continue;
+            }
             var raw = l.Tiles is { } tiles ? tiles.Sample(l.Image, pos, nrm) : Look(l, uv, st, pos, nrm, step);
             var cover = raw.W * l.Layer.Opacity * weight * (l.Mask?.Sample(st) ?? 1f);
             if (cover <= 0)

@@ -105,11 +105,12 @@ internal sealed partial class MainWindow
 
     private void LiftStroke(int path)
     {
-        var mask = stroke;
+        var masks = maskStrokes.ToArray();
         var paint = paintStrokes.Select(p => p.Stroke).ToArray();
         Ws.Strokes.Run(() =>
         {
-            mask?.Lift(path);
+            foreach (var ms in masks)
+                ms.Lift(path);
             foreach (var ps in paint)
                 ps.Lift(path);
         });

@@ -119,10 +119,12 @@ internal sealed partial class MainWindow
             (FontAwesomeIcon.ArrowsAlt, BarName(T("Move", "Mover")), T("Move and place (V)", "Mover y colocar (V)")),
             (FontAwesomeIcon.PaintBrush, BarName(T("Brush", "Pincel")), !paintable ? choose : painted
                 ? T("Brush (B): paints on this layer.", "Pincel (B): pinta en esta capa.")
+                : l is { Restores: true } ? T("Brush (B): erases the tattoo from your skin where you paint.", "Pincel (B): borra el tatuaje de tu piel donde pintas.")
                 : T("Brush (B): brings back what the eraser hid. To paint freely, add a layer to paint by hand (“Add”).",
                     "Pincel (B): recupera lo que ocultó el borrador. Para pintar libremente, añade una capa para pintar a mano (“Añadir”).")),
             (FontAwesomeIcon.Eraser, BarName(T("Eraser", "Borrador")), !paintable ? choose : painted
                 ? T("Eraser (E): takes away what you painted.", "Borrador (E): quita lo que pintaste.")
+                : l is { Restores: true } ? T("Eraser (E): brings back the skin as it was, tattoo included.", "Borrador (E): devuelve la piel como estaba, con el tatuaje.")
                 : T("Eraser (E): hides part of the picture. Nothing is lost: the brush brings it back.",
                     "Borrador (E): oculta parte de la imagen. No se pierde nada: el pincel la recupera.")),
             (FontAwesomeIcon.HandPointUp, BarName(T("Smudge", "Difuminar")), !paintable ? choose : painted

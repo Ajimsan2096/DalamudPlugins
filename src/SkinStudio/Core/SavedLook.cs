@@ -129,7 +129,7 @@ public sealed class SavedLook
     /// <summary>What new ones like these are, or null when they are not something that is added as it is: a folder of several things, or one layer of a scar.</summary>
     public static LookUse? UseOf(IReadOnlyList<Layer> layers)
     {
-        if (layers.Count == 0)
+        if (layers.Count == 0 || layers.Any(l => l.Restores))
             return null;
         if (layers.All(l => l.Makeup != MakeupPart.None))
             return LookUse.Makeup;

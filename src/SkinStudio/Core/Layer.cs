@@ -207,6 +207,9 @@ public sealed class Layer
 
     public bool Painted { get; set; }
 
+    /// <summary>Its picture is the skin without what is to be erased from it: where the layer shows, it takes the place of all the texture had, not only of its colour.</summary>
+    public bool Restores { get; set; }
+
     /// <summary>What a text layer says and how: its picture is drawn from it. Null in the rest.</summary>
     public TextStyle? Text { get; set; }
     /// <summary>The text its picture was drawn from. Another than that of <see cref="Text"/>: it is to be drawn again.</summary>
@@ -224,7 +227,7 @@ public sealed class Layer
     public bool NeedsPicture => Kind != LayerKind.Material;
 
     [JsonIgnore]
-    public bool Fixed => Tiled || PatternId.Length > 0 || Kind == LayerKind.Material || Painted;
+    public bool Fixed => Tiled || PatternId.Length > 0 || Kind == LayerKind.Material || Painted || Restores;
 
     [JsonIgnore]
     public RgbaImage? Image { get; set; }

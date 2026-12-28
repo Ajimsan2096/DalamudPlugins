@@ -33,7 +33,7 @@ internal sealed partial class MainWindow
         textPreview.Dispose();
     }
 
-    private static FontAwesomeIcon IconOf(Layer l) => l.Text != null ? FontAwesomeIcon.Font : KindIcon(l.Kind);
+    private static FontAwesomeIcon IconOf(Layer l) => l.Text != null ? FontAwesomeIcon.Font : l.Restores ? FontAwesomeIcon.Eraser : KindIcon(l.Kind);
 
     private static string NameOf(Layer l)
     {
