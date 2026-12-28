@@ -62,6 +62,9 @@ internal sealed class ProjectEditor
 
     public Layer? Find(Guid id) => layers.FirstOrDefault(l => l.Id == id);
 
+    /// <summary>What the pictures and masks only the undo history has take in memory.</summary>
+    public long HistoryBytes => history.Bytes(layers);
+
     public bool CanUndo => history.CanUndo;
     public bool CanRedo => history.CanRedo(layers);
 

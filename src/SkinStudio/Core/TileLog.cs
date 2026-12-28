@@ -150,6 +150,9 @@ public sealed class TileLog
 
     public static TileLog Of(byte[] data, int width, int height) => Logs.GetValue(data, _ => new TileLog(width, height));
 
+    /// <summary>Gives a picture made again, byte by byte as it was, the history it had.</summary>
+    public static void Restore(byte[] data, TileLog log) => Logs.AddOrUpdate(data, log);
+
     public static TileLog? Find(byte[] data) => Logs.TryGetValue(data, out var log) ? log : null;
 
     public static TileLog Continue(byte[] from, byte[] to, int width, int height)

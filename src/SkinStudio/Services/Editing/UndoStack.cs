@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DalamudPlugins.Shared.Textures;
+using System.Threading.Tasks;
 using SkinStudio.Core;
 
 namespace SkinStudio.Services;
@@ -9,7 +9,16 @@ namespace SkinStudio.Services;
 internal sealed class UndoStack
 {
     private const int Limit = 100;
-    private sealed record Step(List<Layer> Layers, object? Tag);
+    /// <summary>How many steps have their pictures ready, not to wait for them when undoing.</summary>
+    private const int Near = 2;
+
+    /// <summary>A state of the layers. Once in the history, the painted pictures are not in its layers but in <see cref="Pictures"/>.</summary>
+    private sealed record Step(List<Layer> Layers, object? Tag)
+    {
+        public Dictionary<Guid, PackedPicture> Pictures { get; } = new();
+    }
+
+    private Task packing = Task.CompletedTask;
 
     private readonly List<Step> undo = new();
     private readonly List<Step> redo = new();
@@ -36,7 +45,7 @@ internal sealed class UndoStack
     public List<Layer>? Undo(List<Layer> current)
     {
         Settle(current);
-        while (undo.Count > 0 && Same(undo[^1].Layers, current))
+        while (undo.Count > 0 && Same(undo[^1], current))
             undo.RemoveAt(undo.Count - 1);
         return Go(undo, redo, current);
     }
@@ -53,17 +62,18 @@ internal sealed class UndoStack
             return;
         if (!Same(pending.Layers, current))
         {
-            undo.Add(pending);
+            undo.Add(Stored(pending));
             if (undo.Count > Limit)
                 undo.RemoveAt(0);
             while (undo.Count > 1)
             {
                 var copies = OldPictures(undo, current);
-                if (copies.Count <= MaxPaintedCopies && copies.Sum(i => (long)i.Pixels.Length) + OldMasks(undo, current) <= MaxPaintedBytes)
+                if (copies.Count <= MaxPaintedCopies && copies.Sum(i => i.Bytes) + OldMasks(undo, current) <= MaxPaintedBytes)
                     break;
                 undo.RemoveAt(0);
             }
             redo.Clear();
+            Pack();
         }
         pending = null;
     }
@@ -74,21 +84,57 @@ internal sealed class UndoStack
             return null;
         var state = from[^1];
         from.RemoveAt(from.Count - 1);
-        to.Add(new Step(Copy(current), Tag));
+        to.Add(Stored(new Step(Copy(current), Tag)));
         Tag = state.Tag;
         var back = Copy(state.Layers);
+        foreach (var l in back)
+            if (state.Pictures.TryGetValue(l.Id, out var picture))
+                l.Image = picture.Open();
+        Pack();
         foreach (var l in back.Where(l => l.Text != null))
             l.Image = current.FirstOrDefault(c => c.Id == l.Id && c.TextKey == l.TextKey)?.Image;
         return back;
     }
 
     /// <summary>The painted pictures only the history keeps: those the project still shows cost nothing more.</summary>
-    private static List<RgbaImage> OldPictures(List<Step> steps, List<Layer> current)
+    private static List<PackedPicture> OldPictures(List<Step> steps, List<Layer> current) =>
+        steps.SelectMany(s => s.Pictures.Values).Distinct().Where(p => !current.Any(l => l.Image != null && p.Is(l.Image))).ToList();
+
+    private static Step Stored(Step step)
     {
-        var used = current.Where(l => l.Image != null).Select(l => l.Image!).ToHashSet<RgbaImage>(ReferenceEqualityComparer.Instance);
-        return steps.SelectMany(s => s.Layers).Where(l => l.Painted && l.Image != null && !used.Contains(l.Image)).Select(l => l.Image!)
-                    .Distinct<RgbaImage>(ReferenceEqualityComparer.Instance).ToList();
+        foreach (var l in step.Layers)
+            if (l.Painted && l.Image is { } image && step.Pictures.TryAdd(l.Id, PackedPicture.Of(image)))
+                l.Image = null;
+        return step;
     }
+
+    /// <summary>Makes the pictures of the history small, in the background, except those of the nearest steps.</summary>
+    private void Pack()
+    {
+        var work = new List<(PackedPicture Picture, PackedPicture? Before, bool Near)>();
+        var near = undo.TakeLast(Near).Concat(redo.TakeLast(Near)).SelectMany(s => s.Pictures.Values).ToHashSet();
+        foreach (var steps in new[] { undo, redo })
+        {
+            var last = new Dictionary<Guid, PackedPicture>();
+            foreach (var (id, picture) in steps.SelectMany(s => s.Pictures))
+            {
+                work.Add((picture, last.GetValueOrDefault(id), near.Contains(picture)));
+                last[id] = picture;
+            }
+        }
+        packing = packing.ContinueWith(_ =>
+        {
+            foreach (var (picture, before, ready) in work)
+                picture.Pack(before, ready);
+        }, TaskScheduler.Default);
+    }
+
+    /// <summary>What the pictures of the history take now.</summary>
+    public long Bytes(List<Layer> current) => OldPictures(undo, current).Concat(OldPictures(redo, current)).Distinct().Sum(p => p.Bytes) + OldMasks(undo, current) + OldMasks(redo, current);
+
+    public int Steps => undo.Count;
+
+    internal void WaitForPacking() => packing.Wait();
 
     /// <summary>What the masks only the history keeps take.</summary>
     private static long OldMasks(List<Step> steps, List<Layer> current)
@@ -106,6 +152,16 @@ internal sealed class UndoStack
         if (copy.Text != null)
             copy.Image = null;
         return copy;
+    }
+
+    private static bool Same(Step step, List<Layer> current)
+    {
+        if (step.Layers.Count != current.Count)
+            return false;
+        for (var i = 0; i < current.Count; i++)
+            if (current[i].Painted && current[i].Image is { } image && step.Pictures.TryGetValue(step.Layers[i].Id, out var picture) && !picture.Is(image))
+                return false;
+        return Same(step.Layers, current);
     }
 
     public static bool Same(IReadOnlyList<Layer> a, IReadOnlyList<Layer> b)

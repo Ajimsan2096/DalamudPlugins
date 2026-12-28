@@ -22,6 +22,10 @@ public static class MemoryTests
         Texts();
         Masks();
         Closes();
+        Packs();
+        History();
+        TexPieces();
+        Measures();
     }
 
     private static bool Gone(WeakReference reference)
@@ -136,5 +140,106 @@ public static class MemoryTests
         var done = 0;
         Closing.Each(() => done++, () => throw new InvalidOperationException("test"), () => done++);
         Check(done == 2, "closing: a part that fails doesn't leave the others open");
+    }
+
+    private static RgbaImage Noise(int w, int h, int seed)
+    {
+        var px = new byte[w * h * 4];
+        new Random(seed).NextBytes(px);
+        return new RgbaImage { Width = w, Height = h, Pixels = px };
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (PackedPicture A, PackedPicture B, byte[] First, byte[] Second, WeakReference Gone) Two()
+    {
+        // Not a multiple of 64, with noise, a plain part and a clear one.
+        var a = Noise(200, 130, 1);
+        Array.Fill(a.Pixels, (byte)77, 0, 200 * 70 * 4);
+        Array.Clear(a.Pixels, 200 * 70 * 4, 200 * 10 * 4);
+        TileLog.Of(a.Pixels, 200, 130);
+        var b = PaintCanvas.Copy(a);
+        b.Pixels[(100 * 200 + 150) * 4] ^= 1;
+        var (pa, pb) = (PackedPicture.Of(a), PackedPicture.Of(b));
+        pa.Pack(null, false);
+        pb.Pack(pa, false);
+        return (pa, pb, (byte[])a.Pixels.Clone(), (byte[])b.Pixels.Clone(), new WeakReference(a.Pixels));
+    }
+
+    private static void Packs()
+    {
+        var (a, b, first, second, gone) = Two();
+        Check(b.Bytes == 64 * 64 * 4 && a.Bytes < first.Length, $"packed: only the square a stroke touched is kept again ({b.Bytes})");
+        Check(Gone(gone), "packed: the whole picture is let go");
+        var (back, next) = (a.Open(), b.Open());
+        Check(back.Pixels.AsSpan().SequenceEqual(first) && next.Pixels.AsSpan().SequenceEqual(second), "packed: and comes back byte by byte");
+        Check(ReferenceEquals(PackedPicture.Of(back), a) && a.Is(back) && !b.Is(back), "packed: as the same picture");
+        Check(Seen.Now(next.Pixels).Since(Seen.Now(back.Pixels), 200, 130) is not null, "packed: and knows what it comes from, to repaint only what changed");
+    }
+
+    private static void History()
+    {
+        var history = new UndoStack();
+        var layers = new List<Layer> { new() { Painted = true, Image = PaintCanvas.Blank(LayerKind.Color, 1024, 1024) } };
+        var states = new List<byte[]>();
+        for (var i = 0; i < 10; i++)
+        {
+            history.Push(layers);
+            states.Add((byte[])layers[0].Image!.Pixels.Clone());
+            layers[0].Image = PaintCanvas.Copy(layers[0].Image!);
+            new PaintStroke(layers[0].Image!, new BrushSettings(BrushTip.Round, 1f, 1f), Vector4.One, false).To(new(0.05f + i * 0.09f, 0.5f), new(0.03f));
+        }
+        states.Add((byte[])layers[0].Image!.Pixels.Clone());
+        history.Push(layers);
+        history.WaitForPacking();
+        Check(history.Bytes(layers) < 4 * 1024 * 1024 * 3, $"history: ten strokes take little more than the nearest pictures ({history.Bytes(layers) >> 20} MB)");
+        var right = true;
+        for (var i = 9; i >= 0; i--)
+        {
+            layers = history.Undo(layers)!;
+            history.WaitForPacking();
+            right &= layers[0].Image!.Pixels.AsSpan().SequenceEqual(states[i]);
+        }
+        Check(right && history.Undo(layers) == null, "history: undoing brings back each picture as it was");
+        for (var i = 1; i <= 10; i++)
+        {
+            layers = history.Redo(layers)!;
+            history.WaitForPacking();
+            right &= layers[0].Image!.Pixels.AsSpan().SequenceEqual(states[i]);
+        }
+        Check(right && history.Redo(layers) == null, "history: and redoing too");
+    }
+
+    private static void TexPieces()
+    {
+        // Taller than what is written at once.
+        var image = Noise(600, 1500, 3);
+        var bytes = SkinStudio.Formats.TexWriter.ToBytes(image);
+        var back = TexReader.Read(bytes);
+        Check(back.Width == 600 && back.Height == 1500 && back.Pixels.AsSpan().SequenceEqual(image.Pixels), "tex: written in pieces, it reads the same");
+        var (small, w, h) = SkinStudio.Formats.TexWriter.Downsample(image.Pixels, 600, 1500);
+        var at = 80 + image.Pixels.Length;
+        Check(bytes[at] == small[2] && bytes[at + 2] == small[0] && bytes[at + (w * h - 1) * 4] == small[(w * h - 1) * 4 + 2], "tex: and so do its smaller copies");
+    }
+
+    private static void Measures()
+    {
+        var (times, spent) = (Perf.Times(Job.View3D), Perf.Milliseconds(Job.View3D));
+        using (Perf.Time(Job.View3D))
+        {
+            Check(Perf.Running.Contains(Job.View3D), "perf: says what is being done");
+            Thread.Sleep(20);
+        }
+        Check(!Perf.Running.Contains(Job.View3D) && Perf.Times(Job.View3D) == times + 1 && Perf.Milliseconds(Job.View3D) - spent >= 15 && Perf.Longest(Job.View3D) >= 15, "perf: and how long it took");
+
+        var (own, all) = PerfVerdict.Gpu(new[]
+        {
+            ("pid_12_luid_0x0_0x1_phys_0_eng_0_engtype_3D", 40.0), ("pid_123_luid_0x0_0x1_phys_0_eng_0_engtype_3D", 30.0), ("pid_12_luid_0x0_0x1_phys_0_eng_1_engtype_Copy", 5.0), ("odd", 99.0),
+        }, 12);
+        Check(own == 40 && all == 70, "perf: the graphics card is as busy as its busiest part");
+
+        PerfSample Sample() => new() { Busy = new double[Perf.Jobs.Length], RamFree = 8L << 30, RamTotal = 16L << 30, Vram = 2L << 30, VramBudget = 7L << 30, GpuAll = 60, CpuAll = 40, PerFrame = 1 };
+        Check(PerfVerdict.Of(new[] { Sample() }).Count == 0 && PerfVerdict.Of(Array.Empty<PerfSample>()).Count == 0, "perf: no trouble when there is none");
+        Check(PerfVerdict.Of(new[] { Sample() with { RamFree = 500L << 20, Vram = 7L << 30 } }).SequenceEqual(new[] { PerfTrouble.VideoMemory, PerfTrouble.Memory }), "perf: says which memory is full");
+        Check(PerfVerdict.Of(new[] { Sample() with { RamFree = null, RamTotal = null, Vram = null, GpuAll = null, CpuAll = null } }).Count == 0, "perf: what can't be measured is no trouble");
     }
 }

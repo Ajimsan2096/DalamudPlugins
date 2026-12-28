@@ -98,6 +98,23 @@ internal sealed class Painter
 
     public void Cancel() => cts?.Cancel();
 
+    /// <summary>
+    /// With the window closed, lets go of the paintings at full size, up to 128 MB for each texture. The game keeps what it shows, and the
+    /// next change makes them again. False while there is something to finish first.
+    /// </summary>
+    public bool LetGo()
+    {
+        if (session is not { } s)
+            return true;
+        if (Baking || Drafting || finished != Volatile.Read(ref wanted))
+            return false;
+        s.Finals.Clear();
+        WorkSize.Forget();
+        preview.LetGo();
+        Garbage.Tidy(true);
+        return true;
+    }
+
     public void Tick(BodyScan? scan, IEnumerable<Layer> layers)
     {
         if (scan == null)
@@ -133,6 +150,7 @@ internal sealed class Painter
 
     private void Draft(Session s, List<Layer> layers, BakeOptions options, int version)
     {
+        using var time = Perf.Time(Job.Draft);
         try
         {
             lock (s.Gate)
@@ -213,6 +231,7 @@ internal sealed class Painter
 
     private async Task Finish(Session s, List<Layer> layers, BakeOptions options, bool live, int divisor, int version, CancellationToken ct)
     {
+        using var time = Perf.Time(Job.Final);
         try
         {
             var jobs = TextureJob.Plan(s.Scan.Skins, layers);
@@ -261,6 +280,7 @@ internal sealed class Painter
             });
             ct.ThrowIfCancellationRequested();
             preview.Clean(files);
+            Garbage.Tidy();
         }
         catch (OperationCanceledException)
         {

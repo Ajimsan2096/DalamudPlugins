@@ -70,6 +70,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         }, () => disposed);
         Editor = new ProjectEditor(plugin.Configuration.Layers, this);
 
+        Monitor = new PerfMonitor(this);
         Plugin.Framework.Update += Tick;
         plugin.Penumbra.ModSettingsChanged += OnModSettingsChanged;
         plugin.Penumbra.Restarted += OnPenumbraRestarted;
@@ -94,7 +95,8 @@ internal sealed class Workspace : IProjectHost, IDisposable
         plugin.Penumbra.ModSettingsChanged -= OnModSettingsChanged;
         plugin.Penumbra.Restarted -= OnPenumbraRestarted;
         plugin.Glamourer.AppearanceChanged -= OnAppearanceChanged;
-        Closing.Each(Painter.Cancel,
+        Closing.Each(Monitor.Dispose,
+                     Painter.Cancel,
                      aside.Close,
                      Strokes.Wait,
                      () => saver.Done.Wait(TimeSpan.FromSeconds(20)),
@@ -109,8 +111,25 @@ internal sealed class Workspace : IProjectHost, IDisposable
 
     public IReadOnlyList<Layer> Layers => Editor.Layers;
 
+    private static readonly TimeSpan Away = TimeSpan.FromMinutes(1);
+    private DateTime seen;
+    private bool resting = true;
+
+    public PerfMonitor Monitor { get; }
+
+    /// <summary>Called each frame while the window is open.</summary>
+    public void Seen()
+    {
+        seen = DateTime.UtcNow;
+        resting = false;
+        Monitor.Start();
+    }
+
     private void Tick(IFramework _)
     {
+        using var time = Perf.Time(Job.Tick);
+        if (!resting && DateTime.UtcNow - seen > Away)
+            resting = !Scanning && Painter.LetGo();
         Editor.Tick();
         // What a drawn text saves must not be missing what is still being read.
         if (opening is { IsCompleted: true })
@@ -306,8 +325,10 @@ internal sealed class Workspace : IProjectHost, IDisposable
         OutOfDate = null;
         var started = DateTime.UtcNow;
         DiagLog.Info("Body Studio: reading the body");
+        var time = Perf.Time(Job.Reading);
         return reading = BodyReader.Read(plugin.Penumbra, Preview, aside, Identity(), Scan, plugin.Configuration.FaceWithCustomizePlus, plugin.Configuration.FaceWithSculpt, plugin.Configuration.SplitFaceSides).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
         {
+            time.Dispose();
             Scanning = false;
             if (disposed)
                 return;

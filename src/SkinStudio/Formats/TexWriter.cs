@@ -1,5 +1,4 @@
 using System;
-using System.Buffers;
 using System.IO;
 using System.Threading.Tasks;
 using DalamudPlugins.Shared.Textures;
@@ -9,6 +8,8 @@ namespace SkinStudio.Formats;
 
 public static class TexWriter
 {
+    /// <summary>Written a piece at a time: a buffer as big as the picture (64 MB) would stay in memory, one for each thread that ever wrote.</summary>
+    private const int Piece = 2 << 20;
     private const uint Type2D = 0x00800000;
     private const uint FormatB8G8R8A8 = 0x1450;
 
@@ -19,6 +20,7 @@ public static class TexWriter
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
             Write(fs, image, dazzle);
         File.Move(tmp, file, true);
+        Perf.Wrote(new FileInfo(file).Length);
     }
 
     public static byte[] ToBytes(RgbaImage image, float dazzle = 0f)
@@ -54,23 +56,28 @@ public static class TexWriter
 
         var level = image.Pixels;
         int lw = w, lh = h;
+        var bgra = new byte[(int)Math.Min(Math.Max(Piece, w * 4L), w * 4L * h)];
         for (var i = 0; i < levels; i++)
         {
-            var bgra = ArrayPool<byte>.Shared.Rent(lw * lh * 4);
             var from = level;
             var stride = lw * 4;
-            Parallel.For(0, lh, Work.Calm(), y =>
+            var rows = bgra.Length / stride;
+            for (var top = 0; top < lh; top += rows)
             {
-                for (int p = y * stride, end = p + stride; p < end; p += 4)
+                var start = top * stride;
+                var count = Math.Min(rows, lh - top);
+                Parallel.For(0, count, Work.Calm(), y =>
                 {
-                    bgra[p] = from[p + 2];
-                    bgra[p + 1] = from[p + 1];
-                    bgra[p + 2] = from[p];
-                    bgra[p + 3] = from[p + 3];
-                }
-            });
-            s.Write(bgra, 0, lw * lh * 4);
-            ArrayPool<byte>.Shared.Return(bgra);
+                    for (int o = y * stride, end = o + stride, p = start + o; o < end; o += 4, p += 4)
+                    {
+                        bgra[o] = from[p + 2];
+                        bgra[o + 1] = from[p + 1];
+                        bgra[o + 2] = from[p];
+                        bgra[o + 3] = from[p + 3];
+                    }
+                });
+                s.Write(bgra, 0, count * stride);
+            }
             if (i + 1 < levels)
                 (level, lw, lh) = Downsample(level, lw, lh, dazzle);
         }

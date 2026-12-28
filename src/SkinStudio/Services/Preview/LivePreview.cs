@@ -59,6 +59,7 @@ internal sealed class LivePreview
     public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face = null,
                                             IReadOnlySet<string>? facePaints = null, IReadOnlyDictionary<string, Vector3>? lights = null)
     {
+        using var time = Perf.Time(Job.Preview);
         Directory.CreateDirectory(folder);
         var n = Interlocked.Increment(ref counter);
         var files = new Dictionary<string, string>();
@@ -146,6 +147,7 @@ internal sealed class LivePreview
             stale = false;
             Error = null;
             penumbra.RedrawPlayer();
+            Perf.Redrew();
         }
         catch (Exception ex)
         {
@@ -178,6 +180,9 @@ internal sealed class LivePreview
             DiagLog.Debug(ex, "Body Studio: could not remove the preview");
         }
     }
+
+    /// <summary>Forgets what each file was written from, which holds the whole picture: the next time they are written again.</summary>
+    public void LetGo() => written.Clear();
 
     public void Forget()
     {

@@ -176,6 +176,7 @@ internal sealed class TextPainter : IDisposable
 
     private async Task<Drawn> Draw(TextStyle style, bool height, bool draft, CancellationToken ct)
     {
+        using var time = Perf.Time(Core.Job.Text);
         style = style.Repaired();
         var side = draft ? Math.Min(DraftSide, style.Side) : style.Side;
         TextPicture? picture = null;

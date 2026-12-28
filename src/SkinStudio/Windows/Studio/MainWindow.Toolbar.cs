@@ -135,6 +135,10 @@ internal sealed partial class MainWindow
                        T("What changed in the latest versions (also /bodystudio changelog).", "Qué ha cambiado en las últimas versiones (también /bodystudio changelog)."), Ui.Accent))
             plugin.ShowChangelog();
         ImGui.Separator();
+        if (Ui.MenuRow(FontAwesomeIcon.TachometerAlt, T("Performance", "Rendimiento"),
+                       T("What the game, your computer and Body Studio are using right now: processor, graphics card and memory (also /bodystudio perf).",
+                         "Lo que están usando ahora mismo el juego, tu ordenador y Body Studio: procesador, tarjeta gráfica y memoria (también /bodystudio perf)."), Ui.Accent))
+            Open(Panel.Performance);
         var problems = DiagLog.Count(DiagLog.Level.Warning);
         if (Ui.MenuRow(FontAwesomeIcon.Clipboard, T("Copy the report for problems", "Copiar el informe para problemas"),
                        T("Copy a full report for problems: versions, your body's files and materials, each layer, the preview and saving, your settings and the latest messages. Paste it when you report a problem. Your Windows user name is left out.",

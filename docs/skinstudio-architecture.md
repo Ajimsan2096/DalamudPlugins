@@ -533,6 +533,14 @@ Una imagen de 4096² ocupa 64 MB, así que lo que la apunta tiene que soltarla:
 - `TextPainter` suelta el dibujo de un texto borrado, y la ventana el cuerpo anterior si la vista 3D no se está viendo (`LetGoOfOldBody`).
 - `Parallel.For` siempre con `Work.Quick` o `Work.Calm`: sin límite se quedan con los núcleos del juego. Las imágenes de un proyecto se abren de
   tres en tres (`PictureStore`).
+- El historial guarda las pinturas en cuadros de 64×64 (`PackedPicture`): los que no cambian de un paso a otro son los mismos. Los dos pasos
+  más cercanos están además enteros, para no esperar al deshacer.
+- `Garbage.Tidy` pide a .NET que limpie, en segundo plano, tras unos 384 MB: con mucha RAM deja acumular varios GB de imágenes sueltas.
+- Nada de `ArrayPool` para imágenes enteras: cada hilo se queda la suya. `TexWriter` escribe por trozos.
+- Con la ventana cerrada un minuto, `Painter.LetGo` suelta lo pintado a tamaño completo.
+- **Medirlo.** `Perf.Time(Job.X)` apunta lo que tarda cada trabajo. `PerfMonitor` lo junta con lo que dice `SystemProbe` (CPU y RAM de Windows,
+  uso de la gráfica por los contadores PDH, memoria de vídeo por DXGI) desde que se abre la ventana. Se ve en *Rendimiento* y va, minuto a
+  minuto, en el informe. `PerfVerdict` dice qué está al límite.
 - Al cerrar el plugin, `Closing.Each` da todos los pasos aunque uno falle. Pruebas: `MemoryTests`.
 
 ### Novedades (changelog)

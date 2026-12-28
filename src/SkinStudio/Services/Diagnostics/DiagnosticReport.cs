@@ -153,6 +153,13 @@ internal static class DiagnosticReport
             Line($"saving: {ex.Saving} · status {ex.Status ?? "-"}{(ex.StatusIsError ? " (error)" : string.Empty)} · last saved folder '{cfg.LastSavedFolder}' · mod name '{cfg.ModName}' · enable after save {cfg.EnableAfterSave} · .pmp {(cfg.PmpFolder.Length > 0 ? Redactor.Clean(cfg.PmpFolder) + (cfg.PmpWithLayers ? " with layers" : string.Empty) : "no")} · layers kept {cfg.LayersKept}");
         });
 
+        Section("Performance");
+        Try("performance", () =>
+        {
+            foreach (var line in ws.Monitor.Describe())
+                Line(line);
+        });
+
         Section("Settings");
         Try("settings", () =>
         {

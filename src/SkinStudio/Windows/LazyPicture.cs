@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using DalamudPlugins.Shared.Textures;
+using SkinStudio.Core;
 using SkinStudio.Services;
 
 namespace SkinStudio.Windows;
@@ -16,8 +17,12 @@ internal sealed class LazyPicture : IDisposable
 
     public IDalamudTextureWrap? Wrap { get; private set; }
 
-    public static Task<IDalamudTextureWrap> Upload(int width, int height, ReadOnlyMemory<byte> rgba, string name) =>
-        Plugin.TextureProvider.CreateFromRawAsync(RawImageSpecification.Rgba32(width, height), rgba, name);
+    public static async Task<IDalamudTextureWrap> Upload(int width, int height, ReadOnlyMemory<byte> rgba, string name)
+    {
+        using var time = Perf.Time(Job.Upload);
+        Perf.Uploaded(width * 4L * height);
+        return await Plugin.TextureProvider.CreateFromRawAsync(RawImageSpecification.Rgba32(width, height), rgba, name).ConfigureAwait(false);
+    }
 
     public IDalamudTextureWrap? Show(object wanted, string name, Func<RgbaImage> draw)
     {

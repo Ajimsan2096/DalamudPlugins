@@ -291,6 +291,7 @@ internal sealed partial class MainWindow
         (requestedKey, requestedMoving, requestedAt) = (key, moving, Environment.TickCount64);
         renderTask = Task.Run(async () =>
         {
+            using var time = Perf.Time(Job.View3D);
             var watch = Stopwatch.StartNew();
             var allColors = new List<RgbaImage?>(colors.Length + look.Count);
             var allNormals = new List<RgbaImage?>(normals);

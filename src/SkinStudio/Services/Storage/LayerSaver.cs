@@ -57,6 +57,7 @@ internal sealed class LayerSaver
         await strokes.Done.ConfigureAwait(false);
         await Task.Run(() =>
         {
+            using var time = Perf.Time(Job.Save);
             try
             {
                 masks.Save(layers);

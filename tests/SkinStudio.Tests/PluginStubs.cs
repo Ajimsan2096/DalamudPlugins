@@ -60,6 +60,8 @@ namespace SkinStudio.Services
 
         public void Stop() { }
 
+        public void LetGo() { }
+
         public void Clean(Dictionary<string, string>? keep) { }
     }
 }

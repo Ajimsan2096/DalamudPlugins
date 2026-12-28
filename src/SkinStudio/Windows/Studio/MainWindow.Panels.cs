@@ -13,7 +13,7 @@ namespace SkinStudio.Windows;
 /// <summary>The small windows for one thing each: they open over the main window, stay until they are closed and don't block anything.</summary>
 internal sealed partial class MainWindow
 {
-    private enum Panel { Save, Settings, NewProject, OpenProject, Copies, Shortcuts, Face, Sigils, CleanSkin, Wet, Brushes, Fonts, TextLooks, Symbols }
+    private enum Panel { Save, Settings, NewProject, OpenProject, Copies, Shortcuts, Face, Sigils, CleanSkin, Wet, Brushes, Fonts, TextLooks, Symbols, Performance }
 
     private readonly HashSet<Panel> panels = new();
     private readonly HashSet<Panel> panelsRaised = new();
@@ -91,6 +91,7 @@ internal sealed partial class MainWindow
             Panel.Wet => (T("Wet skin", "Piel mojada"), FontAwesomeIcon.Tint, 470f, 0f, false),
             Panel.Fonts => (T("Font library", "Biblioteca de fuentes"), FontAwesomeIcon.Font, 760f, 620f, true),
             Panel.TextLooks => (T("Text styles", "Estilos de texto"), FontAwesomeIcon.Magic, 620f, 520f, true),
+            Panel.Performance => (T("Performance", "Rendimiento"), FontAwesomeIcon.TachometerAlt, 460f, 0f, false),
             Panel.Symbols => (T("Symbols and characters", "Símbolos y caracteres"), FontAwesomeIcon.Icons, 660f, 520f, true),
             _ => (T("Brush library", "Biblioteca de pinceles"), FontAwesomeIcon.PaintBrush, 760f, 560f, true),
         };
@@ -175,6 +176,9 @@ internal sealed partial class MainWindow
                 break;
             case Panel.TextLooks:
                 DrawTextLooks();
+                break;
+            case Panel.Performance:
+                DrawPerformance();
                 break;
             case Panel.Symbols:
                 DrawSymbols();

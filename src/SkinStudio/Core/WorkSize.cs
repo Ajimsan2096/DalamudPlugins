@@ -48,6 +48,13 @@ public static class WorkSize
         return big;
     }
 
+    /// <summary>Lets go of the enlarged textures. They are made again when they are needed.</summary>
+    public static void Forget()
+    {
+        lock (Enlarged)
+            Enlarged.Clear();
+    }
+
     public static RgbaImage Resize(RgbaImage src, int w, int h)
     {
         var dst = new byte[w * h * 4];

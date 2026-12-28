@@ -137,6 +137,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     /// <summary>What has to be done once per frame, whether the main window or only the face editor is showing.</summary>
     private void PrepareFrame()
     {
+        Ws.Seen();
         if (AnyMouseDown)
             Ws.Painter.Hold();
         PrepareSkins();

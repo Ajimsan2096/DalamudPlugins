@@ -74,7 +74,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Body Studio: tattoos and normal maps on your character's skin. /bodystudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings · changelog: what's new · report: copy a report for problems.",
+            HelpMessage = "Open Body Studio: tattoos and normal maps on your character's skin. /bodystudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings · changelog: what's new · perf: what the game and the plugin are using · report: copy a report for problems.",
         });
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         foreach (var old in OldCommands)
@@ -139,6 +139,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DrawUi()
     {
+        using var time = Perf.Time(Job.Window);
         if (Volatile.Read(ref saveAt) is var at and not 0 && DateTime.UtcNow.Ticks >= at && !ImGui.IsAnyMouseDown())
             WriteConfig();
         using var colours = PluginTheme.Push();
@@ -162,6 +163,10 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "report":
                 Windows.MainWindow.CopyReport(this);
+                break;
+            case "perf":
+            case "performance":
+                mainWindow.OpenPerformance();
                 break;
             case "changelog":
             case "news":

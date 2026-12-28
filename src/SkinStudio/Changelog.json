@@ -1,5 +1,41 @@
 [
   {
+    "Version": "1.4.3",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Fixed: painting could fill the computer's memory with several gigabytes after a while, until everything got slow. In our long test it now levels off at less than half.",
+        "New: “Performance”, in the help menu (or /bodystudio perf). It shows live what the game, your computer and Body Studio are using: processor, graphics card and memory, and what is at its limit.",
+        "The report for problems now says how all of that went, minute by minute. If the game gets slow, copy it at that moment and send it.",
+        "A minute after you close the window, Body Studio lets go of its largest pictures."
+      ],
+      "es": [
+        "Corregido: pintar podía acabar llenando la memoria del ordenador con varios gigas, hasta que todo iba lento. En nuestra prueba larga ahora se estabiliza en menos de la mitad.",
+        "Nuevo: «Rendimiento», en el menú de ayuda (o /bodystudio perf). Muestra en directo lo que usan el juego, tu ordenador y Body Studio: procesador, tarjeta gráfica y memoria, y qué está al límite.",
+        "El informe para problemas ahora dice cómo ha ido todo eso, minuto a minuto. Si el juego se pone lento, cópialo en ese momento y envíalo.",
+        "Un minuto después de cerrar la ventana, Body Studio suelta sus imágenes más grandes."
+      ],
+      "de": [
+        "Behoben: Beim Malen konnte sich der Arbeitsspeicher nach einer Weile mit mehreren Gigabyte füllen, bis alles langsam wurde. In unserem Langzeittest pendelt er sich jetzt bei weniger als der Hälfte ein.",
+        "Neu: „Leistung“ im Hilfemenü (oder /bodystudio perf). Zeigt live, was das Spiel, dein Computer und Body Studio verbrauchen: Prozessor, Grafikkarte und Speicher, und was am Limit ist.",
+        "Der Problembericht zeigt jetzt Minute für Minute, wie sich das alles entwickelt hat. Wenn das Spiel langsam wird, kopiere ihn genau dann und schick ihn.",
+        "Eine Minute nach dem Schließen des Fensters gibt Body Studio seine größten Bilder frei."
+      ],
+      "fr": [
+        "Corrigé : peindre pouvait finir par remplir la mémoire de l'ordinateur de plusieurs gigaoctets, jusqu'à tout ralentir. Dans notre test prolongé, elle se stabilise maintenant à moins de la moitié.",
+        "Nouveau : « Performances », dans le menu d'aide (ou /bodystudio perf). Il montre en direct ce qu'utilisent le jeu, ton ordinateur et Body Studio : processeur, carte graphique et mémoire, et ce qui est à sa limite.",
+        "Le rapport de problème indique maintenant l'évolution de tout cela, minute par minute. Si le jeu ralentit, copie-le à ce moment-là et envoie-le.",
+        "Une minute après la fermeture de la fenêtre, Body Studio libère ses plus grandes images."
+      ],
+      "ja": [
+        "修正:ペイントを続けるとメモリを数GB使ってしまい、全体が重くなることがありました。長時間のテストでは、半分以下で安定するようになりました。",
+        "新機能:ヘルプメニューの「パフォーマンス」(または /bodystudio perf)。ゲーム、パソコン、Body Studioが使っているプロセッサー、グラフィックボード、メモリと、限界に達しているものをリアルタイムで表示します。",
+        "問題報告用のレポートに、その推移が1分ごとに入るようになりました。ゲームが重くなったら、そのときにコピーして送ってください。",
+        "ウィンドウを閉じて1分たつと、Body Studioは大きな画像をメモリから解放します。"
+      ]
+    }
+  },
+  {
     "Version": "1.4.2",
     "Date": "2026-12-28",
     "Changes": {

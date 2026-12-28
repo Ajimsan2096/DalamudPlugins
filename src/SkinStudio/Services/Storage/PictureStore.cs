@@ -55,6 +55,10 @@ internal sealed class PictureStore
                     return;
                 layer.Image = img;
                 layer.ImageError = null;
+                // A painting is only of its layer, and the first stroke makes another picture: this one would be kept for nothing.
+                if (layer.Painted)
+                    lock (cache)
+                        cache.Remove(path);
                 loaded(layer);
             });
             return true;

@@ -33,7 +33,11 @@ internal sealed class StrokeQueue
     {
         lock (gate)
         {
-            var next = tail.ContinueWith(_ => work(), TaskScheduler.Default);
+            var next = tail.ContinueWith(_ =>
+            {
+                using var time = Perf.Time(Job.Strokes);
+                return work();
+            }, TaskScheduler.Default);
             tail = next.ContinueWith(t =>
             {
                 if (t.Exception is { } ex)
