@@ -1546,5 +1546,9 @@
   "It has all of this, minute by minute since the window was opened. Copy it when the game is already slow.": "ウィンドウを開いてからの記録が1分ごとに入っています。ゲームが重くなっているときにコピーしてください。",
   "Of it, Body Studio's pictures": "うちBody Studioの画像",
   "Layers {0}, painting {1}, your body {2} and undo history {3}. The rest is other plugins, and what .NET hasn't cleaned up yet.": "レイヤー {0}、ペイント {1}、体 {2}、元に戻す履歴 {3}。残りはほかのプラグインと、.NETがまだ整理していない分です。",
-  "Since the game was started. Of it, {0} is the live preview's, whose files are deleted at the next change.": "ゲームを起動してからの合計です。うち{0}はライブプレビュー用で、そのファイルは次の変更時に削除されます。"
+  "Since the game was started. Of it, {0} is the live preview's, whose files are deleted at the next change.": "ゲームを起動してからの合計です。うち{0}はライブプレビュー用で、そのファイルは次の変更時に削除されます。",
+  "Raised scar": "盛り上がった傷跡",
+  "Healed scar": "治った傷跡",
+  "Fresh scar": "新しい傷跡",
+  "Outline scar": "輪郭の傷跡"
 }

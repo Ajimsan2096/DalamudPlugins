@@ -5,7 +5,7 @@ namespace SkinStudio.Core;
 
 public enum TextPreset
 {
-    Ink, FadedInk, OldTattoo, Red, White, FineLine, Hollow, Double, Sticker, Bold, Scar, Brand, Carved, Gold, RoseGold, Silver, Holo, Fire, Ice, Blood, Neon, NeonBlue, Toxic, Sunset, Sakura, Galaxy,
+    Ink, FadedInk, OldTattoo, Red, White, FineLine, Hollow, Double, Sticker, Bold, Scar, RaisedScar, HealedScar, FreshScar, OutlineScar, Brand, Carved, Gold, RoseGold, Silver, Holo, Fire, Ice, Blood, Neon, NeonBlue, Toxic, Sunset, Sakura, Galaxy,
     Candy, Shadowed, Retro, Stamp,
 }
 
@@ -28,6 +28,27 @@ public static class TextPresets
         {
             Fill = Flat(0xE8A9A0) with { Opacity = 0.75f }, InnerShadow = Dark(0x9C4A46, 0.45f, 2, 4), Glow = Light(0xC46A62, 0.4f, 6), Bevel = new() { On = true, Size = 4, Soften = 2, LightOpacity = 0.5f, DarkOpacity = 0.35f },
             Wear = Worn(0.4f, 0.05f, 0.4f),
+        },
+        // Letters as scars: a swollen pale rim, an old faded one, a recent red one, and only the letters' edges, cut.
+        [TextPreset.RaisedScar] = new()
+        {
+            Fill = Flat(0xF2CFC6) with { Opacity = 0.9f }, Glow = Light(0xE9B2A8, 0.5f, 7) with { Spread = 0.1f },
+            Bevel = new() { On = true, Size = 5, Soften = 3, LightOpacity = 0.55f, DarkOpacity = 0.25f, Dark = Hex(0x8A4E48) }, Wear = Worn(0.15f, 0f, 0.25f),
+        },
+        [TextPreset.HealedScar] = new()
+        {
+            Fill = Flat(0xEFDAD2) with { Opacity = 0.6f }, Glow = Light(0xE6C7BD, 0.25f, 3),
+            Bevel = new() { On = true, Size = 2, Soften = 3, LightOpacity = 0.3f, DarkOpacity = 0.12f, Dark = Hex(0x8A5E56) }, Wear = Worn(0.22f, 0.03f, 0.55f),
+        },
+        [TextPreset.FreshScar] = new()
+        {
+            Fill = Flat(0xCF6E68) with { Opacity = 0.88f }, InnerShadow = Dark(0x7A2226, 0.5f, 2, 3), Glow = Light(0xD9726B, 0.6f, 10) with { Spread = 0.15f },
+            Bevel = new() { On = true, Size = 4, Soften = 1, LightOpacity = 0.45f, DarkOpacity = 0.4f, Dark = Hex(0x5A1418) }, Wear = Worn(0.25f, 0f, 0.3f),
+        },
+        [TextPreset.OutlineScar] = new()
+        {
+            Fill = Flat(0xEDB9AE) with { Kind = FillKind.None }, Stroke = Line(0xF0C4BA, 2.5f, StrokePlace.Centre), Glow = Light(0xD99388, 0.4f, 5),
+            Bevel = new() { On = true, Size = 2, Soften = 1, LightOpacity = 0.4f, DarkOpacity = 0.25f, Dark = Hex(0x8A4E48) }, Wear = Worn(0.2f, 0f, 0.3f),
         },
         [TextPreset.Brand] = new()
         {

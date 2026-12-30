@@ -1546,5 +1546,9 @@
   "It has all of this, minute by minute since the window was opened. Copy it when the game is already slow.": "Il contient tout cela, minute par minute depuis l'ouverture de la fenêtre. Copie-le quand le jeu est déjà lent.",
   "Of it, Body Studio's pictures": "Dont les images de Body Studio",
   "Layers {0}, painting {1}, your body {2} and undo history {3}. The rest is other plugins, and what .NET hasn't cleaned up yet.": "Calques {0}, peinture {1}, ton corps {2} et historique d'annulation {3}. Le reste vient d'autres plugins, et de ce que .NET n'a pas encore nettoyé.",
-  "Since the game was started. Of it, {0} is the live preview's, whose files are deleted at the next change.": "Depuis le lancement du jeu. Dont {0} pour l'aperçu en direct, dont les fichiers sont supprimés au changement suivant."
+  "Since the game was started. Of it, {0} is the live preview's, whose files are deleted at the next change.": "Depuis le lancement du jeu. Dont {0} pour l'aperçu en direct, dont les fichiers sont supprimés au changement suivant.",
+  "Raised scar": "Cicatrice en relief",
+  "Healed scar": "Cicatrice guérie",
+  "Fresh scar": "Cicatrice récente",
+  "Outline scar": "Cicatrice de contour"
 }

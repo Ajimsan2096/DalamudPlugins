@@ -1,5 +1,26 @@
 [
   {
+    "Version": "1.4.5",
+    "Date": "2026-12-30",
+    "Changes": {
+      "en": [
+        "Four new text styles to write with scars: Raised scar, Healed scar, Fresh scar and Outline scar (only the edges of the letters). In the text layer's Look, with any font."
+      ],
+      "es": [
+        "Cuatro estilos de texto nuevos para escribir con cicatrices: Cicatriz en relieve, Cicatriz curada, Cicatriz reciente y Cicatriz de contorno (solo los bordes de las letras). En el Aspecto de la capa de texto, con cualquier fuente."
+      ],
+      "de": [
+        "Vier neue Textstile, um mit Narben zu schreiben: Erhabene Narbe, Verheilte Narbe, Frische Narbe und Kontur-Narbe (nur die Ränder der Buchstaben). Im Aussehen der Textebene, mit jeder Schrift."
+      ],
+      "fr": [
+        "Quatre nouveaux styles de texte pour écrire en cicatrices : Cicatrice en relief, Cicatrice guérie, Cicatrice récente et Cicatrice de contour (seulement les bords des lettres). Dans l'Aspect du calque de texte, avec n'importe quelle police."
+      ],
+      "ja": [
+        "傷跡で文字を書ける新しいテキストスタイルを4つ追加：盛り上がった傷跡、治った傷跡、新しい傷跡、輪郭の傷跡（文字の縁だけ）。テキストレイヤーの「見た目」で、どのフォントでも使えます。"
+      ]
+    }
+  },
+  {
     "Version": "1.4.4",
     "Date": "2026-12-30",
     "Changes": {
