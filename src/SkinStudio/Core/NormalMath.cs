@@ -248,6 +248,10 @@ public sealed class HeightReliefs
     }
 
     private readonly List<Entry> entries = new();
+    private long bytes;
+
+    /// <summary>What they take in memory.</summary>
+    public long Bytes => Volatile.Read(ref bytes);
 
     public RgbaImage Of(RgbaImage height)
     {
@@ -278,6 +282,10 @@ public sealed class HeightReliefs
             entries.Add(entry);
             if (entries.Count > Kept)
                 entries.RemoveAt(0);
+            long all = 0;
+            foreach (var e in entries)
+                all += e.Made.Pixels.Length;
+            Volatile.Write(ref bytes, all);
             return entry.Made;
         }
     }

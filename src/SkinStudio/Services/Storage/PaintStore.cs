@@ -28,7 +28,8 @@ internal sealed class PaintStore
                 l.ImagePath = FileOf(l.Id);
     }
 
-    public void Save(IEnumerable<Layer> layers)
+    /// <param name="onlyNew">Only those that have no file yet: without it, a layer would be lost if the game crashed.</param>
+    public void Save(IEnumerable<Layer> layers, bool onlyNew = false)
     {
         var painted = layers.Where(l => l.Painted && l.Image != null).ToList();
         // What is noted here holds the whole picture: a deleted layer's would stay in memory.
@@ -38,12 +39,12 @@ internal sealed class PaintStore
         foreach (var l in painted)
         {
             var now = Seen.Now(l.Image!.Pixels);
-            if (written.TryGetValue(l.Id, out var w) && now.Same(w))
+            if (written.TryGetValue(l.Id, out var w) && now.Same(w) || onlyNew && File.Exists(FileOf(l.Id)))
                 continue;
             try
             {
                 Directory.CreateDirectory(folder);
-                TexWriter.Write(FileOf(l.Id), l.Image!);
+                TexWriter.Write(FileOf(l.Id), l.Image!, copies: false);
                 written[l.Id] = now;
             }
             catch (Exception ex)

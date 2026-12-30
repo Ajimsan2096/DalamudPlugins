@@ -86,8 +86,13 @@ internal sealed partial class MainWindow
              T("What the game waits for the plugin in each frame. At 60 frames per second each one has 16.7 ms.", "Lo que el juego espera al plugin en cada fotograma. A 60 por segundo, cada uno tiene 16,7 ms."));
         Pair(T("Memory of all plugins", "Memoria de todos los plugins"), $"{Amount(now.Net)} / {Amount(now.NetKept)}",
              T("In use, and taken from the computer. All of Dalamud's plugins share it.", "En uso, y tomada del ordenador. La comparten todos los plugins de Dalamud."));
+        Pair(T("Of it, Body Studio's pictures", "De ella, imágenes de Body Studio"), Amount(now.Ours),
+             TF("Layers {0}, painting {1}, your body {2} and undo history {3}. The rest is other plugins, and what .NET hasn't cleaned up yet.",
+                "Capas {0}, pintado {1}, tu cuerpo {2} e historial de deshacer {3}. El resto es de otros plugins, y lo que .NET aún no ha limpiado.",
+                Amount(now.Pictures.Layers), Amount(now.Pictures.Painting), Amount(now.Pictures.Body), Amount(now.History)));
         Pair(T("Undo history", "Historial de deshacer"), Amount(now.History), null);
-        Pair(T("Written to disk", "Escrito en el disco"), Amount(now.Written), T("Since the game was started.", "Desde que se abrió el juego."));
+        Pair(T("Written to disk", "Escrito en el disco"), Amount(now.Written), TF("Since the game was started. Of it, {0} is the live preview's, whose files are deleted at the next change.",
+             "Desde que se abrió el juego. De ello, {0} es de la vista previa, cuyos archivos se borran con el siguiente cambio.", Amount(Perf.BriefBytes)));
         Pair(T("Times your character was redrawn", "Veces que se redibujó tu personaje"), now.Redraws.ToString(),
              T("Each change of the live preview makes the game load your character again.", "Cada cambio de la vista previa hace que el juego vuelva a cargar tu personaje."));
         if (monitor.First is { } first && now.Utc - first.Utc > TimeSpan.FromMinutes(2))

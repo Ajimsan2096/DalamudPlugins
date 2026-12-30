@@ -1,5 +1,31 @@
 [
   {
+    "Version": "1.4.4",
+    "Date": "2026-12-30",
+    "Changes": {
+      "en": [
+        "Much less writing to disk while you paint: each brush stroke saved its whole layer again, gigabytes in a few minutes, which could slow down the computer. Now it saves when you pause, every 45 seconds at most, and when you close the window.",
+        "“Performance” says how much of the memory is Body Studio's, apart from that of other plugins."
+      ],
+      "es": [
+        "Escribe mucho menos en el disco mientras pintas: cada trazo guardaba otra vez su capa entera, varios gigas en pocos minutos, y eso podía ralentizar el ordenador. Ahora guarda cuando haces una pausa, cada 45 segundos como mucho, y al cerrar la ventana.",
+        "«Rendimiento» dice cuánta memoria es de Body Studio, aparte de la de otros plugins."
+      ],
+      "de": [
+        "Viel weniger Schreibzugriffe beim Malen: Jeder Pinselstrich speicherte seine ganze Ebene neu, mehrere Gigabyte in wenigen Minuten, was den Computer bremsen konnte. Jetzt wird gespeichert, wenn du eine Pause machst, spätestens alle 45 Sekunden, und beim Schließen des Fensters.",
+        "„Leistung“ zeigt, wie viel vom Speicher auf Body Studio entfällt, getrennt von anderen Plugins."
+      ],
+      "fr": [
+        "Beaucoup moins d'écriture sur le disque pendant que tu peins : chaque coup de pinceau enregistrait à nouveau tout son calque, plusieurs gigaoctets en quelques minutes, ce qui pouvait ralentir l'ordinateur. L'enregistrement se fait maintenant quand tu fais une pause, toutes les 45 secondes au plus, et à la fermeture de la fenêtre.",
+        "« Performances » indique la part de mémoire de Body Studio, séparée de celle des autres plugins."
+      ],
+      "ja": [
+        "ペイント中のディスクへの書き込みを大幅に減らしました。これまではストロークのたびにレイヤー全体を保存し、数分で数GBになってパソコンが重くなることがありました。今後は手を止めたとき、長くても45秒ごと、そしてウィンドウを閉じたときに保存します。",
+        "「パフォーマンス」に、ほかのプラグインとは別に、Body Studioが使っているメモリの量が表示されます。"
+      ]
+    }
+  },
+  {
     "Version": "1.4.3",
     "Date": "2026-12-28",
     "Changes": {

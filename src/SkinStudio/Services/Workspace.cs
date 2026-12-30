@@ -99,7 +99,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
                      Painter.Cancel,
                      aside.Close,
                      Strokes.Wait,
-                     () => saver.Done.Wait(TimeSpan.FromSeconds(20)),
+                     () => saver.Flush().Wait(TimeSpan.FromSeconds(20)),
                      () => Unsaved.Done.Wait(TimeSpan.FromSeconds(20)),
                      () => OtherBody.Store.Done.Wait(TimeSpan.FromSeconds(20)),
                      Texts.Dispose,
@@ -113,21 +113,36 @@ internal sealed class Workspace : IProjectHost, IDisposable
 
     private static readonly TimeSpan Away = TimeSpan.FromMinutes(1);
     private DateTime seen;
-    private bool resting = true;
+    private bool resting = true, written = true;
 
     public PerfMonitor Monitor { get; }
+
+    /// <summary>The bytes of the pictures in memory: those of the layers, of the painting and of the body that was read. Each one counts once.</summary>
+    public (long Layers, long Painting, long Body) Held()
+    {
+        var counted = new HashSet<byte[]>(ReferenceEqualityComparer.Instance);
+        long Sum(IEnumerable<byte[]?> all) => all.Where(p => p != null && counted.Add(p)).Sum(p => (long)p!.Length);
+        var body = Sum((Scan?.Skins.Concat(Scan.Groups) ?? Enumerable.Empty<SkinGroup>()).SelectMany(g => new[] { g.Diffuse, g.Normal, g.Mask }).Select(t => t?.Image.Pixels));
+        var layers = Sum(Layers.SelectMany(l => new[] { l.Image?.Pixels, l.Mask?.Alpha }));
+        return (layers, Sum(Painter.Held.Select(i => i.Pixels)) + Painter.ReliefBytes + Strokes.SpareBytes, body);
+    }
 
     /// <summary>Called each frame while the window is open.</summary>
     public void Seen()
     {
         seen = DateTime.UtcNow;
-        resting = false;
+        resting = written = false;
         Monitor.Start();
     }
 
     private void Tick(IFramework _)
     {
         using var time = Perf.Time(Job.Tick);
+        if (!written && DateTime.UtcNow - seen > TimeSpan.FromSeconds(1))
+        {
+            written = true;
+            saver.Flush();
+        }
         if (!resting && DateTime.UtcNow - seen > Away)
             resting = !Scanning && Painter.LetGo();
         Editor.Tick();
@@ -367,7 +382,7 @@ internal sealed class Workspace : IProjectHost, IDisposable
         Paintings.Name(Layers);
         saver.Save(Layers);
         var painted = Painter.PaintForSave(scan, Layers);
-        await saver.Done;
+        await saver.Flush();
         return await painted;
     }
 }

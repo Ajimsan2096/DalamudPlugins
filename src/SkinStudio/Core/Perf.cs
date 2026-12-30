@@ -16,7 +16,7 @@ public static class Perf
 
     private static readonly long[] spent = new long[Jobs.Length], longest = new long[Jobs.Length];
     private static readonly int[] times = new int[Jobs.Length], active = new int[Jobs.Length];
-    private static long wrote, uploaded;
+    private static long wrote, briefly, uploaded;
     private static int redraws;
 
     public readonly struct Scope(Job job) : IDisposable
@@ -42,11 +42,13 @@ public static class Perf
         return new Scope(job);
     }
 
-    public static void Wrote(long bytes) => Interlocked.Add(ref wrote, bytes);
+    /// <param name="brief">For the live preview, whose files last until the next change.</param>
+    public static void Wrote(long bytes, bool brief = false) => Interlocked.Add(ref brief ? ref briefly : ref wrote, bytes);
     public static void Uploaded(long bytes) => Interlocked.Add(ref uploaded, bytes);
     public static void Redrew() => Interlocked.Increment(ref redraws);
 
     public static long WrittenBytes => Volatile.Read(ref wrote);
+    public static long BriefBytes => Volatile.Read(ref briefly);
     public static long UploadedBytes => Volatile.Read(ref uploaded);
     public static int Redraws => Volatile.Read(ref redraws);
 
@@ -84,6 +86,10 @@ public sealed record PerfSample
     public long? VramBudget { get; init; }
     /// <summary>The pictures of the undo history.</summary>
     public long History { get; init; }
+    /// <summary>The pictures of the layers, of the painting and of the body that was read.</summary>
+    public (long Layers, long Painting, long Body) Pictures { get; init; }
+    /// <summary>What the plugin has, of all the memory of <see cref="Net"/>.</summary>
+    public long Ours => History + Pictures.Layers + Pictures.Painting + Pictures.Body;
     public long Written { get; init; }
     public int Redraws { get; init; }
     public int Layers { get; init; }

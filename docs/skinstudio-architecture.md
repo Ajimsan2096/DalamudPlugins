@@ -538,6 +538,9 @@ Una imagen de 4096² ocupa 64 MB, así que lo que la apunta tiene que soltarla:
 - `Garbage.Tidy` pide a .NET que limpie, en segundo plano, tras unos 384 MB: con mucha RAM deja acumular varios GB de imágenes sueltas.
 - Nada de `ArrayPool` para imágenes enteras: cada hilo se queda la suya. `TexWriter` escribe por trozos.
 - Con la ventana cerrada un minuto, `Painter.LetGo` suelta lo pintado a tamaño completo.
+- Una pintura se escribe entera (64 MB) aunque el trazo sea pequeño, así que `LayerSaver` espera a una pausa de 6 s (45 s como mucho). Al momento
+  solo van las máscaras y las capas que aún no tienen archivo. `Flush` lo escribe ya: al cerrar la ventana, al guardar el mod y al salir. Los archivos de la vista previa van
+  marcados como temporales: Windows los deja en memoria mientras haya sitio.
 - **Medirlo.** `Perf.Time(Job.X)` apunta lo que tarda cada trabajo. `PerfMonitor` lo junta con lo que dice `SystemProbe` (CPU y RAM de Windows,
   uso de la gráfica por los contadores PDH, memoria de vídeo por DXGI) desde que se abre la ventana. Se ve en *Rendimiento* y va, minuto a
   minuto, en el informe. `PerfVerdict` dice qué está al límite.

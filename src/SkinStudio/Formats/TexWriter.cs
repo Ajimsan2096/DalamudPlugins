@@ -14,13 +14,31 @@ public static class TexWriter
     private const uint FormatB8G8R8A8 = 0x1450;
 
     /// <param name="dazzle">How bright the light in its alpha is (<see cref="LightFade.Dazzle"/>), for the smaller copies.</param>
-    public static void Write(string file, RgbaImage image, float dazzle = 0f)
+    /// <param name="copies">Whether it has smaller copies, which only the game uses.</param>
+    /// <param name="brief">It will be deleted soon: Windows then keeps it in memory while there is enough, instead of writing it to disk.</param>
+    public static void Write(string file, RgbaImage image, float dazzle = 0f, bool copies = true, bool brief = false)
     {
         var tmp = file + ".tmp";
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
-            Write(fs, image, dazzle);
+        {
+            if (brief)
+                Brief(tmp);
+            Write(fs, image, dazzle, copies);
+        }
         File.Move(tmp, file, true);
-        Perf.Wrote(new FileInfo(file).Length);
+        Perf.Wrote(new FileInfo(file).Length, brief);
+    }
+
+    private static void Brief(string file)
+    {
+        try
+        {
+            File.SetAttributes(file, FileAttributes.Temporary);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // It is only written as any other.
+        }
     }
 
     public static byte[] ToBytes(RgbaImage image, float dazzle = 0f)
@@ -30,11 +48,11 @@ public static class TexWriter
         return ms.ToArray();
     }
 
-    public static void Write(Stream s, RgbaImage image, float dazzle = 0f)
+    public static void Write(Stream s, RgbaImage image, float dazzle = 0f, bool copies = true)
     {
         int w = image.Width, h = image.Height;
         var levels = 1;
-        while (levels < 13 && (w >> levels > 0 || h >> levels > 0))
+        while (copies && levels < 13 && (w >> levels > 0 || h >> levels > 0))
             levels++;
         var header = new byte[80];
         BitConverter.GetBytes(Type2D).CopyTo(header, 0);

@@ -70,7 +70,7 @@ internal sealed class LivePreview
                 var (px, w, h) = TexWriter.Downsample(img.Pixels, img.Width, img.Height, dazzle);
                 img = new RgbaImage { Width = w, Height = h, Pixels = px };
             }
-            TexWriter.Write(file, img, dazzle);
+            TexWriter.Write(file, img, dazzle, brief: true);
         }
         foreach (var (game, img) in textures)
         {

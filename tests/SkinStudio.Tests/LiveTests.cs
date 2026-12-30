@@ -318,10 +318,10 @@ public static class LiveTests
             }
             new MaskStroke(layer.Mask!, true, 1f, 1f).To(new(0.5f), new(0.3f));
             saver.Save(new[] { layer });
-            saver.Done.Wait();
+            saver.Flush().Wait();
             var file = new FileInfo(layer.ImagePath);
             var expected = Path.Combine(folder, "expected.tex");
-            SkinStudio.Formats.TexWriter.Write(expected, layer.Image!);
+            SkinStudio.Formats.TexWriter.Write(expected, layer.Image!, copies: false);
             Check(file.Exists && File.ReadAllBytes(file.FullName).AsSpan().SequenceEqual(File.ReadAllBytes(expected)), "saving in the background: the file ends with the last stroke");
             var read = new Layer { Id = layer.Id };
             masks.Load(read);
@@ -339,9 +339,9 @@ public static class LiveTests
             first.Set();
             Thread.Sleep(200);
             second.Set();
-            saver.Done.Wait();
+            saver.Flush().Wait();
             queue.Wait();
-            SkinStudio.Formats.TexWriter.Write(expected, next.Image!);
+            SkinStudio.Formats.TexWriter.Write(expected, next.Image!, copies: false);
             Check(File.ReadAllBytes(next.ImagePath).AsSpan().SequenceEqual(File.ReadAllBytes(expected)), "saving in the background: a stroke painted while it waits is saved too");
         }
         finally

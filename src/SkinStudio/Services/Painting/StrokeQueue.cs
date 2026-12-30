@@ -47,6 +47,9 @@ internal sealed class StrokeQueue
         }
     }
 
+    /// <summary>What the copies made ahead take.</summary>
+    public long SpareBytes => spares.Sum(s => (long)s.From.Pixels.Length);
+
     public void Wait() => Done.Wait();
 
     /// <summary>Copies the pictures about to be painted, so that starting a stroke doesn't have to.</summary>

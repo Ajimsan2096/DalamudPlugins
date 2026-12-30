@@ -63,6 +63,7 @@ public sealed class LiveBake
     private bool dark;
 
     public RgbaImage Output { get; }
+    public RgbaImage Original => original;
     public IReadOnlyCollection<Guid> Reached => reached;
     /// <summary>Whether a layer left light on it. Without any, a normal map keeps the alpha it had.</summary>
     public bool Lit { get; private set; }

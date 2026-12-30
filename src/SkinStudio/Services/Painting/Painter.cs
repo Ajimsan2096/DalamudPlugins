@@ -32,7 +32,7 @@ internal sealed class Painter
         public ConcurrentDictionary<string, RgbaImage> Originals { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<(string Path, TextureSize Size), RgbaImage> Bases { get; } = new();
         public Dictionary<string, LiveBake> Drafts { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, LiveBake> Finals { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public ConcurrentDictionary<string, LiveBake> Finals { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, TileSet> Rough { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, TileSet> Fine { get; } = new(StringComparer.OrdinalIgnoreCase);
         public HeightReliefs Heights { get; } = new();
@@ -95,6 +95,12 @@ internal sealed class Painter
         Interlocked.Increment(ref revision);
         MarkDirty();
     }
+
+    /// <summary>The pictures it keeps to paint quickly, some of them more than once.</summary>
+    public IEnumerable<RgbaImage> Held => session is not { } s ? Enumerable.Empty<RgbaImage>() :
+        s.Finals.Values.SelectMany(b => new[] { b.Output, b.Original }).Concat(s.Originals.Values).Concat(s.Shown.Values);
+
+    public long ReliefBytes => session?.Heights.Bytes ?? 0;
 
     public void Cancel() => cts?.Cancel();
 
@@ -253,7 +259,7 @@ internal sealed class Painter
                 result[path] = bake.Output;
             }
             foreach (var path in s.Finals.Keys.Where(p => !result.ContainsKey(p)).ToList())
-                s.Finals.Remove(path);
+                s.Finals.TryRemove(path, out _);
             ct.ThrowIfCancellationRequested();
             Settle(s, result, version);
             var problems = new List<string>();

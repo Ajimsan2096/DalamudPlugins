@@ -33,7 +33,7 @@ internal sealed class PerfMonitor : IDisposable
     private long frameAt;
     private int frames;
     private double worst, oursBefore, pauseBefore;
-    private long history;
+    private long history, ofLayers, ofPainting, ofBody;
     private int layers;
     private long heldAt;
 
@@ -82,6 +82,7 @@ internal sealed class PerfMonitor : IDisposable
         heldAt = Environment.TickCount64;
         Volatile.Write(ref history, workspace.Editor.HistoryBytes);
         layers = workspace.Layers.Count;
+        (ofLayers, ofPainting, ofBody) = workspace.Held();
     }
 
     private async Task Follow(nint device)
@@ -119,7 +120,7 @@ internal sealed class PerfMonitor : IDisposable
                     Busy = spent.Select((s, i) => (s - before[i]) / took * 100).ToArray(),
                     CpuGame = cpuGame, CpuAll = cpuAll, GpuGame = gpuGame, GpuAll = gpuAll, Ram = ram, RamFree = free, RamTotal = total,
                     Net = GC.GetTotalMemory(false), NetKept = GC.GetGCMemoryInfo(GCKind.Any).TotalCommittedBytes, GcPause = (paused - pause).TotalMilliseconds / took * 1000,
-                    Vram = vram, VramBudget = budget, History = Volatile.Read(ref history), Layers = layers, Written = Perf.WrittenBytes, Redraws = Perf.Redraws,
+                    Vram = vram, VramBudget = budget, History = Volatile.Read(ref history), Pictures = (ofLayers, ofPainting, ofBody), Layers = layers, Written = Perf.WrittenBytes + Perf.BriefBytes, Redraws = Perf.Redraws,
                 });
                 (at, before, pause, ours) = (now, spent, paused, mine);
             }
@@ -181,13 +182,13 @@ internal sealed class PerfMonitor : IDisposable
         lock (gate)
             (all, last) = (minutes.ToList(), samples.TakeLast(5).ToList());
         yield return $"graphics card: {Card ?? "unknown"} · {Mb(CardMemory)} MB";
-        yield return $"trouble now: {(PerfVerdict.Of(last) is { Count: > 0 } found ? string.Join(", ", found) : "none")} · written {Mb(Perf.WrittenBytes)} MB · sent to the card {Mb(Perf.UploadedBytes)} MB · redraws {Perf.Redraws} · clean-ups asked for {Garbage.Asked}, done {GC.CollectionCount(2)}";
+        yield return $"trouble now: {(PerfVerdict.Of(last) is { Count: > 0 } found ? string.Join(", ", found) : "none")} · written {Mb(Perf.WrittenBytes)} MB, and {Mb(Perf.BriefBytes)} MB of live preview · sent to the card {Mb(Perf.UploadedBytes)} MB · redraws {Perf.Redraws} · clean-ups asked for {Garbage.Asked}, done {GC.CollectionCount(2)}";
         foreach (var j in Perf.Jobs)
             if (Perf.Times(j) > 0)
                 yield return N($"  {j}: {Perf.Times(j)} times · {Perf.Milliseconds(j) / 1000:F1} s in all · {Perf.Milliseconds(j) / Perf.Times(j):F2} ms each · longest {Perf.Longest(j):F0} ms");
-        yield return "time | fps, longest frame ms, plugin ms per frame | CPU game/all % | GPU game/all % | RAM game, free MB | .NET used/kept MB, pauses ms/s | VRAM game/allowed MB | history MB, layers, written MB, redraws | busiest jobs %";
+        yield return "time | fps, longest frame ms, plugin ms per frame | CPU game/all % | GPU game/all % | RAM game, free MB | .NET used/kept MB, pauses ms/s | VRAM game/allowed MB | ours MB: history+layers+painting+body, number of layers, written MB, redraws | busiest jobs %";
         foreach (var s in all.Concat(last))
-            yield return N($"{s.Utc:HH:mm:ss} | {s.Fps:F0}, {s.Worst:F0}, {s.PerFrame:F2} | {P(s.CpuGame)}/{P(s.CpuAll)} | {P(s.GpuGame)}/{P(s.GpuAll)} | {Mb(s.Ram)}, {Mb(s.RamFree)} | {Mb(s.Net)}/{Mb(s.NetKept)}, {s.GcPause:F1} | {Mb(s.Vram)}/{Mb(s.VramBudget)} | {Mb(s.History)}, {s.Layers}, {Mb(s.Written)}, {s.Redraws} | ") +
+            yield return N($"{s.Utc:HH:mm:ss} | {s.Fps:F0}, {s.Worst:F0}, {s.PerFrame:F2} | {P(s.CpuGame)}/{P(s.CpuAll)} | {P(s.GpuGame)}/{P(s.GpuAll)} | {Mb(s.Ram)}, {Mb(s.RamFree)} | {Mb(s.Net)}/{Mb(s.NetKept)}, {s.GcPause:F1} | {Mb(s.Vram)}/{Mb(s.VramBudget)} | {Mb(s.History)}+{Mb(s.Pictures.Layers)}+{Mb(s.Pictures.Painting)}+{Mb(s.Pictures.Body)}, {s.Layers}, {Mb(s.Written)}, {s.Redraws} | ") +
                          string.Join(" ", Perf.Jobs.Where(j => s.Busy[(int)j] >= 1).OrderByDescending(j => s.Busy[(int)j]).Take(4).Select(j => N($"{j} {s.Busy[(int)j]:F0}")));
         foreach (var s in Stalls)
             yield return N($"stall {s.Utc:HH:mm:ss}: {s.Took:F0} ms · plugin {s.Ours:F0} · .NET clean-up {s.Collecting:F0} · doing: {(s.Doing.Length > 0 ? s.Doing : "nothing")}");

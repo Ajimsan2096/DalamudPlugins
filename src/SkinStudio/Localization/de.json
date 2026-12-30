@@ -1536,7 +1536,6 @@
   "In use, and taken from the computer. All of Dalamud's plugins share it.": "In Benutzung und vom Computer belegt. Alle Plugins von Dalamud teilen ihn sich.",
   "Undo history": "Verlauf zum Rückgängigmachen",
   "Written to disk": "Auf die Festplatte geschrieben",
-  "Since the game was started.": "Seit dem Start des Spiels.",
   "Times your character was redrawn": "So oft wurde dein Charakter neu gezeichnet",
   "Each change of the live preview makes the game load your character again.": "Bei jeder Änderung der Live-Vorschau lädt das Spiel deinen Charakter neu.",
   "Memory since {0}": "Speicher seit {0}",
@@ -1544,5 +1543,8 @@
   "% of the last 10 seconds": "% der letzten 10 Sekunden",
   "Nothing": "Nichts",
   "{0} stall(s) so far. The last, at {1}, took {2} ms, {3} of them the plugin's.": "Bisher {0} Hänger. Der letzte um {1} dauerte {2} ms, davon {3} durch das Plugin.",
-  "It has all of this, minute by minute since the window was opened. Copy it when the game is already slow.": "Er enthält all das, Minute für Minute seit dem Öffnen des Fensters. Kopiere ihn, wenn das Spiel schon langsam ist."
+  "It has all of this, minute by minute since the window was opened. Copy it when the game is already slow.": "Er enthält all das, Minute für Minute seit dem Öffnen des Fensters. Kopiere ihn, wenn das Spiel schon langsam ist.",
+  "Of it, Body Studio's pictures": "Davon Bilder von Body Studio",
+  "Layers {0}, painting {1}, your body {2} and undo history {3}. The rest is other plugins, and what .NET hasn't cleaned up yet.": "Ebenen {0}, Malen {1}, dein Körper {2} und Verlauf {3}. Der Rest sind andere Plugins und was .NET noch nicht aufgeräumt hat.",
+  "Since the game was started. Of it, {0} is the live preview's, whose files are deleted at the next change.": "Seit dem Start des Spiels. Davon {0} für die Live-Vorschau, deren Dateien bei der nächsten Änderung gelöscht werden."
 }

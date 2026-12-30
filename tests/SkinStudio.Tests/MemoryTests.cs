@@ -26,6 +26,7 @@ public static class MemoryTests
         History();
         TexPieces();
         Measures();
+        SavesOnPause();
     }
 
     private static bool Gone(WeakReference reference)
@@ -241,5 +242,52 @@ public static class MemoryTests
         Check(PerfVerdict.Of(new[] { Sample() }).Count == 0 && PerfVerdict.Of(Array.Empty<PerfSample>()).Count == 0, "perf: no trouble when there is none");
         Check(PerfVerdict.Of(new[] { Sample() with { RamFree = 500L << 20, Vram = 7L << 30 } }).SequenceEqual(new[] { PerfTrouble.VideoMemory, PerfTrouble.Memory }), "perf: says which memory is full");
         Check(PerfVerdict.Of(new[] { Sample() with { RamFree = null, RamTotal = null, Vram = null, GpuAll = null, CpuAll = null } }).Count == 0, "perf: what can't be measured is no trouble");
+    }
+
+    private static void SavesOnPause()
+    {
+        var folder = Directory.CreateTempSubdirectory("bodystudio-pause").FullName;
+        try
+        {
+            var paintings = new PaintStore(folder);
+            var saver = new LayerSaver(new MaskStore(folder), paintings, new StrokeQueue(), TimeSpan.FromMilliseconds(600), TimeSpan.FromSeconds(30));
+            var layer = new Layer { Painted = true, Image = Noise(64, 64, 0) };
+            paintings.Name(new[] { layer });
+            byte Saved() => TexReader.Read(layer.ImagePath).Pixels[0];
+            byte Next()
+            {
+                layer.Image = PaintCanvas.Copy(layer.Image!);
+                layer.Image.Pixels[0]++;
+                saver.Save(new[] { layer });
+                return layer.Image.Pixels[0];
+            }
+            var first = Next();
+            Check(SpinWait.SpinUntil(() => File.Exists(layer.ImagePath), 5000) && Saved() == first, "saving: a layer without a file is written at once");
+            for (var i = 0; i < 5; i++)
+                Next();
+            Thread.Sleep(100);
+            Check(Saved() == first, "saving: one that has it waits for a pause");
+            var last = layer.Image!.Pixels[0];
+            Check(SpinWait.SpinUntil(() => Saved() == last, 5000), "saving: and is written then, as it is last");
+            last = Next();
+            saver.Flush().Wait();
+            Check(Saved() == last, "saving: or at once when it is asked for");
+
+            var busy = new LayerSaver(new MaskStore(folder), paintings, new StrokeQueue(), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(300));
+            var from = Saved();
+            for (var i = 0; i < 12; i++)
+            {
+                layer.Image = PaintCanvas.Copy(layer.Image!);
+                layer.Image.Pixels[0]++;
+                busy.Save(new[] { layer });
+                Thread.Sleep(50);
+            }
+            Check(SpinWait.SpinUntil(() => Saved() != from, 5000), "saving: without a pause it doesn't wait forever");
+            busy.Flush().Wait();
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 }
