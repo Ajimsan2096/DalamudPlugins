@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "1.4.3.0",
+    "AssemblyVersion": "1.4.4.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- Write in any language, with thousands of fonts and effects.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798487108,
+    "LastUpdate": 1798633525,
     "DownloadCount": 0,
-    "Changelog": "- Fixed: painting could fill the computer's memory with several gigabytes after a while, until everything got slow. In our long test it now levels off at less than half.\n- New: \u201cPerformance\u201d, in the help menu (or /bodystudio perf). It shows live what the game, your computer and Body Studio are using: processor, graphics card and memory, and what is at its limit.\n- The report for problems now says how all of that went, minute by minute. If the game gets slow, copy it at that moment and send it.\n- A minute after you close the window, Body Studio lets go of its largest pictures."
+    "Changelog": "- Much less writing to disk while you paint: each brush stroke saved its whole layer again, gigabytes in a few minutes, which could slow down the computer. Now it saves when you pause, every 45 seconds at most, and when you close the window.\n- \u201cPerformance\u201d says how much of the memory is Body Studio's, apart from that of other plugins."
   }
 ]
