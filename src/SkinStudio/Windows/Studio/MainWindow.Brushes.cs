@@ -45,8 +45,6 @@ internal sealed partial class MainWindow
             Ui.Hint(T("Import brushes from your painting programs: Photoshop (.abr), Procreate (.brushset, .brush), Clip Studio (.sut), plain pictures (PNG, JPG, ZBrush alphas) or zips of them. They stay in your Body Studio folder.",
                       "Importa pinceles de tus programas de dibujo: Photoshop (.abr), Procreate (.brushset, .brush), Clip Studio (.sut), imágenes (PNG, JPG, alphas de ZBrush) o zips con ellos. Se guardan en tu carpeta de Body Studio."));
             ImportBrushesButton();
-            ImGui.SameLine();
-            TextBrushButton();
             DrawBrushNotice();
             return;
         }
