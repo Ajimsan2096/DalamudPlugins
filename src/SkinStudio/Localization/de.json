@@ -1550,5 +1550,10 @@
   "Raised scar": "Erhabene Narbe",
   "Healed scar": "Verheilte Narbe",
   "Fresh scar": "Frische Narbe",
-  "Outline scar": "Kontur-Narbe"
+  "Outline scar": "Kontur-Narbe",
+  "Scar · text": "Narbe · Text",
+  "Scar text": "Narben-Text",
+  "Letters as a scar: a name, a date or a word with the scar's colour and raised on the skin's relief. Write it, pick a font and place it like any text.": "Buchstaben als Narbe: ein Name, ein Datum oder ein Wort in der Farbe der Narbe und erhaben im Relief der Haut. Schreib es, wähle eine Schrift und platziere es wie jeden Text.",
+  "Write it as text": "Als Text schreiben",
+  "Adds a text with this scar's colour and relief (raised or sunk, as the brush is set): letters, a name or a date as a scar.": "Fügt einen Text mit der Farbe und dem Relief dieser Narbe hinzu (erhaben oder vertieft, wie der Pinsel eingestellt ist): Buchstaben, ein Name oder ein Datum als Narbe."
 }

@@ -1550,5 +1550,10 @@
   "Raised scar": "盛り上がった傷跡",
   "Healed scar": "治った傷跡",
   "Fresh scar": "新しい傷跡",
-  "Outline scar": "輪郭の傷跡"
+  "Outline scar": "輪郭の傷跡",
+  "Scar · text": "傷跡・テキスト",
+  "Scar text": "傷跡のテキスト",
+  "Letters as a scar: a name, a date or a word with the scar's colour and raised on the skin's relief. Write it, pick a font and place it like any text.": "傷跡としての文字：名前、日付、言葉を傷跡の色で、肌の凹凸に盛り上げて描きます。書いてフォントを選び、ほかのテキストと同じように配置します。",
+  "Write it as text": "テキストで書く",
+  "Adds a text with this scar's colour and relief (raised or sunk, as the brush is set): letters, a name or a date as a scar.": "この傷跡の色と凹凸（ブラシの設定どおり盛り上げるか凹ませる）でテキストを追加します。文字、名前、日付を傷跡にできます。"
 }

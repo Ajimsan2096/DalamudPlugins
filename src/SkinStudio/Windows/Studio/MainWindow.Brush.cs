@@ -373,6 +373,11 @@ internal sealed partial class MainWindow
                   "Ajusta el pincel y el color de la cicatriz; lo ya pintado se queda como está. Después puedes cambiar cualquier ajuste de abajo.")))).ToArray(),
                          ref now, true, fill: true))
             ApplyScarBrush(all[now], ScarColourLayer(l));
+        if (Ws.Group(l.GroupKey) is { } group && group.TextureFor(LayerKind.Color) != null &&
+            Ui.Button(FontAwesomeIcon.Font, T("Write it as text", "Escribirla como texto"),
+                      tooltip: T("Adds a text with this scar's colour and relief (raised or sunk, as the brush is set): letters, a name or a date as a scar.",
+                                 "Añade un texto con el color y el relieve de esta cicatriz (levantado o hundido, según el pincel): letras, un nombre o una fecha como cicatriz.")))
+            AddScarText(group, ScarColourLayer(l)?.PaintValue ?? (now >= 0 ? all[now].Colour : all[0].Colour), Cfg.BrushRaises);
     }
 
     private List<Layer> PaintedWith(Layer l)

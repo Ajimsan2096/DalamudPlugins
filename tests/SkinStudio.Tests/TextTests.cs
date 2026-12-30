@@ -133,6 +133,12 @@ internal static class TextTests
             if (Draw(Say("ab") with { Look = preset.Value }, 96) is not { } p || p.Image.Pixels.Where((_, i) => i % 4 == 3).Max() < 100)
                 Assert.Check(false, $"the style {preset.Key} can't be seen");
         Assert.Check(TextPresets.All.Count == Enum.GetValues<TextPreset>().Length, "every ready-made style is there");
+        // A text written as a scar: black letters, recoloured by the layer, whose darkness gives the relief, up or down.
+        var letters = Draw(Say("ab"), 128)!.Image;
+        static float Lean(RgbaImage n) => Enumerable.Range(0, n.Width * n.Height).Average(i => MathF.Abs(n.Pixels[i * 4] - 128) + MathF.Abs(n.Pixels[i * 4 + 1] - 128));
+        var up = NormalMath.FromInk(letters, null, 0.15f, ReliefSource.Detail, false);
+        var down = NormalMath.FromInk(letters, null, 0.15f, ReliefSource.Detail, true);
+        Assert.Check(Lean(up) > 1f && !up.Pixels.AsSpan().SequenceEqual(down.Pixels), "a scar text has relief, raised or sunk");
         using var stop = new CancellationTokenSource();
         stop.Cancel();
         var stopped = false;

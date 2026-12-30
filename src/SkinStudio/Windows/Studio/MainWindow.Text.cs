@@ -45,7 +45,30 @@ internal sealed partial class MainWindow
         return said.Length > 0 ? said : T("Empty text", "Texto vacío");
     }
 
-    private void AddText(SkinGroup group)
+    private void AddText(SkinGroup group) => AddText(group, null);
+
+    /// <summary>
+    /// A text written as a scar, with a scar's settings: the scar's colour, and relief that comes out of the skin (or into it,
+    /// for a fresh cut). It stays one text layer: what it says, its font and its shape can be changed like any text.
+    /// </summary>
+    private void AddScarText(SkinGroup group, Vector4 colour, bool raises) => AddText(group, l =>
+    {
+        l.Name = T("Scar · text", "Cicatriz · texto");
+        l.Tint = colour with { W = 1 };
+        l.TintMode = TintMode.Replace;
+        l.Opacity = Math.Clamp(colour.W + 0.2f, 0.5f, 0.95f);
+        if (group.TextureFor(LayerKind.Normal) != null || group.Normal != null)
+        {
+            l.InkRelief = ScarTextRelief;
+            l.ReliefFrom = ReliefSource.Detail;
+            l.ReliefSinks = !raises;
+        }
+    });
+
+    /// <summary>How high a scar text stands out of the skin (as the sigils written as a scar).</summary>
+    private const float ScarTextRelief = 1.2f;
+
+    private void AddText(SkinGroup group, Action<Layer>? scar)
     {
         var style = new TextStyle { Text = T("Your text", "Tu texto"), Font = Cfg.RecentFonts.FirstOrDefault() ?? new FontChoice() };
         var layer = new Layer
@@ -60,7 +83,10 @@ internal sealed partial class MainWindow
         };
         if (view == View.Body)
             PlaceOnBody(layer);
-        StartWithSaved(LookUse.Text, new[] { layer });
+        if (scar != null)
+            scar(layer); // black letters recoloured by the tint: their darkness is the relief
+        else
+            StartWithSaved(LookUse.Text, new[] { layer });
         Ed.Add(layer);
         SetTool(Tool.Move);
         ShowTab(InspectorTab.Text);

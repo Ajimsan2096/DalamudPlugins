@@ -107,6 +107,11 @@ internal sealed partial class MainWindow
                              "Tres capas que pinta a la vez un solo pincel: un relieve levantado, un color más claro o rosado y un ligero brillo. Pintas la línea una vez y las tres la siguen."),
                            Ui.Ink, problem: group.TextureFor(LayerKind.Normal) == null && group.Diffuse is not { Overlay: true } ? noTexture : null, width: column))
                 AddScar(group);
+            if (Ui.MenuRow(FontAwesomeIcon.Font, T("Scar text", "Texto de cicatriz"),
+                           T("Letters as a scar: a name, a date or a word with the scar's colour and raised on the skin's relief. Write it, pick a font and place it like any text.",
+                             "Letras como cicatriz: un nombre, una fecha o una palabra con el color de la cicatriz y levantadas en el relieve de la piel. Escríbelo, elige la fuente y colócalo como cualquier texto."),
+                           Ui.Ink, problem: group.TextureFor(LayerKind.Color) == null ? noTexture : null, width: column))
+                AddScarText(group, ScarBrushes[0].Colour, ScarBrushes[0].Raises);
             if (Ui.MenuRow(FontAwesomeIcon.Lightbulb, T("Glow", "Resplandor"), GlowBlockText(SkinGlow.Block(group)) is { } dark
                                ? dark + "\n" + T("A soft light colour is painted instead, with the airbrush.", "En su lugar se pinta un color claro y suave, con el aerógrafo.")
                                : T("Light that comes out of the skin where you paint, with the airbrush: it also shows in the dark. Its colour and brightness are in the layer.",

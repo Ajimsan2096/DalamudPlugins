@@ -1,5 +1,26 @@
 [
   {
+    "Version": "1.4.6",
+    "Date": "2026-12-31",
+    "Changes": {
+      "en": [
+        "Scar text: letters as a scar, with the same colour and relief as a painted scar. In Add, under Scar, or with “Write it as text” in the brush of a scar you are painting, which takes that scar's colour and whether it is raised or sunk. It stays a text: change what it says, its font and its shape at any time."
+      ],
+      "es": [
+        "Texto de cicatriz: letras como cicatriz, con el mismo color y relieve que una cicatriz pintada. En Añadir, debajo de Cicatriz, o con «Escribirla como texto» en el pincel de una cicatriz que estés pintando, que toma su color y si está levantada o hundida. Sigue siendo un texto: puedes cambiar lo que dice, la fuente y la forma cuando quieras."
+      ],
+      "de": [
+        "Narben-Text: Buchstaben als Narbe, mit derselben Farbe und demselben Relief wie eine gemalte Narbe. Unter Hinzufügen, bei Narbe, oder mit „Als Text schreiben“ im Pinsel einer Narbe, die du malst; er übernimmt ihre Farbe und ob sie erhaben oder vertieft ist. Es bleibt ein Text: Inhalt, Schrift und Form lassen sich jederzeit ändern."
+      ],
+      "fr": [
+        "Texte cicatrice : des lettres en cicatrice, avec la même couleur et le même relief qu'une cicatrice peinte. Dans Ajouter, sous Cicatrice, ou avec « L'écrire en texte » dans le pinceau d'une cicatrice que tu peins, qui reprend sa couleur et si elle est en relief ou creusée. Cela reste un texte : son contenu, sa police et sa forme se changent à tout moment."
+      ],
+      "ja": [
+        "傷跡のテキスト：描いた傷跡と同じ色と凹凸で文字を傷跡にできます。「追加」の「傷跡」の下、または描いている傷跡のブラシの「テキストで書く」から。後者はその傷跡の色と、盛り上がりか凹みかを引き継ぎます。テキストのままなので、内容・フォント・形はいつでも変えられます。"
+      ]
+    }
+  },
+  {
     "Version": "1.4.5",
     "Date": "2026-12-30",
     "Changes": {

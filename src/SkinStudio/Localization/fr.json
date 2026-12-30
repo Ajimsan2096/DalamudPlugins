@@ -1550,5 +1550,10 @@
   "Raised scar": "Cicatrice en relief",
   "Healed scar": "Cicatrice guérie",
   "Fresh scar": "Cicatrice récente",
-  "Outline scar": "Cicatrice de contour"
+  "Outline scar": "Cicatrice de contour",
+  "Scar · text": "Cicatrice · texte",
+  "Scar text": "Texte cicatrice",
+  "Letters as a scar: a name, a date or a word with the scar's colour and raised on the skin's relief. Write it, pick a font and place it like any text.": "Des lettres en cicatrice : un nom, une date ou un mot avec la couleur de la cicatrice et en relief sur la peau. Écris-le, choisis une police et place-le comme n'importe quel texte.",
+  "Write it as text": "L'écrire en texte",
+  "Adds a text with this scar's colour and relief (raised or sunk, as the brush is set): letters, a name or a date as a scar.": "Ajoute un texte avec la couleur et le relief de cette cicatrice (en relief ou creusé, selon le pinceau) : des lettres, un nom ou une date en cicatrice."
 }
