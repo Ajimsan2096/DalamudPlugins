@@ -29,6 +29,7 @@ Run("The paint brush and its tips", FeatureTests097.RunPaint);
 Run("Left and right: mirror strokes, the other side, deleting layers", MirrorTests.Run);
 Run("Sharp textures", QualityTests.Run);
 Run("Brushes: picture tips and imported brushes", BrushTests.Run);
+Run("Text brushes: fonts, tattoo and scar letters", TextBrushTests.Run);
 Run("One side of the face: the face paint", FacePaintTests.Run);
 
 Console.WriteLine();

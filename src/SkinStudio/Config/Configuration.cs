@@ -51,6 +51,17 @@ public sealed class Configuration : IPluginConfiguration
     public BrushTip BrushTip { get; set; } = BrushTip.Round;
     /// <summary>The imported picture tip the picture brush uses (<see cref="SkinStudio.Services.BrushLibrary"/>).</summary>
     public string BrushStampId { get; set; } = string.Empty;
+    /// <summary>The text brush maker: what was last written, with which font (file and index in it) and how.</summary>
+    public string TextBrushText { get; set; } = string.Empty;
+    public string TextBrushFont { get; set; } = string.Empty;
+    public int TextBrushFontIndex { get; set; }
+    public SkinStudio.Core.TextLook TextBrushLook { get; set; } = SkinStudio.Core.TextLook.RaisedScar;
+    public float TextBrushTracking { get; set; }
+    public float TextBrushWeight { get; set; }
+    public float TextBrushArc { get; set; }
+    public bool TextBrushHandCut { get; set; }
+    /// <summary>Font files the user picked for text brushes (besides the computer's fonts).</summary>
+    public System.Collections.Generic.List<string> TextFontFiles { get; set; } = new();
     /// <summary>Airbrush: how much each pass adds (0.02–1).</summary>
     public float BrushFlow { get; set; } = 0.15f;
     /// <summary>Painted layers: the share of each stroke at both ends that narrows to a point (0–0.5).</summary>

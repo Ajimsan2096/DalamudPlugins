@@ -245,6 +245,15 @@ internal sealed class BrushLibrary : IDisposable
         Save();
     }
 
+    /// <summary>A tip made in the plugin (a text brush) put in the library, in its pack; saved.</summary>
+    public BrushStamp Add(BrushStamp t)
+    {
+        WriteTip(t);
+        tips = tips.Append(t).ToList();
+        Save();
+        return t;
+    }
+
     /// <summary>A copy of a tip with its own settings (the same picture, saved again).</summary>
     public BrushStamp Duplicate(BrushStamp t, string name)
     {
