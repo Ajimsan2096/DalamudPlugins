@@ -6,31 +6,25 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>What the editor tells the rest of the plugin after a change to the layers.</summary>
+/// <summary>The mod the layers are saved as: its name, and the folder it was last saved in.</summary>
+internal readonly record struct ProjectName(string Name, string Folder);
+
 internal interface IProjectHost
 {
-    /// <summary>The layers changed while an edit goes on (a drag): paint again soon, nothing is written yet.</summary>
+    ProjectName Project { get => default; set { } }
+
     void Repaint();
 
-    /// <summary>An edit ended: write the project and paint again.</summary>
     void Save();
 
-    /// <summary>Layers were swapped for other copies (undo, redo, opening a project): their pictures may need opening.</summary>
     void Reloaded();
+
+    /// <summary>Finishes what is still being painted, before the layers are copied or replaced.</summary>
+    void Settle() { }
 }
 
-/// <summary>
-/// The one place the layer list changes: selection, every kind of edit and undo/redo. Windows and commands call it
-/// instead of touching the list, so each change is undoable, painted again and saved the same way.
-/// <para>
-/// Three shapes of edit: <see cref="Edit"/> for a single change (a button); <see cref="Begin"/> … <see cref="Live"/>
-/// … <see cref="End"/> for a drag or a slider (one undo step, written once at the end); and <see cref="Burst"/> for
-/// edits that come in quick taps (mouse wheel, arrow keys), merged into one step and written once they stop.
-/// </para>
-/// </summary>
 internal sealed class ProjectEditor
 {
-    /// <summary>How long a burst of taps keeps adding to the same undo step.</summary>
     public static readonly TimeSpan BurstGap = TimeSpan.FromSeconds(0.8);
 
     private readonly List<Layer> layers;
@@ -38,16 +32,24 @@ internal sealed class ProjectEditor
     private readonly UndoStack history = new();
     private readonly Func<DateTime> clock;
     private DateTime lastBurst = DateTime.MinValue;
+    private Guid? burstLayer;
     private bool burstUnsaved;
+
+    private sealed class Opened
+    {
+        public ProjectName Name;
+    }
+
+    private Opened opened = new();
 
     public ProjectEditor(List<Layer> layers, IProjectHost host, Func<DateTime>? clock = null)
     {
         this.layers = layers;
         this.host = host;
         this.clock = clock ?? (() => DateTime.UtcNow);
+        history.Tag = opened;
     }
 
-    /// <summary>The layers, bottom first. Read-only: change them through the editor.</summary>
     public IReadOnlyList<Layer> Layers => layers;
 
     public Guid? SelectedId { get; set; }
@@ -60,21 +62,23 @@ internal sealed class ProjectEditor
 
     public Layer? Find(Guid id) => layers.FirstOrDefault(l => l.Id == id);
 
+    /// <summary>What the pictures and masks only the undo history has take in memory.</summary>
+    public long HistoryBytes => history.Bytes(layers);
+
     public bool CanUndo => history.CanUndo;
-    public bool CanRedo => history.CanRedo;
+    public bool CanRedo => history.CanRedo(layers);
 
-    // ------------------------------------------------------------------ edit shapes
+    public void Begin()
+    {
+        host.Settle();
+        history.Push(layers);
+        lastBurst = DateTime.MinValue;
+    }
 
-    /// <summary>Remembers the layers before a change, so it can be undone (kept only if something really changes).</summary>
-    public void Begin() => history.Push(layers);
-
-    /// <summary>The change in progress moved on: paint again soon.</summary>
     public void Live() => host.Repaint();
 
-    /// <summary>The change in progress ended: write it.</summary>
     public void End() => host.Save();
 
-    /// <summary>One change, undoable and saved.</summary>
     public void Edit(Action change)
     {
         Begin();
@@ -82,19 +86,18 @@ internal sealed class ProjectEditor
         End();
     }
 
-    /// <summary>A change made of quick taps (wheel, arrows): one undo step per burst, written once the taps stop.</summary>
     public void Burst(Action change)
     {
         var now = clock();
-        if (now - lastBurst > BurstGap)
+        if (now - lastBurst > BurstGap || burstLayer != SelectedId)
             Begin();
         lastBurst = now;
+        burstLayer = SelectedId;
         change();
         burstUnsaved = true;
         host.Repaint();
     }
 
-    /// <summary>Call every frame: writes a burst that has stopped.</summary>
     public void Tick()
     {
         if (burstUnsaved && clock() - lastBurst > BurstGap)
@@ -104,9 +107,6 @@ internal sealed class ProjectEditor
         }
     }
 
-    // ------------------------------------------------------------------ list changes
-
-    /// <summary>Adds layers on top and selects the last one.</summary>
     public void Add(IEnumerable<Layer> added)
     {
         Begin();
@@ -118,9 +118,19 @@ internal sealed class ProjectEditor
         End();
     }
 
+    /// <summary>Adds layers under all the others.</summary>
+    public void AddBelow(IReadOnlyList<Layer> added)
+    {
+        if (added.Count == 0)
+            return;
+        Begin();
+        layers.InsertRange(0, added);
+        SelectedId = added[^1].Id;
+        End();
+    }
+
     public void Add(Layer layer) => Add(new[] { layer });
 
-    /// <summary>Takes <paramref name="removed"/> out and adds <paramref name="added"/> on top, as one undo step.</summary>
     public void Swap(IEnumerable<Layer> removed, IEnumerable<Layer> added)
     {
         Begin();
@@ -143,15 +153,14 @@ internal sealed class ProjectEditor
         End();
     }
 
-    /// <summary>A copy just above, a little to the side so both can be seen, and selected.</summary>
     public Layer Duplicate(Layer layer, string nameSuffix)
     {
         Begin();
         var copy = layer.Clone();
         copy.Name = layer.Name.Length > 0 ? layer.Name + nameSuffix : layer.Name;
-        if (layer.Mode == PlacementMode.Uv)
+        if (layer.Mode == PlacementMode.Uv && !layer.Fixed)
             copy.Center += new Vector2(0.03f, 0.03f);
-        else
+        else if (layer.Mode == PlacementMode.Projected)
         {
             var c = Projection.WorldCorners(layer);
             copy.Origin += (c[1] - c[0]) * 0.25f;
@@ -163,7 +172,6 @@ internal sealed class ProjectEditor
         return copy;
     }
 
-    /// <summary>Adds <paramref name="added"/> just above <paramref name="layer"/> (on top if it is not in the list) and selects it.</summary>
     public void InsertAbove(Layer layer, Layer added)
     {
         Begin();
@@ -173,7 +181,6 @@ internal sealed class ProjectEditor
         End();
     }
 
-    /// <summary>Takes several layers out at once (one undo step).</summary>
     public void DeleteAll(IEnumerable<Layer> removed)
     {
         var list = removed.Where(layers.Contains).ToList();
@@ -189,20 +196,24 @@ internal sealed class ProjectEditor
         End();
     }
 
-    /// <summary>Puts <paramref name="moving"/> where <paramref name="target"/> is (dropped on it in the list).</summary>
-    public void MoveOnto(Layer moving, Layer target)
+    public void MoveOnto(Layer moving, Layer target, Action? also = null)
     {
-        if (moving == target || !layers.Contains(moving) || !layers.Contains(target))
+        if (!layers.Contains(moving) || !layers.Contains(target))
+            return;
+        if (moving == target && also == null)
             return;
         Begin();
-        var to = layers.IndexOf(target);
-        layers.Remove(moving);
-        layers.Insert(Math.Clamp(to, 0, layers.Count), moving);
+        if (moving != target)
+        {
+            var to = layers.IndexOf(target);
+            layers.Remove(moving);
+            layers.Insert(Math.Clamp(to, 0, layers.Count), moving);
+        }
+        also?.Invoke();
         SelectedId = moving.Id;
         End();
     }
 
-    /// <summary>Moves a layer one step up (towards the top, +1) or down (−1).</summary>
     public void Shift(Layer layer, int by)
     {
         var at = layers.IndexOf(layer);
@@ -216,7 +227,6 @@ internal sealed class ProjectEditor
         });
     }
 
-    /// <summary>Swaps a layer for an edited copy of it (worked out on the side, kept only if it succeeded).</summary>
     public void Replace(Layer layer, Layer with)
     {
         var at = layers.IndexOf(layer);
@@ -225,12 +235,30 @@ internal sealed class ProjectEditor
         Edit(() => layers[at] = with);
     }
 
+    /// <summary>Puts other layers where some are, all in one step to undo.</summary>
+    public void Exchange(IReadOnlyList<(Guid Id, IReadOnlyList<Layer> Into)> with)
+    {
+        if (with.Count == 0)
+            return;
+        Edit(() =>
+        {
+            foreach (var (id, into) in with)
+                if (layers.FindIndex(l => l.Id == id) is var at && at >= 0)
+                {
+                    layers.RemoveAt(at);
+                    layers.InsertRange(at, into);
+                }
+        });
+    }
+
     public int IndexOf(Layer layer) => layers.IndexOf(layer);
 
-    /// <summary>All layers replaced (a new or opened project); undoable.</summary>
-    public void ReplaceAll(IEnumerable<Layer> with)
+    /// <summary>Opens another project. Undoing it brings back the layers and the mod they are saved as.</summary>
+    public void ReplaceAll(IEnumerable<Layer> with, ProjectName? project = null)
     {
         Begin();
+        if (project is { } name)
+            Switch(new Opened { Name = name });
         layers.Clear();
         layers.AddRange(with);
         SelectedId = layers.LastOrDefault()?.Id;
@@ -238,18 +266,32 @@ internal sealed class ProjectEditor
         End();
     }
 
-    /// <summary>Shows or hides every layer at once.</summary>
+    private void Switch(Opened to)
+    {
+        if (ReferenceEquals(to, opened))
+            return;
+        opened.Name = host.Project;
+        history.Tag = opened = to;
+        host.Project = to.Name;
+    }
+
     public void SetAllVisible(bool visible) => Edit(() =>
     {
         foreach (var l in layers)
             l.Visible = visible;
     });
 
-    // ------------------------------------------------------------------ history
+    public bool Undo()
+    {
+        host.Settle();
+        return Restore(history.Undo(layers));
+    }
 
-    public bool Undo() => Restore(history.Undo(layers));
-
-    public bool Redo() => Restore(history.Redo(layers));
+    public bool Redo()
+    {
+        host.Settle();
+        return Restore(history.Redo(layers));
+    }
 
     private bool Restore(List<Layer>? state)
     {
@@ -259,6 +301,9 @@ internal sealed class ProjectEditor
         layers.AddRange(state);
         if (SelectedId is { } id && layers.All(l => l.Id != id))
             SelectedId = null;
+        if (history.Tag is Opened was)
+            Switch(was);
+        lastBurst = DateTime.MinValue;
         burstUnsaved = false;
         host.Reloaded();
         host.Save();

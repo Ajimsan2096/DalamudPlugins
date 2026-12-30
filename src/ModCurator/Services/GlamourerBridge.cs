@@ -237,7 +237,7 @@ public sealed class GlamourerBridge : IDisposable
             {
                 var error = AutomationFile.SetDesign(glamourerDir, backup, a.Set, a.Name, a.Row, a.Design);
                 if (error == null)
-                    Plugin.Log.Information($"Mod Curator changed Glamourer's automation set {a.Name} (backup in {backup}).");
+                    Plugin.Log.Information("Mod Curator changed one of Glamourer's automation sets (the file was copied first).");
                 return (error == null ? 1 : 0, error);
             }
             catch (Exception ex)
@@ -249,7 +249,7 @@ public sealed class GlamourerBridge : IDisposable
         try
         {
             var (done, error) = DesignFiles.Apply(glamourerDir, backup, pending);
-            Plugin.Log.Information($"Mod Curator changed {done} Glamourer designs (backup in {backup}).");
+            Plugin.Log.Information($"Mod Curator changed {done} Glamourer designs (their files were copied first).");
             return (done, error);
         }
         catch (Exception ex)

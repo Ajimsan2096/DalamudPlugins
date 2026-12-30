@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,27 +7,41 @@ using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// The eraser and brush masks of the layers, one <c>{id}.mask</c> file per layer in the plugin's folder (kept out of
-/// the settings file, which they would make huge). Only masks that changed since they were written are written again.
-/// </summary>
 internal sealed class MaskStore
 {
     private readonly string folder;
-    /// <summary>The mask (and its revision) last written or read for each layer.</summary>
     private readonly Dictionary<Guid, (LayerMask? Mask, int Revision)> written = new();
 
     public MaskStore(string folder) => this.folder = folder;
 
     private string FileOf(Guid id) => Path.Combine(folder, $"{id:N}.mask");
 
-    /// <summary>Writes the masks that changed, and removes the file of a layer whose mask was cleared.</summary>
+    /// <summary>How many masks are being kept in memory, to know whether they changed.</summary>
+    internal int Remembered
+    {
+        get
+        {
+            lock (written)
+                return written.Count;
+        }
+    }
+
     public void Save(IEnumerable<Layer> layers)
     {
-        foreach (var l in layers)
+        var all = layers.ToList();
+        // What is noted here holds the mask: a deleted layer's would stay in memory.
+        var ids = all.Select(l => l.Id).ToHashSet();
+        lock (written)
+            foreach (var id in written.Keys.Where(id => !ids.Contains(id)).ToList())
+                written.Remove(id);
+        foreach (var l in all)
         {
             var m = l.Mask;
-            if (written.TryGetValue(l.Id, out var w) && ReferenceEquals(w.Mask, m) && (m == null || w.Revision == m.Revision))
+            bool known;
+            (LayerMask? Mask, int Revision) w;
+            lock (written)
+                known = written.TryGetValue(l.Id, out w);
+            if (known && ReferenceEquals(w.Mask, m) && (m == null || w.Revision == m.Revision))
                 continue;
             try
             {
@@ -38,18 +53,18 @@ internal sealed class MaskStore
                 else
                 {
                     Directory.CreateDirectory(folder);
-                    File.WriteAllBytes(FileOf(l.Id), m.ToBytes());
+                    AtomicFile.WriteAllBytes(FileOf(l.Id), m.ToBytes());
                 }
-                written[l.Id] = (m, m?.Revision ?? 0);
+                lock (written)
+                    written[l.Id] = (m, m?.Revision ?? 0);
             }
             catch (Exception ex)
             {
-                DiagLog.Warning(ex, $"Body Studio: could not save the mask of {l.Name}");
+                DiagLog.Warning(ex, $"Body Studio: could not save the mask of the layer {l.Id}");
             }
         }
     }
 
-    /// <summary>Gives a layer without a mask the one saved for it, if any.</summary>
     public void Load(Layer layer)
     {
         try
@@ -58,15 +73,15 @@ internal sealed class MaskStore
             if (layer.Mask != null || !File.Exists(file))
                 return;
             layer.Mask = LayerMask.FromBytes(File.ReadAllBytes(file));
-            written[layer.Id] = (layer.Mask, layer.Mask.Revision);
+            lock (written)
+                written[layer.Id] = (layer.Mask, layer.Mask.Revision);
         }
         catch (Exception ex)
         {
-            DiagLog.Warning(ex, $"Body Studio: could not read the mask of {layer.Name}");
+            DiagLog.Warning(ex, $"Body Studio: could not read the mask of the layer {layer.Id}");
         }
     }
 
-    /// <summary>Removes the files of layers that no longer exist.</summary>
     public void RemoveOrphans(IEnumerable<Layer> layers)
     {
         try

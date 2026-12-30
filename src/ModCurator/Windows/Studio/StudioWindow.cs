@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -70,7 +71,7 @@ public sealed class StudioWindow : Window
         }
         ImGui.SameLine();
         if (ImGui.Button(T("Copy log", "Copiar registro")))
-            ImGui.SetClipboardText($"Mod Curator {plugin.Version} studio\n" + string.Join("\n", studio.Log));
+            ImGui.SetClipboardText(Redactor.CleanLines($"Mod Curator {plugin.Version} studio\n" + string.Join("\n", studio.Log)));
         if (studio.Busy)
         {
             ImGui.SameLine();

@@ -87,7 +87,8 @@ public sealed unsafe class Studio : IDisposable
     private void Note(string text)
     {
         Log.Add($"{DateTime.Now:HH:mm:ss.fff}  {text}");
-        Plugin.Log.Debug($"[Studio] {text}");
+        // In the shared log a design is its id: its name is the user's own business.
+        Plugin.Log.Debug("[Studio] " + (Design is { Name.Length: > 0 } d ? text.Replace(d.Name, d.Id.ToString()) : text));
     }
 
     private void SetStage(Stage s)
@@ -208,9 +209,8 @@ public sealed unsafe class Studio : IDisposable
     {
         if (plugin.Overlay.Target == null && plugin.Overlay.Count == 0)
             return;
-        var name = plugin.Overlay.TargetName;
         plugin.Overlay.Clear();
-        Note($"Collection settings for {name} removed: your collection is as it was.");
+        Note("Collection settings removed: your collection is as it was.");
     }
 
     /// <summary>Called every frame from Dalamud's draw event.</summary>
@@ -545,7 +545,8 @@ public sealed unsafe class Studio : IDisposable
         {
             ClearMods();
             var coll = plugin.Penumbra.ForObject(index);
-            Note($"Collection of the fitting room: {coll?.Name ?? "(none)"} (yours: {plugin.Penumbra.ForObject(0)?.Name ?? "(none)"}). Mods that Glamourer set for you are in it too.");
+            // Collections are often named after the character: only say whether it is the same one.
+            Note($"Collection of the fitting room: {(coll == null ? "(none)" : coll.Value.Id == plugin.Penumbra.ForObject(0)?.Id ? "yours" : "not yours")}. Mods that Glamourer set for you are in it too.");
             if (coll is not { } c || design["Mods"] is not JArray mods || mods.Count == 0)
             {
                 Note("The design has no mod associations.");
@@ -575,7 +576,7 @@ public sealed unsafe class Studio : IDisposable
                     firstError ??= $"{dir} → {ec}";
                 }
             }
-            Note($"Design mods: {set} set for now in {c.Name}, {errors} errors{(firstError != null ? $" (first: {firstError})" : "")}. They are removed when the studio closes.");
+            Note($"Design mods: {set} set for now, {errors} errors{(firstError != null ? $" (first: {firstError})" : "")}. They are removed when the studio closes.");
         }
         catch (Exception ex)
         {

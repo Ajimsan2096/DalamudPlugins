@@ -57,6 +57,10 @@ public sealed partial class Plugin
     /// </summary>
     public async Task<OutgoingDraft> PrepareOutgoingAsync(string text, Language? target, string channelPrefix)
     {
+        if (channelPrefix.Length > 0 && !OutgoingCommand.IsChannelPrefix(channelPrefix))
+            throw new TranslationException(L("Usage: /tr /t First Last@World message"));
+        var written = text; // the draft remembers it as typed: the window compares it to know whether it still applies
+        text = ChatText.StripControls(text);
         var me = PlayerState.CharacterName;
         var isEmote = IsEmotePrefix(channelPrefix);
         var convo = ConversationKeyForPrefix(channelPrefix);
@@ -71,10 +75,10 @@ public sealed partial class Plugin
         var translated = result?.Text ?? text;
         if (isEmote && !string.IsNullOrEmpty(me))
             translated = StripLeadingName(translated, me);
-        var body = ChatSender.Clean(translated);
+        var body = ChatText.Clean(translated, text);
         if (result != null)
-            result = result with { Original = text, Text = body };
-        return new OutgoingDraft(text, channelPrefix, target, result, body);
+            result = result with { Original = written, Text = body };
+        return new OutgoingDraft(written, channelPrefix, target, result, body);
     }
 
     /// <summary>Sends a prepared message (split into several lines when needed).</summary>
@@ -83,13 +87,13 @@ public sealed partial class Plugin
         try
         {
             var lines = Configuration.SplitLongMessages
-                ? ChatSender.Split(draft.Prefix, draft.Body, Configuration.SplitMarkers)
+                ? ChatText.Split(draft.Prefix, draft.Body, Configuration.SplitMarkers)
                 : new List<string> { draft.Prefix + draft.Body };
 
             for (var i = 0; i < lines.Count; i++)
             {
                 var line = lines[i];
-                await Framework.RunOnFrameworkThread(() => ChatSender.Send(line)).ConfigureAwait(false);
+                await Framework.RunOnFrameworkThread(() => ChatSender.Send(line, draft.Prefix)).ConfigureAwait(false);
                 if (i < lines.Count - 1)
                     await Task.Delay(1200).ConfigureAwait(false); // stay clear of the game's chat spam limit
             }
@@ -101,7 +105,7 @@ public sealed partial class Plugin
                     Type = XivChatType.Echo,
                     Message = new SeStringBuilder()
                               .AddUiForeground($"[{result.Source.Code}>{result.Target.Code}] ", Configuration.TagColor)
-                              .AddText("(" + L("original") + ") " + ChatSender.FoldForGame(draft.Original))
+                              .AddText("(" + L("original") + ") " + ChatText.FoldForGame(draft.Original))
                               .Build(),
                 })).ConfigureAwait(false);
 

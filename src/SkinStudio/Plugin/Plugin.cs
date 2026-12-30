@@ -1,10 +1,16 @@
+using DalamudPlugins.Shared.Security;
+using DalamudPlugins.Shared.Theme;
 using System;
+using System.Threading;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using DalamudPlugins.Shared.Changelog;
+using SkinStudio.Core;
 using SkinStudio.Ipc;
 using SkinStudio.Services;
 using SkinStudio.Tutorial;
@@ -16,18 +22,20 @@ public sealed class Plugin : IDalamudPlugin
 {
     private const string Command = "/bodystudio";
     private const string ShortCommand = "/skin";
-    /// <summary>The command from when the plugin was called Skin Studio, still working.</summary>
     private static readonly string[] OldCommands = { "/skinstudio" };
 
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
-    [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] private static IPluginLog DalamudLog { get; set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static IDataManager Data { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
     [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
+
+    /// <summary>Every line goes through the redactor: people paste this log in public.</summary>
+    internal static SafeLog Log { get; } = new(() => DalamudLog);
 
     public Configuration Configuration { get; }
     public PenumbraIpc Penumbra { get; }
@@ -38,22 +46,35 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly WindowSystem windows = new("SkinStudio");
     private readonly MainWindow mainWindow;
+    private readonly ChangelogWindow changelogWindow;
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        var saved = PluginInterface.GetPluginConfig() as Configuration;
+        Configuration = saved ?? new Configuration();
         ApplyLanguage();
+        PluginTheme.Use(Configuration.Theme);
         Penumbra = new PenumbraIpc(PluginInterface);
         Glamourer = new GlamourerIpc(PluginInterface);
+        if (PluginInterface.AssemblyLocation.DirectoryName is { } here)
+            HarfBuzzFile.Folder = here;
         Workspace = new Workspace(this);
         Exporter = new ModExporter(this);
         mainWindow = new MainWindow(this);
         windows.AddWindow(mainWindow);
         Tutorial = new TutorialService(this, mainWindow);
+        changelogWindow = new ChangelogWindow("Body Studio", typeof(Plugin).Assembly, "SkinStudio.Changelog.json",
+                                              () => Text.Code(Text.Language), mainWindow.OpenMain, () => Windows.Ui.Accent);
+        windows.AddWindow(changelogWindow);
+        if (changelogWindow.ShowIfUpdated(Configuration.LastChangelogVersion, usedBefore: saved != null, before: "0.12.1") is { } seen)
+        {
+            Configuration.LastChangelogVersion = seen;
+            SaveConfig();
+        }
 
         CommandManager.AddHandler(Command, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Body Studio: tattoos and normal maps on your character's skin. /bodystudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings · report: copy a report for problems.",
+            HelpMessage = "Open Body Studio: tattoos and normal maps on your character's skin. /bodystudio tour: the guided tour · save: save as mod · preview [on|off]: live preview · settings: the settings · changelog: what's new · perf: what the game and the plugin are using · report: copy a report for problems.",
         });
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnCommand) { ShowInHelp = false });
         foreach (var old in OldCommands)
@@ -72,16 +93,32 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(ShortCommand);
         foreach (var old in OldCommands)
             CommandManager.RemoveHandler(old);
-        Workspace.Dispose();
-        Glamourer.Dispose();
-        Penumbra.Dispose();
-        mainWindow.Dispose();
-        windows.RemoveAllWindows();
+        Closing.Each(Workspace.Dispose,
+                     () =>
+                     {
+                         if (Volatile.Read(ref saveAt) != 0)
+                             WriteConfig();
+                     },
+                     Glamourer.Dispose,
+                     Penumbra.Dispose,
+                     mainWindow.Dispose,
+                     windows.RemoveAllWindows);
     }
+
+    internal void ShowChangelog() => changelogWindow.ShowRecent();
+
+    private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(700);
+    private long saveAt;
 
     public void SaveConfig()
     {
         ApplyLanguage();
+        Volatile.Write(ref saveAt, (DateTime.UtcNow + SaveDelay).Ticks);
+    }
+
+    private void WriteConfig()
+    {
+        Volatile.Write(ref saveAt, 0);
         PluginInterface.SavePluginConfig(Configuration);
     }
 
@@ -102,6 +139,11 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DrawUi()
     {
+        using var time = Perf.Time(Job.Window);
+        if (Volatile.Read(ref saveAt) is var at and not 0 && DateTime.UtcNow.Ticks >= at && !ImGui.IsAnyMouseDown())
+            WriteConfig();
+        using var colours = PluginTheme.Push();
+        using var shape = Windows.Ui.Shape();
         windows.Draw();
         Tutorial.Draw();
     }
@@ -114,13 +156,22 @@ public sealed class Plugin : IDalamudPlugin
                 Tutorial.Start();
                 break;
             case "save":
-                if (Workspace.Scan == null)
-                    Notify(Text.T("Read your body first: open /bodystudio.", "Primero lee tu cuerpo: abre /bodystudio."), true);
+                if (Exporter.Blocker is { } blocker)
+                    Notify(blocker, true);
                 else
                     _ = Exporter.Save();
                 break;
             case "report":
                 Windows.MainWindow.CopyReport(this);
+                break;
+            case "perf":
+            case "performance":
+                mainWindow.OpenPerformance();
+                break;
+            case "changelog":
+            case "news":
+            case "whatsnew":
+                ShowChangelog();
                 break;
             case "settings":
             case "config":
@@ -130,12 +181,7 @@ public sealed class Plugin : IDalamudPlugin
             case "preview on":
             case "preview off":
                 var arg = args.Trim().ToLowerInvariant();
-                Configuration.LivePreview = arg == "preview" ? !Configuration.LivePreview : arg == "preview on";
-                SaveConfig();
-                if (Configuration.LivePreview)
-                    Workspace.Painter.MarkDirty();
-                else
-                    Workspace.Preview.Stop();
+                Workspace.SetLivePreview(arg == "preview" ? !Configuration.LivePreview : arg == "preview on");
                 Notify(Configuration.LivePreview ? Text.T("Live preview on.", "Vista previa activada.") : Text.T("Live preview off.", "Vista previa desactivada."), false);
                 break;
             default:

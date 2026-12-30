@@ -1,22 +1,15 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 using SkinStudio.Formats;
 
 namespace SkinStudio.Body;
 
-/// <summary>
-/// Finds the body your character shows: the top, hands, legs and feet models it uses now (gear or the body of a body
-/// mod), the meshes of those models drawn with the skin shader, and the colour and normal textures of those meshes.
-/// The whole body comes from the base models (smallclothes and the human body) as your collection resolves them;
-/// the skin of the gear you wear is only a last resort. The face is the face model your character loaded (a sculpt
-/// mod's, when one replaces it), shaped like your character's when a pose is given (Customize+).
-/// </summary>
 public static class BodyLoader
 {
     private static readonly Regex GearModel = new(@"^chara/equipment/e(\d{4})/model/c(\d{4})e\d{4}_(top|glv|dwn|sho)\.mdl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -28,6 +21,9 @@ public static class BodyLoader
     private static readonly Regex FaceMaterialName = new(@"^/?mt_c(\d{4})f(\d{4})_.+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex LookModel = new(@"^chara/human/c\d{4}/obj/(hair|tail|zear)/[htz]\d{4}/model/c\d{4}[htz]\d{4}_(hir|til|zer)\.mdl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex GearMaterialName = new(@"^/?mt_c(\d{4})e(\d{4})_.+\.mtrl$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public const float JoinCover = 0.02f;
+    private const double WornBodyCover = 0.95;
 
     public static BodySlot SlotOf(string suffix) => suffix.ToLowerInvariant() switch
     {
@@ -46,24 +42,14 @@ public static class BodyLoader
         _ => "sho",
     };
 
-    /// <summary>Reads the body. <paramref name="notes"/> receives what could not be read, in plain words.</summary>
-    /// <param name="details">If given, a step by step account of what was read and why each part was kept or left out.</param>
-    /// <param name="pose">Your character's skeleton as it is now, to shape the face (null: the face as its model is made).</param>
-    /// <param name="look">If given, receives what is drawn around the skin (eyes, lashes, piercings, hair), shaped like the face.</param>
-    public static List<SkinGroup> Load(IGameFiles files, List<string> notes, List<string>? details = null, CharacterPose? pose = null, List<LookPart>? look = null)
+    public static List<SkinGroup> Load(IGameFiles files, List<string> notes, List<string>? details = null, CharacterPose? pose = null, List<LookPart>? look = null, FaceExtras? extras = null)
     {
         details?.Add($"Loaded models: {string.Join(", ", files.Loaded.Keys.Where(k => k.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)).OrderBy(k => k, StringComparer.Ordinal))}");
         details?.Add($"Loaded skin materials: {string.Join(", ", files.Loaded.Keys.Where(k => SkinMaterialFile.IsMatch(k)).OrderBy(k => k, StringComparer.Ordinal))}");
-        // Models you wear now, per slot: smallclothes (e0000), the human body model and gear.
         var smallclothes = new Dictionary<BodySlot, string>();
         var humanBody = new Dictionary<BodySlot, string>();
         var gearModels = new Dictionary<BodySlot, string>();
-        // Race codes to look for base bodies in: your skin's race first, then those of the models you wear (gear of
-        // some races borrows another race's models).
-        var races = new List<string>();
-        foreach (var game in files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal))
-            if (SkinMaterialPath.Match(game) is { Success: true } sm && !races.Contains(sm.Groups[1].Value))
-                races.Add(sm.Groups[1].Value);
+        var races = SkinRaces(files);
         foreach (var game in files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal))
         {
             var m = GearModel.Match(game);
@@ -77,10 +63,6 @@ public static class BodyLoader
             (!m.Success ? humanBody : m.Groups[1].Value == "0000" ? smallclothes : gearModels).TryAdd(slot, game);
         }
 
-        // The naked body is drawn by two models per slot, as the game does: smallclothes (e0000: most of the skin, what
-        // body mods replace) and the human body model (b0001: joins such as the neck and waist). Both are taken as your
-        // collection resolves them, even when gear is worn: gear only has the skin it leaves visible (trousers: the
-        // waist and ankles). The skin of the gear you wear is only used when neither can be read.
         var parts = new List<(SkinPart Part, string Material, MtrlData Mtrl)>();
         var joins = new List<(SkinPart Part, string Material, MtrlData Mtrl)>();
         var baseParts = new Dictionary<BodySlot, List<SkinPart>>();
@@ -90,8 +72,9 @@ public static class BodyLoader
             var human = new List<string>();
             if (smallclothes.TryGetValue(slot, out var sc))
                 clothes.Add(sc);
-            if (humanBody.TryGetValue(slot, out var hb))
-                human.Add(hb);
+            var humanWorn = humanBody.TryGetValue(slot, out var hb);
+            if (humanWorn)
+                human.Add(hb!);
             foreach (var race in races)
             {
                 clothes.Add($"chara/equipment/e0000/model/c{race}e0000_{Suffix(slot)}.mdl");
@@ -99,7 +82,9 @@ public static class BodyLoader
             }
             details?.Add($"[{slot}]");
             var found = FirstWithSkin(files, slot, clothes, notes, details);
-            var joined = FirstWithSkin(files, slot, human, notes, details);
+            if (found.Count > 0 && gearModels.TryGetValue(slot, out var worn) && WornBody(files, slot, worn, found, details) is { } wornBody)
+                found = wornBody;
+            var joined = humanWorn || !found.Any(f => Modded(f.Item1)) ? FirstWithSkin(files, slot, human, notes, details) : new();
             if (found.Count == 0 && joined.Count == 0 && gearModels.TryGetValue(slot, out var gear))
                 found = ReadPart(files, slot, gear, notes, true, details);
             else if (found.Count > 0)
@@ -110,18 +95,16 @@ public static class BodyLoader
         parts.AddRange(DropCoveredJoins(joins, parts, details));
         MarkGameBodyUnderGear(baseParts, gearModels, details);
         var textures = new Dictionary<string, SkinTexture?>(StringComparer.OrdinalIgnoreCase);
-        parts.AddRange(ReadFace(files, races, pose, notes, details, look, textures));
+        parts.AddRange(ReadFace(files, races, pose, notes, details, look, textures, extras));
         if (look != null)
-            look.AddRange(ReadLook(files, races, pose, notes, details, textures));
+            look.AddRange(ReadLook(files, pose, notes, details, textures));
 
-        // Group the parts by the textures they paint on.
         var groups = new Dictionary<string, (SkinTexture? D, SkinTexture? N, SkinTexture? M, List<SkinPart> Parts, List<SkinMaterial> Materials)>();
         foreach (var (part, material, mtrl) in parts)
         {
             var d = mtrl.Textures.FirstOrDefault(t => t.Role == TextureRole.Diffuse);
             var n = mtrl.Textures.FirstOrDefault(t => t.Role == TextureRole.Normal);
             var mask = mtrl.Textures.FirstOrDefault(t => t.Role == TextureRole.Mask);
-            // The key stays colour|normal (saved projects refer to it); the mask comes with the first material.
             var key = $"{d?.GamePath}|{n?.GamePath}".ToLowerInvariant();
             if (!groups.TryGetValue(key, out var g))
                 groups[key] = g = (Texture(files, d, textures, notes), Texture(files, n, textures, notes), Texture(files, mask, textures, notes), new List<SkinPart>(), new List<SkinMaterial>());
@@ -135,24 +118,38 @@ public static class BodyLoader
                      .ToList();
     }
 
-    /// <summary>
-    /// The face your character loaded: the face model (as your collection resolves it, so a sculpt mod's) and its skin
-    /// materials. With a pose, its meshes are shaped like your character's face (see <see cref="FacePose"/>).
-    /// </summary>
-    private static List<(SkinPart, string, MtrlData)> ReadFace(IGameFiles files, List<string> races, CharacterPose? pose, List<string> notes, List<string>? details,
-                                                               List<LookPart>? look, Dictionary<string, SkinTexture?> textures)
+    private static List<string> SkinRaces(IGameFiles files) =>
+        files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal).Select(k => SkinMaterialPath.Match(k)).Where(m => m.Success)
+             .Select(m => m.Groups[1].Value).Distinct().ToList();
+
+    public static string? FaceModelPath(IGameFiles files, List<string>? races = null)
     {
-        var faces = files.Loaded.Keys.Select(k => FaceModel.Match(k)).Where(m => m.Success)
-                         .OrderBy(m => races.IndexOf(m.Groups[1].Value) is var i && i >= 0 ? i : int.MaxValue)
-                         .ThenBy(m => m.Value, StringComparer.Ordinal).Select(m => m.Value).ToList();
+        if (races == null)
+        {
+            races = SkinRaces(files);
+            foreach (var game in files.Loaded.Keys.OrderBy(k => k, StringComparer.Ordinal))
+                if ((GearModel.Match(game) is { Success: true } g ? g.Groups[2].Value : HumanBodyModel.Match(game) is { Success: true } h ? h.Groups[1].Value : null) is { } race && !races.Contains(race))
+                    races.Add(race);
+        }
+        return files.Loaded.Keys.Select(k => FaceModel.Match(k)).Where(m => m.Success)
+                    .OrderBy(m => races.IndexOf(m.Groups[1].Value) is var i && i >= 0 ? i : int.MaxValue)
+                    .ThenBy(m => m.Value, StringComparer.Ordinal).Select(m => m.Value).FirstOrDefault();
+    }
+
+    public static bool IsMouth(string texture) =>
+        new[] { "teeth", "tooth", "tongue", "mouth" }.Any(w => texture.Contains(w, StringComparison.OrdinalIgnoreCase));
+
+    private static List<(SkinPart, string, MtrlData)> ReadFace(IGameFiles files, List<string> races, CharacterPose? pose, List<string> notes, List<string>? details,
+                                                               List<LookPart>? look, Dictionary<string, SkinTexture?> textures, FaceExtras? extras)
+    {
         details?.Add($"[{BodySlot.Face}]");
-        if (faces.Count == 0)
+        if (FaceModelPath(files, races) is not { } faceModel)
         {
             details?.Add("  no face model loaded");
             return new();
         }
         var others = look != null ? new List<(SkinPart, string, MtrlData)>() : null;
-        var found = ReadPart(files, BodySlot.Face, faces[0], notes, false, details, others);
+        var found = ReadPart(files, BodySlot.Face, faceModel, notes, false, details, others, extras);
         if (found.Count == 0 || pose == null)
         {
             if (others != null)
@@ -175,8 +172,7 @@ public static class BodyLoader
         return result;
     }
 
-    /// <summary>Hair, tail and ears your character loaded (as your collection resolves them), shaped like your character's when a pose is given.</summary>
-    private static List<LookPart> ReadLook(IGameFiles files, List<string> races, CharacterPose? pose, List<string> notes, List<string>? details,
+    private static List<LookPart> ReadLook(IGameFiles files, CharacterPose? pose, List<string> notes, List<string>? details,
                                            Dictionary<string, SkinTexture?> textures)
     {
         var result = new List<LookPart>();
@@ -190,7 +186,6 @@ public static class BodyLoader
                 "tail" => LookSource.Tail,
                 _ => LookSource.Ears,
             };
-            // Every material counts here, skin ones too (ears are drawn with the skin shader but are not painted).
             var all = new List<(SkinPart, string, MtrlData)>();
             all.AddRange(ReadPart(files, BodySlot.Other, model, notes, false, details, all));
             Dictionary<string, Matrix4x4>? skinning = null;
@@ -209,7 +204,6 @@ public static class BodyLoader
         return result;
     }
 
-    /// <summary>Parts drawn around the skin, from a model's meshes and materials (shaped by <paramref name="skinning"/> when given).</summary>
     private static IEnumerable<LookPart> Looks(IGameFiles files, LookSource source, List<(SkinPart Part, string Material, MtrlData Mtrl)> parts,
                                                Dictionary<string, Matrix4x4>? skinning, List<string> notes, Dictionary<string, SkinTexture?> textures)
     {
@@ -224,7 +218,6 @@ public static class BodyLoader
             var surfaces = part.Surfaces.Select(s => skinning != null ? FacePose.Apply(s, s.Skin, skinning) : s).ToList();
             if (look.Kind == "iris")
             {
-                // Each eye on its own (their colours can differ): the character's left is +x.
                 foreach (var side in new[] { EyeSide.Left, EyeSide.Right })
                 {
                     var half = surfaces.Select(s => Side(s, side)).Where(s => s.Indices.Length > 0).ToList();
@@ -237,7 +230,6 @@ public static class BodyLoader
         }
     }
 
-    /// <summary>The triangles of a surface on one side of the face.</summary>
     private static BakeSurface Side(BakeSurface s, EyeSide side)
     {
         var keep = new List<int>();
@@ -250,14 +242,24 @@ public static class BodyLoader
         return new BakeSurface { Positions = s.Positions, Normals = s.Normals, Uvs = s.Uvs, Indices = keep.ToArray(), Skin = s.Skin, Uvs2 = s.Uvs2 };
     }
 
-    /// <summary>
-    /// With gear on, the base model of a covered part is not loaded and is taken as your collection resolves it. When
-    /// that is the game's own model while other parts come from a body mod, the collection may not say what you see
-    /// (a body mod enabled elsewhere, gear made for another body): those parts are flagged so the window can say so.
-    /// </summary>
+    private static bool Modded(SkinPart p) => !string.Equals(p.ModelSource, p.ModelGamePath, StringComparison.OrdinalIgnoreCase);
+
+    private static List<(SkinPart, string, MtrlData)>? WornBody(IGameFiles files, BodySlot slot, string gear, List<(SkinPart, string, MtrlData)> body, List<string>? details)
+    {
+        var worn = ReadPart(files, slot, gear, null, false, details);
+        if (worn.Count == 0 || !worn.All(w => Modded(w.Item1)))
+            return null;
+        static int Triangles(List<(SkinPart, string, MtrlData)> parts) => parts.Sum(p => p.Item1.Surfaces.Sum(s => s.Indices.Length / 3));
+        var grid = Grid(worn);
+        var points = body.SelectMany(b => b.Item1.Surfaces).SelectMany(s => s.Positions).ToList();
+        var cover = points.Count(p => Near(grid, p)) / (double)Math.Max(1, points.Count);
+        var whole = cover >= WornBodyCover && Triangles(worn) >= Triangles(body);
+        details?.Add($"  {gear}: its skin covers {cover:P0} of the base body with {Triangles(worn)} triangles against {Triangles(body)}: {(whole ? "a whole body, used instead" : "the base body is kept")}");
+        return whole ? worn : null;
+    }
+
     private static void MarkGameBodyUnderGear(Dictionary<BodySlot, List<SkinPart>> baseParts, Dictionary<BodySlot, string> gearModels, List<string>? details)
     {
-        static bool Modded(SkinPart p) => !string.Equals(p.ModelSource, p.ModelGamePath, StringComparison.OrdinalIgnoreCase);
         if (!baseParts.Values.SelectMany(p => p).Any(Modded))
             return;
         foreach (var (slot, list) in baseParts)
@@ -280,11 +282,12 @@ public static class BodyLoader
         var source = Source(files, tex.GamePath);
         try
         {
-            var bytes = files.Read(source);
-            if (bytes == null)
+            var picture = files.Picture(source);
+            var bytes = picture == null ? files.Read(source) : null;
+            if (picture == null && bytes == null)
                 notes.Add($"texture not found: {tex.GamePath}");
             else
-                result = new SkinTexture { GamePath = tex.GamePath, Source = source, Role = tex.Role, Image = TexReader.Read(bytes) };
+                result = new SkinTexture { GamePath = tex.GamePath, Source = source, Role = tex.Role, Image = picture ?? TexReader.Read(bytes!) };
         }
         catch (Exception ex)
         {
@@ -294,26 +297,13 @@ public static class BodyLoader
         return result;
     }
 
-    /// <summary>The file in use for a game path: what your character loaded, else what your collection resolves.</summary>
-    private static string Source(IGameFiles files, string gamePath) =>
+    public static string Source(IGameFiles files, string gamePath) =>
         files.Loaded.TryGetValue(gamePath.ToLowerInvariant(), out var actual) ? actual : files.Resolve(gamePath);
 
-    /// <summary>How close (metres) a join must lie to the body to be one the body already covers.</summary>
-    public const float JoinCover = 0.02f;
-
-    /// <summary>
-    /// The human body model's joins (neck, wrists, waist, ankles) the game hides when a body covers them: those lying
-    /// on the body read from smallclothes or gear are left out, so they neither show as bands in the 3D view nor paint
-    /// texels the body uses for something else (body mods lay their textures out differently from the joins).
-    /// </summary>
     private static IEnumerable<(SkinPart, string, MtrlData)> DropCoveredJoins(List<(SkinPart Part, string Material, MtrlData Mtrl)> joins,
         List<(SkinPart Part, string Material, MtrlData Mtrl)> body, List<string>? details)
     {
-        var grid = new HashSet<(int, int, int)>();
-        foreach (var (part, _, _) in body)
-            foreach (var surface in part.Surfaces)
-                foreach (var p in surface.Positions)
-                    grid.Add(Cell(p));
+        var grid = Grid(body);
         foreach (var join in joins)
         {
             if (grid.Count > 0)
@@ -328,10 +318,13 @@ public static class BodyLoader
         }
     }
 
-    private static (int, int, int) Cell(System.Numerics.Vector3 p) =>
+    private static HashSet<(int, int, int)> Grid(List<(SkinPart Part, string Material, MtrlData Mtrl)> parts) =>
+        parts.SelectMany(p => p.Part.Surfaces).SelectMany(s => s.Positions).Select(Cell).ToHashSet();
+
+    private static (int, int, int) Cell(Vector3 p) =>
         ((int)MathF.Floor(p.X / JoinCover), (int)MathF.Floor(p.Y / JoinCover), (int)MathF.Floor(p.Z / JoinCover));
 
-    private static bool Near(HashSet<(int, int, int)> grid, System.Numerics.Vector3 p)
+    private static bool Near(HashSet<(int, int, int)> grid, Vector3 p)
     {
         var (x, y, z) = Cell(p);
         for (var dx = -1; dx <= 1; dx++)
@@ -342,7 +335,6 @@ public static class BodyLoader
         return false;
     }
 
-    /// <summary>The skin parts of the first of these models that has any.</summary>
     private static List<(SkinPart, string, MtrlData)> FirstWithSkin(IGameFiles files, BodySlot slot, IEnumerable<string> models, List<string> notes, List<string>? details)
     {
         foreach (var path in models.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -354,9 +346,8 @@ public static class BodyLoader
         return new();
     }
 
-    /// <param name="others">If given, receives the meshes of the materials that are not skin (their part, material path and material).</param>
     private static List<(SkinPart, string, MtrlData)> ReadPart(IGameFiles files, BodySlot slot, string modelGame, List<string>? notes, bool fromGear,
-                                                               List<string>? details = null, List<(SkinPart, string, MtrlData)>? others = null)
+                                                               List<string>? details = null, List<(SkinPart, string, MtrlData)>? others = null, FaceExtras? extras = null)
     {
         var result = new List<(SkinPart, string, MtrlData)>();
         var source = Source(files, modelGame);
@@ -379,13 +370,15 @@ public static class BodyLoader
         }
         details?.Add($"  {modelGame} -> {source}: {mdl.Meshes.Count} mesh(es), materials {string.Join(", ", mdl.MaterialNames)}");
 
-        // Meshes by material, kept only for skin materials.
+        if (extras != null && mdl.Meshes.SelectMany(m => m.Pieces).SelectMany(p => p.Attributes).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList() is { Count: > 0 } known)
+            details?.Add($"    optional pieces: {string.Join(", ", known.Select(k => k + (extras.Hidden(k) ? " off" : "")))}");
+
         foreach (var byMaterial in mdl.Meshes.GroupBy(m => m.MaterialIndex))
         {
             if (byMaterial.Key >= mdl.MaterialNames.Length)
                 continue;
             var name = mdl.MaterialNames[byMaterial.Key];
-            var materialGame = MaterialPath(files, name, modelGame);
+            var materialGame = MaterialPath(files, name);
             if (materialGame == null)
             {
                 details?.Add($"    {name}: no path for this material");
@@ -411,26 +404,24 @@ public static class BodyLoader
             }
             details?.Add($"    {name} -> {materialGame} -> {materialSource}: {mtrl.ShaderPackage}, {byMaterial.Sum(m => m.Indices.Length / 3)} triangles"
                          + (mtrl.IsSkin ? $", textures {string.Join(", ", mtrl.Textures.Select(t => $"{t.Role}={t.GamePath}"))}" : " (not skin: left out)"));
+            var shown = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Skin = m.Skin, Uvs2 = m.Uvs2,
+                                                                 Indices = extras == null ? m.Indices : m.IndicesWithout(extras.Hidden) })
+                                  .Where(x => x.Indices.Length > 0).ToList();
             if (!mtrl.IsSkin || slot == BodySlot.Other && others != null)
             {
-                // Shadows the game draws under the eyes and such have no colour of their own.
                 if (others != null && !mtrl.ShaderPackage.Contains("occlusion", StringComparison.OrdinalIgnoreCase))
-                    others.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, FromGear = fromGear,
-                                               Surfaces = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Indices = m.Indices, Skin = m.Skin, Uvs2 = m.Uvs2 }).ToList() },
+                    if (shown.Count > 0)
+                        others.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, FromGear = fromGear,
+                                               Surfaces = shown },
                                 materialGame, mtrl));
                 continue;
             }
-            var surfaces = byMaterial.Select(m => new BakeSurface { Positions = m.Positions, Normals = m.Normals, Uvs = m.Uvs, Indices = m.Indices, Skin = m.Skin, Uvs2 = m.Uvs2 }).ToList();
-            result.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, Surfaces = surfaces, FromGear = fromGear }, materialGame, mtrl));
+            result.Add((new SkinPart { Slot = slot, ModelGamePath = modelGame, ModelSource = source, Surfaces = shown, FromGear = fromGear }, materialGame, mtrl));
         }
         return result;
     }
 
-    /// <summary>
-    /// The game path of a material a model names. Short names ("/mt_c0201b0001_a.mtrl") are found among the
-    /// materials your character loaded, else built the way the game builds them.
-    /// </summary>
-    public static string? MaterialPath(IGameFiles files, string name, string modelGame)
+    public static string? MaterialPath(IGameFiles files, string name)
     {
         if (!name.StartsWith('/'))
             return name.Length > 0 ? name.ToLowerInvariant() : null;
@@ -441,14 +432,11 @@ public static class BodyLoader
         var b = BodyMaterialName.Match(file);
         if (b.Success)
         {
-            // Skin materials named by gear are loaded for your own race and body ("/mt_c0201b0001_a.mtrl" can load
-            // mt_c1801b0001_a.mtrl): the loaded skin material with the same ending is the one in use.
             var ending = file[(file.IndexOf('_', 3) + 1)..];
             var sameEnding = files.Loaded.Keys.Where(k => SkinMaterialFile.IsMatch(k) && k.EndsWith("_" + ending, StringComparison.OrdinalIgnoreCase))
                                   .OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
             return sameEnding ?? $"chara/human/c{b.Groups[1].Value}/obj/body/b{b.Groups[2].Value}/material/v0001/{file}";
         }
-        // Face materials have no variant folder: chara/human/c1801/obj/face/f0001/material/mt_c1801f0001_fac_a.mtrl.
         var f = FaceMaterialName.Match(file);
         if (f.Success)
             return $"chara/human/c{f.Groups[1].Value}/obj/face/f{f.Groups[2].Value}/material/{file}";

@@ -79,7 +79,7 @@ public sealed partial class Plugin
             if (addon == null)
                 return;
             var description = SeString.Parse(addon->DescriptionString.AsSpan()).TextValue;
-            description = StripGlyphs(description).Trim();
+            description = ChatText.StripControls(StripGlyphs(description)).Trim();
             if (description.Length == 0)
             {
                 ChatGui.Print(L("This listing has no description."), Tag);
@@ -113,7 +113,7 @@ public sealed partial class Plugin
                 Type = XivChatType.Echo,
                 Message = new SeStringBuilder()
                           .AddUiForeground($"[PF>{result.Target.Code}] ", Configuration.TagColor)
-                          .AddText(ChatSender.FoldForGame(result.Text))
+                          .AddText(ChatText.FoldForGame(result.Text))
                           .Build(),
             }));
         }

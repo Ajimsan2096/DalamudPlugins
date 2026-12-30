@@ -3,17 +3,12 @@ using System.Numerics;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// A camera that turns around a point: yaw around the vertical axis (0 = in front of the model, looking at -z),
-/// pitch up and down, and a distance. Right-handed with y up, like the game's models.
-/// </summary>
-public struct OrbitCamera
+public record struct OrbitCamera
 {
     public Vector3 Target;
     public float Yaw;
     public float Pitch;
     public float Distance;
-    /// <summary>Vertical field of view in radians.</summary>
     public float Fov;
 
     public static OrbitCamera Fit(Vector3 min, Vector3 max)
@@ -47,10 +42,8 @@ public struct OrbitCamera
 
     public readonly Vector3 Up => Vector3.Cross(Right, Forward);
 
-    /// <summary>Focal length in pixels for an image <paramref name="height"/> tall.</summary>
     public readonly float Focal(int height) => height / 2f / MathF.Tan(Fov / 2);
 
-    /// <summary>A point in pixels (top-left origin) and its depth along the view; false behind the camera.</summary>
     public readonly bool ToScreen(Vector3 p, int width, int height, out Vector2 screen, out float depth)
     {
         var d = p - Position;
@@ -65,7 +58,6 @@ public struct OrbitCamera
         return true;
     }
 
-    /// <summary>Moves the target in the view plane by a drag of <paramref name="pixels"/>.</summary>
     public void Pan(Vector2 pixels, int height)
     {
         var k = Distance / Focal(height);
@@ -76,5 +68,36 @@ public struct OrbitCamera
     {
         Yaw -= pixels.X * 0.01f;
         Pitch = Math.Clamp(Pitch + pixels.Y * 0.01f, -1.5f, 1.5f);
+    }
+}
+
+public readonly struct CameraView
+{
+    private readonly Vector3 position, forward, right, up;
+    private readonly float focal, centreX, centreY;
+
+    public CameraView(OrbitCamera cam, int width, int height)
+    {
+        position = cam.Position;
+        forward = cam.Forward;
+        right = cam.Right;
+        up = cam.Up;
+        focal = cam.Focal(height);
+        centreX = width / 2f;
+        centreY = height / 2f;
+    }
+
+    public bool ToScreen(Vector3 p, out Vector2 screen, out float depth)
+    {
+        var d = p - position;
+        depth = Vector3.Dot(d, forward);
+        if (depth <= 1e-4f)
+        {
+            screen = default;
+            return false;
+        }
+        var f = focal / depth;
+        screen = new Vector2(centreX + Vector3.Dot(d, right) * f, centreY - Vector3.Dot(d, up) * f);
+        return true;
     }
 }

@@ -1,6 +1,6 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Formats;
 using static SkinStudio.Tests.Assert;
 
@@ -37,7 +37,6 @@ public static class FormatTests
               "material: role from the name, DX11 flag adds --");
         Check(!MtrlReader.Read(Builders.Mtrl("character.shpk", ("a/b_d.tex", 0, false))).IsSkin, "material: other shaders are not skin");
 
-        // Texture writer: read back with the shared reader, mip chain sizes in the header.
         var img = new RgbaImage { Width = 8, Height = 4, Pixels = new byte[8 * 4 * 4] };
         for (var i = 0; i < img.Pixels.Length; i++) img.Pixels[i] = (byte)(i * 7);
         var bytes = TexWriter.ToBytes(img);

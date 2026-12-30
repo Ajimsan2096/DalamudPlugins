@@ -13,7 +13,10 @@ public sealed class ConversationLog
 {
     private const int MaxLines = 12;
     private const int MaxContextChars = 1500;
+    /// <summary>Conversations remembered at once (every tell partner is one); the one quiet for longest goes first.</summary>
+    private const int MaxConversations = 40;
     private readonly Dictionary<string, LinkedList<string>> logs = new();
+    private readonly LinkedList<string> order = new(); // keys of logs, most recent last
     private readonly object gate = new();
 
     /// <summary>Key of the conversation a message belongs to. Party and cross-world party are the same chat.</summary>
@@ -27,7 +30,8 @@ public sealed class ConversationLog
 
     public void Add(string key, string sender, string text, bool emote)
     {
-        var clean = new string(text.Where(c => c is < '' or > '').ToArray()).Trim();
+        // One line each: nobody can write a message that reads like somebody else's line.
+        var clean = ChatText.StripControls(new string(text.Where(c => c is < '' or > '').ToArray())).Trim();
         if (clean.Length == 0)
             return;
         var line = emote ? $"{sender} {clean}" : $"{sender}: {clean}";
@@ -35,9 +39,26 @@ public sealed class ConversationLog
         {
             if (!logs.TryGetValue(key, out var log))
                 logs[key] = log = new LinkedList<string>();
+            order.Remove(key);
+            order.AddLast(key);
+            if (order.Count > MaxConversations)
+            {
+                logs.Remove(order.First!.Value);
+                order.RemoveFirst();
+            }
             log.AddLast(line);
             while (log.Count > MaxLines)
                 log.RemoveFirst();
+        }
+    }
+
+    /// <summary>Forgets every conversation (the "Clear history" button).</summary>
+    public void Clear()
+    {
+        lock (gate)
+        {
+            logs.Clear();
+            order.Clear();
         }
     }
 

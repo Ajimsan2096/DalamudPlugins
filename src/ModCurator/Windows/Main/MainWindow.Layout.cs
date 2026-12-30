@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -225,9 +226,9 @@ public sealed partial class MainWindow
             font.Pop();
             w += ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2 + S(6);
             SameLineX(ImGui.GetContentRegionMax().X - w);
-            using (ImRaii.PushColor(ImGuiCol.Button, color with { W = 0.16f })
-                       .Push(ImGuiCol.ButtonHovered, color with { W = 0.28f })
-                       .Push(ImGuiCol.ButtonActive, color with { W = 0.38f })
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(color, 0.16f))
+                       .Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(color, 0.28f))
+                       .Push(ImGuiCol.ButtonActive, PluginTheme.Fill(color, 0.38f))
                        .Push(ImGuiCol.Text, color))
             {
                 var start = ImGui.GetCursorScreenPos();
@@ -351,8 +352,8 @@ public sealed partial class MainWindow
 
     private void AnalyseButton(string label, string id)
     {
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.35f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.5f })
-                   .Push(ImGuiCol.ButtonActive, Accent with { W = 0.65f }))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.35f)).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.5f))
+                   .Push(ImGuiCol.ButtonActive, PluginTheme.Fill(Accent, 0.65f)))
         {
             if (IconTextButton(FontAwesomeIcon.Sync, label, "analyse" + id))
                 plugin.Scanner.Request(0);

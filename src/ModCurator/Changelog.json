@@ -1,0 +1,106 @@
+[
+  {
+    "Version": "0.15.1",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Safer with other people's mods: whatever a mod's files say, only files inside its own folder are looked at, fixed or restored. A mod could name a file on another computer, and Windows would contact it with your credentials.",
+        "Your settings, Glamourer designs and automation sets are written in one go, so a crash or a full disk never leaves half a file.",
+        "The reports you copy, and the log, leave out your Windows user name, where your mods are, and the names of your collections."
+      ],
+      "es": [
+        "Más seguro con mods de otras personas: digan lo que digan los archivos de un mod, solo se miran, arreglan o restauran archivos de su propia carpeta. Un mod podía nombrar un archivo de otro ordenador, y Windows lo contactaba con tus credenciales.",
+        "Tus ajustes, los diseños de Glamourer y los sets de automatización se escriben de una vez, así un cierre inesperado o un disco lleno nunca deja un archivo a medias.",
+        "Los informes que copias, y el registro, no incluyen tu nombre de usuario de Windows, dónde están tus mods ni los nombres de tus colecciones."
+      ],
+      "de": [
+        "Sicherer bei Mods anderer Leute: Egal, was in den Dateien einer Mod steht, es werden nur Dateien in ihrem eigenen Ordner angesehen, repariert oder wiederhergestellt. Eine Mod konnte eine Datei auf einem anderen Computer nennen, und Windows kontaktierte ihn mit deinen Anmeldedaten.",
+        "Deine Einstellungen, Glamourer-Designs und Automatisierungen werden in einem Zug geschrieben, sodass ein Absturz oder eine volle Festplatte nie eine halbe Datei hinterlässt.",
+        "Die Berichte, die du kopierst, und das Protokoll enthalten weder deinen Windows-Benutzernamen noch den Ort deiner Mods oder die Namen deiner Sammlungen."
+      ],
+      "fr": [
+        "Plus sûr avec les mods des autres : quoi que disent les fichiers d'un mod, seuls les fichiers de son propre dossier sont lus, corrigés ou restaurés. Un mod pouvait nommer un fichier d'un autre ordinateur, et Windows le contactait avec tes identifiants.",
+        "Tes réglages, les designs Glamourer et les automatisations sont écrits d'un seul coup : un plantage ou un disque plein ne laisse jamais un fichier à moitié écrit.",
+        "Les rapports que tu copies et le journal n'incluent ni ton nom d'utilisateur Windows, ni l'emplacement de tes mods, ni les noms de tes collections."
+      ],
+      "ja": [
+        "他の人が作ったModでもより安全に：Modのファイルに何が書かれていても、そのMod自身のフォルダー内のファイルだけを確認・修正・復元します。以前は、Modが別のコンピューターのファイルを指定すると、Windowsが認証情報を使って接続してしまうことがありました。",
+        "設定、Glamourerのデザイン、自動化セットは一度に書き込まれるため、クラッシュやディスクの空き不足で書きかけのファイルが残ることはありません。",
+        "コピーするレポートとログには、Windowsのユーザー名、Modの場所、コレクションの名前が含まれません。"
+      ]
+    }
+  },
+  {
+    "Version": "0.15.0",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "Light styles: coloured texts, icons and buttons now adapt to the background, so they can be read with a light Dalamud style too.",
+        "Choose the colours of this plugin's windows in the settings: the same as Dalamud, light, dark, or your own (background, fields, buttons, text and highlights)."
+      ],
+      "es": [
+        "Estilos claros: los textos, iconos y botones de colores ahora se adaptan al fondo, así también se leen con un estilo claro de Dalamud.",
+        "Elige los colores de las ventanas de este plugin en los ajustes: igual que Dalamud, claro, oscuro o los tuyos (fondo, campos, botones, texto y resaltado)."
+      ],
+      "de": [
+        "Helle Stile: Farbige Texte, Symbole und Schaltflächen passen sich jetzt dem Hintergrund an und sind auch mit einem hellen Dalamud-Stil lesbar.",
+        "Wähle in den Einstellungen die Farben der Fenster dieses Plugins: wie Dalamud, hell, dunkel oder deine eigenen (Hintergrund, Felder, Schaltflächen, Text und Hervorhebung)."
+      ],
+      "fr": [
+        "Styles clairs : les textes, icônes et boutons colorés s'adaptent maintenant au fond et restent lisibles avec un style Dalamud clair.",
+        "Choisis les couleurs des fenêtres de ce plugin dans les réglages : comme Dalamud, clair, sombre ou les tiennes (fond, champs, boutons, texte et mise en avant)."
+      ],
+      "ja": [
+        "明るいスタイル：色付きの文字・アイコン・ボタンが背景に合わせて調整され、Dalamudの明るいスタイルでも読めるようになりました。",
+        "設定でこのプラグインのウィンドウの配色を選べます。Dalamudと同じ、ライト、ダーク、または自分の配色（背景・入力欄・ボタン・文字・強調色）。"
+      ]
+    }
+  },
+  {
+    "Version": "0.14.1",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "New plugin icon in the plugin installer."
+      ],
+      "es": [
+        "Nuevo icono del plugin en el instalador de plugins."
+      ],
+      "de": [
+        "Neues Plugin-Symbol im Plugin-Installer."
+      ],
+      "fr": [
+        "Nouvelle icône du plugin dans l'installateur de plugins."
+      ],
+      "ja": [
+        "プラグインインストーラーのアイコンを新しくしました。"
+      ]
+    }
+  },
+  {
+    "Version": "0.14.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "What's new: after an update, a window shows what changed. If you skipped several updates, it shows all their changes together. Open it again any time from Settings › Guided tours and tips › What's new or with /curator changelog.",
+        "Dalamud's plugin installer now also shows the changes of each new version."
+      ],
+      "es": [
+        "Novedades: después de una actualización, una ventana muestra lo que ha cambiado. Si te saltaste varias actualizaciones, muestra todos sus cambios juntos. Se vuelve a abrir cuando quieras desde Ajustes › Visitas guiadas y consejos › Novedades o con /curator changelog.",
+        "El instalador de plugins de Dalamud muestra ahora también los cambios de cada versión nueva."
+      ],
+      "de": [
+        "Neuigkeiten: Nach einem Update zeigt ein Fenster, was sich geändert hat. Hast du mehrere Updates übersprungen, zeigt es alle Änderungen zusammen. Jederzeit wieder über Einstellungen › Geführte Touren und Tipps › Neuigkeiten oder mit /curator changelog.",
+        "Der Plugin-Installer von Dalamud zeigt jetzt auch die Änderungen jeder neuen Version."
+      ],
+      "fr": [
+        "Nouveautés : après une mise à jour, une fenêtre montre ce qui a changé. Si vous avez sauté plusieurs mises à jour, elle montre tous leurs changements ensemble. Rouvrez-la quand vous voulez depuis Paramètres › Visites guidées et conseils › Nouveautés ou avec /curator changelog.",
+        "L'installateur de plugins de Dalamud affiche désormais aussi les changements de chaque nouvelle version."
+      ],
+      "ja": [
+        "新機能のお知らせ：アップデート後、変更点をウィンドウで表示します。複数のアップデートを飛ばした場合は、すべての変更点をまとめて表示します。設定 › ガイドツアーとヒント › 新機能、または /curator changelog でいつでも開けます。",
+        "Dalamudのプラグインインストーラーにも、新しいバージョンごとの変更点が表示されるようになりました。"
+      ]
+    }
+  }
+]

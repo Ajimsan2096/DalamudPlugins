@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -250,7 +251,7 @@ public sealed class TutorialService
         ImGui.SameLine();
         if (!last)
         {
-            using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }))
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f)))
             {
                 if (ImGui.Button(L("Next >")))
                     GoTo(step + 1);
@@ -258,7 +259,7 @@ public sealed class TutorialService
         }
         else if (tour.Id == TourContent.MainTourId)
         {
-            using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }))
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f)))
             {
                 if (ImGui.Button(L("Show me the settings")))
                 {
@@ -272,7 +273,7 @@ public sealed class TutorialService
         }
         else
         {
-            using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }))
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f)))
             {
                 if (ImGui.Button(L("Finish")))
                     EndTour();
@@ -309,7 +310,7 @@ public sealed class TutorialService
 
         if (t.OfferTour != null)
         {
-            using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }))
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f)))
             {
                 if (ImGui.Button(L("Start the tour")))
                 {
@@ -326,7 +327,7 @@ public sealed class TutorialService
         }
         else
         {
-            using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.55f }))
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.55f)))
             {
                 if (ImGui.Button(L("Got it")))
                     DismissTip();

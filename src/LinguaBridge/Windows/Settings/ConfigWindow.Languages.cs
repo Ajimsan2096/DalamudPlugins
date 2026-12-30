@@ -1,3 +1,5 @@
+using LinguaBridge.Localization;
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -29,6 +31,7 @@ public sealed partial class ConfigWindow
         var ui = Localization.Loc.Current;
         if (SetupWizard.LanguageButtons(ref ui))
             plugin.SetUiLanguage(ui);
+        PluginTheme.DrawSettings(Loc.Current, plugin.SaveConfig);
 
         Ui.Section(L("Language pair"), FontAwesomeIcon.ExchangeAlt);
         var a = IndexOf(cfg.LanguageA);

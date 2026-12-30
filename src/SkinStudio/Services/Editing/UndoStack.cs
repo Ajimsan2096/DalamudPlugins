@@ -1,103 +1,169 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
+using System.Threading.Tasks;
 using SkinStudio.Core;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// Undo and redo for the layer list: whole copies of the layers before each change (pictures are shared).
-/// <para>
-/// A step is only kept once something really changed: <see cref="Push"/> remembers the state before a possible change
-/// and the next push, undo or redo compares it with the layers as they are then. Clicking a layer (which calls Push in
-/// case a drag follows) or pressing a button that changes nothing never leaves an empty step, and never throws away
-/// what could be redone.
-/// </para>
-/// </summary>
 internal sealed class UndoStack
 {
     private const int Limit = 100;
-    private readonly List<List<Layer>> undo = new();
-    private readonly List<List<Layer>> redo = new();
-    /// <summary>The state before the change in progress, not yet known to be a change.</summary>
-    private List<Layer>? pending;
+    /// <summary>How many steps have their pictures ready, not to wait for them when undoing.</summary>
+    private const int Near = 2;
+
+    /// <summary>A state of the layers. Once in the history, the painted pictures are not in its layers but in <see cref="Pictures"/>.</summary>
+    private sealed record Step(List<Layer> Layers, object? Tag)
+    {
+        public Dictionary<Guid, PackedPicture> Pictures { get; } = new();
+    }
+
+    private Task packing = Task.CompletedTask;
+
+    private readonly List<Step> undo = new();
+    private readonly List<Step> redo = new();
+    private Step? pending;
+
+    /// <summary>What the current layers belong to. It is kept with every step and comes back with it.</summary>
+    public object? Tag { get; set; }
+
+    public const int MaxPaintedCopies = 12;
+
+    public const long MaxPaintedBytes = 640L * 1024 * 1024;
 
     public bool CanUndo => undo.Count > 0 || pending != null;
-    public bool CanRedo => redo.Count > 0;
 
-    /// <summary>Call before changing the layers.</summary>
+    /// <summary>False as soon as something changed after undoing: that change is what the next step keeps.</summary>
+    public bool CanRedo(List<Layer> current) => redo.Count > 0 && (pending == null || Same(pending.Layers, current));
+
     public void Push(List<Layer> current)
     {
         Settle(current);
-        pending = Copy(current);
+        pending = new Step(Copy(current), Tag);
     }
-
-    /// <summary>Forgets the state remembered by the last <see cref="Push"/> (the change it was for was cancelled).</summary>
-    public void Discard() => pending = null;
 
     public List<Layer>? Undo(List<Layer> current)
     {
         Settle(current);
-        // Steps that look like the layers now (e.g. a change that was undone by hand) are skipped.
         while (undo.Count > 0 && Same(undo[^1], current))
             undo.RemoveAt(undo.Count - 1);
-        return Step(undo, redo, current);
+        return Go(undo, redo, current);
     }
 
     public List<Layer>? Redo(List<Layer> current)
     {
         Settle(current);
-        return Step(redo, undo, current);
+        return Go(redo, undo, current);
     }
 
-    /// <summary>Keeps the pending state as a step if the layers changed since it was taken.</summary>
     private void Settle(List<Layer> current)
     {
         if (pending == null)
             return;
-        if (!Same(pending, current))
+        if (!Same(pending.Layers, current))
         {
-            undo.Add(pending);
+            undo.Add(Stored(pending));
             if (undo.Count > Limit)
                 undo.RemoveAt(0);
-            // Each stroke on a painted picture keeps a whole copy of it (64 MB at 4096²): only the latest few are kept.
-            while (undo.Count > 1 && (PaintedCopies(undo) > MaxPaintedCopies || PaintedBytes(undo) > MaxPaintedBytes))
+            while (undo.Count > 1)
+            {
+                var copies = OldPictures(undo, current);
+                if (copies.Count <= MaxPaintedCopies && copies.Sum(i => i.Bytes) + OldMasks(undo, current) <= MaxPaintedBytes)
+                    break;
                 undo.RemoveAt(0);
+            }
             redo.Clear();
+            Pack();
         }
         pending = null;
     }
 
-    private static List<Layer>? Step(List<List<Layer>> from, List<List<Layer>> to, List<Layer> current)
+    private List<Layer>? Go(List<Step> from, List<Step> to, List<Layer> current)
     {
         if (from.Count == 0)
             return null;
         var state = from[^1];
         from.RemoveAt(from.Count - 1);
-        to.Add(Copy(current));
-        return Copy(state);
+        to.Add(Stored(new Step(Copy(current), Tag)));
+        Tag = state.Tag;
+        var back = Copy(state.Layers);
+        foreach (var l in back)
+            if (state.Pictures.TryGetValue(l.Id, out var picture))
+                l.Image = picture.Open();
+        Pack();
+        foreach (var l in back.Where(l => l.Text != null))
+            l.Image = current.FirstOrDefault(c => c.Id == l.Id && c.TextKey == l.TextKey)?.Image;
+        return back;
     }
 
-    /// <summary>Most copies of painted pictures the undo steps keep (older steps are forgotten).</summary>
-    public const int MaxPaintedCopies = 12;
+    /// <summary>The painted pictures only the history keeps: those the project still shows cost nothing more.</summary>
+    private static List<PackedPicture> OldPictures(List<Step> steps, List<Layer> current) =>
+        steps.SelectMany(s => s.Pictures.Values).Distinct().Where(p => !current.Any(l => l.Image != null && p.Is(l.Image))).ToList();
 
-    /// <summary>Most memory the copies of painted pictures in the undo steps may take (older steps are forgotten).</summary>
-    public const long MaxPaintedBytes = 640L * 1024 * 1024;
+    private static Step Stored(Step step)
+    {
+        foreach (var l in step.Layers)
+            if (l.Painted && l.Image is { } image && step.Pictures.TryAdd(l.Id, PackedPicture.Of(image)))
+                l.Image = null;
+        return step;
+    }
 
-    private static long PaintedBytes(List<List<Layer>> steps) =>
-        steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null).Select(l => l.Image!).Distinct(ReferenceEqualityComparer.Instance)
-             .Sum(i => (long)((DalamudPlugins.Shared.Textures.RgbaImage)i!).Pixels.Length);
+    /// <summary>Makes the pictures of the history small, in the background, except those of the nearest steps.</summary>
+    private void Pack()
+    {
+        var work = new List<(PackedPicture Picture, PackedPicture? Before, bool Near)>();
+        var near = undo.TakeLast(Near).Concat(redo.TakeLast(Near)).SelectMany(s => s.Pictures.Values).ToHashSet();
+        foreach (var steps in new[] { undo, redo })
+        {
+            var last = new Dictionary<Guid, PackedPicture>();
+            foreach (var (id, picture) in steps.SelectMany(s => s.Pictures))
+            {
+                work.Add((picture, last.GetValueOrDefault(id), near.Contains(picture)));
+                last[id] = picture;
+            }
+        }
+        packing = packing.ContinueWith(_ =>
+        {
+            foreach (var (picture, before, ready) in work)
+                picture.Pack(before, ready);
+        }, TaskScheduler.Default);
+    }
 
-    private static int PaintedCopies(List<List<Layer>> steps) =>
-        steps.SelectMany(s => s).Where(l => l.Painted && l.Image != null).Select(l => l.Image!).Distinct(ReferenceEqualityComparer.Instance).Count();
+    /// <summary>What the pictures of the history take now.</summary>
+    public long Bytes(List<Layer> current) => OldPictures(undo, current).Concat(OldPictures(redo, current)).Distinct().Sum(p => p.Bytes) + OldMasks(undo, current) + OldMasks(redo, current);
 
-    private static List<Layer> Copy(List<Layer> layers) => layers.Select(l => l.Snapshot()).ToList();
+    public int Steps => undo.Count;
 
-    /// <summary>
-    /// Two states are the same when every setting matches and the layers share their masks. Pictures are compared by
-    /// path: a picture that finished loading in between is not a change; pictures painted with the brush by copy.
-    /// </summary>
+    internal void WaitForPacking() => packing.Wait();
+
+    /// <summary>What the masks only the history keeps take.</summary>
+    private static long OldMasks(List<Step> steps, List<Layer> current)
+    {
+        var seen = current.Where(l => l.Mask != null).Select(l => l.Mask!).ToHashSet<LayerMask>(ReferenceEqualityComparer.Instance);
+        return steps.SelectMany(s => s.Layers).Where(l => l.Mask != null && seen.Add(l.Mask)).Sum(l => (long)l.Mask!.Alpha.Length);
+    }
+
+    private static List<Layer> Copy(List<Layer> layers) => layers.Select(Copy).ToList();
+
+    /// <summary>The picture of a text is in a file or can be drawn again: keeping it for every change of it would fill the memory.</summary>
+    private static Layer Copy(Layer layer)
+    {
+        var copy = layer.Snapshot();
+        if (copy.Text != null)
+            copy.Image = null;
+        return copy;
+    }
+
+    private static bool Same(Step step, List<Layer> current)
+    {
+        if (step.Layers.Count != current.Count)
+            return false;
+        for (var i = 0; i < current.Count; i++)
+            if (current[i].Painted && current[i].Image is { } image && step.Pictures.TryGetValue(step.Layers[i].Id, out var picture) && !picture.Is(image))
+                return false;
+        return Same(step.Layers, current);
+    }
+
     public static bool Same(IReadOnlyList<Layer> a, IReadOnlyList<Layer> b)
     {
         if (a.Count != b.Count)
@@ -106,10 +172,11 @@ internal sealed class UndoStack
         {
             if (!ReferenceEquals(a[i].Mask, b[i].Mask) || (a[i].Mask?.Revision ?? 0) != (b[i].Mask?.Revision ?? 0))
                 return false;
-            // A picture painted with the brush gets a new copy per stroke.
             if (a[i].Painted && b[i].Painted && a[i].Image != null && b[i].Image != null && !ReferenceEquals(a[i].Image, b[i].Image))
                 return false;
+            if (!LayerLook.Stored(a[i], b[i]))
+                return false;
         }
-        return string.Equals(JsonConvert.SerializeObject(a), JsonConvert.SerializeObject(b), StringComparison.Ordinal);
+        return true;
     }
 }

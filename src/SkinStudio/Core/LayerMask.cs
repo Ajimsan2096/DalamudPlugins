@@ -5,23 +5,21 @@ using System.Numerics;
 
 namespace SkinStudio.Core;
 
-/// <summary>
-/// What part of a layer's picture shows: one value per mask pixel, 255 = shown, 0 = erased. It covers the picture
-/// (picture coordinates s, t in 0–1), so it moves, turns and wraps with the layer. The picture itself is never changed.
-/// </summary>
 public sealed class LayerMask
 {
-    /// <summary>Largest side of a mask: enough for a sharp edge on any tattoo, small enough to paint at once.</summary>
     public const int MaxSide = 2048;
+
+    private int fullRevision = int.MinValue;
+    private bool full;
+
+    private static readonly byte[] Magic = "SSM1"u8.ToArray();
 
     public required int Width { get; init; }
     public required int Height { get; init; }
     public required byte[] Alpha { get; init; }
 
-    /// <summary>Goes up with each change, so it is saved only when changed.</summary>
     public int Revision { get; set; }
 
-    /// <summary>A mask showing everything, for a picture of this size.</summary>
     public static LayerMask For(int pictureWidth, int pictureHeight)
     {
         var (w, h) = SizeFor(pictureWidth, pictureHeight);
@@ -37,27 +35,27 @@ public sealed class LayerMask
         return (Math.Max(1, (int)MathF.Round(w * k)), Math.Max(1, (int)MathF.Round(h * k)));
     }
 
-    public LayerMask Clone() => new() { Width = Width, Height = Height, Alpha = (byte[])Alpha.Clone(), Revision = Revision };
+    public LayerMask Clone()
+    {
+        var copy = new LayerMask { Width = Width, Height = Height, Alpha = (byte[])Alpha.Clone(), Revision = Revision };
+        TileLog.Continue(Alpha, copy.Alpha, Width, Height);
+        return copy;
+    }
 
-    /// <summary>True when nothing is erased. Worked out once per revision: the panel asks every frame, and a 2048² mask
-    /// has four million values.</summary>
     public bool IsFull
     {
         get
         {
-            if (fullRevision != Revision || fullRevision == int.MinValue)
+            var now = Revision;
+            if (fullRevision != now || fullRevision == int.MinValue)
             {
-                full = Array.TrueForAll(Alpha, a => a == 255);
-                fullRevision = Revision;
+                full = Alpha.AsSpan().IndexOfAnyExcept((byte)255) < 0;
+                fullRevision = now;
             }
             return full;
         }
     }
 
-    private int fullRevision = int.MinValue;
-    private bool full;
-
-    /// <summary>How much shows at <paramref name="st"/> (0–1), bilinear, edges clamped.</summary>
     public float Sample(Vector2 st)
     {
         float fx = st.X * Width - 0.5f, fy = st.Y * Height - 0.5f;
@@ -69,10 +67,6 @@ public sealed class LayerMask
         var bottom = Alpha[yb * Width + xa] * (1 - tx) + Alpha[yb * Width + xb] * tx;
         return (top * (1 - ty) + bottom * ty) / 255f;
     }
-
-    // ------------------------------------------------------------------ file
-
-    private static readonly byte[] Magic = "SSM1"u8.ToArray();
 
     public byte[] ToBytes()
     {
@@ -109,116 +103,128 @@ public sealed class LayerMask
     }
 }
 
-/// <summary>
-/// One stroke of the eraser or the brush on a mask: round dabs along the mouse's path. Within a stroke each mask pixel
-/// changes once, by the most any dab covered it, so going over the same spot again doesn't build up.
-/// </summary>
 public sealed class MaskStroke
 {
     private readonly LayerMask mask;
     private readonly byte[] start;
-    private readonly float[] cover;
+    private readonly StrokeCover cover;
+    private readonly TileLog log;
     private readonly bool erase;
     private readonly BrushSettings brush;
     private readonly Vector2?[] last = new Vector2?[Dabs.Paths];
+    private readonly SurfaceDab?[] lastDab = new SurfaceDab?[Dabs.Paths];
+    private readonly StrokePoint?[] at = new StrokePoint?[Dabs.Paths];
+    private readonly Vector2[] heading = new Vector2[Dabs.Paths];
+    private SurfaceFootprint? skin;
+    private Matrix3x2 uvToPicture;
+    private bool holding;
     private uint random;
     private float thin = 1f;
 
-    /// <param name="erase">True: hide; false: bring back.</param>
-    /// <param name="strength">0–1: how far one stroke goes.</param>
-    /// <param name="hardness">0 = soft edge from the centre out, 1 = hard edge.</param>
     public MaskStroke(LayerMask mask, bool erase, float strength, float hardness)
         : this(mask, erase, new BrushSettings(BrushTip.Round, hardness, strength))
     {
     }
 
-    /// <param name="erase">True: hide; false: bring back.</param>
-    /// <param name="brush">The tip, its hardness and the strength of the stroke (0–1: how far one stroke goes).</param>
-    public MaskStroke(LayerMask mask, bool erase, BrushSettings brush)
+    public MaskStroke(LayerMask mask, bool erase, BrushSettings brush, byte[]? before = null)
     {
         this.mask = mask;
-        start = (byte[])mask.Alpha.Clone();
-        cover = new float[mask.Alpha.Length];
+        start = before ?? (byte[])mask.Alpha.Clone();
+        cover = new StrokeCover(mask.Width, mask.Height);
+        log = TileLog.Of(mask.Alpha, mask.Width, mask.Height);
         this.erase = erase;
         this.brush = brush with { Strength = Math.Clamp(brush.Strength, 0f, 1f) };
         random = (uint)(brush.Seed * 2654435761u) | 1u;
     }
 
-    /// <summary>
-    /// Paints from the last point to <paramref name="st"/> (picture coordinates) with a dab of
-    /// <paramref name="radius"/> (picture coordinates on each axis). True when anything changed.
-    /// </summary>
-    /// <param name="path">Which line of the stroke: 0 the brush, 1 its mirror image on the other side. Both share the
-    /// stroke, so where they cross a pixel still changes only once.</param>
     public bool To(Vector2 st, Vector2 radius, int path = 0)
     {
-        // At least half a pixel; a thinner brush changes that line less, by how much of it the brush would cover.
         thin = PaintStroke.Thinness(radius, mask.Width, mask.Height, 0.5f);
+        at[path] = new StrokePoint(path, st, radius, null);
         radius = Vector2.Max(radius, new Vector2(0.5f / mask.Width, 0.5f / mask.Height));
-        var changed = Dabs.Along(last[path], st, radius, brush, (c, d) => Dab(c, d, radius));
+        var changed = Dabs.Along(last[path], st, radius, brush, (c, d) =>
+        {
+            heading[path] = d;
+            return Dab(c, d, radius);
+        });
         last[path] = Dabs.Advance(last[path], st, radius, brush);
-        if (changed)
-            mask.Revision++;
-        return changed;
+        return Logged(changed);
     }
 
-    /// <summary>The line <paramref name="path"/> stops here (its mirror left the skin): the next point starts afresh.</summary>
-    public void Lift(int path) => last[path] = null;
-
-    private bool Dab(Vector2 c, Vector2 direction, Vector2 r)
+    public bool OnSurface(SurfaceFootprint skin, Matrix3x2 uvToPicture, SurfaceDab dab, int path = 0)
     {
-        if (brush.Stamped)
+        (this.skin, this.uvToPicture) = (skin, uvToPicture);
+        at[path] = new StrokePoint(path, null, Vector2.Zero, dab);
+        int w = mask.Width, h = mask.Height;
+        dab = SurfaceDabs.AtLeast(skin, uvToPicture, w, h, dab, 0.5f, out thin);
+        var changed = SurfaceDabs.Along(lastDab[path], dab, brush, (d, direction) =>
         {
-            int w = mask.Width, h = mask.Height;
-            return brush.Stamp!.Step(w, h, c * new Vector2(w, h), direction * new Vector2(w, h), (r.X * w + r.Y * h) / 2, ref random,
-                                     (x, y, f) => Cover(y * w + x, f, 1f));
-        }
-        if (brush.Tip == BrushTip.Spray)
-        {
-            var any = false;
-            foreach (var p in Dabs.Speckles(ref random, out var size))
-                any |= Disc(c + p * r, r * size, 1f);
-            return any;
-        }
-        return Disc(c, r, brush.Tip == BrushTip.Airbrush ? brush.Flow : 1f);
+            heading[path] = direction;
+            return SurfaceDabs.Dab(skin, uvToPicture, w, h, d, direction, brush, ref random, (x, y, _, f, flow) => Cover(x, y, f, flow));
+        });
+        lastDab[path] = SurfaceDabs.Advance(lastDab[path], dab, brush);
+        return Logged(changed);
     }
 
-    private bool Disc(Vector2 c, Vector2 r, float flow)
+    /// <summary>The brush is held still: more of the same where it is, up to the stroke's strength.</summary>
+    public bool Hold(bool here = true, bool mirrored = true)
     {
         int w = mask.Width, h = mask.Height;
-        var x0 = Math.Max(0, (int)MathF.Floor((c.X - r.X) * w));
-        var x1 = Math.Min(w - 1, (int)MathF.Ceiling((c.X + r.X) * w));
-        var y0 = Math.Max(0, (int)MathF.Floor((c.Y - r.Y) * h));
-        var y1 = Math.Min(h - 1, (int)MathF.Ceiling((c.Y + r.Y) * h));
         var changed = false;
-        for (var y = y0; y <= y1; y++)
+        holding = !brush.Varies;
+        try
         {
-            var dy = ((y + 0.5f) / h - c.Y) / r.Y;
-            for (var x = x0; x <= x1; x++)
+            foreach (var point in at)
             {
-                var dx = ((x + 0.5f) / w - c.X) / r.X;
-                var f = brush.Falloff(MathF.Sqrt(dx * dx + dy * dy));
-                if (f <= 0)
+                if (point is not { } p || !(p.Path == 0 ? here : mirrored))
                     continue;
-                if (brush.Tip == BrushTip.Chalk)
+                if (p.Dab is { } on)
                 {
-                    f = BrushSettings.Chalk(f, x, y);
-                    if (f <= 0)
-                        continue;
+                    var d = SurfaceDabs.AtLeast(skin!, uvToPicture, w, h, on, 0.5f, out thin);
+                    changed |= SurfaceDabs.Dab(skin!, uvToPicture, w, h, d, heading[p.Path], brush, ref random, (x, y, _, f, flow) => Cover(x, y, f, flow));
+                    continue;
                 }
-                changed |= Cover(y * w + x, f, flow);
+                thin = PaintStroke.Thinness(p.Radius, w, h, 0.5f);
+                changed |= Dab(p.St!.Value, heading[p.Path], Vector2.Max(p.Radius, new Vector2(0.5f / w, 0.5f / h)));
             }
+        }
+        finally
+        {
+            holding = false;
+        }
+        return Logged(changed);
+    }
+
+    private bool Logged(bool changed)
+    {
+        if (changed)
+        {
+            log.Commit();
+            mask.Revision++;
         }
         return changed;
     }
 
-    /// <summary>A mask pixel covered by <paramref name="f"/> of a dab: changed by the most the stroke covered it.</summary>
-    private bool Cover(int o, float f, float flow)
+    public void Lift(int path)
     {
-        var cov = brush.Tip == BrushTip.Airbrush ? cover[o] + f * flow * (1 - cover[o]) : MathF.Max(cover[o], f);
-        if (cov <= cover[o])
+        at[path] = null;
+        last[path] = null;
+        lastDab[path] = null;
+    }
+
+    private bool Dab(Vector2 c, Vector2 direction, Vector2 r) =>
+        Dabs.Flat(mask.Width, mask.Height, c, direction, r, brush, ref random, Cover);
+
+    private bool Cover(int x, int y, float f, float flow)
+    {
+        ref var had = ref cover[x, y];
+        if (holding)
+            flow = brush.HeldFlow;
+        var cov = holding || brush.Tip == BrushTip.Airbrush ? had + f * flow * (1 - had) : MathF.Max(had, f);
+        if (cov <= had)
             return false;
-        cover[o] = cov;
+        had = cov;
+        var o = y * mask.Width + x;
         var k = brush.Strength * thin * cov;
         var s = start[o];
         var v = erase ? s * (1 - k) : s + (255 - s) * k;
@@ -226,6 +232,7 @@ public sealed class MaskStroke
         if (b == mask.Alpha[o])
             return false;
         mask.Alpha[o] = b;
+        log.Touch(x, y);
         return true;
     }
 }

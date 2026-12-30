@@ -46,6 +46,9 @@ public sealed partial class Plugin
             case "config" or "settings":
                 ToggleConfigUi();
                 break;
+            case "changelog" or "news" or "whatsnew":
+                ShowChangelog();
+                break;
             case "wizard" or "setup":
                 OpenWizard();
                 break;

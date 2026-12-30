@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -109,7 +110,7 @@ public sealed class ChangeHistory
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, JsonConvert.SerializeObject(steps));
+            AtomicFile.WriteAllText(file, JsonConvert.SerializeObject(steps));
         }
         catch (Exception ex)
         {

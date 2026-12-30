@@ -43,7 +43,8 @@ public sealed class CollectionOverlay
 
     /// <summary>
     /// Makes the collection that the object at <paramref name="objectIndex"/> uses show <paramref name="target"/> (null:
-    /// back to your own). The work is queued: call <see cref="Step"/> until it is done. Returns a line for the log.
+    /// back to your own). The work is queued: call <see cref="Step"/> until it is done. Returns a line for the log, without
+    /// the collections' names (often the character's).
     /// </summary>
     public string Show(Guid? target, string targetName, int objectIndex, bool linked = true)
     {
@@ -67,14 +68,14 @@ public sealed class CollectionOverlay
         Target = wanted;
         TargetName = targetName;
         if (c.Id == wanted)
-            return $"The character already uses {targetName}.";
+            return "The character already uses the linked collection.";
         var overrides = CollectionDiff.Overrides(plugin.Penumbra.Settings(c.Id), plugin.Penumbra.Settings(wanted));
         foreach (var o in overrides)
         {
             work.Enqueue((true, c.Id, o));
             applied[o.Dir] = (c.Id, o);
         }
-        return $"Showing {targetName} on {c.Name}: {overrides.Count(o => o.Enabled)} mods set as there, {overrides.Count(o => !o.Enabled)} turned off for now.";
+        return $"Showing the linked collection on the character's own: {overrides.Count(o => o.Enabled)} mods set as there, {overrides.Count(o => !o.Enabled)} turned off for now.";
     }
 
     /// <summary>

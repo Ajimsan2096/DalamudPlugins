@@ -63,8 +63,9 @@ public sealed class DeepLTranslator : ITranslator
     private static string BaseUrl(string key) =>
         key.Trim().EndsWith(":fx", StringComparison.Ordinal) ? "https://api-free.deepl.com" : "https://api.deepl.com";
 
+    /// <summary>Just enough to tell two keys apart (a screenshot of the settings must not give a key away).</summary>
     public static string Mask(string key) =>
-        key.Length <= 10 ? "****" : $"{key[..4]}...{key[^6..]}";
+        key.Length <= 16 ? "****" : "****" + (key.EndsWith(":fx", StringComparison.Ordinal) ? key[^7..] : key[^4..]);
 
     private KeyState State(string key)
     {
@@ -237,6 +238,13 @@ public sealed class DeepLTranslator : ITranslator
     private static string Hash(string s) =>
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(s)))[..12];
 
+    /// <summary>A server's error text, short enough for one line of the settings.</summary>
+    private static string Shorten(string s)
+    {
+        s = CleanTerm(s);
+        return s.Length <= 160 ? s : s[..160] + "...";
+    }
+
     private static string CleanTerm(string s) => s.Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ').Trim();
 
     /// <summary>TSV entries of the user's glossary for one direction, or null when there are none.</summary>
@@ -296,7 +304,7 @@ public sealed class DeepLTranslator : ITranslator
             using var response = await http.SendAsync(request, cts.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                var detail = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+                var detail = Shorten(await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false));
                 var code = (int)response.StatusCode;
                 glossaryStatus = () => LF("upload failed for {0}: HTTP {1} {2}", $"{source.Code}>{target.Code}", code, detail);
                 lock (glossaryFailedUntil)
@@ -325,7 +333,7 @@ public sealed class DeepLTranslator : ITranslator
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Delete, $"{BaseUrl(key)}/v2/glossaries/{id}");
+            using var request = new HttpRequestMessage(HttpMethod.Delete, $"{BaseUrl(key)}/v2/glossaries/{Uri.EscapeDataString(id)}");
             request.Headers.TryAddWithoutValidation("Authorization", $"DeepL-Auth-Key {key}");
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             using var _ = await http.SendAsync(request, cts.Token).ConfigureAwait(false);

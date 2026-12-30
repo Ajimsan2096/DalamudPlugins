@@ -2,7 +2,8 @@
 """Collects every built plugin under src/*/bin/Release/<Name>/ and refreshes plugins/ + repo.json.
 
 Run after `dotnet build -c Release` for each plugin. Each entry in repo.json is the manifest that
-DalamudPackager generated, plus the download links Dalamud needs.
+DalamudPackager generated, plus the download links Dalamud needs, and, for plugins with a src/<Name>/Changelog.json,
+the changes of the version being published (Dalamud's plugin installer shows them).
 """
 import json
 import shutil
@@ -11,6 +12,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main"
+
+
+def changelog(project: Path, version: str) -> str | None:
+    """The English changes of `version` from the plugin's Changelog.json, as a list, or None when it has none."""
+    path = project.parent / "Changelog.json"
+    if not path.exists():
+        return None
+    wanted = tuple(int(x) for x in version.split(".")[:3])
+    for entry in json.loads(path.read_text(encoding="utf-8")):
+        if tuple(int(x) for x in entry["Version"].split(".")[:3]) == wanted:
+            changes = entry.get("Changes", {}).get("en", [])
+            return "\n".join(f"- {c}" for c in changes) if changes else None
+    return None
 
 
 def main() -> None:
@@ -41,6 +55,9 @@ def main() -> None:
             "LastUpdate": int(time.time()) if changed else old.get("LastUpdate", int(time.time())),
             "DownloadCount": 0,
         })
+        notes = changelog(project, manifest["AssemblyVersion"])
+        if notes:
+            manifest["Changelog"] = notes
         icon = project.parent / "images" / "icon.png"
         if icon.exists():
             manifest["IconUrl"] = f"{RAW}/src/{name}/images/icon.png"

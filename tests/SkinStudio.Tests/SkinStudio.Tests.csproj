@@ -1,26 +1,57 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Console test runner for Skin Studio's game-independent code (file formats, projection, painting, body loading).
-       It compiles the plugin sources directly. Run: dotnet run -c Release with the project tests/SkinStudio.Tests
-       (needs DALAMUD_HOME, like the plugin build) -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>disable</ImplicitUsings>
     <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(DALAMUD_HOME)</DalamudLibPath>
     <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(HOME)/.xlcore/dalamud/Hooks/dev/</DalamudLibPath>
   </PropertyGroup>
   <ItemGroup>
-    <!-- RAR and 7z (and zip) brush packs, read in memory (MIT licence). -->
     <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="15.0.0.100" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" ExcludeAssets="all" GeneratePathProperty="true" />
+    <None Include="$(PkgHarfBuzzSharp_NativeAssets_Win32)/runtimes/win-x64/native/libHarfBuzzSharp.dll" Link="libHarfBuzzSharp.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(PkgHarfBuzzSharp_NativeAssets_Linux)/runtimes/linux-x64/native/libHarfBuzzSharp.so" Link="libHarfBuzzSharp.so" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <EmbeddedResource Include="../../src/SkinStudio/Assets/FontFallbacks.txt" LogicalName="SkinStudio.FontFallbacks.txt" />
+    <Compile Include="../../src/SkinStudio/Core/Text/*.cs" Link="Plugin/Core/Text/%(Filename)%(Extension)" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/OnlineFonts.cs" Link="Plugin/Services/OnlineFonts.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Painting/TextPainter.cs" Link="Plugin/Services/TextPainter.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/FontStore.cs" Link="Plugin/Services/FontStore.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/FontSamples.cs" Link="Plugin/Services/FontSamples.cs" />
     <Compile Include="../../src/SkinStudio/Formats/*.cs" Link="Plugin/Formats/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Core/*.cs" Link="Plugin/Core/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Body/*.cs" Link="Plugin/Body/%(Filename)%(Extension)" />
     <Compile Include="../../src/SkinStudio/Services/Painting/TextureJob.cs" Link="Plugin/Services/TextureJob.cs" />
     <Compile Include="../../src/SkinStudio/Services/Painting/MaterialJob.cs" Link="Plugin/Services/MaterialJob.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Painting/ModWeight.cs" Link="Plugin/Services/ModWeight.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Painting/Design.cs" Link="Plugin/Services/Design.cs" />
     <Compile Include="../../src/SkinStudio/Services/Editing/*.cs" Link="Plugin/Services/%(Filename)%(Extension)" />
+    <Compile Include="../../src/SkinStudio/Ipc/IModSwitch.cs" Link="Plugin/Ipc/IModSwitch.cs" />
+    <Compile Include="../../src/SkinStudio/Localization/Text.cs" Link="Plugin/Localization/Text.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Body/GameFiles.cs" Link="Plugin/Services/GameFiles.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Body/ModsAside.cs" Link="Plugin/Services/ModsAside.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/OwnMods.cs" Link="Plugin/Services/OwnMods.cs" />
     <Compile Include="../../src/SkinStudio/Services/Storage/ProjectFile.cs" Link="Plugin/Services/ProjectFile.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/ProjectWriter.cs" Link="Plugin/Services/ProjectWriter.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/DesignFiles.cs" Link="Plugin/Services/DesignFiles.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/ModWriter.cs" Link="Plugin/Services/ModWriter.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/PmpFile.cs" Link="Plugin/Services/PmpFile.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/UnsavedStore.cs" Link="Plugin/Services/UnsavedStore.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/BodyStore.cs" Link="Plugin/Services/BodyStore.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Painting/Painter.cs" Link="Plugin/Services/Painter.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Painting/StrokeQueue.cs" Link="Plugin/Services/StrokeQueue.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Closing.cs" Link="Plugin/Services/Closing.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/LayerSaver.cs" Link="Plugin/Services/LayerSaver.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/PaintStore.cs" Link="Plugin/Services/PaintStore.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/MaskStore.cs" Link="Plugin/Services/MaskStore.cs" />
+    <Compile Include="../../src/SkinStudio/Services/Storage/ModFolder.cs" Link="Plugin/Services/ModFolder.cs" />
+    <Compile Include="../../src/Shared/Theme/Contrast.cs" Link="Shared/Theme/Contrast.cs" />
+    <Compile Include="../../src/Shared/Security/*.cs" Exclude="../../src/Shared/Security/SafeLog.cs" Link="Shared/Security/%(Filename)%(Extension)" />
     <Compile Include="../../src/Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Shared/Changelog/Changelog.cs" Link="Shared/Changelog/Changelog.cs" />
     <Reference Include="Newtonsoft.Json" HintPath="$(DalamudLibPath)Newtonsoft.Json.dll" Private="true" />
+    <Reference Include="Lumina" HintPath="$(DalamudLibPath)Lumina.dll" Private="true" />
   </ItemGroup>
 </Project>

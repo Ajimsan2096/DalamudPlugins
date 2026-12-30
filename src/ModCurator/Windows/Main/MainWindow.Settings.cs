@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -43,6 +44,14 @@ public sealed partial class MainWindow
                        "Traducido del texto en inglés. Lo que aún no esté traducido se ve en inglés."));
         }
         plugin.Tutorial.Anchor("settings.language");
+        ImGui.Spacing();
+
+        // ---------------------------------------------------------------- colours
+        using (Card(full, Pink))
+        {
+            IconText(FontAwesomeIcon.Palette, Pink, T("Colours of the windows", "Colores de las ventanas"));
+            PluginTheme.DrawSettings(Text.Code(Text.Language), plugin.SaveConfig);
+        }
         ImGui.Spacing();
 
         // ---------------------------------------------------------------- guided tours
@@ -323,6 +332,9 @@ public sealed partial class MainWindow
             Hint(T("Bubbles that point at each part of the window and explain every button. Skip them at any moment.",
                    "Burbujas que señalan cada parte de la ventana y explican cada botón. Puedes saltarlas en cualquier momento."));
             DrawTourButtons();
+            if (IconTextButton(FontAwesomeIcon.Gift, T("What's new", "Novedades"), "changelog"))
+                plugin.ShowChangelog();
+            Tooltip(T("What changed in the latest versions (also /curator changelog).", "Qué ha cambiado en las últimas versiones (también /curator changelog)."));
             ImGui.Spacing();
             var tips = cfg.TipsEnabled;
             if (ImGui.Checkbox(T("Show tips and offer the tour of each section the first time", "Mostrar consejos y ofrecer la visita de cada sección la primera vez"), ref tips))
@@ -354,7 +366,7 @@ public sealed partial class MainWindow
             if (!first)
                 SameLineIfFits(w);
             first = false;
-            using (ImRaii.PushColor(ImGuiCol.Button, Green with { W = 0.22f }, done))
+            using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Green, 0.22f), done))
             {
                 if (IconTextButton(tour.Icon, label, "tour" + tour.Id))
                     plugin.Tutorial.StartTour(tour.Id);

@@ -55,6 +55,8 @@ function Clean-Name([string]$name) {
     if ($name -match '^[0-9a-fA-F]{8}-(.+)$') { $name = $Matches[1] }
     $name = $name.Replace('_', ' ').Trim()
     foreach ($c in [IO.Path]::GetInvalidFileNameChars()) { $name = $name.Replace([string]$c, '') }
+    # ".." would be the folder above.
+    $name = $name.Trim('.', ' ')
     if (-not $name) { $name = 'Brushes' }
     return $name
 }

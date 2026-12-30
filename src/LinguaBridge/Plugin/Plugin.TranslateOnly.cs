@@ -42,7 +42,7 @@ public sealed partial class Plugin
     /// </summary>
     public async Task<TranslationResult?> TranslateTextAsync(string text, Language? target)
     {
-        text = text.Trim();
+        text = ChatText.StripControls(text, keepLines: true).Trim();
         if (text.Length == 0)
             return null;
         if (target != null)
@@ -108,7 +108,7 @@ public sealed partial class Plugin
                 Type = XivChatType.Echo,
                 Message = new SeStringBuilder()
                           .AddUiForeground($"[{result.Source.Code}>{result.Target.Code}] ", Configuration.TagColor)
-                          .AddText(ChatSender.FoldForGame(result.Text))
+                          .AddText(ChatText.FoldForGame(result.Text))
                           .AddUiForeground(" (" + L("copied") + ")", 4)
                           .Build(),
             })).ConfigureAwait(false);

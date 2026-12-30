@@ -1,3 +1,5 @@
+using DalamudPlugins.Shared.Security;
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -38,12 +40,15 @@ public sealed partial class Plugin : IDalamudPlugin
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
-    [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] private static IPluginLog DalamudLog { get; set; } = null!;
     [PluginService] internal static ICondition Condition { get; private set; } = null!;
     [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
     [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
     [PluginService] internal static IContextMenu ContextMenu { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
+
+    /// <summary>Every line goes through the redactor: people paste this log in public.</summary>
+    internal static SafeLog Log { get; } = new(() => DalamudLog);
 
     public Configuration Configuration { get; }
     public TranslationService Translator { get; }
@@ -54,6 +59,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly ConfigWindow configWindow;
     private readonly SetupWizard setupWizard;
     private readonly LanguagePrompt languagePrompt;
+    private readonly DalamudPlugins.Shared.Changelog.ChangelogWindow changelogWindow;
 
     private readonly TranslationHistory history;
     private readonly ConversationLog conversations = new();
@@ -62,12 +68,19 @@ public sealed partial class Plugin : IDalamudPlugin
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        var saved = PluginInterface.GetPluginConfig() as Configuration;
+        Configuration = saved ?? new Configuration();
         history = new TranslationHistory(() => Configuration.HistorySize);
         Loc.SetLanguage(string.IsNullOrEmpty(Configuration.UiLanguage) ? Loc.Detect(PluginInterface.UiLanguage) : Configuration.UiLanguage);
         Translator = new TranslationService(() => Configuration);
-        if (Configuration.Migrate())
+        Redactor.SetSecrets(Configuration.Secrets());
+        // Keys saved by an older version in plain text: saved again right away, now encrypted.
+        if (Configuration.Migrate() | SecretConverter.TakePlainTextRead())
             PluginInterface.SavePluginConfig(Configuration);
+        if (SecretConverter.TakeUnreadable())
+            _ = Framework.RunOnFrameworkThread(() => ChatGui.PrintError(
+                L("Your saved API keys could not be read (they only work on the PC and Windows account where they " +
+                  "were saved). Paste them again in /lb config."), Tag));
         Translator.FallbackUsed += OnFallbackUsed;
         Translator.DeepL.KeyUnavailable += OnDeepLKeyUnavailable;
         Translator.DeepL.SaveRequested += OnGlossarySaved;
@@ -75,6 +88,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Translator.Google.Paused += OnGooglePaused;
         Translator.Google.Resumed += OnGoogleResumed;
 
+        PluginTheme.Use(Configuration.Theme);
         Tutorial = new TutorialService(this);
         mainWindow = new MainWindow(this);
         configWindow = new ConfigWindow(this);
@@ -84,10 +98,20 @@ public sealed partial class Plugin : IDalamudPlugin
         windowSystem.AddWindow(configWindow);
         windowSystem.AddWindow(setupWizard);
         windowSystem.AddWindow(languagePrompt);
+        changelogWindow = new DalamudPlugins.Shared.Changelog.ChangelogWindow("LinguaBridge", typeof(Plugin).Assembly, "LinguaBridge.Changelog.json",
+                                                                              () => Loc.Current, () => mainWindow.IsOpen = true, () => Ui.Accent);
+        windowSystem.AddWindow(changelogWindow);
+        // After an update: what changed since the version last seen (all the skipped updates together). 1.16.0 was
+        // the last version without a changelog.
+        if (changelogWindow.ShowIfUpdated(Configuration.LastChangelogVersion, usedBefore: saved != null, before: "1.16.0") is { } seen)
+        {
+            Configuration.LastChangelogVersion = seen;
+            PluginInterface.SavePluginConfig(Configuration);
+        }
 
         var mainHelp = new CommandInfo(OnMainCommand)
         {
-            HelpMessage = L("Open the LinguaBridge window. Add: config | wizard | tour [settings] | tips on|off|reset | on | off | toggle | rp (roleplay mode)."),
+            HelpMessage = L("Open the LinguaBridge window. Add: config | wizard | changelog | tour [settings] | tips on|off|reset | on | off | toggle | rp (roleplay mode)."),
         };
         CommandManager.AddHandler(MainCommand, mainHelp);
         CommandManager.AddHandler(ShortCommand, new CommandInfo(OnMainCommand) { HelpMessage = L("Short for /linguabridge."), ShowInHelp = false });
@@ -97,8 +121,7 @@ public sealed partial class Plugin : IDalamudPlugin
                             "Without a channel it goes to your current chat channel."),
         });
 
-        PluginInterface.UiBuilder.Draw += windowSystem.Draw;
-        PluginInterface.UiBuilder.Draw += Tutorial.Draw;
+        PluginInterface.UiBuilder.Draw += DrawWindows;
         PluginInterface.UiBuilder.Draw += FlushClipboard;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
@@ -113,12 +136,18 @@ public sealed partial class Plugin : IDalamudPlugin
             languagePrompt.IsOpen = true; // existing install updated to a version with translations: ask once
     }
 
+    private void DrawWindows()
+    {
+        using var colours = PluginTheme.Push();
+        windowSystem.Draw();
+        Tutorial.Draw();
+    }
+
     public void Dispose()
     {
         ChatGui.ChatMessage -= OnChatMessage;
         ContextMenu.OnMenuOpened -= OnContextMenuOpened;
-        PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
-        PluginInterface.UiBuilder.Draw -= Tutorial.Draw;
+        PluginInterface.UiBuilder.Draw -= DrawWindows;
         PluginInterface.UiBuilder.Draw -= FlushClipboard;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
@@ -139,6 +168,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public void SaveConfig()
     {
         Ui.ReduceMotion = Configuration.ReduceMotion;
+        Redactor.SetSecrets(Configuration.Secrets());
         PluginInterface.SavePluginConfig(Configuration);
         UpdateDtr();
     }
@@ -146,6 +176,8 @@ public sealed partial class Plugin : IDalamudPlugin
     public void ToggleMainUi() => mainWindow.Toggle();
     public void ToggleConfigUi() => configWindow.Toggle();
     public void OpenWizard() => setupWizard.IsOpen = true;
+    /// <summary>What changed in the latest versions (Settings > Help, /lb changelog).</summary>
+    public void ShowChangelog() => changelogWindow.ShowRecent();
 
     /// <summary>Switches the plugin's interface language right away and remembers it.</summary>
     public void SetUiLanguage(string code)
@@ -184,7 +216,15 @@ public sealed partial class Plugin : IDalamudPlugin
     /// <summary>Changes whenever the history changes (to scroll to new messages).</summary>
     public long HistoryVersion => history.Version;
 
-    public void ClearHistory() => history.Clear();
+    /// <summary>
+    /// Forgets every message: the list, the lines remembered as context, and the translations kept in memory.
+    /// </summary>
+    public void ClearHistory()
+    {
+        history.Clear();
+        conversations.Clear();
+        Translator.ClearCache();
+    }
 
     private void AddHistory(HistoryEntry entry) => history.Add(entry);
 

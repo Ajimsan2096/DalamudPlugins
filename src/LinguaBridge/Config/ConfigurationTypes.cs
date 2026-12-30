@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Newtonsoft.Json;
 
 namespace LinguaBridge;
 
@@ -36,6 +37,7 @@ public sealed class LlmProvider
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "Custom";
     public string BaseUrl { get; set; } = string.Empty;
+    [JsonConverter(typeof(SecretConverter))]
     public string ApiKey { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
     public bool Enabled { get; set; } = true;

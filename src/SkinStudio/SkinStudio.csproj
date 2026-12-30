@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.13.0</Version>
+    <Version>1.4.4</Version>
     <Description>Paint tattoos and normal-map details onto your character's skin and save them as a Penumbra mod.</Description>
     <PackageProjectUrl>https://github.com/Ajimsan2096/DalamudPlugins</PackageProjectUrl>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
@@ -9,11 +9,17 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <!-- RAR and 7z (and zip) brush packs, read in memory (MIT licence). -->
     <PackageReference Include="SharpCompress" Version="0.50.12" />
-    <!-- Mod Curator's texture reader (BC1–BC5, BC7, uncompressed): one implementation for both plugins. -->
+    <!-- HarfBuzz alone, for text layers. The game is always 64-bit Windows, also under Wine. -->
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Win32" Version="15.0.0.100" ExcludeAssets="all" GeneratePathProperty="true" />
+    <None Include="$(PkgHarfBuzzSharp_NativeAssets_Win32)/runtimes/win-x64/native/libHarfBuzzSharp.dll" Link="libHarfBuzzSharp.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="Assets/licenses/HarfBuzz.txt" Link="licenses/HarfBuzz.txt" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Shared/Textures/*.cs" Link="Shared/Textures/%(Filename)%(Extension)" />
-    <!-- German, French and Japanese texts, keyed by the English text (scripts/check_plugin_text.py checks them). -->
+    <Compile Include="../Shared/Security/*.cs" Link="Shared/Security/%(Filename)%(Extension)" />
+    <Compile Include="../Shared/Theme/*.cs" Link="Shared/Theme/%(Filename)%(Extension)" />
+    <Compile Include="../Shared/Changelog/*.cs" Link="Shared/Changelog/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Localization\*.json" LogicalName="SkinStudio.Localization.%(Filename).json" />
+    <EmbeddedResource Include="Assets/FontFallbacks.txt" LogicalName="SkinStudio.FontFallbacks.txt" />
+    <EmbeddedResource Include="Changelog.json" LogicalName="SkinStudio.Changelog.json" />
   </ItemGroup>
 </Project>

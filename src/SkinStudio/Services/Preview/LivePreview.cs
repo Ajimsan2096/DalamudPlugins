@@ -1,25 +1,27 @@
-using DalamudPlugins.Shared.Textures;
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
+using DalamudPlugins.Shared.Textures;
+using SkinStudio.Body;
+using SkinStudio.Core;
 using SkinStudio.Formats;
 using SkinStudio.Ipc;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// The painted textures shown on your character while you work: written as small game textures and handed to
-/// Penumbra as a temporary mod on your character's collection. Nothing is installed; it goes away when turned off.
-/// </summary>
 internal sealed class LivePreview
 {
     private readonly PenumbraIpc penumbra;
     private readonly string folder;
     private Guid? collection;
     private int counter;
-    /// <summary>Suspended without a redraw: your character may still show the old preview.</summary>
+    private readonly Dictionary<string, (object Content, int Size, string File)> once = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (Seen Content, int Divisor, float Dazzle, string File)> written = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string>? shown;
     private bool stale;
 
     public LivePreview(PenumbraIpc penumbra, string folder)
@@ -33,64 +35,82 @@ internal sealed class LivePreview
         }
         catch
         {
-            // a file still in use from a crash: it is overwritten or cleaned next time
         }
     }
 
     public string? Error { get; private set; }
-    /// <summary>How many files the last preview put on your character, and when (for the diagnostic report).</summary>
     public int LastFiles { get; private set; }
     public DateTime LastShown { get; private set; }
     public bool Active => collection != null;
     public Guid? Collection => collection;
-    /// <summary>Where the preview's textures are written: files there are never the skin's own.</summary>
-    public string Folder => folder;
 
-    /// <summary>True for a file this preview wrote.</summary>
     public bool Owns(string path)
     {
-        try
-        {
-            var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            return Path.IsPathRooted(path) && Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
+        return SafePath.IsInside(folder, path);
     }
 
-    /// <summary>
-    /// Writes the textures (shrunk by <paramref name="divisor"/>) and the changed materials to new files. Runs in the
-    /// background; a new name each time so the game loads them again instead of keeping the old ones.
-    /// </summary>
-    public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor)
+    /// <summary>A file of the preview's own folder; the game's names come from mods, so only their letters are used.</summary>
+    private string FileFor(string game, int n, string extension)
     {
+        var name = ModFolder.CleanName(Path.GetFileNameWithoutExtension(game));
+        return Path.Combine(folder, $"{(name.Length > 80 ? name[..80] : name)}_{n}{extension}");
+    }
+
+    public Dictionary<string, string> Write(IReadOnlyDictionary<string, RgbaImage> textures, IReadOnlyDictionary<string, byte[]> materials, int divisor, FaceFiles? face = null,
+                                            IReadOnlySet<string>? facePaints = null, IReadOnlyDictionary<string, Vector3>? lights = null)
+    {
+        using var time = Perf.Time(Job.Preview);
         Directory.CreateDirectory(folder);
         var n = Interlocked.Increment(ref counter);
         var files = new Dictionary<string, string>();
+        void WriteTexture(string file, RgbaImage img, float dazzle = 0f)
+        {
+            for (var d = divisor; d > 1 && img.Width > 256; d /= 2)
+            {
+                var (px, w, h) = TexWriter.Downsample(img.Pixels, img.Width, img.Height, dazzle);
+                img = new RgbaImage { Width = w, Height = h, Pixels = px };
+            }
+            TexWriter.Write(file, img, dazzle, brief: true);
+        }
         foreach (var (game, img) in textures)
         {
-            var small = img;
-            for (var d = divisor; d > 1 && small.Width > 256; d /= 2)
+            var now = Seen.Now(img.Pixels);
+            var dazzle = lights != null && lights.TryGetValue(game, out var light) ? LightFade.Dazzle(light) : 0f;
+            if (!written.TryGetValue(game, out var known) || !now.Same(known.Content) || known.Divisor != divisor || known.Dazzle != dazzle || !File.Exists(known.File))
             {
-                var (px, w, h) = TexWriter.Downsample(small.Pixels, small.Width, small.Height);
-                small = new RgbaImage { Width = w, Height = h, Pixels = px };
+                known = (now, divisor, dazzle, FileFor(game, n, ".tex"));
+                WriteTexture(known.File, facePaints?.Contains(game) == true ? FacePaintSkin.ForGame(img) : img, dazzle);
+                written[game] = known;
             }
-            var file = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.tex");
-            TexWriter.Write(file, small);
-            files[game] = file;
+            files[game] = known.File;
+        }
+        if (face != null)
+        {
+            void Once(string game, object content, int size, Action<string> write)
+            {
+                if (!once.TryGetValue(game, out var known) || !ReferenceEquals(known.Content, content) || known.Size != size || !File.Exists(known.File))
+                {
+                    known = (content, size, FileFor(game, n, ModFolder.CleanName(Path.GetExtension(game))));
+                    write(known.File);
+                    once[game] = known;
+                }
+                files[game] = known.File;
+            }
+            Once(face.ModelGamePath, face.Model, 0, f => File.WriteAllBytes(f, face.Model));
+            foreach (var (game, data) in face.Materials)
+                Once(game, data, 0, f => File.WriteAllBytes(f, data));
+            foreach (var (game, img) in face.Textures)
+                Once(game, img, divisor, f => WriteTexture(f, img));
         }
         foreach (var (game, data) in materials)
         {
-            var file = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(game)}_{n}.mtrl");
+            var file = FileFor(game, n, ".mtrl");
             File.WriteAllBytes(file, data);
             files[game] = file;
         }
         return files;
     }
 
-    /// <summary>Puts the files on your character (framework thread).</summary>
     public void Show(Guid target, Dictionary<string, string> files)
     {
         if (files.Count == 0)
@@ -104,6 +124,8 @@ internal sealed class LivePreview
                            "Tu personaje no tiene colección de Penumbra: vuelve a leer tu cuerpo.");
             return;
         }
+        if (collection == target && shown is { } last && last.Count == files.Count && files.All(f => last.TryGetValue(f.Key, out var file) && file == f.Value))
+            return;
         try
         {
             if (collection is { } old && old != target)
@@ -121,9 +143,11 @@ internal sealed class LivePreview
                 return;
             }
             collection = target;
+            shown = files;
             stale = false;
             Error = null;
             penumbra.RedrawPlayer();
+            Perf.Redrew();
         }
         catch (Exception ex)
         {
@@ -132,7 +156,6 @@ internal sealed class LivePreview
         }
     }
 
-    /// <summary>Takes the preview off your character.</summary>
     public void Stop()
     {
         if (collection is not { } c)
@@ -158,20 +181,15 @@ internal sealed class LivePreview
         }
     }
 
-    /// <summary>
-    /// Penumbra was reloaded or unloaded: its temporary mods are gone, so there is nothing to remove. The next painting
-    /// puts the preview back.
-    /// </summary>
+    /// <summary>Forgets what each file was written from, which holds the whole picture: the next time they are written again.</summary>
+    public void LetGo() => written.Clear();
+
     public void Forget()
     {
         collection = null;
         stale = false;
     }
 
-    /// <summary>
-    /// Takes the preview's temporary mod out of the collection without redrawing (framework thread), so Penumbra
-    /// resolves the skin's own files while the body is read. The next painting puts it back.
-    /// </summary>
     public void Suspend()
     {
         if (collection is not { } c)
@@ -188,21 +206,24 @@ internal sealed class LivePreview
         }
     }
 
-    /// <summary>Deletes preview files other than the ones in use.</summary>
     public void Clean(Dictionary<string, string>? keep)
     {
+        var inUse = new HashSet<string>(keep?.Values ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        // What is noted of each file holds its whole picture, which goes with the file.
+        foreach (var game in written.Where(w => !inUse.Contains(w.Value.File)).Select(w => w.Key).ToList())
+            written.Remove(game);
+        foreach (var game in once.Where(o => !inUse.Contains(o.Value.File)).Select(o => o.Key).ToList())
+            once.Remove(game);
         try
         {
             if (!Directory.Exists(folder))
                 return;
-            var inUse = new HashSet<string>(keep?.Values ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
             foreach (var f in Directory.EnumerateFiles(folder))
                 if (!inUse.Contains(f))
-                    try { File.Delete(f); } catch { /* still open in the game: next time */ }
+                    try { File.Delete(f); } catch {  }
         }
         catch
         {
-            // not important
         }
     }
 }

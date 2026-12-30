@@ -5,7 +5,6 @@ using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>Colour, fades, a colour made transparent and aged ink.</summary>
 public static class AdjustTests
 {
     public static void Run()
@@ -39,7 +38,6 @@ public static class AdjustTests
               "remove colour: white and near-white go");
         Check(Near(key.Alpha(new Vector2(0.5f), new Vector4(0.1f, 0.1f, 0.1f, 1)), 1f), "remove colour: the ink stays");
 
-        // Aged ink: a hard edge becomes soft, and the colour greyer.
         var pic = Builders.Solid(64, 64, 0, 0, 0);
         for (var y = 0; y < 64; y++)
             for (var x = 32; x < 64; x++)
@@ -50,7 +48,6 @@ public static class AdjustTests
         var old = aged.Colour(new Vector3(0.9f, 0.1f, 0.1f));
         Check(old.X - old.Y < 0.8f * 0.8f, "aged ink: colours fade");
 
-        // Painting: a tattoo on a white background, with the white removed, leaves the skin around it.
         var skin = Builders.Solid(32, 32, 200, 150, 120);
         var sheet = Builders.Solid(16, 16, 255, 255, 255);
         for (var y = 6; y < 10; y++)

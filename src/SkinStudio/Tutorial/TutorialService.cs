@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Theme;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -8,18 +9,13 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace SkinStudio.Tutorial;
 
-/// <summary>
-/// The guided tour: a bubble beside the highlighted part of the window, step by step, and the offer to take it the
-/// first time the window opens. The window says where its parts are with <see cref="Anchor"/> and
-/// <see cref="AnchorRect"/>; <see cref="Draw"/> runs after it. In English and Spanish.
-/// </summary>
 internal sealed class TutorialService
 {
     public const string WindowKey = "main.window";
 
-    private static readonly Vector4 Accent = Windows.Ui.Accent;
-    private static readonly Vector4 Green = Windows.Ui.Success;
-    private static readonly Vector4 Blue = new(0.6f, 0.75f, 1f, 1f);
+    private static Vector4 Accent => Windows.Ui.Accent;
+    private static Vector4 Green => Windows.Ui.Success;
+    private static Vector4 Blue => PluginTheme.On(new(0.6f, 0.75f, 1f, 1f));
 
     private readonly Plugin plugin;
     private readonly Windows.MainWindow window;
@@ -39,25 +35,19 @@ internal sealed class TutorialService
         this.window = window;
     }
 
-    public bool Running => steps != null;
     private static float S(float px) => px * ImGuiHelpers.GlobalScale;
     private static float BubbleWidth => S(400);
     private static float Gap => S(14);
     private Configuration Config => plugin.Configuration;
 
-    // ---------------------------------------------------------------- anchors (called by the window while drawing)
-
-    /// <summary>Remembers the rectangle of the last ImGui item under <paramref name="key"/>.</summary>
     public void Anchor(string key) => AnchorRect(key, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
 
-    /// <summary>Remembers the current window's rectangle.</summary>
     public void AnchorWindow(string key)
     {
         var pos = ImGui.GetWindowPos();
         AnchorRect(key, pos, pos + ImGui.GetWindowSize());
     }
 
-    /// <summary>Remembers a rectangle in screen coordinates (the part of it that is visible).</summary>
     public void AnchorRect(string key, Vector2 min, Vector2 max)
     {
         var dl = ImGui.GetWindowDrawList();
@@ -71,8 +61,6 @@ internal sealed class TutorialService
     private Spot? Find(string? key) =>
         key != null && anchors.TryGetValue(key, out var a) && a.Frame >= ImGui.GetFrameCount() - 2 ? a : null;
 
-    // ---------------------------------------------------------------- tour
-
     public void Start()
     {
         steps = TourContent.Build(plugin, window);
@@ -85,7 +73,6 @@ internal sealed class TutorialService
         window.IsOpen = true;
     }
 
-    /// <summary>Ends the tour, skipped or finished.</summary>
     public void End()
     {
         steps = null;
@@ -93,7 +80,6 @@ internal sealed class TutorialService
         plugin.SaveConfig();
     }
 
-    /// <summary>Offers the tour the first time the window is open.</summary>
     private void MaybeOffer()
     {
         if (!offering && !Config.TourOffered && window.IsOpen)
@@ -103,9 +89,6 @@ internal sealed class TutorialService
         }
     }
 
-    // ---------------------------------------------------------------- drawing
-
-    /// <summary>Draws the tour bubble or the offer. Must run after the window.</summary>
     public void Draw()
     {
         if (steps != null)
@@ -117,7 +100,7 @@ internal sealed class TutorialService
         if (offering)
         {
             if (!window.IsOpen)
-                offering = false; // asked again next time
+                offering = false;
             else
                 DrawOffer();
         }
@@ -131,7 +114,7 @@ internal sealed class TutorialService
         {
             stepEntered = true;
             window.IsOpen = true;
-            window.ShowForTour(s.View);
+            window.ShowForTour(s.View, s.Anchor);
         }
 
         var exact = window.IsOpen ? Find(s.Anchor) : null;
@@ -184,7 +167,7 @@ internal sealed class TutorialService
                 stepEntered = false;
             }
         ImGui.SameLine();
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.45f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.6f }))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.45f)).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.6f)))
         {
             if (!last && ImGui.Button(Text.T("Next >", "Siguiente >")))
             {
@@ -201,7 +184,7 @@ internal sealed class TutorialService
             if (ImGui.Button(skip))
                 End();
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(Text.T("Close the tour. Start it again any time with the graduation cap at the top, the settings or /bodystudio tour.", "Cierra la visita. Vuelve a empezarla cuando quieras con el birrete de arriba, los ajustes o /bodystudio tour."));
+                ImGui.SetTooltip(Text.T("Close the tour. Start it again any time from the help menu (the question mark) or with /bodystudio tour.", "Cierra la visita. Vuelve a empezarla cuando quieras desde el menú de ayuda (el signo de interrogación) o con /bodystudio tour."));
         }
         Finish();
     }
@@ -218,7 +201,7 @@ internal sealed class TutorialService
         ImGui.TextWrapped(Text.T("Take the guided tour: it shows every part of the window, step by step, from reading your body to saving your first tattoo as a mod.", "Haz la visita guiada: enseña cada parte de la ventana, paso a paso, desde leer tu cuerpo hasta guardar tu primer tatuaje como mod."));
         ImGui.Spacing();
         ImGui.Separator();
-        using (ImRaii.PushColor(ImGuiCol.Button, Accent with { W = 0.45f }).Push(ImGuiCol.ButtonHovered, Accent with { W = 0.6f }))
+        using (ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(Accent, 0.45f)).Push(ImGuiCol.ButtonHovered, PluginTheme.Fill(Accent, 0.6f)))
             if (ImGui.Button(Text.T("Start the tour", "Empezar la visita")))
                 Start();
         ImGui.SameLine();
@@ -229,11 +212,10 @@ internal sealed class TutorialService
             plugin.SaveConfig();
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Text.T("Start it later with the graduation cap at the top, the settings or /bodystudio tour.", "Empiézala más tarde con el birrete de arriba, los ajustes o /bodystudio tour."));
+            ImGui.SetTooltip(Text.T("Start it later from the help menu (the question mark) or with /bodystudio tour.", "Empiézala más tarde desde el menú de ayuda (el signo de interrogación) o con /bodystudio tour."));
         Finish();
     }
 
-    /// <summary>Opens the bubble beside the target (or centred), styled as a popup.</summary>
     private bool Begin(string name, Spot? target)
     {
         ImGui.SetNextWindowPos(Place(target), ImGuiCond.Always);
@@ -255,8 +237,7 @@ internal sealed class TutorialService
             ImGui.End();
             return false;
         }
-        // Clicking the window under the bubble would hide it: keep the bubble in front (but behind open menus and popups).
-        if (!ImGui.IsWindowFocused() && !ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel))
+        if (!ImGui.IsWindowFocused() && !Windows.Ui.AnyPopupOpen)
             ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + BubbleWidth - S(28));
         return true;
@@ -269,7 +250,6 @@ internal sealed class TutorialService
         ImGui.End();
     }
 
-    /// <summary>Beside the window if there is room (so nothing is covered), else above or below the part, else centred.</summary>
     private Vector2 Place(Spot? target)
     {
         var vp = ImGui.GetMainViewport();

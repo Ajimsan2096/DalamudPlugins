@@ -58,7 +58,7 @@ public static class Collage
             }
             catch (Exception ex)
             {
-                Plugin.Log.Debug(ex, $"Collage: could not read {path}");
+                Plugin.Log.Debug(ex, "Collage: could not read a picture");
             }
         }
         if (placed == 0)

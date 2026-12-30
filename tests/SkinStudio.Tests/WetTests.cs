@@ -1,34 +1,39 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Security.Cryptography;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 using static SkinStudio.Tests.Assert;
 
 namespace SkinStudio.Tests;
 
-/// <summary>
-/// Wet skin: the mask values it paints, and patterns repeated over the body in 3D, checked on two made-up bodies, a
-/// male and a female one, of different shapes and with different UV layouts (islands moved, turned and flipped,
-/// seams elsewhere), the way TBSE and a female body differ.
-/// </summary>
 public static class WetTests
 {
     private const int Tex = 1024;
 
-    // ------------------------------------------------------------------ made-up bodies
+    private static readonly Island[] MaleLayout =
+    {
+        new(0.02f, 0.02f, 0.62f, 0.30f, false, false),
+        new(0.02f, 0.36f, 0.30f, 0.60f, false, false),
+        new(0.34f, 0.36f, 0.30f, 0.60f, false, false),
+        new(0.68f, 0.02f, 0.14f, 0.45f, false, false),
+        new(0.84f, 0.02f, 0.14f, 0.45f, false, false),
+    };
 
-    /// <summary>Where a part's skin goes on the texture: a rectangle, maybe turned a quarter and/or flipped.</summary>
+    private static readonly Island[] FemaleLayout =
+    {
+        new(0.40f, 0.62f, 0.58f, 0.36f, true, true),
+        new(0.02f, 0.02f, 0.62f, 0.28f, true, false),
+        new(0.02f, 0.32f, 0.62f, 0.28f, true, true),
+        new(0.68f, 0.05f, 0.30f, 0.12f, true, false),
+        new(0.68f, 0.20f, 0.30f, 0.12f, true, true),
+    };
+
     private readonly record struct Island(float U, float V, float W, float H, bool Turned, bool Flipped);
 
-    /// <summary>
-    /// A part of the body turned on a lathe: rings around a vertical axis from <paramref name="top"/> down to
-    /// <paramref name="bottom"/>, radius from <paramref name="radius"/> (0 = top … 1 = bottom, and the angle, 0 = front
-    /// (+z)), with a UV seam at <paramref name="seam"/> (radians).
-    /// </summary>
     private static BakeSurface Lathe(Vector3 axis, float top, float bottom, Func<float, float, float> radius, float depth, float seam, Island isl,
                                      int rings = 40, int around = 48)
     {
@@ -55,7 +60,6 @@ public static class WetTests
                 int i0 = r * (around + 1) + a, i1 = i0 + 1, i2 = i0 + around + 1, i3 = i2 + 1;
                 foreach (var (p, q, w) in new[] { (i0, i2, i1), (i1, i2, i3) })
                 {
-                    // Facing out of the part.
                     var n = Vector3.Cross(pos[q] - pos[p], pos[w] - pos[p]);
                     var c = (pos[p] + pos[q] + pos[w]) / 3;
                     var outward = new Vector3(c.X - axis.X, 0, c.Z - axis.Z);
@@ -65,7 +69,6 @@ public static class WetTests
                         idx.AddRange(new[] { p, q, w });
                 }
             }
-        // Smooth normals, shared across the seam (vertices at the same place).
         var acc = new Dictionary<(int, int, int), Vector3>();
         static (int, int, int) Key(Vector3 v) => ((int)MathF.Round(v.X * 1e4f), (int)MathF.Round(v.Y * 1e4f), (int)MathF.Round(v.Z * 1e4f));
         for (var i = 0; i < idx.Count; i += 3)
@@ -84,10 +87,6 @@ public static class WetTests
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;
     private static float Bump(float x, float c, float w) => MathF.Exp(-(x - c) * (x - c) / (w * w));
 
-    /// <summary>
-    /// A male body: broad shoulders and chest, straight waist; islands upright, seams at the back. With
-    /// <paramref name="otherLayout"/> the same body (same vertices) with its islands moved, turned and flipped.
-    /// </summary>
     public static List<BakeSurface> Male(bool otherLayout = false)
     {
         var lay = otherLayout ? FemaleLayout : MaleLayout;
@@ -101,13 +100,9 @@ public static class WetTests
         };
     }
 
-    /// <summary>
-    /// A female body: narrow waist, wide hips, a bust and fuller thighs; islands turned and flipped, seams on the sides.
-    /// </summary>
     public static List<BakeSurface> Female()
     {
         var lay = FemaleLayout;
-        // Torso: bust in front (around the angle 0) high up, narrow waist, wide hips.
         float Torso(float b, float th) => (Lerp(0.15f, 0.17f, b) - 0.04f * Bump(b, 0.55f, 0.18f) + 0.03f * Bump(b, 0.95f, 0.15f))
                                            * (1 + 0.35f * Bump(b, 0.22f, 0.12f) * MathF.Max(0, MathF.Cos(th)) * MathF.Abs(MathF.Sin(2 * th) + 0.6f) / 1.6f);
         float Thigh(float b, float _) => Lerp(0.098f, 0.04f, MathF.Pow(b, 0.8f));
@@ -121,27 +116,6 @@ public static class WetTests
         };
     }
 
-    private static readonly Island[] MaleLayout =
-    {
-        new(0.02f, 0.02f, 0.62f, 0.30f, false, false),
-        new(0.02f, 0.36f, 0.30f, 0.60f, false, false),
-        new(0.34f, 0.36f, 0.30f, 0.60f, false, false),
-        new(0.68f, 0.02f, 0.14f, 0.45f, false, false),
-        new(0.84f, 0.02f, 0.14f, 0.45f, false, false),
-    };
-
-    private static readonly Island[] FemaleLayout =
-    {
-        new(0.40f, 0.62f, 0.58f, 0.36f, true, true),
-        new(0.02f, 0.02f, 0.62f, 0.28f, true, false),
-        new(0.02f, 0.32f, 0.62f, 0.28f, true, true),
-        new(0.68f, 0.05f, 0.30f, 0.12f, true, false),
-        new(0.68f, 0.20f, 0.30f, 0.12f, true, true),
-    };
-
-    // ------------------------------------------------------------------ pictures
-
-    /// <summary>Grey picture whose lightness is <paramref name="f"/>(s, t), s and t in 0–1.</summary>
     private static RgbaImage Picture(int w, int h, Func<float, float, float> f)
     {
         var px = new byte[w * h * 4];
@@ -156,7 +130,6 @@ public static class WetTests
         return new RgbaImage { Width = w, Height = h, Pixels = px };
     }
 
-    /// <summary>The skin of a TBSE body's mask texture, as in the Drenched kit, with some alpha.</summary>
     private static RgbaImage BaseMask(int size = Tex) => Builders.Solid(size, size, 168, 111, 153, 77);
 
     private static Layer Wet(RgbaImage picture, bool tiled, float size = 0.33f) => new()
@@ -165,7 +138,6 @@ public static class WetTests
         Tiled = tiled, TileSize = size,
     };
 
-    /// <summary>The baked texture at a texture coordinate (bilinear), one channel, 0–1.</summary>
     private static float At(RgbaImage img, Vector2 uv, int channel)
     {
         float fx = uv.X * img.Width - 0.5f, fy = uv.Y * img.Height - 0.5f;
@@ -175,7 +147,6 @@ public static class WetTests
         return Lerp(Lerp(P(x0, y0), P(x0 + 1, y0), tx), Lerp(P(x0, y0 + 1), P(x0 + 1, y0 + 1), tx), ty);
     }
 
-    /// <summary>Points well inside triangles of a body (away from island borders), with their UV under each layout.</summary>
     private static List<(Vector3 Pos, Vector2 UvA, Vector2 UvB, int Surface)> Points(List<BakeSurface> a, List<BakeSurface> b, int count, int seed)
     {
         var rng = new Random(seed);
@@ -194,8 +165,6 @@ public static class WetTests
         return list;
     }
 
-    // ------------------------------------------------------------------ tests
-
     public static void Run()
     {
         Check(new Layer().WetGloss == WetSkin.DefaultGloss && (int)MathF.Round(WetSkin.TargetFor(WetSkin.DefaultGloss).Roughness * 255) == 38,
@@ -204,7 +173,6 @@ public static class WetTests
         var target = new[] { (byte)255, (byte)38, (byte)153 };
         var quad = new List<BakeSurface> { Builders.Quad() };
 
-        // ---- the values of wet skin
         var full = Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { Wet(Builders.Solid(4, 4, 255, 255, 255), false) });
         var px = Builders.Px(full, 30, 30);
         Check(px.Take(3).SequenceEqual(target) && px[3] == 77, $"wet: fully wet is shine up, roughness down, blue and alpha kept (no black skin) ({string.Join(",", px)})");
@@ -232,7 +200,6 @@ public static class WetTests
         px = Builders.Px(Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { weak }), 30, 30);
         Check(Math.Abs(px[0] - 212) <= 1 && Math.Abs(px[1] - 75) <= 1, $"wet: opacity sets how wet ({px[0]},{px[1]})");
 
-        // A pattern painted as made (flat, whole texture): each texel goes as far as its lightness, as the mod lays it.
         var gradient = Picture(64, 64, (s, _) => s);
         var flat = Baker.Bake(BaseMask(64), LayerKind.Mask, quad, new[] { Wet(gradient, false) });
         var worst = 0;
@@ -244,13 +211,11 @@ public static class WetTests
         }
         Check(worst <= 1, $"wet: a flat pattern paints each texel by its own coverage (worst {worst})");
 
-        // ---- TBSE is told apart from other bodies
         Check(WetSkin.IsTbse("chara/human/c0101/obj/body/b0001/texture/c0101b0001_b_s.tex") && WetSkin.IsTbse("chara/human/c1301/obj/body/b0101/texture/c1301b0101_b_n.tex"),
               "wet: TBSE textures are recognised (Hyur, Au Ra Xaela)");
         Check(!WetSkin.IsTbse("chara/human/c0201/obj/body/b0001/texture/c0201b0001_base.tex") && !WetSkin.IsTbse("chara/human/c1801/obj/body/b0001/texture/c1801b0001_b_s.tex") &&
               !WetSkin.IsTbse(null), "wet: female and other bodies are not taken for TBSE");
 
-        // ---- Bibo+ too, whatever folder a mod puts its textures in
         Check(WetSkin.LayoutOf("chara/bibo_mid_mask.tex") == WetSkin.BodyLayout.Bibo && WetSkin.LayoutOf("chara/bibo_xaela_norm.tex") == WetSkin.BodyLayout.Bibo &&
               WetSkin.LayoutOf(@"chara\nyaughty\bibo_viera_base.tex") == WetSkin.BodyLayout.Bibo,
               "wet: Bibo+ textures are recognised (Midlander, Au Ra Xaela, another folder)");
@@ -258,7 +223,6 @@ public static class WetTests
               WetSkin.LayoutOf("chara/human/c0201/obj/body/b0001/texture/c0201b0001_base.tex") == WetSkin.BodyLayout.Other &&
               WetSkin.LayoutOf("chara/tre_trans_mid_mask.tex") == WetSkin.BodyLayout.Other && WetSkin.LayoutOf(null) == WetSkin.BodyLayout.Other,
               "wet: TBSE stays TBSE, and other bodies are neither");
-        // Rue+ and YAB+ give Hrothgar one mask per fur pattern; Bibo+'s old NPC skins have their own names.
         Check(WetSkin.LayoutOf("chara/bibo_hroth_mask_v01.tex") == WetSkin.BodyLayout.Bibo && WetSkin.LayoutOf("chara/bibo_hroth_mask_v05.tex") == WetSkin.BodyLayout.Bibo &&
               WetSkin.LayoutOf("chara/bibo_old_raen_multi.tex") == WetSkin.BodyLayout.Bibo && WetSkin.LayoutOf("chara/bibo/undies_n.tex") == WetSkin.BodyLayout.Other &&
               WetSkin.LayoutOf("chara/bibopube_mask.tex") == WetSkin.BodyLayout.Other,
@@ -268,7 +232,6 @@ public static class WetTests
               WetSkin.LayoutOfAny(null, null) == WetSkin.BodyLayout.Other,
               "wet: a skin's layout comes from any of its textures that names one");
 
-        // ---- which file each pattern is added as, for each body
         var v1 = WetSkin.Find("v1")!;
         var drips = WetSkin.Find("drips")!;
         var drops1 = WetSkin.Find("drops1")!;
@@ -281,25 +244,22 @@ public static class WetTests
               WetSkin.Choose(drips, WetSkin.BodyLayout.Tbse, false) == ("mask_drips.png", false),
               "wet: the TBSE-only drips are offered on TBSE only");
 
-        // ---- patterns repeated in 3D, on a male and a female body
-        RunTiled(target);
+        RunTiled();
         RunTiledRelief();
         RunAssets();
     }
 
-    private static void RunTiled(byte[] target)
+    private static void RunTiled()
     {
         var male = Male();
         var maleOther = Male(otherLayout: true);
         var female = Female();
 
-        // Vertical stripes: the same all the way down the picture, changing across it (like streaks of water).
         var stripes = Picture(128, 256, (s, _) => 0.5f + 0.5f * MathF.Sin(s * MathF.Tau * 2));
         var white = Builders.Solid(8, 16, 255, 255, 255);
 
         foreach (var (name, body) in new[] { ("male", male), ("female", female) })
         {
-            // Every texel of the skin is reached, none left out (no holes, no seams).
             var bodyTexels = Baker.Bake(Builders.Solid(Tex, Tex, 0, 0, 0), LayerKind.Color, body,
                                         new[] { new Layer { Image = white, Kind = LayerKind.Color, GroupKey = "g", Center = new Vector2(0.5f), Size = Vector2.One } });
             var wet = Baker.Bake(BaseMask(), LayerKind.Mask, body, new[] { Wet(white, true) });
@@ -315,8 +275,6 @@ public static class WetTests
             }
             Check(skin > 50000 && wrong == 0, $"repeated ({name}): an even pattern wets every texel of the skin and nothing else ({wetTexels} of {skin}, {wrong} differ)");
 
-            // Streaks run down the body: on the front and the side of a leg, the same all the way down, changing around it.
-            // Fine stripes (two per 15 cm), so going a little way around the leg always crosses one.
             var striped = Baker.Bake(BaseMask(), LayerKind.Mask, body, new[] { Wet(stripes, true, 0.15f) });
             var leg = body[1];
             foreach (var (side, angle) in new[] { ("front", 0f), ("side", -MathF.PI / 2), ("back", MathF.PI) })
@@ -333,25 +291,21 @@ public static class WetTests
                       $"repeated ({name}, {side} of the leg): streaks run down (spread down {Spread(down):0.000}, around {Spread(around):0.000})");
             }
 
-            // Across the UV seam of each part the pattern goes on unbroken: two points on either side of the seam differ
-            // no more than two points as far apart anywhere else (between the first two columns of vertices).
             var coarse = Baker.Bake(BaseMask(), LayerKind.Mask, body, new[] { Wet(stripes, true, 0.6f) });
             var seamWorst = 0f;
             var plainWorst = 0f;
             foreach (var part in body)
             {
-                var around = 49; // vertices per ring (48 + the seam's copy)
+                var around = 49;
                 for (var r = 4; r < 36; r += 4)
                 {
                     var first = part.Uvs[r * around];
                     var last = part.Uvs[r * around + around - 1];
                     var nextFirst = part.Uvs[(r + 1) * around];
                     var nextLast = part.Uvs[(r + 1) * around + around - 1];
-                    // A little inside each side of the seam, half way between two rings.
                     var a = (first + nextFirst) / 2 + ((part.Uvs[r * around + 1] - first) * 0.25f);
                     var b = (last + nextLast) / 2 + ((part.Uvs[r * around + around - 2] - last) * 0.25f);
                     seamWorst = MathF.Max(seamWorst, MathF.Abs(At(coarse, a, 1) - At(coarse, b, 1)));
-                    // The same distance, away from the seam: from a quarter before vertex 2 to a quarter after it.
                     var c = (part.Uvs[r * around + 2] + part.Uvs[(r + 1) * around + 2]) / 2;
                     var step = part.Uvs[r * around + 3] - part.Uvs[r * around + 2];
                     plainWorst = MathF.Max(plainWorst, MathF.Abs(At(coarse, c - step * 0.25f, 1) - At(coarse, c + step * 0.25f, 1)));
@@ -361,7 +315,6 @@ public static class WetTests
                   $"repeated ({name}): no seam where a part's UV is cut (worst step {seamWorst:0.000}, {plainWorst:0.000} between neighbours elsewhere)");
         }
 
-        // Same body, two different UV layouts: every point of the skin gets the same wetness either way.
         var a1 = Baker.Bake(BaseMask(), LayerKind.Mask, male, new[] { Wet(stripes, true, 0.6f) });
         var b1 = Baker.Bake(BaseMask(), LayerKind.Mask, maleOther, new[] { Wet(stripes, true, 0.6f) });
         var points = Points(male, maleOther, 600, 7);
@@ -369,7 +322,6 @@ public static class WetTests
         Check(diffs.Average() < 0.01f && diffs[(int)(diffs.Count * 0.98)] < 0.05f,
               $"repeated: the same point of the body is as wet whatever the UV layout (mean {diffs.Average():0.0000}, 98% under {diffs[(int)(diffs.Count * 0.98)]:0.000})");
 
-        // The pattern is not washed out where the three sides meet (shoulders, the sides of the hips).
         var noise = Picture(256, 512, (s, t) => (MathF.Sin(s * 97f) * MathF.Sin(t * 131f) > 0) ? 1f : 0f);
         foreach (var (name, body) in new[] { ("male", male), ("female", female) })
         {
@@ -385,7 +337,6 @@ public static class WetTests
         }
     }
 
-    /// <summary>The normal of a body at a point (the nearest vertex's), for picking where the sides blend.</summary>
     private static Vector3 Normal(List<BakeSurface> body, Vector3 p, int surface)
     {
         var s = body[surface];
@@ -396,10 +347,8 @@ public static class WetTests
         return s.Normals[best];
     }
 
-    /// <summary>Texture coordinates of a leg's skin at an angle (0 = front) and a height (0 = top … 1 = ankle).</summary>
     private static Vector2 LegUv(BakeSurface leg, float angle, float along)
     {
-        // The lathe's rings: find the vertex nearest to that place and interpolate around it.
         var top = leg.Positions[0].Y;
         var bottom = leg.Positions[^1].Y;
         var y = top + (bottom - top) * along;
@@ -412,21 +361,18 @@ public static class WetTests
             var p = leg.Positions[i];
             var dir = Vector2.Normalize(new Vector2(p.X - axis, p.Z));
             var score = MathF.Abs(p.Y - y) * 40 + Vector2.Distance(dir, target);
-            // Not on the seam's copy, so the coordinate is inside one side of the island.
             if (score < bestScore && i % 49 != 0 && i % 49 != 48)
             {
                 bestScore = score;
                 best = i;
             }
         }
-        // Half way to the next vertex down and around: inside a triangle, not on an edge.
         var n = Math.Min(best + 50, leg.Uvs.Length - 1);
         return (leg.Uvs[best] + leg.Uvs[n]) / 2;
     }
 
     private static void RunTiledRelief()
     {
-        // A flat relief picture leaves a curved body flat: each side's slope is laid along the skin, so nothing tilts.
         var flatPic = Builders.Solid(16, 32, 128, 128, 255);
         var skinFlat = Builders.Solid(Tex, Tex, 128, 128, 255);
         foreach (var (name, body) in new[] { ("male", Male()), ("female", Female()) })
@@ -439,8 +385,6 @@ public static class WetTests
             Check(worst <= 1, $"repeated relief ({name}): a flat picture leaves the skin flat on a curved body (worst {worst})");
         }
 
-        // Drops leaning to the picture's right lean the same way on the body whatever the UV layout: on a square facing
-        // the viewer, the picture's right is the body's +x (its left as seen from the front).
         var lean = Builders.Solid(16, 32, 200, 128, 255);
         foreach (var (name, turned) in new[] { ("upright UV", false), ("turned and flipped UV", true) })
         {
@@ -451,13 +395,12 @@ public static class WetTests
             var layer = new Layer { Image = lean, Kind = LayerKind.Normal, GroupKey = "g", Center = new Vector2(0.5f), Size = Vector2.One, Tiled = true };
             var baked = Baker.Bake(Builders.Solid(64, 64, 128, 128, 255), LayerKind.Normal, new List<BakeSurface> { surf }, new[] { layer });
             var p = Builders.Px(baked, 32, 32);
-            var n = NormalMath.Decode(p[0], p[1], false); // x along +u, y along +v
+            var n = NormalMath.Decode(p[0], p[1], false);
             var (t, b) = Baker.TangentFrame(surf.Positions[0], surf.Positions[1], surf.Positions[2], surf.Uvs[0], surf.Uvs[1], surf.Uvs[2]);
             var world = Vector3.Normalize(t) * n.X + Vector3.Normalize(b) * n.Y + Vector3.UnitZ * n.Z;
             Check(world.X > 0.3f && MathF.Abs(world.Y) < 0.05f, $"repeated relief ({name}): drops lean the same way on the body ({world.X:0.00}, {world.Y:0.00})");
         }
 
-        // The drips stay where the picture covers: transparent parts change nothing.
         var clear = Builders.Solid(16, 32, 255, 0, 255, 0);
         var none = Baker.Bake(skinFlat, LayerKind.Normal, Female(),
                               new[] { new Layer { Image = clear, Kind = LayerKind.Normal, GroupKey = "g", Center = new Vector2(0.5f), Size = Vector2.One, Tiled = true } });
@@ -466,7 +409,6 @@ public static class WetTests
 
     private static void RunAssets()
     {
-        // The pattern files in the repository are the ones the plugin downloads and checks.
         var dir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "assets", "SkinStudio", "wet");
         if (!Directory.Exists(dir))
         {
@@ -481,7 +423,6 @@ public static class WetTests
         Check(listed.All(f => WetSkin.Hashes.ContainsKey(f)) && Directory.GetFiles(dir, "*.png").All(f => WetSkin.Hashes.ContainsKey(Path.GetFileName(f))),
               "wet: every pattern has its file and hash, and every file is a pattern");
         Check(WetSkin.Patterns.Where(p => p.Kind == WetSkin.PatternKind.Shine && p.Id.StartsWith('v')).Count() == 6, "wet: the six variants of the mod are offered");
-        // Painted as made, at the mod's full size (never shrunk), on both bodies.
         static (int W, int H) PngSize(string path)
         {
             var b = File.ReadAllBytes(path);

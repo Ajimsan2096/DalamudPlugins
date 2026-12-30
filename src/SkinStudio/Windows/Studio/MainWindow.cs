@@ -1,11 +1,12 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface;
 using Dalamud.Interface.ImGuiFileDialog;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 using SkinStudio.Services;
 using SkinStudio.Tutorial;
@@ -13,11 +14,6 @@ using static SkinStudio.Text;
 
 namespace SkinStudio.Windows;
 
-/// <summary>
-/// The studio: a toolbar (read the body, project, live preview, tour, settings, save) with a status line under it;
-/// the skins of your body on the left with the layers placed on them and the selected layer's settings; the canvas on
-/// the right, either the selected skin's texture (with its UV layout) or the body in 3D.
-/// </summary>
 internal sealed partial class MainWindow : Window, IDisposable
 {
     private readonly Plugin plugin;
@@ -25,51 +21,61 @@ internal sealed partial class MainWindow : Window, IDisposable
     private string? selectedGroup;
     private bool scannedOnce;
 
+    private const float MinLayersWidth = 230f, MaxLayersWidth = 560f, MinInspectorWidth = 280f, MaxInspectorWidth = 560f, MinViewWidth = 340f;
+
+    /// <summary>What the mouse does in the view now, for the line at the bottom, and where the view starts.</summary>
+    private string viewHelp = string.Empty;
+    private float viewLeft;
+
     public MainWindow(Plugin plugin) : base("Body Studio###SkinStudioMain")
     {
         this.plugin = plugin;
-        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(900, 560), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
-        Size = new Vector2(1250, 780);
+        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(980, 580), MaximumSize = new Vector2(float.MaxValue, float.MaxValue) };
+        Size = new Vector2(1360, 820);
         SizeCondition = ImGuiCond.FirstUseEver;
+        Ws.Settling += SettlePainted;
     }
 
     public void Dispose()
     {
-        DisposeCanvas();
-        DisposeBody3D();
-        DisposeBrushPreview();
-        DisposeTextBrush();
+        Ws.Settling -= SettlePainted;
+        Closing.Each(DisposeCanvas, DisposeBody3D, DisposeBrushPreview, DisposeSigils, DisposeCleanSkin, DisposeMakeup, DisposeText);
     }
 
     private Workspace Ws => plugin.Workspace;
-    /// <summary>Every change to the layers goes through the editor (undo, repaint and save the same way).</summary>
     private ProjectEditor Ed => Ws.Editor;
-    private System.Collections.Generic.IReadOnlyList<Layer> Layers => Ed.Layers;
+    private IReadOnlyList<Layer> Layers => Ed.Layers;
     private Configuration Cfg => plugin.Configuration;
 
     private static float S(float px) => Ui.S(px);
 
-    /// <summary>
-    /// Width of a slider or field in the left panel: most of the line, leaving room for its label, so it grows with the
-    /// panel and longer labels (German, French) are not cut.
-    /// </summary>
-    private static float FieldWidth => Math.Max(S(110), ImGui.GetContentRegionAvail().X * 0.58f);
 
-    /// <summary>The left panel's width (unscaled pixels, saved): dragged with the bar between it and the canvas.</summary>
-    private const float MinLeftWidth = 300f, MaxLeftWidth = 640f;
-
-    /// <summary>Set by Dalamud's settings button or <c>/bodystudio settings</c>: the settings popup opens next frame.</summary>
-    private bool openSettings;
-
-    /// <summary>Opens the window with its settings shown (Dalamud's settings button in the plugin list).</summary>
-    public void OpenSettings()
+    /// <summary>Puts the name of a control at its left, or over it when it is long, leaves the rest of the line to the control and gives its id.</summary>
+    private static string Field(string label, float reserve = 0)
     {
-        IsOpen = true;
-        BringToFront();
-        openSettings = true;
+        var column = MathF.Floor(ImGui.GetContentRegionAvail().X * 0.42f);
+        ImGui.AlignTextToFramePadding();
+        var x = ImGui.GetCursorPosX();
+        ImGui.TextUnformatted(label);
+        if (ImGui.CalcTextSize(label).X <= column - S(6))
+            LineAt(x + column);
+        ImGui.SetNextItemWidth(reserve > 0 ? -reserve : -1);
+        return "##" + label;
     }
 
-    /// <summary>Opens the window (Dalamud's open button), or brings it to the front when it is already open.</summary>
+    /// <summary>Goes on in the same line at a place of the window; unlike SameLine's own offset, also inside a group.</summary>
+    private static void LineAt(float x)
+    {
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(x);
+    }
+
+    public void OpenSettings()
+    {
+        OpenMain();
+        Open(Panel.Settings);
+    }
+
     public void OpenMain()
     {
         IsOpen = true;
@@ -78,21 +84,23 @@ internal sealed partial class MainWindow : Window, IDisposable
 
     private TutorialService Tut => plugin.Tutorial;
 
-    /// <summary>For the guided tour: whether the 3D view is open.</summary>
     internal bool BodyViewShown => view == View.Body;
 
-    /// <summary>For the guided tour: shows the view a step needs.</summary>
-    internal void ShowForTour(TourView v)
+    internal void ShowForTour(TourView v, string? anchor)
     {
+        ShowInspector(anchor);
+        if (v is TourView.Texture or TourView.Body)
+            makeupEditing = false;
         if (v == TourView.Texture)
             view = View.Texture;
         else if (v == TourView.Body)
             view = View.Body;
     }
 
-    /// <summary>Tells the tour where a part of the window is: from <paramref name="start"/> down to the last item, the full width.</summary>
     private void Spot(string key, Vector2 start)
     {
+        if (inFaceEditor)
+            return;
         var end = new Vector2(ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X, ImGui.GetItemRectMax().Y);
         Tut.AnchorRect(key, start, end);
     }
@@ -106,69 +114,132 @@ internal sealed partial class MainWindow : Window, IDisposable
         }
     }
 
+    public override void OnClose()
+    {
+        FinishDrags();
+        SettlePainted();
+        // The copies made ahead for the next stroke are as big as what is painted.
+        Ws.Strokes.Prepare(Array.Empty<RgbaImage>());
+    }
+
+    private void FinishDrags()
+    {
+        EndStroke();
+        if (drag is Drag.Move or Drag.Scale or Drag.Rotate || drag3D is Drag3D.MoveLayer or Drag3D.SlideLayer or Drag3D.ScaleLayer or Drag3D.TurnLayer)
+            Ed.End();
+        drag = Drag.None;
+        drag3D = Drag3D.None;
+    }
+
+    private static bool AnyMouseDown =>
+        ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseDown(ImGuiMouseButton.Right) || ImGui.IsMouseDown(ImGuiMouseButton.Middle);
+
+    /// <summary>What has to be done once per frame, whether the main window or only the face editor is showing.</summary>
+    private void PrepareFrame()
+    {
+        Ws.Seen();
+        if (AnyMouseDown)
+            Ws.Painter.Hold();
+        PrepareSkins();
+        PrepareStroke();
+        PrunePictures();
+        LetGoOfOldBody();
+        textThumbs.Tick();
+        fontNames.Tick();
+        fileDialog.Draw();
+    }
+
     public override void Draw()
     {
         Tut.AnchorWindow(TutorialService.WindowKey);
-        fileDialog.Draw();
+        PrepareFrame();
         Shortcuts();
         DrawHeader();
 
-        var leftWidth = S(Math.Clamp(Cfg.LeftPanelWidth, MinLeftWidth, MaxLeftWidth));
-        // Never so wide that the canvas has no room left.
-        leftWidth = Math.Min(leftWidth, Math.Max(S(MinLeftWidth), ImGui.GetContentRegionAvail().X - S(360)));
+        // The view keeps enough room: the side panels give way when the window is narrow.
+        var room = ImGui.GetContentRegionAvail();
+        var height = room.Y - StatusBarHeight - ImGui.GetStyle().ItemSpacing.Y;
+        var layers = S(Math.Clamp(Cfg.LayersPanelWidth, MinLayersWidth, MaxLayersWidth));
+        var inspector = S(Math.Clamp(Cfg.InspectorWidth, MinInspectorWidth, MaxInspectorWidth));
+        var over = layers + inspector + S(SplitterWidth) * 2 + S(MinViewWidth) - room.X;
+        if (over > 0)
+        {
+            var less = Math.Min(over, inspector - S(MinInspectorWidth));
+            inspector -= less;
+            layers = Math.Max(S(MinLayersWidth), layers - (over - less));
+        }
+
+        SidePanel("##left", new Vector2(layers, height), DrawLeft);
+        DrawSplitter("splitLeft", height, () => Cfg.LayersPanelWidth, v => Cfg.LayersPanelWidth = v, Configuration.DefaultLayersWidth, MinLayersWidth, MaxLayersWidth, 1);
+        viewLeft = ImGui.GetCursorScreenPos().X;
+        viewHelp = string.Empty;
+        using (var middle = ImRaii.Child("##canvas", new Vector2(room.X - layers - inspector - S(SplitterWidth) * 2, height), false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
+        {
+            if (middle)
+            {
+                if (FaceEditing)
+                    DrawEditingElsewhere();
+                else
+                    DrawView();
+            }
+        }
+        ImGui.SameLine(0, 0);
+        DrawSplitter("splitRight", height, () => Cfg.InspectorWidth, v => Cfg.InspectorWidth = v, Configuration.DefaultInspectorWidth, MinInspectorWidth, MaxInspectorWidth, -1);
+        SidePanel("##inspector", new Vector2(0, height), DrawInspector);
+        DrawStatusBar();
+
+        mainPlace = (ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        mainFocused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+    }
+
+    private static void SidePanel(string id, Vector2 size, Action content)
+    {
         using (ImRaii.PushColor(ImGuiCol.ChildBg, ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg] with { W = 0.30f }))
         using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6)))
         using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Ui.S(8, 8)))
-        using (var left = ImRaii.Child("##left", new Vector2(leftWidth, 0), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
-        {
-            if (left)
-                DrawLeft();
-        }
-        ImGui.SameLine(0, 0);
-        DrawSplitter();
-        ImGui.SameLine(0, 0);
-        using (var right = ImRaii.Child("##canvas", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
-        {
-            if (right)
-            {
-                var tabs = ImGui.GetCursorScreenPos();
-                DrawViewTabs();
-                Spot("view.tabs", tabs);
-                using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6)))
-                using (var inner = ImRaii.Child("##view", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
-                {
-                    if (inner)
-                    {
-                        if (view == View.Body)
-                            DrawBody3D();
-                        else
-                            DrawCanvas();
-                    }
-                }
-                if (Ws.Scan != null)
-                    Tut.Anchor(view == View.Body ? "view.body" : "view.canvas");
-            }
-        }
+        using (var panel = ImRaii.Child(id, size, false, ImGuiWindowFlags.AlwaysUseWindowPadding))
+            if (panel)
+                content();
     }
 
-    /// <summary>The bar between the left panel and the canvas: drag it to make the panel wider or narrower, double-click to reset.</summary>
-    private void DrawSplitter()
+    private void DrawView()
     {
-        var width = S(8);
-        var height = ImGui.GetContentRegionAvail().Y;
+        viewDrawn = true;
+        DrawViewBar();
+        using (ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, S(6)))
+        using (var inner = ImRaii.Child("##view", Vector2.Zero, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
+        {
+            if (inner)
+            {
+                if (view == View.Body)
+                    DrawBody3D();
+                else
+                    DrawCanvas();
+            }
+        }
+        if (Ws.Scan != null && !inFaceEditor)
+            Tut.Anchor(view == View.Body ? "view.body" : "view.canvas");
+    }
+
+    private const float SplitterWidth = 8f;
+
+    private void DrawSplitter(string id, float height, Func<float> get, Action<float> set, float normal, float min, float max, int way)
+    {
+        ImGui.SameLine(0, 0);
+        var width = S(SplitterWidth);
         var pos = ImGui.GetCursorScreenPos();
-        ImGui.InvisibleButton("##splitter", new Vector2(width, Math.Max(height, 1)));
+        ImGui.InvisibleButton("##" + id, new Vector2(width, Math.Max(height, 1)));
         var hovered = ImGui.IsItemHovered();
         var active = ImGui.IsItemActive();
         if (hovered || active)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
         if (active && ImGui.GetIO().MouseDelta.X != 0)
-            Cfg.LeftPanelWidth = Math.Clamp(Cfg.LeftPanelWidth + ImGui.GetIO().MouseDelta.X / Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, MinLeftWidth, MaxLeftWidth);
+            set(Math.Clamp(get() + way * ImGui.GetIO().MouseDelta.X / ImGuiHelpers.GlobalScale, min, max));
         if (ImGui.IsItemDeactivated())
             plugin.SaveConfig();
         if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
         {
-            Cfg.LeftPanelWidth = Configuration.DefaultLeftPanelWidth;
+            set(normal);
             plugin.SaveConfig();
         }
         if (hovered && !active)
@@ -178,38 +249,47 @@ internal sealed partial class MainWindow : Window, IDisposable
         var color = active ? Ui.Accent : hovered ? Ui.Accent with { W = 0.6f } : Muted with { W = 0.25f };
         var mid = pos.Y + height / 2;
         var dl = ImGui.GetWindowDrawList();
-        // A grip of three dots in the middle, and the full line while hovered.
         if (hovered || active)
             dl.AddLine(new Vector2(x, pos.Y + S(4)), new Vector2(x, pos.Y + height - S(4)), ImGui.GetColorU32(color), S(2));
         for (var i = -1; i <= 1; i++)
             dl.AddCircleFilled(new Vector2(x, mid + i * S(6)), S(1.6f), ImGui.GetColorU32(color with { W = Math.Max(color.W, 0.6f) }));
+        ImGui.SameLine(0, 0);
     }
-
-    // ------------------------------------------------------------------ shortcuts and helpers
 
     private void Shortcuts()
     {
-        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) || ImGui.GetIO().WantTextInput)
+        Ui.TakeKeyboard();
+        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) || ImGui.IsAnyItemActive() || Ui.AnyPopupOpen)
             return;
         var io = ImGui.GetIO();
-        var ctrl = io.KeyCtrl;
-        if (ctrl && io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Z))
-            Redo();
-        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.Z))
-            Undo();
-        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.Y))
-            Redo();
+        // AltGr is Ctrl+Alt: it types characters, it is not a shortcut.
+        var ctrl = io.KeyCtrl && !io.KeyAlt;
+        if (UndoShortcuts() || BrushSizeShortcuts())
+        {
+        }
         else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.S, false))
         {
-            if (!plugin.Exporter.Saving && Ws.Scan != null && Layers.Any(l => l.Visible))
-                ImGui.OpenPopup("##save");
+            if (plugin.Exporter.Blocker is { } blocker)
+                Plugin.Notify(blocker, true);
+            else
+                Open(Panel.Save);
         }
-        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.D, false) && Ed.Selected is { } dup)
-            DuplicateLayer(dup);
-        else if (ImGui.IsKeyPressed(ImGuiKey.Delete) && Ed.Selected is { } l)
-            DeleteLayer(l);
-        else if (!ctrl && ImGui.IsKeyPressed(ImGuiKey.Tab, false))
+        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.C, false))
+            CopySelection();
+        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.V, false))
+            PasteLayers();
+        else if (ctrl && ImGui.IsKeyPressed(ImGuiKey.D, false))
+            DuplicateSelection();
+        else if (ImGui.IsKeyPressed(ImGuiKey.Delete, false))
+            DeleteSelection();
+        else if (!ctrl && !io.KeyAlt && ImGui.IsKeyPressed(ImGuiKey.Tab, false))
+        {
+            // ImGui would also jump to the next field and start typing in it.
+            ImGuiP.NavMoveRequestCancel();
             view = view == View.Body ? View.Texture : View.Body;
+        }
+        else if (!Painting && !inFaceEditor && ImGui.IsKeyPressed(ImGuiKey.Escape, false))
+            IsOpen = false;
         else if (!ctrl && !io.KeyAlt && view == View.Texture && ImGui.IsKeyPressed(ImGuiKey.G, false))
             ToggleWire();
         else if (Nudge3DShortcuts())
@@ -219,10 +299,23 @@ internal sealed partial class MainWindow : Window, IDisposable
             BrushShortcuts();
     }
 
-    /// <summary>Arrow keys move the selected flat layer by a texel or two (Shift: ten times more). One undo step per burst.</summary>
+    private bool UndoShortcuts()
+    {
+        var io = ImGui.GetIO();
+        if (!io.KeyCtrl || io.KeyAlt)
+            return false;
+        if (ImGui.IsKeyPressed(ImGuiKey.Y) || io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Z))
+            Ed.Redo();
+        else if (ImGui.IsKeyPressed(ImGuiKey.Z))
+            Ed.Undo();
+        else
+            return false;
+        return true;
+    }
+
     private bool NudgeShortcuts()
     {
-        if (Ed.Selected is not { Mode: PlacementMode.Uv, Fixed: false } l || view != View.Texture)
+        if (view != View.Texture || Painting || Ed.Selected is not { Mode: PlacementMode.Uv, Fixed: false } l || l.GroupKey != selectedGroup)
             return false;
         var d = Vector2.Zero;
         if (ImGui.IsKeyPressed(ImGuiKey.LeftArrow)) d.X -= 1;
@@ -235,10 +328,6 @@ internal sealed partial class MainWindow : Window, IDisposable
         Ed.Burst(() => l.Center += step);
         return true;
     }
-
-    private void Undo() => Ed.Undo();
-
-    private void Redo() => Ed.Redo();
 
     private static Vector4 Muted => Ui.Muted;
 

@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -154,7 +155,7 @@ public static class DesignFiles
                     e.Applied = true;
                     continue;
                 }
-                WriteSafely(file, json.ToString(Formatting.Indented));
+                AtomicFile.WriteAllText(file, json.ToString(Formatting.Indented));
                 e.Applied = true;
                 done++;
             }
@@ -165,15 +166,7 @@ public static class DesignFiles
         }
 
         if (sortOrder != null)
-            WriteSafely(sortFile, sortOrder.ToString(Formatting.Indented));
+            AtomicFile.WriteAllText(sortFile, sortOrder.ToString(Formatting.Indented));
         return (done, error);
-    }
-
-    /// <summary>Writes to a temporary file first, so a failure never leaves half a design.</summary>
-    private static void WriteSafely(string file, string text)
-    {
-        var tmp = file + ".mctmp";
-        File.WriteAllText(tmp, text);
-        File.Move(tmp, file, true);
     }
 }

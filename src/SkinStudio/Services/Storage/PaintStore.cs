@@ -8,43 +8,52 @@ using SkinStudio.Formats;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// The pictures painted with the brush (<see cref="Layer.Painted"/>): one uncompressed <c>{id}.tex</c> per layer in the
-/// plugin's folder, read back like any picture. Each stroke makes a new copy of the picture, so a picture is written
-/// again only when the layer holds a different copy (a stroke, an undo or a redo).
-/// </summary>
 internal sealed class PaintStore
 {
     private readonly string folder;
-    private readonly Dictionary<Guid, RgbaImage> written = new();
+    private readonly Dictionary<Guid, Seen> written = new();
 
     public PaintStore(string folder) => this.folder = folder;
 
+    /// <summary>How many pictures are being kept in memory, to know whether they changed.</summary>
+    internal int Remembered => written.Count;
+
     public string FileOf(Guid id) => Path.Combine(folder, $"{id:N}.tex");
 
-    /// <summary>Writes the painted pictures that changed, and points their layers at the written file.</summary>
-    public void Save(IEnumerable<Layer> layers)
+    /// <summary>Points each painted layer to its own file, written afterwards by <see cref="Save"/>.</summary>
+    public void Name(IEnumerable<Layer> layers)
     {
-        foreach (var l in layers.Where(l => l.Painted && l.Image != null))
+        foreach (var l in layers)
+            if (l.Painted && l.Image != null)
+                l.ImagePath = FileOf(l.Id);
+    }
+
+    /// <param name="onlyNew">Only those that have no file yet: without it, a layer would be lost if the game crashed.</param>
+    public void Save(IEnumerable<Layer> layers, bool onlyNew = false)
+    {
+        var painted = layers.Where(l => l.Painted && l.Image != null).ToList();
+        // What is noted here holds the whole picture: a deleted layer's would stay in memory.
+        var ids = painted.Select(l => l.Id).ToHashSet();
+        foreach (var id in written.Keys.Where(id => !ids.Contains(id)).ToList())
+            written.Remove(id);
+        foreach (var l in painted)
         {
-            if (written.TryGetValue(l.Id, out var w) && ReferenceEquals(w, l.Image)
-                && string.Equals(l.ImagePath, FileOf(l.Id), StringComparison.OrdinalIgnoreCase))
+            var now = Seen.Now(l.Image!.Pixels);
+            if (written.TryGetValue(l.Id, out var w) && now.Same(w) || onlyNew && File.Exists(FileOf(l.Id)))
                 continue;
             try
             {
                 Directory.CreateDirectory(folder);
-                TexWriter.Write(FileOf(l.Id), l.Image!);
-                written[l.Id] = l.Image!;
-                l.ImagePath = FileOf(l.Id);
+                TexWriter.Write(FileOf(l.Id), l.Image!, copies: false);
+                written[l.Id] = now;
             }
             catch (Exception ex)
             {
-                DiagLog.Warning(ex, $"Body Studio: could not save the painting of {l.Name}");
+                DiagLog.Warning(ex, $"Body Studio: could not save the painting of the layer {l.Id}");
             }
         }
     }
 
-    /// <summary>Removes the files of painted layers that no longer exist.</summary>
     public void RemoveOrphans(IEnumerable<Layer> layers)
     {
         try

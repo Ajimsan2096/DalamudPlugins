@@ -1,32 +1,25 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using SkinStudio.Body;
 
 namespace SkinStudio.Services;
 
-/// <summary>
-/// <see cref="IGameFiles"/> for the game: a snapshot of the files your character uses (taken from Penumbra on the
-/// framework thread), Penumbra's resolver for anything else, and disk or game data for the bytes.
-/// </summary>
 internal sealed class GameFiles : IGameFiles
 {
     private readonly Dictionary<string, string> loaded = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<string, string> resolve;
     private readonly Func<string, bool> ours;
     private readonly IReadOnlyDictionary<string, string> before;
+    private readonly string modRoot;
 
-    /// <param name="resources">What your character uses now: actual file → the game paths it stands for.</param>
-    /// <param name="resolve">Penumbra's resolver for your character.</param>
-    /// <param name="ours">
-    /// True for files Body Studio wrote itself (the live preview's painted textures): never read as the skin's own,
-    /// or every tattoo would be painted into the "original" texture and stay there even after its layer is removed.
-    /// </param>
-    /// <param name="before">Game path → the file the previous reading used, for when only our own file is known.</param>
     public GameFiles(Dictionary<string, HashSet<string>>? resources, Func<string, string> resolve,
-                     Func<string, bool>? ours = null, IReadOnlyDictionary<string, string>? before = null)
+                     Func<string, bool>? ours = null, IReadOnlyDictionary<string, string>? before = null, string modRoot = "")
     {
         this.resolve = resolve;
+        this.modRoot = modRoot;
         this.ours = ours ?? (_ => false);
         this.before = before ?? new Dictionary<string, string>();
         if (resources == null)
@@ -35,7 +28,11 @@ internal sealed class GameFiles : IGameFiles
         {
             var file = StripPrefix(actual);
             if (this.ours(file))
+            {
+                foreach (var game in games.Where(g => g.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) || g.EndsWith(".mtrl", StringComparison.OrdinalIgnoreCase)))
+                    loaded.TryAdd(game.ToLowerInvariant(), Resolve(game));
                 continue;
+            }
             foreach (var game in games)
                 loaded[game.ToLowerInvariant()] = file;
         }
@@ -43,15 +40,27 @@ internal sealed class GameFiles : IGameFiles
 
     public IReadOnlyDictionary<string, string> Loaded => loaded;
 
+    /// <summary>A file of ours that still covers one nobody knows, or null when everything under ours was found.</summary>
+    public string? Covering { get; private set; }
+
+    /// <summary>
+    /// The file in use for a game path. A material of a mod can name anything as its "texture", also a file of this
+    /// computer or of a server: nothing but a path of the game's kind is looked for.
+    /// </summary>
     public string Resolve(string gamePath)
     {
+        if (!SafePath.IsRelative(gamePath))
+            return string.Empty;
         try
         {
             var r = resolve(gamePath);
             var file = string.IsNullOrEmpty(r) ? gamePath : StripPrefix(r);
             if (!ours(file))
                 return file;
-            return before.TryGetValue(gamePath.ToLowerInvariant(), out var old) && !ours(old) ? old : gamePath;
+            if (before.TryGetValue(gamePath.ToLowerInvariant(), out var old) && !ours(old))
+                return old;
+            Covering ??= file;
+            return gamePath;
         }
         catch
         {
@@ -61,6 +70,11 @@ internal sealed class GameFiles : IGameFiles
 
     public byte[]? Read(string source)
     {
+        if (string.IsNullOrEmpty(source))
+            return null;
+        // Files on another computer only when the user keeps the mods there: opening them sends it their credentials.
+        if (SafePath.IsNetworkOrDevice(source) && !SafePath.IsInside(modRoot, source))
+            return null;
         if (Path.IsPathRooted(source))
             return File.Exists(source) ? File.ReadAllBytes(source) : null;
         try
@@ -73,7 +87,6 @@ internal sealed class GameFiles : IGameFiles
         }
     }
 
-    /// <summary>Penumbra marks some paths with "|…|" in front; the file is what follows.</summary>
     private static string StripPrefix(string path)
     {
         if (path.StartsWith('|'))

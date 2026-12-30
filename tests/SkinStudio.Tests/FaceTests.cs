@@ -1,4 +1,3 @@
-using DalamudPlugins.Shared.Textures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,6 +11,9 @@ namespace SkinStudio.Tests;
 
 public static class FaceTests
 {
+    private static readonly Vector3 HeadAt = new(0, 1.5f, 0);
+    private static readonly Vector3 JawOffset = new(0, -0.05f, 0.05f);
+
     private sealed class Files : IGameFiles
     {
         public Dictionary<string, string> LoadedMap { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -20,9 +22,6 @@ public static class FaceTests
         public string Resolve(string gamePath) => gamePath;
         public byte[]? Read(string source) => Data.TryGetValue(source, out var b) ? b : null;
     }
-
-    private static readonly Vector3 HeadAt = new(0, 1.5f, 0);
-    private static readonly Vector3 JawOffset = new(0, -0.05f, 0.05f);
 
     private static bool Close(Vector3 a, Vector3 b, float tol = 1e-4f) => Vector3.Distance(a, b) < tol;
 
@@ -34,15 +33,9 @@ public static class FaceTests
         return new BoneTransform(t, r, s);
     }
 
-    /// <summary>
-    /// A body skeleton (root, head) and a face skeleton hanging from the head (head, jaw). The head stands somewhere
-    /// else and turned this frame; <paramref name="jawAnim"/> is the animation's jaw (relative to the head),
-    /// <paramref name="jawLive"/> what is there after plugins (null: as the animation).
-    /// </summary>
     private static CharacterPose Pose(Matrix4x4 jawAnim, Matrix4x4? jawLive, bool cplus = true, bool localsSynced = false, float bodyScale = 1, float headScale = 1)
     {
         var head = Matrix4x4.CreateFromAxisAngle(Vector3.UnitY, 0.5f) * Matrix4x4.CreateTranslation(0.3f, 1.4f, 0.2f);
-        // Customize+ scales the whole character from its root, and the head on its own.
         var all = Matrix4x4.CreateScale(bodyScale);
         var headLive = Matrix4x4.CreateScale(headScale) * head * all;
         var body = new PosePartial("skl_body", new List<PoseBone>
@@ -64,6 +57,24 @@ public static class FaceTests
         RunModel();
         RunPose();
         RunLoad();
+        RunPieces();
+    }
+
+    private static void RunPieces()
+    {
+        var pos = Enumerable.Range(0, 12).Select(i => new Vector3(i, 1.5f, 0.1f)).ToArray();
+        var idx = Enumerable.Range(0, 12).Select(i => (ushort)i).ToArray();
+        byte[] Model(params (string, int)[] pieces) =>
+            Builders.SkinnedMdl(pos, pos.Select(_ => Vector3.UnitZ).ToArray(), new Vector2[12], idx, "/mt_c1801f0001_fac_a.mtrl", new[] { "j_kao" }, new byte[48], new byte[48], 6, false, pieces);
+        var mesh = MdlReader.Read(Model(("atr_kao", 3), ("atr_fv_a", 3), ("atr_fv_e", 3), ("atrx_horns", 3))).Meshes.Single();
+        Check(mesh.Pieces.Select(p => (p.Start, p.Attributes.Single())).SequenceEqual(new[] { (0, "atr_kao"), (3, "atr_fv_a"), (6, "atr_fv_e"), (9, "atrx_horns") }), "face pieces: read with their attributes");
+        string Shown(FaceExtras e) => string.Join(",", mesh.IndicesWithout(e.Hidden).Where((_, i) => i % 3 == 0));
+        Check(Shown(new FaceExtras { Features = 0x11 }) == "0,3,6,9", "face pieces: the features chosen are shown");
+        Check(Shown(new FaceExtras { Features = 0x01 }) == "0,3,9" && Shown(new FaceExtras()) == "0,9", "face pieces: the others are not");
+        Check(Shown(new FaceExtras { Features = 0x01, Live = new Dictionary<string, bool> { ["atr_kao"] = false, ["atr_fv_a"] = false, ["atr_fv_e"] = true, ["atrx_horns"] = false } }) == "0,6",
+              "face pieces: what the game draws now comes first, and what a hat hides stays");
+        var odd = MdlReader.Read(Model(("atr_fv_a", 3), ("atr_fv_b", 3))).Meshes.Single();
+        Check(odd.Pieces.Count == 0 && odd.IndicesWithout(_ => true).Length == 12, "face pieces: a mesh they don't cover is drawn whole");
     }
 
     private static void RunModel()
@@ -105,7 +116,6 @@ public static class FaceTests
         var bones = new[] { "j_kao", "j_f_ago" };
         var jawRest = Matrix4x4.CreateTranslation(JawOffset);
         var jawMesh = HeadAt + JawOffset;
-        // A surface: one vertex on the head, one on the jaw, one half and half; normals forward.
         var surface = new BakeSurface
         {
             Positions = new[] { HeadAt + new Vector3(0, 0.1f, 0.1f), jawMesh + new Vector3(0, 0, 0.1f), jawMesh + new Vector3(0, 0.05f, 0.1f) },
@@ -120,7 +130,6 @@ public static class FaceTests
         Check(FacePose.Solve(null, bones).Shape == FaceShape.AsModelled, "face pose: no pose, as modelled");
         Check(ReferenceEquals(FacePose.Apply(surface, skin, none), surface), "face pose: nothing to move, the same surface");
 
-        // Customize+ makes the jaw 1.5 times bigger.
         var bigJaw = Matrix4x4.CreateScale(1.5f) * jawRest;
         var (cplus, shape) = FacePose.Solve(Pose(jawRest, bigJaw), bones);
         var moved = FacePose.Apply(surface, skin, cplus);
@@ -132,7 +141,6 @@ public static class FaceTests
         Check(moved.Normals.All(n => MathF.Abs(n.Length() - 1) < 1e-4f) && Close(moved.Normals[1], Vector3.UnitZ), "face pose: normals kept unit length");
         Check(moved.Uvs == surface.Uvs && moved.Indices == surface.Indices && moved.Skin == skin, "face pose: same texture layout and triangles");
 
-        // The whole character made taller: the face keeps its size next to the body; a bigger head grows.
         Check(FacePose.Solve(Pose(jawRest, null, bodyScale: 1.2f), bones).Shape == FaceShape.AsModelled,
               "face pose: a size given to the whole character is left out");
         var (bigHead, _) = FacePose.Solve(Pose(jawRest, null, bodyScale: 1.2f, headScale: 1.1f), bones);
@@ -140,21 +148,18 @@ public static class FaceTests
         Check(Close(headMoved.Positions[0], HeadAt + new Vector3(0, 0.11f, 0.11f)) && Close(headMoved.Positions[1], HeadAt + (JawOffset + new Vector3(0, 0, 0.1f)) * 1.1f),
               $"face pose: the head's own size stays ({headMoved.Positions[0]}, {headMoved.Positions[1]})");
 
-        // The same with the mouth open in the animation: the expression is left out.
         var open = Matrix4x4.CreateRotationX(0.4f) * jawRest;
         var (expr, exprShape) = FacePose.Solve(Pose(open, Matrix4x4.CreateScale(1.5f) * open), bones);
         var exprMoved = FacePose.Apply(surface, skin, expr);
         Check(exprShape == FaceShape.CustomizePlus && exprMoved.Positions.Zip(moved.Positions).All(p => Close(p.First, p.Second, 1e-3f)),
               "face pose: an open mouth in the animation does not change the result");
 
-        // The animation's own pose already has Customize+'s change: only the whole pose can show it.
         var (live, liveShape) = FacePose.Solve(Pose(bigJaw, bigJaw, true, true), bones);
         Check(liveShape == FaceShape.Live && Close(FacePose.Apply(surface, skin, live).Positions[1], jawMesh + new Vector3(0, 0, 0.15f)),
               "face pose: changes in the animation's pose, with Customize+ loaded: the whole pose");
         Check(FacePose.Solve(Pose(bigJaw, bigJaw, false, true), bones).Shape == FaceShape.AsModelled,
               "face pose: without Customize+, the animation's pose is not used");
 
-        // A bone read wrong (thrown far away) is left as it is made; the others still move.
         var pose3 = Pose(jawRest, bigJaw);
         pose3.Partials[1].Bones.Add(new PoseBone("j_f_hana", 0, T(new Vector3(0, 0, 0.1f)), T(new Vector3(0, 0, 0.1f)), T(new Vector3(5, 9, 3))));
         var notes = new List<string>();
@@ -164,7 +169,6 @@ public static class FaceTests
         var pose4 = Pose(jawRest, Matrix4x4.CreateTranslation(0, 3, 0) * jawRest);
         Check(FacePose.Solve(pose4, new[] { "j_f_ago" }).Skinning.Count == 0, "face pose: when most bones are wrong, none is used");
 
-        // Moved, non-uniform: normals follow the surface.
         var flat = Matrix4x4.CreateScale(1, 1, 1.8f) * jawRest;
         var (squash, _) = FacePose.Solve(Pose(jawRest, flat), bones);
         var tilted = new BakeSurface { Positions = surface.Positions, Normals = new[] { Vector3.Normalize(new Vector3(0, 1, 1)), Vector3.Normalize(new Vector3(0, 1, 1)), Vector3.UnitY },
@@ -190,7 +194,7 @@ public static class FaceTests
         foreach (var t in new[] { "base", "norm", "mask" })
             f.Data[$"{face}/texture/c1801f0001_fac_{t}.tex"] = TexWriter.ToBytes(Builders.Solid(8, 8, 200, 150, 120));
 
-        Check(BodyLoader.MaterialPath(f, "/mt_c1801f0001_fac_a.mtrl", "x") == $"{face}/material/mt_c1801f0001_fac_a.mtrl",
+        Check(BodyLoader.MaterialPath(f, "/mt_c1801f0001_fac_a.mtrl") == $"{face}/material/mt_c1801f0001_fac_a.mtrl",
               "face material: built path (no variant folder)");
         var notes = new List<string>();
         var details = new List<string>();

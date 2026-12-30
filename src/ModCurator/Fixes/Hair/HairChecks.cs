@@ -1,3 +1,4 @@
+using DalamudPlugins.Shared.Security;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -40,7 +41,7 @@ public static class HairChecks
             return;
         try
         {
-            File.WriteAllText(file, JsonConvert.SerializeObject(new Dictionary<string, double>(Results)));
+            AtomicFile.WriteAllText(file, JsonConvert.SerializeObject(new Dictionary<string, double>(Results)));
         }
         catch (Exception ex)
         {

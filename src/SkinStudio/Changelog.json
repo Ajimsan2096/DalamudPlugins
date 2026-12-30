@@ -1,0 +1,1415 @@
+[
+  {
+    "Version": "1.4.4",
+    "Date": "2026-12-30",
+    "Changes": {
+      "en": [
+        "Much less writing to disk while you paint: each brush stroke saved its whole layer again, gigabytes in a few minutes, which could slow down the computer. Now it saves when you pause, every 45 seconds at most, and when you close the window.",
+        "“Performance” says how much of the memory is Body Studio's, apart from that of other plugins."
+      ],
+      "es": [
+        "Escribe mucho menos en el disco mientras pintas: cada trazo guardaba otra vez su capa entera, varios gigas en pocos minutos, y eso podía ralentizar el ordenador. Ahora guarda cuando haces una pausa, cada 45 segundos como mucho, y al cerrar la ventana.",
+        "«Rendimiento» dice cuánta memoria es de Body Studio, aparte de la de otros plugins."
+      ],
+      "de": [
+        "Viel weniger Schreibzugriffe beim Malen: Jeder Pinselstrich speicherte seine ganze Ebene neu, mehrere Gigabyte in wenigen Minuten, was den Computer bremsen konnte. Jetzt wird gespeichert, wenn du eine Pause machst, spätestens alle 45 Sekunden, und beim Schließen des Fensters.",
+        "„Leistung“ zeigt, wie viel vom Speicher auf Body Studio entfällt, getrennt von anderen Plugins."
+      ],
+      "fr": [
+        "Beaucoup moins d'écriture sur le disque pendant que tu peins : chaque coup de pinceau enregistrait à nouveau tout son calque, plusieurs gigaoctets en quelques minutes, ce qui pouvait ralentir l'ordinateur. L'enregistrement se fait maintenant quand tu fais une pause, toutes les 45 secondes au plus, et à la fermeture de la fenêtre.",
+        "« Performances » indique la part de mémoire de Body Studio, séparée de celle des autres plugins."
+      ],
+      "ja": [
+        "ペイント中のディスクへの書き込みを大幅に減らしました。これまではストロークのたびにレイヤー全体を保存し、数分で数GBになってパソコンが重くなることがありました。今後は手を止めたとき、長くても45秒ごと、そしてウィンドウを閉じたときに保存します。",
+        "「パフォーマンス」に、ほかのプラグインとは別に、Body Studioが使っているメモリの量が表示されます。"
+      ]
+    }
+  },
+  {
+    "Version": "1.4.3",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Fixed: painting could fill the computer's memory with several gigabytes after a while, until everything got slow. In our long test it now levels off at less than half.",
+        "New: “Performance”, in the help menu (or /bodystudio perf). It shows live what the game, your computer and Body Studio are using: processor, graphics card and memory, and what is at its limit.",
+        "The report for problems now says how all of that went, minute by minute. If the game gets slow, copy it at that moment and send it.",
+        "A minute after you close the window, Body Studio lets go of its largest pictures."
+      ],
+      "es": [
+        "Corregido: pintar podía acabar llenando la memoria del ordenador con varios gigas, hasta que todo iba lento. En nuestra prueba larga ahora se estabiliza en menos de la mitad.",
+        "Nuevo: «Rendimiento», en el menú de ayuda (o /bodystudio perf). Muestra en directo lo que usan el juego, tu ordenador y Body Studio: procesador, tarjeta gráfica y memoria, y qué está al límite.",
+        "El informe para problemas ahora dice cómo ha ido todo eso, minuto a minuto. Si el juego se pone lento, cópialo en ese momento y envíalo.",
+        "Un minuto después de cerrar la ventana, Body Studio suelta sus imágenes más grandes."
+      ],
+      "de": [
+        "Behoben: Beim Malen konnte sich der Arbeitsspeicher nach einer Weile mit mehreren Gigabyte füllen, bis alles langsam wurde. In unserem Langzeittest pendelt er sich jetzt bei weniger als der Hälfte ein.",
+        "Neu: „Leistung“ im Hilfemenü (oder /bodystudio perf). Zeigt live, was das Spiel, dein Computer und Body Studio verbrauchen: Prozessor, Grafikkarte und Speicher, und was am Limit ist.",
+        "Der Problembericht zeigt jetzt Minute für Minute, wie sich das alles entwickelt hat. Wenn das Spiel langsam wird, kopiere ihn genau dann und schick ihn.",
+        "Eine Minute nach dem Schließen des Fensters gibt Body Studio seine größten Bilder frei."
+      ],
+      "fr": [
+        "Corrigé : peindre pouvait finir par remplir la mémoire de l'ordinateur de plusieurs gigaoctets, jusqu'à tout ralentir. Dans notre test prolongé, elle se stabilise maintenant à moins de la moitié.",
+        "Nouveau : « Performances », dans le menu d'aide (ou /bodystudio perf). Il montre en direct ce qu'utilisent le jeu, ton ordinateur et Body Studio : processeur, carte graphique et mémoire, et ce qui est à sa limite.",
+        "Le rapport de problème indique maintenant l'évolution de tout cela, minute par minute. Si le jeu ralentit, copie-le à ce moment-là et envoie-le.",
+        "Une minute après la fermeture de la fenêtre, Body Studio libère ses plus grandes images."
+      ],
+      "ja": [
+        "修正:ペイントを続けるとメモリを数GB使ってしまい、全体が重くなることがありました。長時間のテストでは、半分以下で安定するようになりました。",
+        "新機能:ヘルプメニューの「パフォーマンス」(または /bodystudio perf)。ゲーム、パソコン、Body Studioが使っているプロセッサー、グラフィックボード、メモリと、限界に達しているものをリアルタイムで表示します。",
+        "問題報告用のレポートに、その推移が1分ごとに入るようになりました。ゲームが重くなったら、そのときにコピーして送ってください。",
+        "ウィンドウを閉じて1分たつと、Body Studioは大きな画像をメモリから解放します。"
+      ]
+    }
+  },
+  {
+    "Version": "1.4.2",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "“Erase from my skin…” only shows the mods you have on, and marks in pink what each skin can erase from yours. When your skin comes from a mod saved with Body Studio, the skin under it, which still has the tattoo, no longer goes first.",
+        "If you chose the wrong skin, “Another skin…” changes it and keeps what you painted.",
+        "Erasing from the skin starts without mirror strokes, whatever the other brushes have. Turn them on with “Mirror” or M."
+      ],
+      "es": [
+        "«Borrar de mi piel…» solo muestra los mods que tienes activados y marca en rosa lo que cada piel puede borrar de la tuya. Cuando tu piel sale de un mod guardado con Body Studio, la piel de debajo, que sigue teniendo el tatuaje, ya no sale la primera.",
+        "Si elegiste la piel equivocada, «Otra piel…» la cambia y conserva lo que pintaste.",
+        "Borrar de la piel empieza sin trazos en espejo, los tengan o no los demás pinceles. Actívalos con «Espejo» o M."
+      ],
+      "de": [
+        "„Von meiner Haut löschen…“ zeigt nur deine aktiven Mods und markiert in Rosa, was jede Haut von deiner löschen kann. Wenn deine Haut aus einer mit Body Studio gespeicherten Mod kommt, steht die Haut darunter, die das Tattoo noch hat, nicht mehr oben.",
+        "Wenn du die falsche Haut gewählt hast, tauscht „Andere Haut…“ sie aus und behält, was du gemalt hast.",
+        "Das Löschen von der Haut beginnt ohne gespiegelte Striche, egal was die anderen Pinsel haben. Schalte sie mit „Spiegeln“ oder M ein."
+      ],
+      "fr": [
+        "« Effacer de ma peau… » ne montre que tes mods activés et marque en rose ce que chaque peau peut effacer de la tienne. Quand ta peau vient d'un mod enregistré avec Body Studio, la peau de dessous, qui a encore le tatouage, n'est plus la première.",
+        "Si tu as choisi la mauvaise peau, « Une autre peau… » la change et garde ce que tu as peint.",
+        "Effacer de la peau commence sans traits en miroir, quoi qu'aient les autres pinceaux. Active-les avec « Miroir » ou M."
+      ],
+      "ja": [
+        "「肌から消す…」に表示されるのは有効なModだけになり、それぞれの肌が消せる部分をピンクで示します。Body Studioで保存したModの肌を使っている場合、タトゥーが残っている下地の肌が先頭に出なくなりました。",
+        "違う肌を選んでしまっても、「別の肌…」で塗った部分を残したまま変更できます。",
+        "肌から消すときは、ほかのブラシの設定に関係なく、反転なしで始まります。「反転」かMでオンにできます。"
+      ]
+    }
+  },
+  {
+    "Version": "1.4.1",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Uses less memory in long sessions: deleted layers, the values the relief tolerance goes through, texts and bodies read before no longer stay in memory.",
+        "The game runs more smoothly while texts are drawn, and a project with many pictures opens without taking so much memory at once.",
+        "If the graphics card runs out of memory, the plugin waits a little before trying again instead of insisting on every frame."
+      ],
+      "es": [
+        "Gasta menos memoria en sesiones largas: las capas borradas, los valores por los que pasa la tolerancia del relieve, los textos y los cuerpos leídos antes ya no se quedan en memoria.",
+        "El juego va más fluido mientras se dibujan textos, y un proyecto con muchas imágenes se abre sin ocupar tanta memoria de golpe.",
+        "Si la tarjeta gráfica se queda sin memoria, el plugin espera un poco antes de volver a intentarlo en vez de insistir en cada fotograma."
+      ],
+      "de": [
+        "Braucht in langen Sitzungen weniger Speicher: Gelöschte Ebenen, die Zwischenwerte der Relief-Toleranz, Texte und früher gelesene Körper bleiben nicht mehr im Speicher.",
+        "Das Spiel läuft flüssiger, während Texte gezeichnet werden, und ein Projekt mit vielen Bildern öffnet sich, ohne auf einmal so viel Speicher zu belegen.",
+        "Wenn der Grafikkarte der Speicher ausgeht, wartet das Plugin kurz, statt es in jedem Bild erneut zu versuchen."
+      ],
+      "fr": [
+        "Utilise moins de mémoire pendant les longues sessions : les calques supprimés, les valeurs intermédiaires de la tolérance du relief, les textes et les corps lus auparavant ne restent plus en mémoire.",
+        "Le jeu est plus fluide pendant le dessin des textes, et un projet avec beaucoup d'images s'ouvre sans occuper autant de mémoire d'un coup.",
+        "Si la carte graphique n'a plus de mémoire, le plugin attend un peu avant de réessayer au lieu d'insister à chaque image."
+      ],
+      "ja": [
+        "長時間使ったときのメモリ使用量を減らしました。削除したレイヤー、レリーフの許容値を動かした途中の結果、テキスト、以前に読み込んだ体がメモリに残らなくなりました。",
+        "テキストの描画中もゲームがより滑らかに動きます。画像の多いプロジェクトを開くときに、一度に使うメモリも減りました。",
+        "グラフィックボードのメモリが足りないときは、毎フレーム試し続けず、少し待ってからやり直します。"
+      ]
+    }
+  },
+  {
+    "Version": "1.4.0",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Erase tattoos that are already in your skin, or only parts of them: “Erase from my skin…”, in the Add menu. It finds the same skin without the tattoo in your mods, on any body, and the brush brings it out where you paint. The eraser brings the tattoo back.",
+        "It shows how much each skin is like yours, to find the right one. If you don't have it installed, open the body mod or its texture. The relief and the shine come back too when the tattoo had changed them.",
+        "The skin without the tattoo is needed: your body mod usually has it. For the face, use “Make-up…”."
+      ],
+      "es": [
+        "Borra tatuajes que ya vienen en tu piel, o solo partes de ellos: «Borrar de mi piel…», en el menú Añadir. Encuentra en tus mods la misma piel sin el tatuaje, con cualquier cuerpo, y el pincel la saca donde pintas. El borrador devuelve el tatuaje.",
+        "Dice cuánto se parece cada piel a la tuya, para dar con la buena. Si no la tienes instalada, abre el mod del cuerpo o su textura. El relieve y el brillo también vuelven cuando el tatuaje los había cambiado.",
+        "Hace falta la piel sin el tatuaje: tu mod de cuerpo suele tenerla. Para la cara, usa «Maquillaje…»."
+      ],
+      "de": [
+        "Lösche Tattoos, die schon in deiner Haut stecken, oder nur Teile davon: „Von meiner Haut löschen…“ im Menü Hinzufügen. Es findet in deinen Mods dieselbe Haut ohne das Tattoo, bei jedem Körper, und der Pinsel holt sie hervor, wo du malst. Der Radierer holt das Tattoo zurück.",
+        "Es zeigt, wie sehr jede Haut deiner gleicht, damit du die richtige findest. Wenn du sie nicht installiert hast, öffne die Körper-Mod oder ihre Textur. Auch Relief und Glanz kommen zurück, wenn das Tattoo sie verändert hatte.",
+        "Die Haut ohne das Tattoo wird gebraucht: Meist hat sie deine Körper-Mod. Für das Gesicht nimm „Make-up…“."
+      ],
+      "fr": [
+        "Efface des tatouages déjà dans ta peau, ou seulement des parties : « Effacer de ma peau… », dans le menu Ajouter. Il trouve dans tes mods la même peau sans le tatouage, sur n'importe quel corps, et le pinceau la fait apparaître là où tu peins. La gomme ramène le tatouage.",
+        "Il indique à quel point chaque peau ressemble à la tienne, pour trouver la bonne. Si tu ne l'as pas installée, ouvre le mod du corps ou sa texture. Le relief et la brillance reviennent aussi quand le tatouage les avait changés.",
+        "Il faut la peau sans le tatouage : ton mod de corps l'a en général. Pour le visage, utilise « Maquillage… »."
+      ],
+      "ja": [
+        "肌に最初から入っているタトゥーの全体や一部を消せるようになりました：「追加」メニューの「肌から消す…」。どのボディでも、Modの中からタトゥーのない同じ肌を探し、ブラシで塗ったところにその肌を出します。消しゴムでタトゥーが戻ります。",
+        "正しい肌を見つけられるよう、それぞれがあなたの肌とどれくらい同じかを表示します。インストールしていない場合は、ボディModかそのテクスチャを開いてください。タトゥーが凹凸やツヤを変えていた場合は、それらも元に戻ります。",
+        "タトゥーのない肌が必要です。たいていはボディModに入っています。顔には「メイク…」を使ってください。"
+      ]
+    }
+  },
+  {
+    "Version": "1.3.1",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Saved settings now work for everything you can add: also text, sigils, shine, wet skin and make-up. The star makes every new one start with them.",
+        "They keep all the options of the layer: the adjustments, how a picture is read, the font and style of a text and how it goes on the body. Only its place, size and shape are left out. To add them to settings saved before, save them again with the same name.",
+        "The button is over the tabs now, so it is always at hand. The windows for wet skin, sigils and make-up remember what you chose last."
+      ],
+      "es": [
+        "Los ajustes guardados sirven ahora para todo lo que puedes añadir: también texto, sigilos, brillo, piel mojada y maquillaje. Con la estrella, cada uno nuevo empieza con ellos.",
+        "Guardan todas las opciones de la capa: los ajustes de imagen, cómo se lee una imagen, la fuente y el estilo de un texto y cómo va sobre el cuerpo. Solo quedan fuera su sitio, su tamaño y su forma. Para añadirlas a unos ajustes de antes, guárdalos otra vez con el mismo nombre.",
+        "El botón está ahora encima de las pestañas, siempre a mano. Las ventanas de piel mojada, sigilos y maquillaje recuerdan lo último que elegiste."
+      ],
+      "de": [
+        "Gespeicherte Einstellungen gelten jetzt für alles, was du hinzufügen kannst: auch Text, Sigillen, Glanz, nasse Haut und Make-up. Mit dem Stern beginnt jedes neue damit.",
+        "Sie enthalten alle Optionen der Ebene: die Anpassungen, wie ein Bild gelesen wird, Schrift und Stil eines Textes und wie sie auf dem Körper liegt. Nur Ort, Größe und Form bleiben außen vor. Um sie früher gespeicherten hinzuzufügen, speichere sie noch einmal unter demselben Namen.",
+        "Der Knopf ist jetzt über den Tabs und immer zur Hand. Die Fenster für nasse Haut, Sigillen und Make-up merken sich deine letzte Auswahl."
+      ],
+      "fr": [
+        "Les réglages enregistrés servent maintenant pour tout ce que tu peux ajouter : aussi le texte, les sigils, la brillance, la peau mouillée et le maquillage. Avec l'étoile, chaque nouveau commence avec eux.",
+        "Ils gardent toutes les options du calque : les ajustements, la façon de lire une image, la police et le style d'un texte et sa pose sur le corps. Seuls sa place, sa taille et sa forme n'y sont pas. Pour les ajouter à d'anciens réglages, enregistre-les de nouveau sous le même nom.",
+        "Le bouton est maintenant au-dessus des onglets, toujours à portée de main. Les fenêtres de peau mouillée, de sigils et de maquillage se souviennent de ton dernier choix."
+      ],
+      "ja": [
+        "保存した設定が、追加できるすべてのものに使えるようになりました：テキスト、シジル、ツヤ、濡れた肌、メイクも対象です。星を付けると、新しく追加するたびにその設定で始まります。",
+        "レイヤーのすべてのオプションを保存します：調整、画像の読み取り方、テキストのフォントとスタイル、体への貼り方。位置、大きさ、形だけは含まれません。以前の設定に追加するには、同じ名前でもう一度保存してください。",
+        "ボタンはタブの上に移り、いつでも使えます。濡れた肌、シジル、メイクのウィンドウは、最後に選んだ内容を覚えています。"
+      ]
+    }
+  },
+  {
+    "Version": "1.3.0",
+    "Date": "2026-12-28",
+    "Changes": {
+      "en": [
+        "Saved settings: a button in the Look tab keeps the opacity, strength, colour and brush of a layer or a group with a name, to use them again in one click, also in other projects.",
+        "Click the star of some saved settings and every new scar, glow, painted layer or picture starts with them."
+      ],
+      "es": [
+        "Ajustes guardados: un botón de la pestaña Aspecto guarda con un nombre la opacidad, la intensidad, el color y el pincel de una capa o un grupo, para volver a usarlos con un clic, también en otros proyectos.",
+        "Haz clic en la estrella de unos ajustes guardados y cada cicatriz, resplandor, capa pintada o imagen nueva empezará con ellos."
+      ],
+      "de": [
+        "Gespeicherte Einstellungen: Ein Knopf im Tab „Aussehen“ speichert Deckkraft, Stärke, Farbe und Pinsel einer Ebene oder Gruppe unter einem Namen, um sie mit einem Klick wieder zu nutzen, auch in anderen Projekten.",
+        "Klicke auf den Stern gespeicherter Einstellungen, und jede neue Narbe, jedes Leuchten, jede gemalte Ebene oder jedes Bild beginnt damit."
+      ],
+      "fr": [
+        "Réglages enregistrés : un bouton de l'onglet Aspect garde sous un nom l'opacité, l'intensité, la couleur et le pinceau d'un calque ou d'un groupe, pour les réutiliser en un clic, même dans d'autres projets.",
+        "Clique sur l'étoile de réglages enregistrés et chaque nouvelle cicatrice, lueur, image ou calque peint commence avec eux."
+      ],
+      "ja": [
+        "保存した設定：「見た目」タブのボタンで、レイヤーやグループの不透明度、強さ、色、ブラシを名前を付けて保存し、別のプロジェクトでもワンクリックで使い直せます。",
+        "保存した設定の星をクリックすると、新しい傷跡、グロー、手描きレイヤー、画像がその設定で始まります。"
+      ]
+    }
+  },
+  {
+    "Version": "1.2.3",
+    "Date": "2026-12-27",
+    "Changes": {
+      "en": [
+        "Font library: the names of the online fonts now show at once in their own font. They come already drawn in one small file (about 4 MB) downloaded once, instead of a download for each font.",
+        "Font library: hovering a font, or going through them with the arrows, brings the next ones beforehand, so they are painted sooner.",
+        "About 200 online fonts that could not be opened now work, and .woff2 fonts can be imported."
+      ],
+      "es": [
+        "Biblioteca de fuentes: los nombres de las fuentes en línea se ven al momento con su propia letra. Vienen ya dibujados en un solo archivo pequeño (unos 4 MB) que se descarga una vez, en lugar de una descarga por fuente.",
+        "Biblioteca de fuentes: al pasar el ratón por una fuente, o al recorrerlas con las flechas, las siguientes se traen antes de tiempo y se pintan antes.",
+        "Unas 200 fuentes en línea que no se podían abrir ya funcionan, y se pueden importar fuentes .woff2."
+      ],
+      "de": [
+        "Schriftbibliothek: Die Namen der Online-Schriften erscheinen sofort in ihrer eigenen Schrift. Sie kommen fertig gezeichnet in einer kleinen Datei (etwa 4 MB), die einmal geladen wird, statt eines Downloads pro Schrift.",
+        "Schriftbibliothek: Beim Zeigen auf eine Schrift oder beim Durchgehen mit den Pfeilen werden die nächsten im Voraus geladen und so schneller gemalt.",
+        "Etwa 200 Online-Schriften, die sich nicht öffnen ließen, funktionieren jetzt, und .woff2-Schriften können importiert werden."
+      ],
+      "fr": [
+        "Bibliothèque de polices : les noms des polices en ligne s'affichent aussitôt dans leur propre police. Ils arrivent déjà dessinés dans un seul petit fichier (environ 4 Mo) téléchargé une fois, au lieu d'un téléchargement par police.",
+        "Bibliothèque de polices : survoler une police, ou les parcourir avec les flèches, charge les suivantes à l'avance, et elles sont peintes plus vite.",
+        "Environ 200 polices en ligne impossibles à ouvrir fonctionnent maintenant, et les polices .woff2 peuvent être importées."
+      ],
+      "ja": [
+        "フォントライブラリ：オンラインフォントの名前が、すぐにそのフォントで表示されます。フォントごとにダウンロードする代わりに、描画済みの小さなファイル（約 4 MB）を一度だけダウンロードします。",
+        "フォントライブラリ：フォントにマウスを重ねたり矢印で切り替えたりすると、次のフォントを先に読み込み、より早く描画されます。",
+        "開けなかった約 200 のオンラインフォントが使えるようになり、.woff2 フォントも読み込めます。"
+      ]
+    }
+  },
+  {
+    "Version": "1.2.2",
+    "Date": "2026-12-27",
+    "Changes": {
+      "en": [
+        "Smooth edges: text and any picture painted smaller than it is no longer look jagged on the skin, neither in the preview nor in the saved mod.",
+        "Text, Quality: a button to see the live preview at full size."
+      ],
+      "es": [
+        "Bordes suaves: el texto y cualquier imagen que se pinte más pequeña de lo que es ya no salen con dientes de sierra en la piel, ni en la vista previa ni en el mod guardado.",
+        "Texto, Calidad: un botón para ver la vista previa a tamaño completo."
+      ],
+      "de": [
+        "Glatte Kanten: Text und jedes Bild, das kleiner gemalt wird, als es ist, wirken auf der Haut nicht mehr gezackt, weder in der Vorschau noch in der gespeicherten Mod.",
+        "Text, Qualität: ein Knopf für die Live-Vorschau in voller Größe."
+      ],
+      "fr": [
+        "Bords lisses : le texte et toute image peinte plus petite qu'elle ne l'est n'ont plus de bords en escalier sur la peau, ni dans l'aperçu ni dans le mod enregistré.",
+        "Texte, Qualité : un bouton pour voir l'aperçu en direct en taille réelle."
+      ],
+      "ja": [
+        "なめらかな縁：テキストや、元より小さく描かれる画像が、プレビューでも保存した Mod でも肌の上でギザギザに見えなくなりました。",
+        "テキストの「品質」に、ライブプレビューを原寸で表示するボタンを追加しました。"
+      ]
+    }
+  },
+  {
+    "Version": "1.2.1",
+    "Date": "2026-12-27",
+    "Changes": {
+      "en": [
+        "Fixed: version 1.2.0 could not be loaded in the game."
+      ],
+      "es": [
+        "Corregido: la versión 1.2.0 no se podía cargar en el juego."
+      ],
+      "de": [
+        "Behoben: Version 1.2.0 ließ sich im Spiel nicht laden."
+      ],
+      "fr": [
+        "Corrigé : la version 1.2.0 ne pouvait pas être chargée dans le jeu."
+      ],
+      "ja": [
+        "修正：バージョン 1.2.0 がゲーム内で読み込めない問題を修正しました。"
+      ]
+    }
+  },
+  {
+    "Version": "1.2.0",
+    "Date": "2026-12-27",
+    "Changes": {
+      "en": [
+        "New: text layers. Write on the skin from Add, Text, or with the T key. The text can be changed at any time, and its letters keep their size and place while you write.",
+        "Thousands of free fonts in the new font library, downloaded one by one as you use them. You can also import fonts from sites like DaFont (.ttf, .otf, .ttc, .woff or their .zip) and use the ones on your computer. Mark your favourites with a star.",
+        "Any language: Arabic, Hebrew, Hindi, Thai, Japanese, Chinese, Korean and many more, also in columns, with emojis, runes and hieroglyphs. What a font lacks is taken from another. A panel has the symbols that are hard to type.",
+        "Colour, gradients, two outlines, shadows, glows, bevel and worn ink. 30 ready-made styles (inks, scar, gold, neon…), and you can save your own.",
+        "Letter and line spacing, width, weight, ligatures and swashes, justified text, and 16 shapes to bend it: arcs, waves, a circle… A text can also be relief or shine.",
+        "Downloading fonts can be turned off in Settings. What you write is never sent."
+      ],
+      "es": [
+        "Nuevo: capas de texto. Escribe en la piel desde Añadir, Texto, o con la tecla T. El texto se puede cambiar en cualquier momento, y sus letras conservan su tamaño y su sitio mientras escribes.",
+        "Miles de fuentes libres en la nueva biblioteca de fuentes, que se descargan una a una al usarlas. También puedes importar fuentes de páginas como DaFont (.ttf, .otf, .ttc, .woff o su .zip) y usar las de tu ordenador. Marca tus favoritas con una estrella.",
+        "Cualquier idioma: árabe, hebreo, hindi, tailandés, japonés, chino, coreano y muchos más, también en columnas, con emojis, runas y jeroglíficos. Lo que le falta a una fuente se toma de otra. Un panel tiene los símbolos difíciles de escribir.",
+        "Color, degradados, dos contornos, sombras, resplandores, bisel y tinta gastada. 30 estilos ya hechos (tintas, cicatriz, oro, neón…), y puedes guardar los tuyos.",
+        "Espacio entre letras y líneas, anchura, grosor, ligaduras y florituras, texto justificado y 16 formas para deformarlo: arcos, ondas, un círculo… Un texto también puede ser relieve o brillo.",
+        "La descarga de fuentes se puede desactivar en Ajustes. Lo que escribes nunca se envía."
+      ],
+      "de": [
+        "Neu: Textebenen. Schreibe über Hinzufügen, Text oder mit der Taste T auf die Haut. Der Text lässt sich jederzeit ändern, und seine Buchstaben behalten beim Schreiben Größe und Platz.",
+        "Tausende freie Schriften in der neuen Schriftbibliothek, die beim Benutzen einzeln heruntergeladen werden. Du kannst auch Schriften von Seiten wie DaFont importieren (.ttf, .otf, .ttc, .woff oder ihr .zip) und die deines Computers benutzen. Markiere deine Favoriten mit einem Stern.",
+        "Jede Sprache: Arabisch, Hebräisch, Hindi, Thailändisch, Japanisch, Chinesisch, Koreanisch und viele mehr, auch in Spalten, mit Emojis, Runen und Hieroglyphen. Was einer Schrift fehlt, kommt aus einer anderen. Ein Fenster enthält die schwer zu tippenden Symbole.",
+        "Farbe, Verläufe, zwei Konturen, Schatten, Leuchten, Abschrägung und abgenutzte Tinte. 30 fertige Stile (Tinten, Narbe, Gold, Neon…), und du kannst eigene speichern.",
+        "Buchstaben- und Zeilenabstand, Breite, Stärke, Ligaturen und Zierformen, Blocksatz und 16 Formen zum Verformen: Bögen, Wellen, ein Kreis… Ein Text kann auch Relief oder Glanz sein.",
+        "Das Herunterladen von Schriften lässt sich in den Einstellungen ausschalten. Was du schreibst, wird nie gesendet."
+      ],
+      "fr": [
+        "Nouveau : les calques de texte. Écris sur la peau depuis Ajouter, Texte, ou avec la touche T. Le texte peut être modifié à tout moment, et ses lettres gardent leur taille et leur place pendant que tu écris.",
+        "Des milliers de polices libres dans la nouvelle bibliothèque de polices, téléchargées une par une quand tu les utilises. Tu peux aussi importer des polices de sites comme DaFont (.ttf, .otf, .ttc, .woff ou leur .zip) et utiliser celles de ton ordinateur. Marque tes favorites avec une étoile.",
+        "N'importe quelle langue : arabe, hébreu, hindi, thaï, japonais, chinois, coréen et bien d'autres, aussi en colonnes, avec des emojis, des runes et des hiéroglyphes. Ce qui manque à une police est pris dans une autre. Un panneau contient les symboles difficiles à taper.",
+        "Couleur, dégradés, deux contours, ombres, lueurs, biseau et encre usée. 30 styles tout prêts (encres, cicatrice, or, néon…), et tu peux enregistrer les tiens.",
+        "Espace entre les lettres et les lignes, largeur, graisse, ligatures et lettres ornées, texte justifié et 16 formes pour le déformer : arcs, vagues, un cercle… Un texte peut aussi être du relief ou de la brillance.",
+        "Le téléchargement de polices peut être désactivé dans les réglages. Ce que tu écris n'est jamais envoyé."
+      ],
+      "ja": [
+        "新機能：テキストレイヤー。「追加」の「テキスト」、または T キーで肌に文字を書けます。あとからいつでも変更でき、入力中も文字の大きさと位置は変わりません。",
+        "新しいフォントライブラリに数千の無料フォントを用意しました。使うたびに一つずつダウンロードされます。DaFont などのフォント（.ttf、.otf、.ttc、.woff、または .zip）のインポートや、パソコンのフォントの使用もできます。お気に入りには星を付けられます。",
+        "どんな言語でも：アラビア語、ヘブライ語、ヒンディー語、タイ語、日本語、中国語、韓国語など。縦書き、絵文字、ルーン、ヒエログリフにも対応します。フォントにない文字は別のフォントで補います。入力しにくい記号の一覧もあります。",
+        "色、グラデーション、2本の輪郭、影、光彩、ベベル、かすれたインク。30種類のスタイル（インク、傷あと、ゴールド、ネオンなど）を用意し、自分のスタイルも保存できます。",
+        "文字間隔、行間、幅、太さ、合字、スワッシュ、両端揃え、そして円弧・波・円など16種類の変形。テキストは凹凸やツヤにもできます。",
+        "フォントのダウンロードは設定でオフにできます。書いた内容は送信されません。"
+      ]
+    }
+  },
+  {
+    "Version": "1.1.1",
+    "Date": "2026-12-26",
+    "Changes": {
+      "en": [
+        "The brush library opens at once, even with thousands of brushes: only the brushes on screen are loaded, in the background, and their small pictures are kept for next time. It also uses much less memory. Brushes paint with the same quality.",
+        "Choosing a brush in the library closes its window."
+      ],
+      "es": [
+        "La biblioteca de pinceles se abre al momento, incluso con miles de pinceles: solo se cargan los que se ven, en segundo plano, y sus miniaturas se guardan para la próxima vez. También usa mucha menos memoria. Los pinceles pintan con la misma calidad.",
+        "Al elegir un pincel en la biblioteca, su ventana se cierra."
+      ],
+      "de": [
+        "Die Pinselbibliothek öffnet sich sofort, auch mit Tausenden von Pinseln: Nur die sichtbaren werden geladen, im Hintergrund, und ihre Vorschaubilder bleiben für das nächste Mal gespeichert. Sie braucht auch viel weniger Speicher. Die Pinsel malen in derselben Qualität.",
+        "Wenn du in der Bibliothek einen Pinsel wählst, schließt sich ihr Fenster."
+      ],
+      "fr": [
+        "La bibliothèque de pinceaux s'ouvre aussitôt, même avec des milliers de pinceaux : seuls ceux à l'écran sont chargés, en arrière-plan, et leurs miniatures sont gardées pour la prochaine fois. Elle utilise aussi beaucoup moins de mémoire. Les pinceaux peignent avec la même qualité.",
+        "Choisir un pinceau dans la bibliothèque ferme sa fenêtre."
+      ],
+      "ja": [
+        "ブラシライブラリが、何千ものブラシがあってもすぐに開きます。画面に見えるブラシだけをバックグラウンドで読み込み、サムネイルは次回のために保存します。メモリの使用量も大きく減りました。ブラシの描画品質は変わりません。",
+        "ライブラリでブラシを選ぶと、ウィンドウが閉じます。"
+      ]
+    }
+  },
+  {
+    "Version": "1.1.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Two new tools for paint and make-up, on the texture and in 3D. Smudge (S) drags and mixes the colours already on the layer, like a finger on wet paint. Blur (R) softens edges and colours without moving them.",
+        "Both use every brush tip, the size, the softness and mirrored strokes, and each has its own strength. They work on layers painted by hand and on make-up taken from a mod."
+      ],
+      "es": [
+        "Dos herramientas nuevas para pintura y maquillaje, en la textura y en 3D. Difuminar (S) arrastra y mezcla los colores que ya hay en la capa, como un dedo sobre pintura fresca. Desenfocar (R) suaviza bordes y colores sin moverlos.",
+        "Las dos usan todas las puntas, el tamaño, la suavidad y los trazos en espejo, y cada una tiene su propia fuerza. Funcionan en capas pintadas a mano y en el maquillaje sacado de un mod."
+      ],
+      "de": [
+        "Zwei neue Werkzeuge für Farbe und Make-up, auf der Textur und in 3D. Verwischen (S) zieht und mischt die Farben, die schon auf der Ebene sind, wie ein Finger auf nasser Farbe. Weichzeichnen (R) macht Kanten und Farben weicher, ohne sie zu verschieben.",
+        "Beide nutzen alle Pinselspitzen, Größe, Weichheit und gespiegelte Striche, und jedes hat seine eigene Stärke. Sie funktionieren auf von Hand bemalten Ebenen und auf Make-up aus einem Mod."
+      ],
+      "fr": [
+        "Deux nouveaux outils pour la peinture et le maquillage, sur la texture et en 3D. Doigt (S) étire et mélange les couleurs déjà présentes sur le calque, comme un doigt sur de la peinture fraîche. Flou (R) adoucit les bords et les couleurs sans les déplacer.",
+        "Les deux utilisent toutes les pointes, la taille, la douceur et les traits en miroir, et chacun a sa propre force. Ils fonctionnent sur les calques peints à la main et sur le maquillage tiré d'un mod."
+      ],
+      "ja": [
+        "塗りとメイク用の新しいツールが2つ、テクスチャでも3Dでも使えます。指先（S）は濡れた絵の具を指でこするように、レイヤーにある色を伸ばして混ぜます。ぼかし（R）は縁と色を動かさずにやわらかくします。",
+        "どちらもすべてのブラシ先端、サイズ、柔らかさ、ミラーストロークに対応し、強さは別々に設定できます。手描きのレイヤーと、Modから取り出したメイクで使えます。"
+      ]
+    }
+  },
+  {
+    "Version": "1.0.4",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "The brush's circle and cross are now neon green, so you can see where you paint even with dark colours. Choose another colour in Settings › Views › Brush."
+      ],
+      "es": [
+        "El círculo y la cruz del pincel ahora son verde neón, para ver dónde pintas también con colores oscuros. Elige otro color en Ajustes › Vistas › Pincel."
+      ],
+      "de": [
+        "Kreis und Kreuz des Pinsels sind jetzt neongrün, damit du auch bei dunklen Farben siehst, wo du malst. Eine andere Farbe wählst du unter Einstellungen › Ansichten › Pinsel."
+      ],
+      "fr": [
+        "Le cercle et la croix du pinceau sont maintenant vert néon, pour voir où tu peins même avec des couleurs sombres. Choisis une autre couleur dans Réglages › Vues › Pinceau."
+      ],
+      "ja": [
+        "ブラシの円と十字がネオングリーンになり、暗い色でも塗る位置が見やすくなりました。色は設定 › ビュー › ブラシで変えられます。"
+      ]
+    }
+  },
+  {
+    "Version": "1.0.3",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Very bright light keeps soft edges: thin lines no longer look jagged or lumpy on your character, near or far. Save your mod again to see it. Up to a brightness of 1 nothing changes."
+      ],
+      "es": [
+        "La luz muy intensa conserva los bordes suaves: las líneas finas ya no se ven dentadas ni con bultos en tu personaje, ni de cerca ni de lejos. Vuelve a guardar tu mod para verlo. Hasta una luminosidad de 1 no cambia nada."
+      ],
+      "de": [
+        "Sehr helles Licht behält weiche Ränder: Dünne Linien wirken auf deinem Charakter nicht mehr gezackt oder klumpig, weder nah noch fern. Speichere deinen Mod erneut, um es zu sehen. Bis zu einer Helligkeit von 1 ändert sich nichts."
+      ],
+      "fr": [
+        "Une lumière très forte garde des bords doux : les lignes fines ne paraissent plus dentelées ni bosselées sur ton personnage, de près comme de loin. Enregistre à nouveau ton mod pour le voir. Jusqu'à une luminosité de 1, rien ne change."
+      ],
+      "ja": [
+        "とても明るい光でも縁がなめらかになりました。細い線が、近くでも遠くでもギザギザやでこぼこに見えなくなります。反映するにはModをもう一度保存してください。明るさ1までは変わりません。"
+      ]
+    }
+  },
+  {
+    "Version": "1.0.2",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Skin that glows no longer gets bright specks in its creases, between the toes or around the nails when the brightness is high. They came from the compression of saved mods: save yours again to remove them.",
+        "Saving a new mod with its .pmp no longer fails because Penumbra is using the files. If the .pmp can't be made, the mod is loaded all the same and the message says so."
+      ],
+      "es": [
+        "La piel que brilla ya no tiene motas de luz en los pliegues, entre los dedos o alrededor de las uñas cuando subes la luminosidad. Venían de la compresión de los mods guardados: vuelve a guardar el tuyo para quitarlas.",
+        "Guardar un mod nuevo con su .pmp ya no falla porque Penumbra esté usando los archivos. Si no se puede crear el .pmp, el mod se carga igualmente y el mensaje lo dice."
+      ],
+      "de": [
+        "Leuchtende Haut bekommt bei hoher Helligkeit keine hellen Punkte mehr in Falten, zwischen den Zehen oder um die Nägel. Sie kamen von der Komprimierung gespeicherter Mods: Speichere deinen erneut, um sie zu entfernen.",
+        "Das Speichern eines neuen Mods mit .pmp schlägt nicht mehr fehl, weil Penumbra die Dateien benutzt. Kann die .pmp nicht erstellt werden, wird der Mod trotzdem geladen und die Meldung sagt es."
+      ],
+      "fr": [
+        "La peau lumineuse n'a plus de points brillants dans les plis, entre les orteils ou autour des ongles quand la luminosité est forte. Ils venaient de la compression des mods enregistrés : enregistre à nouveau le tien pour les enlever.",
+        "Enregistrer un nouveau mod avec son .pmp n'échoue plus parce que Penumbra utilise les fichiers. Si le .pmp ne peut pas être créé, le mod est chargé quand même et le message le dit."
+      ],
+      "ja": [
+        "光る肌の明るさを上げたときに、しわや足の指の間、爪のまわりに出ていた明るい点が出なくなりました。原因は保存したModの圧縮でした。消すには、Modをもう一度保存してください。",
+        "新しいModを.pmpと一緒に保存するとき、Penumbraがファイルを使用中で失敗することがなくなりました。.pmpを作成できない場合も、Modは読み込まれ、メッセージで知らせます。"
+      ]
+    }
+  },
+  {
+    "Version": "1.0.1",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "The bar over the view is calmer: each group of options is one piece, the brush size and the mirror are at the right, and the camera's buttons are now one menu, “Camera”.",
+        "Sliders show their value beside them, and the rows of the panels reach the edge. With very round Dalamud styles, buttons and icons are no longer cut.",
+        "In Placement, when a value was changed its icon turns into the button that puts it back."
+      ],
+      "es": [
+        "La barra encima de la vista es más limpia: cada grupo de opciones es una sola pieza, el tamaño del pincel y el espejo están a la derecha, y los botones de la cámara son ahora un menú, «Cámara».",
+        "Los deslizadores enseñan su valor al lado, y las filas de los paneles llegan hasta el borde. Con estilos de Dalamud muy redondeados, los botones y los iconos ya no se cortan.",
+        "En Colocación, cuando cambias un valor su icono se convierte en el botón que lo devuelve a como estaba."
+      ],
+      "de": [
+        "Die Leiste über der Ansicht ist ruhiger: Jede Gruppe von Optionen ist ein Stück, Pinselgröße und Spiegeln stehen rechts, und die Kameraknöpfe sind jetzt ein Menü, „Kamera“.",
+        "Regler zeigen ihren Wert daneben, und die Zeilen reichen bis zum Rand. Mit sehr runden Dalamud-Stilen werden Knöpfe und Symbole nicht mehr abgeschnitten.",
+        "Unter Platzierung wird das Symbol eines geänderten Werts zum Knopf, der ihn zurücksetzt."
+      ],
+      "fr": [
+        "La barre au-dessus de la vue est plus claire : chaque groupe d'options forme un seul bloc, la taille du pinceau et le miroir sont à droite, et les boutons de caméra sont un menu, « Caméra ».",
+        "Les curseurs affichent leur valeur à côté, et les lignes vont jusqu'au bord. Avec des styles Dalamud très arrondis, boutons et icônes ne sont plus coupés.",
+        "Dans Placement, l'icône d'une valeur modifiée devient le bouton qui la rétablit."
+      ],
+      "ja": [
+        "ビューの上のバーがすっきりしました。選択肢はグループごとに1つにまとまり、ブラシサイズとミラーは右側に、カメラのボタンは「カメラ」メニューになりました。",
+        "スライダーの値は横に表示され、パネルの行は端まで届きます。角の丸いDalamudスタイルでもボタンやアイコンが切れなくなりました。",
+        "「配置」では、変更した値のアイコンが元に戻すボタンになります。"
+      ]
+    }
+  },
+  {
+    "Version": "1.0.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "The whole window is new: what you paint on is at the left, your body in the middle, and everything about the selected layer at the right, in tabs (Look, Adjust, Placement, Brush).",
+        "One “Add” button for everything: pictures, relief and shine from a file, sigils, wet skin, make-up, blank layers to paint by hand and ready-made effects such as scars or glow.",
+        "Move, Brush and Eraser are over the view with their name, next to the brush size. “Before” shows your skin without your layers while you hold it, and “Show” chooses what the view shows.",
+        "Keyboard shortcuts now work anywhere in the window: with the mouse over Body Studio the keys are the plugin's, and with the mouse outside they are the game's. The brush size is also on + and −, for keyboards without [ ] at hand, and Esc leaves the brush.",
+        "The transform panel is now the Placement tab, with named buttons. The exact numbers and the tilt open only when you need them.",
+        "Saving, settings, new project, sigils, wet skin, brushes and shortcuts have their own small windows, which close with Esc.",
+        "Right-click a layer or a group for everything you can do with it. The list's own buttons are under it.",
+        "The line at the bottom says what the mouse does, and help (tour, shortcuts, what's new, report) is under the question mark."
+      ],
+      "es": [
+        "La ventana entera es nueva: a la izquierda, dónde pintas; en el centro, tu cuerpo; y a la derecha, todo lo de la capa seleccionada, en pestañas (Aspecto, Ajustes, Colocación, Pincel).",
+        "Un solo botón «Añadir» para todo: imágenes, relieve y brillo desde un archivo, sigilos, piel mojada, maquillaje, capas en blanco para pintar a mano y efectos preparados como cicatrices o resplandor.",
+        "Mover, Pincel y Borrador están encima de la vista, con su nombre y junto al tamaño del pincel. «Antes» enseña tu piel sin tus capas mientras lo mantienes pulsado, y en «Mostrar» eliges lo que muestra la vista.",
+        "Los atajos de teclado ahora funcionan en toda la ventana: con el ratón sobre Body Studio las teclas son del plugin, y con el ratón fuera son del juego. El tamaño del pincel también está en + y −, para teclados sin [ ] a mano, y Esc suelta el pincel.",
+        "El panel de transformar es ahora la pestaña Colocación, con botones con nombre. Los números exactos y la inclinación se abren solo cuando los necesitas.",
+        "Guardar, ajustes, proyecto nuevo, sigilos, piel mojada, pinceles y atajos tienen su propia ventana pequeña, que se cierra con Esc.",
+        "Clic derecho en una capa o un grupo para todo lo que puedes hacer con él. Los botones de la lista están debajo de ella.",
+        "La línea de abajo dice qué hace el ratón, y la ayuda (visita, atajos, novedades, informe) está en el signo de interrogación."
+      ],
+      "de": [
+        "Das ganze Fenster ist neu: links, worauf du malst, in der Mitte dein Körper und rechts alles zur ausgewählten Ebene, in Reitern (Aussehen, Anpassen, Platzierung, Pinsel).",
+        "Ein einziger Knopf „Hinzufügen“ für alles: Bilder, Relief und Glanz aus einer Datei, Sigillen, nasse Haut, Make-up, leere Ebenen zum Bemalen und fertige Effekte wie Narben oder Leuchten.",
+        "Verschieben, Pinsel und Radierer stehen mit Namen über der Ansicht, neben der Pinselgröße. „Vorher“ zeigt deine Haut ohne deine Ebenen, solange du es gedrückt hältst, und unter „Einblenden“ wählst du, was die Ansicht zeigt.",
+        "Tastenkürzel funktionieren jetzt im ganzen Fenster: Ist die Maus über Body Studio, gehören die Tasten dem Plugin, sonst dem Spiel. Die Pinselgröße liegt auch auf + und −, für Tastaturen ohne [ ] in Reichweite, und Esc legt den Pinsel weg.",
+        "Der Transformieren-Bereich ist jetzt der Reiter Platzierung, mit benannten Knöpfen. Genaue Werte und Neigung öffnen sich nur bei Bedarf.",
+        "Speichern, Einstellungen, neues Projekt, Sigillen, nasse Haut, Pinsel und Tastenkürzel haben eigene kleine Fenster, die sich mit Esc schließen.",
+        "Rechtsklick auf eine Ebene oder Gruppe zeigt alles, was damit möglich ist. Die Knöpfe der Liste stehen darunter.",
+        "Die Zeile unten sagt, was die Maus tut, und die Hilfe (Tour, Tastenkürzel, Neuigkeiten, Bericht) steckt im Fragezeichen."
+      ],
+      "fr": [
+        "Toute la fenêtre est nouvelle : à gauche, ce sur quoi tu peins ; au centre, ton corps ; à droite, tout ce qui concerne le calque sélectionné, dans des onglets (Aspect, Ajuster, Placement, Pinceau).",
+        "Un seul bouton « Ajouter » pour tout : images, relief et brillance depuis un fichier, sigils, peau mouillée, maquillage, calques vides à peindre à la main et effets prêts à l'emploi comme les cicatrices ou la lueur.",
+        "Déplacer, Pinceau et Gomme sont au-dessus de la vue avec leur nom, à côté de la taille du pinceau. « Avant » montre ta peau sans tes calques tant que tu le maintiens, et « Afficher » permet de choisir ce que la vue montre.",
+        "Les raccourcis clavier fonctionnent maintenant dans toute la fenêtre : souris sur Body Studio, les touches vont au plugin ; souris en dehors, elles vont au jeu. La taille du pinceau est aussi sur + et −, pour les claviers sans [ ] à portée, et Échap pose le pinceau.",
+        "Le panneau de transformation est maintenant l'onglet Placement, avec des boutons nommés. Les valeurs exactes et l'inclinaison ne s'ouvrent que si tu en as besoin.",
+        "Enregistrer, réglages, nouveau projet, sigils, peau mouillée, pinceaux et raccourcis ont leur propre petite fenêtre, qui se ferme avec Échap.",
+        "Clic droit sur un calque ou un groupe pour tout ce que tu peux en faire. Les boutons de la liste sont en dessous.",
+        "La ligne du bas dit ce que fait la souris, et l'aide (visite, raccourcis, nouveautés, rapport) est sous le point d'interrogation."
+      ],
+      "ja": [
+        "ウィンドウ全体が新しくなりました。左に描く対象、中央に体、右に選択したレイヤーのすべてがタブ（見た目、調整、配置、ブラシ）で並びます。",
+        "「追加」ボタン1つですべてを追加できます：ファイルからの画像・凹凸・ツヤ、シジル、濡れ肌、メイク、手描き用の空のレイヤー、傷跡やグローなどの用意されたエフェクト。",
+        "移動、ブラシ、消しゴムは名前付きでビューの上にあり、隣にブラシサイズがあります。「変更前」を押している間はレイヤーなしの肌が表示され、「表示」でビューの表示内容を選べます。",
+        "キーボードショートカットがウィンドウ全体で使えるようになりました。マウスがBody Studioの上にある間はキーがプラグインに、外にある間はゲームに届きます。ブラシサイズは + と − でも変更でき、Escでブラシを終了します。",
+        "変形パネルは「配置」タブになり、ボタンに名前が付きました。数値指定と傾きは必要なときだけ開けます。",
+        "保存、設定、新規プロジェクト、シジル、濡れ肌、ブラシ、ショートカットは、Escで閉じる小さなウィンドウになりました。",
+        "レイヤーやグループを右クリックすると、できることがすべて表示されます。リストのボタンはリストの下にあります。",
+        "下の行にマウス操作が表示され、ヘルプ（ツアー、ショートカット、更新内容、レポート）は「？」にあります。"
+      ]
+    }
+  },
+  {
+    "Version": "0.29.1",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Turning on or painting a layer on “Face paint · one side” no longer darkens the whole face in game. If you saved a mod with one, save it again."
+      ],
+      "es": [
+        "Activar o pintar una capa en «Pintura facial · un lado» ya no oscurece toda la cara en el juego. Si guardaste un mod con una, guárdalo otra vez."
+      ],
+      "de": [
+        "Eine Ebene auf „Gesichtsbemalung · eine Seite“ einzuschalten oder zu bemalen verdunkelt im Spiel nicht mehr das ganze Gesicht. Wenn du eine Mod damit gespeichert hast, speichere sie noch einmal."
+      ],
+      "fr": [
+        "Activer ou peindre un calque sur « Peinture faciale · un côté » n'assombrit plus tout le visage en jeu. Si tu as enregistré un mod avec un tel calque, enregistre-le à nouveau."
+      ],
+      "ja": [
+        "「フェイスペイント・片側」のレイヤーを表示したり描いたりしても、ゲーム内で顔全体が暗くならないようになりました。該当するレイヤーを含むMODを保存していた場合は、もう一度保存してください。"
+      ]
+    }
+  },
+  {
+    "Version": "0.29.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Take a design to another body: after changing body (Bibo+, Gen3, TBSE, the game's own…), read it and press “Bring them to this body”, over the list of layers. Each layer goes to the same place, though the new texture is laid out in another way. It works between female and male bodies and between races too.",
+        "Pictures stay pictures when they only have to be moved, turned or resized. The rest is painted again on the new texture with its relief, what you erased and its colours. One Ctrl+Z takes it all back.",
+        "“Made for another body…”, next to “Fill”, puts an overlay made for another body in its place on yours.",
+        "Body Studio has to have read a body once to know it. It keeps the last 16 on your computer, and their models never go into your mods.",
+        "When two bodies share the same texture layout, the layers simply stay in their place, with no warning."
+      ],
+      "es": [
+        "Lleva un diseño a otro cuerpo: tras cambiar de cuerpo (Bibo+, Gen3, TBSE, el del propio juego…), léelo y pulsa «Traerlas a este cuerpo», encima de la lista de capas. Cada capa va al mismo sitio, aunque la textura nueva esté repartida de otra forma. También funciona entre cuerpos femeninos y masculinos, y entre razas.",
+        "Las imágenes siguen siendo imágenes si solo hay que moverlas, girarlas o cambiarles el tamaño. El resto se vuelve a pintar en la textura nueva con su relieve, lo que borraste y sus colores. Un solo Ctrl+Z lo deshace todo.",
+        "«Hecha para otro cuerpo…», junto a «Llenar», pone en su sitio en el tuyo un overlay hecho para otro cuerpo.",
+        "Body Studio tiene que haber leído un cuerpo una vez para conocerlo. Guarda los últimos 16 en tu ordenador, y sus modelos nunca van en tus mods.",
+        "Cuando dos cuerpos comparten el mismo reparto de textura, las capas se quedan en su sitio, sin avisos."
+      ],
+      "de": [
+        "Bring ein Design auf einen anderen Körper: Lies ihn nach dem Wechsel (Bibo+, Gen3, TBSE, der des Spiels…) ein und drück über der Ebenenliste „Auf diesen Körper übertragen“. Jede Ebene kommt an dieselbe Stelle, auch wenn die neue Textur anders aufgeteilt ist. Das geht auch zwischen weiblichen und männlichen Körpern und zwischen Völkern.",
+        "Bilder bleiben Bilder, wenn sie nur verschoben, gedreht oder in der Größe geändert werden müssen. Der Rest wird auf der neuen Textur neu gemalt, mit Relief, Radiertem und Farben. Ein einziges Strg+Z macht alles rückgängig.",
+        "„Für einen anderen Körper gemacht…“ neben „Füllen“ setzt ein Overlay für einen anderen Körper auf deinem an die richtige Stelle.",
+        "Body Studio muss einen Körper einmal eingelesen haben, um ihn zu kennen. Es behält die letzten 16 auf deinem Computer, und ihre Modelle kommen nie in deine Mods.",
+        "Haben zwei Körper dieselbe Texturaufteilung, bleiben die Ebenen einfach an ihrer Stelle, ohne Warnung."
+      ],
+      "fr": [
+        "Emmène un design sur un autre corps : après avoir changé de corps (Bibo+, Gen3, TBSE, celui du jeu…), lis-le et clique sur « Les amener sur ce corps », au-dessus de la liste des calques. Chaque calque va au même endroit, même si la nouvelle texture est répartie autrement. Ça marche aussi entre corps féminins et masculins, et entre races.",
+        "Les images restent des images s'il suffit de les déplacer, de les tourner ou de les redimensionner. Le reste est repeint sur la nouvelle texture avec son relief, ce que tu as effacé et ses couleurs. Un seul Ctrl+Z annule tout.",
+        "« Faite pour un autre corps… », à côté de « Remplir », met à sa place sur le tien un overlay fait pour un autre corps.",
+        "Body Studio doit avoir lu un corps une fois pour le connaître. Il garde les 16 derniers sur ton ordinateur, et leurs modèles ne vont jamais dans tes mods.",
+        "Quand deux corps ont la même répartition de texture, les calques restent simplement à leur place, sans avertissement."
+      ],
+      "ja": [
+        "デザインを別の体に移せるようになりました：体（Bibo+、Gen3、TBSE、ゲーム標準など）を変えて読み込み、レイヤー一覧の上の「この体に移す」を押してください。テクスチャの割り当てが違っていても、各レイヤーが同じ場所に置かれます。女性と男性の間や、種族の間でも使えます。",
+        "移動・回転・サイズ変更だけで済む画像はそのまま残ります。それ以外は、起伏・消した部分・色を保ったまま新しいテクスチャに描き直されます。Ctrl+Z一回ですべて元に戻せます。",
+        "「全体に広げる」の隣の「別の体用の画像…」で、別の体用のオーバーレイをあなたの体の正しい場所に置けます。",
+        "体を知るには、Body Studioで一度読み込んでおく必要があります。最新の16個がパソコンに保存され、そのモデルがMODに入ることはありません。",
+        "テクスチャの割り当てが同じ体どうしでは、レイヤーは警告なしでそのままの場所に残ります。"
+      ]
+    }
+  },
+  {
+    "Version": "0.28.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Skin that really gives off light: tick “Gives off light” on any colour layer (a tattoo, a sigil, what you paint) and it glows in game, also in the dark. Choose its colour, how bright it is, whether all of the picture glows or only its light parts, and whether its ink is painted too. The game gives each skin a single colour of light.",
+        "The ready-made “Glow” now is real light, not just a light colour painted on the skin.",
+        "The 3D view shows the light, also that of body mods that already have it, and “Export only the design…” saves it as one more picture.",
+        "A Hrothgar's skin can't glow, because the game uses that place for the fur, and a face that glows loses the lipstick from the character editor: Body Studio tells you."
+      ],
+      "es": [
+        "Piel que emite luz de verdad: marca «Emite luz» en cualquier capa de color (un tatuaje, un sigilo, lo que pintes) y brillará en el juego, también a oscuras. Elige su color, su luminosidad, si brilla toda la imagen o solo sus partes claras, y si se pinta también su tinta. El juego da a cada piel un solo color de luz.",
+        "El «Resplandor» de las capas preparadas ahora es luz de verdad, no solo un color claro pintado en la piel.",
+        "La vista 3D muestra la luz, también la de los mods de cuerpo que ya la traen, y «Exportar solo el diseño…» la guarda como una imagen más.",
+        "La piel de un Hrothgar no puede brillar, porque el juego usa ese sitio para el pelaje, y una cara que brilla pierde el pintalabios del editor de personaje: Body Studio te avisa."
+      ],
+      "de": [
+        "Haut, die wirklich Licht abgibt: Setze bei einer beliebigen Farbebene (einem Tattoo, einem Sigil, etwas Gemaltem) den Haken bei „Gibt Licht ab“, und sie leuchtet im Spiel, auch im Dunkeln. Wähle Farbe und Helligkeit, ob das ganze Bild leuchtet oder nur seine hellen Teile, und ob auch die Tinte gemalt wird. Das Spiel gibt jeder Haut nur eine Lichtfarbe.",
+        "Das fertige „Leuchten“ ist jetzt echtes Licht und nicht nur eine helle Farbe auf der Haut.",
+        "Die 3D-Ansicht zeigt das Licht, auch das von Körper-Mods, die es schon mitbringen, und „Nur das Design exportieren…“ speichert es als weiteres Bild.",
+        "Die Haut eines Hrothgar kann nicht leuchten, weil das Spiel diese Stelle für das Fell nutzt, und ein leuchtendes Gesicht verliert den Lippenstift aus dem Charaktereditor: Body Studio sagt es dir."
+      ],
+      "fr": [
+        "Une peau qui émet vraiment de la lumière : coche « Émet de la lumière » sur n'importe quel calque de couleur (un tatouage, un sigil, ce que tu peins) et il brillera en jeu, même dans le noir. Choisis sa couleur, sa luminosité, si toute l'image brille ou seulement ses parties claires, et si son encre est peinte aussi. Le jeu donne à chaque peau une seule couleur de lumière.",
+        "La « Lueur » toute prête est maintenant une vraie lumière, et plus seulement une couleur claire peinte sur la peau.",
+        "La vue 3D montre la lumière, y compris celle des mods de corps qui en ont déjà, et « Exporter seulement le design… » l'enregistre comme une image de plus.",
+        "La peau d'un Hrothgar ne peut pas briller, car le jeu utilise cet endroit pour le pelage, et un visage qui brille perd le rouge à lèvres de l'éditeur de personnage : Body Studio te prévient."
+      ],
+      "ja": [
+        "肌が本当に発光するようになりました：色レイヤー（タトゥー、シジル、自分で描いたもの）で「発光する」にチェックを入れると、ゲーム内で暗い所でも光ります。光の色と明るさ、画像全体が光るか明るい部分だけが光るか、インクも塗るかどうかを選べます。ゲームの仕様で、光の色は1つの肌につき1色です。",
+        "用意済みの「グロー」は、肌に塗る明るい色ではなく、本物の光になりました。",
+        "3Dビューに光が表示されます（もともと光るボディModの光も含む）。「デザインだけを書き出す…」では、光も画像として保存されます。",
+        "ロスガルの肌は、ゲームがその場所を毛並みに使っているため発光できません。また、発光する顔ではキャラクターエディターの口紅が消えます。どちらもBody Studioがお知らせします。"
+      ]
+    }
+  },
+  {
+    "Version": "0.27.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "See what a mod will weigh before saving it, texture by texture, and choose the size of its textures: Original, Balanced (new) or Sharp, as until now. A face with colour, relief and shine weighs less than half with Balanced as with Sharp. It is in the save window and in the settings, and warns you when the mod is heavy for others.",
+        "“Project” → “Export only the design…” saves what your layers paint as transparent pictures the size of the skin's textures, everything in its place and without the skin of the body's author: colour, relief and shine, to share your work or put it on the same body again.",
+        "A sticker in 3D no longer adds to the mod the textures it doesn't touch: mods weigh less and leave the rest of the skin to your other mods."
+      ],
+      "es": [
+        "Mira cuánto ocupará un mod antes de guardarlo, textura a textura, y elige el tamaño de sus texturas: Original, Equilibrado (nuevo) o Nítido, como hasta ahora. Una cara con color, relieve y brillo pesa con Equilibrado menos de la mitad que con Nítido. Está en la ventana de guardar y en los ajustes, y te avisa si el mod es pesado para los demás.",
+        "«Proyecto» → «Exportar solo el diseño…» guarda lo que pintan tus capas como imágenes transparentes del tamaño de las texturas de la piel, todo en su sitio y sin la piel del autor del cuerpo: color, relieve y brillo, para compartir tu trabajo o ponerlo otra vez en el mismo cuerpo.",
+        "Una calcomanía en 3D ya no añade al mod las texturas que no toca: los mods pesan menos y dejan el resto de la piel a tus otros mods."
+      ],
+      "de": [
+        "Sieh vor dem Speichern, wie viel eine Mod belegt, Textur für Textur, und wähle die Größe ihrer Texturen: Original, Ausgewogen (neu) oder Scharf, wie bisher. Ein Gesicht mit Farbe, Relief und Glanz belegt mit „Ausgewogen“ weniger als die Hälfte von „Scharf“. Du findest es im Speicherfenster und in den Einstellungen, mit einer Warnung, wenn die Mod für andere schwer ist.",
+        "„Projekt“ → „Nur das Design exportieren…“ speichert, was deine Ebenen malen, als transparente Bilder in der Größe der Hauttexturen, alles an seinem Platz und ohne die Haut des Körper-Autors: Farbe, Relief und Glanz, um deine Arbeit zu teilen oder sie wieder auf denselben Körper zu setzen.",
+        "Ein Sticker in 3D fügt der Mod keine Texturen mehr hinzu, die er nicht berührt: Mods sind leichter und überlassen die übrige Haut deinen anderen Mods."
+      ],
+      "fr": [
+        "Vois ce qu'un mod pèsera avant de l'enregistrer, texture par texture, et choisis la taille de ses textures : Originale, Équilibrée (nouveau) ou Nette, comme jusqu'ici. Un visage avec couleur, relief et brillance pèse avec Équilibrée moins de la moitié qu'avec Nette. C'est dans la fenêtre d'enregistrement et dans les réglages, avec un avertissement si le mod est lourd pour les autres.",
+        "« Projet » → « Exporter seulement le design… » enregistre ce que peignent tes calques en images transparentes de la taille des textures de la peau, tout à sa place et sans la peau de l'auteur du corps : couleur, relief et brillance, pour partager ton travail ou le remettre sur le même corps.",
+        "Un autocollant en 3D n'ajoute plus au mod les textures qu'il ne touche pas : les mods pèsent moins et laissent le reste de la peau à tes autres mods."
+      ],
+      "ja": [
+        "保存する前に、Modの容量をテクスチャごとに確認し、テクスチャのサイズを選べるようになりました：「元のまま」「バランス」（新機能）「くっきり」（これまでの設定）。色・凹凸・ツヤのある顔なら、「バランス」の容量は「くっきり」の半分以下です。保存ウィンドウと設定にあり、他の人にとって重いModのときは警告します。",
+        "「プロジェクト」→「デザインだけを書き出す…」で、レイヤーが描くものを肌のテクスチャと同じ大きさの透明な画像として保存できます。すべて元の位置のままで、ボディ作者の肌は含みません。色・凹凸・ツヤを書き出すので、作品を共有したり、同じ体にもう一度載せたりできます。",
+        "3Dのステッカーが、触れていないテクスチャをModに追加しなくなりました。Modが軽くなり、残りの肌は他のModに任せられます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.26.0",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Reading your body again no longer takes your own saved mod as clean skin: it is set aside for a moment, so tattoos don't get darker with each save and a moved tattoo leaves no ghost where it was.",
+        "Projects remember the body they were made on. On another body each layer goes to the skin of the same part and is marked so you can check it; a layer whose skin isn't there is no longer put on another one: it isn't painted, and you choose its skin.",
+        "A .pmp to share now has only the finished mod. Tick “With my layers” to include your visible layers and their pictures; guides and hidden layers never go in.",
+        "Opening or starting another project keeps a copy of the layers you had not saved (“Project” → “Recover layers that were not saved…”). If a save fails, the mod you had saved before stays as it was.",
+        "“Save as PNG” includes the colour adjustments, removed colour, fades, ageing and solidity of the layer."
+      ],
+      "es": [
+        "Al volver a leer tu cuerpo, tu propio mod guardado ya no se toma por piel limpia: se aparta un momento, así los tatuajes no se oscurecen con cada guardado y un tatuaje movido no deja un fantasma donde estaba.",
+        "Los proyectos recuerdan el cuerpo en el que se hicieron. En otro cuerpo, cada capa va a la piel de la misma parte y queda marcada para que la compruebes; una capa cuya piel no está ya no se pone en otra: no se pinta y tú eliges su piel.",
+        "El .pmp para compartir lleva ahora solo el mod terminado. Marca «Con mis capas» para incluir tus capas visibles y sus imágenes; las guías y las capas ocultas nunca se incluyen.",
+        "Abrir o empezar otro proyecto guarda una copia de las capas que no habías guardado («Proyecto» → «Recuperar capas sin guardar…»). Si un guardado falla, el mod que ya tenías se queda como estaba.",
+        "«Guardar como PNG» incluye los ajustes de color, el color quitado, los difuminados, el envejecido y la solidez de la capa."
+      ],
+      "de": [
+        "Beim erneuten Einlesen deines Körpers gilt deine eigene gespeicherte Mod nicht mehr als saubere Haut: Sie wird kurz beiseitegelegt, sodass Tattoos nicht mit jedem Speichern dunkler werden und ein verschobenes Tattoo keinen Geist hinterlässt.",
+        "Projekte merken sich den Körper, auf dem sie gemacht wurden. Auf einem anderen Körper kommt jede Ebene auf die Haut desselben Teils und wird markiert, damit du sie prüfen kannst; eine Ebene, deren Haut fehlt, landet nicht mehr auf einer anderen: Sie wird nicht gemalt, und du wählst ihre Haut.",
+        "Eine .pmp zum Teilen enthält jetzt nur die fertige Mod. Mit „Mit meinen Ebenen“ kommen deine sichtbaren Ebenen und ihre Bilder dazu; Vorlagen und ausgeblendete Ebenen nie.",
+        "Beim Öffnen oder Beginnen eines anderen Projekts bleibt eine Kopie der nicht gespeicherten Ebenen („Projekt“ → „Nicht gespeicherte Ebenen wiederherstellen…“). Schlägt ein Speichern fehl, bleibt die zuvor gespeicherte Mod, wie sie war.",
+        "„Als PNG speichern“ enthält die Farbanpassungen, die entfernte Farbe, die Verläufe, die Alterung und die Deckung der Ebene."
+      ],
+      "fr": [
+        "Relire ton corps ne prend plus ton propre mod enregistré pour de la peau vierge : il est mis de côté un instant, donc les tatouages ne foncent plus à chaque enregistrement et un tatouage déplacé ne laisse pas de fantôme.",
+        "Les projets se souviennent du corps sur lequel ils ont été faits. Sur un autre corps, chaque calque va sur la peau de la même partie et est signalé pour que tu le vérifies ; un calque dont la peau n'est pas là n'est plus mis sur une autre : il n'est pas peint, et tu choisis sa peau.",
+        "Un .pmp à partager ne contient plus que le mod terminé. Coche « Avec mes calques » pour inclure tes calques visibles et leurs images ; les guides et les calques masqués n'y sont jamais.",
+        "Ouvrir ou commencer un autre projet garde une copie des calques non enregistrés (« Projet » → « Récupérer des calques non enregistrés… »). Si un enregistrement échoue, le mod enregistré avant reste tel quel.",
+        "« Enregistrer en PNG » inclut les réglages de couleur, la couleur retirée, les fondus, le vieillissement et la densité du calque."
+      ],
+      "ja": [
+        "体を読み直すとき、保存した自分のModをきれいなスキンとして扱わなくなりました。読み込みの間だけ外すので、保存のたびにタトゥーが濃くなったり、動かしたタトゥーの跡が残ったりしません。",
+        "プロジェクトが、作ったときの体を覚えるようになりました。別の体では各レイヤーが同じ部位のスキンに移り、確認できるよう印が付きます。スキンがないレイヤーは別のスキンに置かれず、描かれないので、スキンを選んでください。",
+        "共有用の.pmpには完成したModだけが入ります。「レイヤーも入れる」をオンにすると、表示中のレイヤーと画像も入ります。ガイドと非表示のレイヤーは決して入りません。",
+        "別のプロジェクトを開く・始めると、保存していないレイヤーのコピーが残ります（「プロジェクト」→「保存していないレイヤーを復元…」）。保存に失敗しても、前に保存したModはそのまま残ります。",
+        "「PNGとして保存」に、レイヤーの色調整、取り除いた色、フェード、経年、濃さが反映されます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.25.2",
+    "Date": "2026-12-25",
+    "Changes": {
+      "en": [
+        "Safer with other people's mods: a project or a material made by somebody else can only use pictures and textures of its own mod. It could name a file on another computer, and Windows would contact it with your credentials, or make saving write outside your mod's folder.",
+        "Mods you share never say where your pictures are on your computer.",
+        "Damaged or malicious models, textures, brushes and archives are refused instead of freezing the game or filling the memory.",
+        "The problem report and the log leave out the names of your Penumbra collections, besides your Windows user name.",
+        "The last brush stroke is always saved. If you kept painting while the previous one was being saved, it could be missing after restarting the game."
+      ],
+      "es": [
+        "Más seguro con mods de otras personas: un proyecto o un material hecho por otra persona solo puede usar imágenes y texturas de su propio mod. Podía nombrar un archivo de otro ordenador, y Windows lo contactaba con tus credenciales, o hacer que al guardar se escribiera fuera de la carpeta de tu mod.",
+        "Los mods que compartes nunca dicen dónde están tus imágenes en tu ordenador.",
+        "Los modelos, texturas, pinceles y archivos comprimidos dañados o maliciosos se rechazan en vez de congelar el juego o llenar la memoria.",
+        "El informe de problemas y el registro no incluyen los nombres de tus colecciones de Penumbra, además de tu nombre de usuario de Windows.",
+        "El último trazo del pincel se guarda siempre. Si seguías pintando mientras se guardaba el anterior, podía faltar al reiniciar el juego."
+      ],
+      "de": [
+        "Sicherer bei Mods anderer Leute: Ein fremdes Projekt oder Material kann nur Bilder und Texturen seiner eigenen Mod verwenden. Es konnte eine Datei auf einem anderen Computer nennen, und Windows kontaktierte ihn mit deinen Anmeldedaten, oder beim Speichern außerhalb deines Mod-Ordners schreiben lassen.",
+        "Mods, die du teilst, verraten nie, wo deine Bilder auf deinem Computer liegen.",
+        "Beschädigte oder bösartige Modelle, Texturen, Pinsel und Archive werden abgelehnt, statt das Spiel einzufrieren oder den Speicher zu füllen.",
+        "Der Problembericht und das Protokoll enthalten neben deinem Windows-Benutzernamen auch die Namen deiner Penumbra-Sammlungen nicht.",
+        "Der letzte Pinselstrich wird immer gespeichert. Wer weitermalte, während der vorige gespeichert wurde, konnte ihn nach einem Neustart des Spiels verlieren."
+      ],
+      "fr": [
+        "Plus sûr avec les mods des autres : un projet ou un matériau fait par quelqu'un d'autre ne peut utiliser que les images et textures de son propre mod. Il pouvait nommer un fichier d'un autre ordinateur, que Windows contactait avec tes identifiants, ou faire écrire l'enregistrement hors du dossier de ton mod.",
+        "Les mods que tu partages ne disent jamais où se trouvent tes images sur ton ordinateur.",
+        "Les modèles, textures, pinceaux et archives endommagés ou malveillants sont refusés au lieu de figer le jeu ou de remplir la mémoire.",
+        "Le rapport de problème et le journal n'incluent pas les noms de tes collections Penumbra, en plus de ton nom d'utilisateur Windows.",
+        "Le dernier trait de pinceau est toujours enregistré. Si tu continuais à peindre pendant l'enregistrement du précédent, il pouvait manquer après un redémarrage du jeu."
+      ],
+      "ja": [
+        "他の人が作ったModでもより安全に：他の人のプロジェクトやマテリアルが使えるのは、そのMod自身の画像とテクスチャだけです。以前は、別のコンピューターのファイルを指定してWindowsに認証情報付きで接続させたり、保存時に自分のModフォルダーの外へ書き込ませたりすることができました。",
+        "共有するModに、画像がPCのどこにあるかが含まれることはありません。",
+        "破損または悪意のあるモデル、テクスチャ、ブラシ、圧縮ファイルは、ゲームを固まらせたりメモリを埋めたりする代わりに拒否されます。",
+        "問題レポートとログには、Windowsのユーザー名に加えて、Penumbraのコレクション名も含まれません。",
+        "最後のブラシストロークが必ず保存されます。以前は、前のストロークの保存中に描き続けると、ゲームの再起動後に消えていることがありました。"
+      ]
+    }
+  },
+  {
+    "Version": "0.25.1",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "The 3D view only shows the face markings and other optional pieces your character has on in game (facial features and the switches of a sculpt mod). Before, all of them were drawn, some as black patches over the face.",
+        "Face markings are shown in the colour you chose for them."
+      ],
+      "es": [
+        "La vista 3D solo muestra las marcas de la cara y otras piezas opcionales que tu personaje lleva activadas en el juego (rasgos faciales e interruptores de un mod de sculpt). Antes se dibujaban todas, algunas como manchas negras sobre la cara.",
+        "Las marcas de la cara se ven con el color que elegiste para ellas."
+      ],
+      "de": [
+        "Die 3D-Ansicht zeigt nur noch die Gesichtsmarkierungen und anderen optionalen Teile, die bei deinem Charakter im Spiel aktiv sind (Gesichtsmerkmale und die Schalter einer Sculpt-Mod). Vorher wurden alle gezeichnet, manche als schwarze Flecken im Gesicht.",
+        "Gesichtsmarkierungen erscheinen in der Farbe, die du für sie gewählt hast."
+      ],
+      "fr": [
+        "La vue 3D ne montre que les marques du visage et autres pièces optionnelles actives en jeu sur ton personnage (traits du visage et options d'un mod de sculpt). Avant, toutes étaient dessinées, certaines comme des taches noires sur le visage.",
+        "Les marques du visage s'affichent dans la couleur que tu as choisie pour elles."
+      ],
+      "ja": [
+        "3Dビューには、ゲーム内でキャラクターに表示されている顔の模様などのオプションパーツ（顔の特徴やスカルプトModの切り替え）だけが表示されます。以前はすべて描画され、一部は顔に黒い斑点として出ていました。",
+        "顔の模様は、選択した色で表示されます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.25.0",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "Light styles: coloured texts, icons and buttons now adapt to the background, so they can be read with a light Dalamud style too.",
+        "Choose the colours of this plugin's windows in the settings: the same as Dalamud, light, dark, or your own (background, fields, buttons, text and highlights).",
+        "If you use a face sculpt mod, “Face with my sculpt mod” shows the game's own face instead while you work. Your mod stays on in game and in what you save."
+      ],
+      "es": [
+        "Estilos claros: los textos, iconos y botones de colores ahora se adaptan al fondo, así también se leen con un estilo claro de Dalamud.",
+        "Elige los colores de las ventanas de este plugin en los ajustes: igual que Dalamud, claro, oscuro o los tuyos (fondo, campos, botones, texto y resaltado).",
+        "Si usas un mod de sculpt de cara, “Cara con mi mod de sculpt” permite ver la cara original del juego mientras trabajas. Tu mod sigue puesto en el juego y en lo que guardas."
+      ],
+      "de": [
+        "Helle Stile: Farbige Texte, Symbole und Schaltflächen passen sich jetzt dem Hintergrund an und sind auch mit einem hellen Dalamud-Stil lesbar.",
+        "Wähle in den Einstellungen die Farben der Fenster dieses Plugins: wie Dalamud, hell, dunkel oder deine eigenen (Hintergrund, Felder, Schaltflächen, Text und Hervorhebung).",
+        "Wenn du eine Gesichts-Sculpt-Mod nutzt, kannst du mit „Gesicht mit meiner Sculpt-Mod“ beim Arbeiten das originale Gesicht des Spiels anzeigen. Deine Mod bleibt im Spiel und in dem, was du speicherst, aktiv."
+      ],
+      "fr": [
+        "Styles clairs : les textes, icônes et boutons colorés s'adaptent maintenant au fond et restent lisibles avec un style Dalamud clair.",
+        "Choisis les couleurs des fenêtres de ce plugin dans les réglages : comme Dalamud, clair, sombre ou les tiennes (fond, champs, boutons, texte et mise en avant).",
+        "Si tu utilises un mod de sculpt de visage, « Visage avec mon mod de sculpt » permet d'afficher le visage d'origine du jeu pendant que tu travailles. Ton mod reste actif en jeu et dans ce que tu enregistres."
+      ],
+      "ja": [
+        "明るいスタイル：色付きの文字・アイコン・ボタンが背景に合わせて調整され、Dalamudの明るいスタイルでも読めるようになりました。",
+        "設定でこのプラグインのウィンドウの配色を選べます。Dalamudと同じ、ライト、ダーク、または自分の配色（背景・入力欄・ボタン・文字・強調色）。",
+        "顔のスカルプトModを使っている場合、「スカルプトModを適用した顔」をオフにすると、作業中にゲーム本来の顔を表示できます。ゲーム内と保存する内容ではModが有効なままです。"
+      ]
+    }
+  },
+  {
+    "Version": "0.24.0",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "Edit the face inside the make-up window: brushes, eraser, paint layers, pictures, colours, blending and Transform, on the texture or on your head in 3D, seen as you work. “Edit it here” takes a make-up from any mod, file or your own face straight there.",
+        "One strength slider for the eyes, one for the lips and one for the rest, before adding a make-up (the preview shows it) and afterwards in the editor.",
+        "“The whole face” brings a mod's face as it is, skin included, as one layer to paint on, for when the make-up doesn't come out clean.",
+        "Hold “Before” to compare with the face as it was.",
+        "The make-up window stays open when the main window is folded."
+      ],
+      "es": [
+        "Edita la cara dentro de la ventana de maquillaje: pinceles, borrador, capas de pintura, imágenes, colores, fusión y Transformar, en la textura o en tu cabeza en 3D, viéndolo mientras trabajas. “Editarlo aquí” lleva ahí directamente el maquillaje de cualquier mod, archivo o de tu propia cara.",
+        "Un control de intensidad para los ojos, otro para los labios y otro para el resto, antes de añadir un maquillaje (se ve en la vista previa) y después en el editor.",
+        "“La cara entera” trae la cara de un mod tal cual, con su piel, como una sola capa para pintar, para cuando el maquillaje no sale limpio.",
+        "Mantén pulsado “Antes” para comparar con la cara como estaba.",
+        "La ventana de maquillaje sigue abierta al plegar la ventana principal."
+      ],
+      "de": [
+        "Bearbeite das Gesicht direkt im Make-up-Fenster: Pinsel, Radierer, Malebenen, Bilder, Farben, Mischmodi und Transformieren, auf der Textur oder auf deinem Kopf in 3D, live sichtbar. „Hier bearbeiten“ bringt ein Make-up aus jeder Mod, Datei oder deinem eigenen Gesicht direkt dorthin.",
+        "Je ein Stärkeregler für Augen, Lippen und den Rest, vor dem Hinzufügen eines Make-ups (die Vorschau zeigt es) und danach im Editor.",
+        "„Das ganze Gesicht“ bringt das Gesicht einer Mod, wie es ist, samt Haut, als eine Ebene zum Bemalen, falls sich das Make-up nicht sauber lösen lässt.",
+        "Halte „Vorher“ gedrückt, um mit dem ursprünglichen Gesicht zu vergleichen.",
+        "Das Make-up-Fenster bleibt offen, wenn das Hauptfenster eingeklappt ist."
+      ],
+      "fr": [
+        "Modifie le visage dans la fenêtre de maquillage : pinceaux, gomme, calques de peinture, images, couleurs, fusion et Transformer, sur la texture ou sur ta tête en 3D, en voyant le résultat en direct. « Le modifier ici » y amène directement le maquillage d'un mod, d'un fichier ou de ton propre visage.",
+        "Un réglage d'intensité pour les yeux, un pour les lèvres et un pour le reste, avant d'ajouter un maquillage (visible dans l'aperçu) puis dans l'éditeur.",
+        "« Le visage entier » apporte le visage d'un mod tel quel, peau comprise, en un seul calque à peindre, quand le maquillage ne s'extrait pas proprement.",
+        "Maintiens « Avant » pour comparer avec le visage d'origine.",
+        "La fenêtre de maquillage reste ouverte quand la fenêtre principale est repliée."
+      ],
+      "ja": [
+        "メイクのウィンドウ内で顔を編集できるようになりました。ブラシ、消しゴム、ペイントレイヤー、画像、色、合成、変形を、テクスチャ上または3Dの頭で、結果を見ながら使えます。「ここで編集する」で、Mod、ファイル、自分の顔のメイクをそのまま編集に進めます。",
+        "目・唇・その他それぞれの濃さスライダー。メイクを追加する前（プレビューに反映）にも、追加後のエディターでも使えます。",
+        "「顔全体」は、Modの顔を肌ごとそのまま1枚のレイヤーとして取り込みます。メイクがきれいに取り出せないときに使えます。",
+        "「変更前」を押している間、元の顔と比較できます。",
+        "メインウィンドウを折りたたんでも、メイクのウィンドウは開いたままになります。"
+      ]
+    }
+  },
+  {
+    "Version": "0.23.0",
+    "Date": "2026-12-24",
+    "Changes": {
+      "en": [
+        "Make-up: a new button takes the make-up out of a mod and adds it as layers. Soften an eye make-up that is too intense, recolour only the lips, erase parts with the brush… Eyes, lips and the rest each get their own layer, with their own opacity.",
+        "It opens .pmp and .ttmp2 packs, zip, RAR and 7z archives (no need to extract), loose .tex, .dds and .png textures, face paints and the mods you have in Penumbra, on or off. It can also take out the make-up you are wearing now.",
+        "The mod's shine and relief can come along as layers of their own.",
+        "Painted colour layers can now be adjusted too: hue, saturation, brightness, contrast and fades.",
+        "Fixed: 7z files made with 7-Zip's best settings could not be opened when importing brushes, and big 7z and RAR files took much longer than needed."
+      ],
+      "es": [
+        "Maquillaje: un botón nuevo saca el maquillaje de un mod y lo añade como capas. Suaviza un maquillaje de ojos demasiado intenso, cambia el color solo de los labios, borra partes con el pincel… Los ojos, los labios y el resto van cada uno en su capa, con su propia opacidad.",
+        "Abre packs .pmp y .ttmp2, archivos zip, RAR y 7z (sin extraer), texturas sueltas .tex, .dds y .png, pinturas faciales y los mods que tienes en Penumbra, activados o no. También puede sacar el maquillaje que llevas puesto ahora.",
+        "El brillo y el relieve del mod pueden venir también, en sus propias capas.",
+        "Las capas de color pintadas ahora también se pueden ajustar: tono, saturación, brillo, contraste y desvanecidos.",
+        "Arreglado: los archivos 7z hechos con los mejores ajustes de 7-Zip no se podían abrir al importar pinceles, y los 7z y RAR grandes tardaban mucho más de lo necesario."
+      ],
+      "de": [
+        "Make-up: Eine neue Schaltfläche holt das Make-up aus einer Mod und fügt es als Ebenen hinzu. Schwäche ein zu intensives Augen-Make-up ab, färbe nur die Lippen um, radiere Teile weg… Augen, Lippen und der Rest bekommen je eine eigene Ebene mit eigener Deckkraft.",
+        "Öffnet .pmp- und .ttmp2-Pakete, zip-, RAR- und 7z-Archive (ohne Entpacken), lose .tex-, .dds- und .png-Texturen, Gesichtsbemalungen und die Mods in deinem Penumbra, ob aktiviert oder nicht. Auch das Make-up, das du gerade trägst, lässt sich herausholen.",
+        "Glanz und Relief der Mod können als eigene Ebenen mitkommen.",
+        "Gemalte Farbebenen lassen sich jetzt ebenfalls anpassen: Farbton, Sättigung, Helligkeit, Kontrast und Verläufe.",
+        "Behoben: Mit den besten 7-Zip-Einstellungen erstellte 7z-Dateien ließen sich beim Importieren von Pinseln nicht öffnen, und große 7z- und RAR-Dateien dauerten viel länger als nötig."
+      ],
+      "fr": [
+        "Maquillage : un nouveau bouton extrait le maquillage d'un mod et l'ajoute en calques. Adoucis un maquillage des yeux trop intense, change seulement la couleur des lèvres, efface des parties au pinceau… Les yeux, les lèvres et le reste ont chacun leur calque, avec leur propre opacité.",
+        "Ouvre les packs .pmp et .ttmp2, les archives zip, RAR et 7z (sans extraire), les textures isolées .tex, .dds et .png, les peintures faciales et les mods de ton Penumbra, activés ou non. Peut aussi extraire le maquillage que tu portes.",
+        "La brillance et le relief du mod peuvent suivre, dans leurs propres calques.",
+        "Les calques de couleur peints peuvent maintenant être ajustés aussi : teinte, saturation, luminosité, contraste et fondus.",
+        "Corrigé : les fichiers 7z créés avec les meilleurs réglages de 7-Zip ne s'ouvraient pas à l'import de pinceaux, et les gros 7z et RAR prenaient bien plus de temps que nécessaire."
+      ],
+      "ja": [
+        "メイク：新しいボタンで、Modからメイクを取り出してレイヤーとして追加できます。濃すぎるアイメイクを薄くする、唇だけ色を変える、ブラシで一部を消すなどが可能です。目・唇・その他はそれぞれ別のレイヤーになり、不透明度も個別に変えられます。",
+        ".pmpと.ttmp2、zip・RAR・7zアーカイブ（展開不要）、単体の.tex・.dds・.pngテクスチャ、フェイスペイント、PenumbraにあるMod（有効・無効を問わず）を開けます。今のメイクを取り出すこともできます。",
+        "Modのツヤと凹凸も、それぞれのレイヤーとして追加できます。",
+        "塗ったカラーレイヤーも調整できるようになりました：色相、彩度、明るさ、コントラスト、フェード。",
+        "修正：7-Zipの最高設定で作られた7zファイルがブラシの読み込みで開けない問題と、大きな7z・RARファイルに必要以上に時間がかかる問題を直しました。"
+      ]
+    }
+  },
+  {
+    "Version": "0.22.1",
+    "Date": "2026-12-23",
+    "Changes": {
+      "en": [
+        "Brush and eraser: hold the button down without moving and it keeps painting there, as in Photoshop: soft edges fill in, the airbrush builds up and the spray keeps spraying. You can turn it off in the brush settings."
+      ],
+      "es": [
+        "Pincel y borrador: mantén pulsado sin mover el ratón y sigue pintando ahí, como en Photoshop: los bordes suaves se rellenan, el aerógrafo se acumula y el spray sigue echando motas. Se puede desactivar en los ajustes del pincel."
+      ],
+      "de": [
+        "Pinsel und Radierer: Halte die Taste gedrückt, ohne die Maus zu bewegen, und es wird dort weitergemalt, wie in Photoshop: Weiche Ränder füllen sich, der Airbrush baut sich auf und das Spray sprüht weiter. In den Pinseleinstellungen abschaltbar."
+      ],
+      "fr": [
+        "Pinceau et gomme : maintenez le bouton sans bouger et la peinture continue à cet endroit, comme dans Photoshop : les bords doux se remplissent, l'aérographe s'accumule et le spray continue de projeter. Désactivable dans les réglages du pinceau."
+      ],
+      "ja": [
+        "ブラシと消しゴム：Photoshopのように、マウスを動かさずにボタンを押し続けると、その場所を塗り続けます。柔らかい縁は埋まり、エアブラシは濃くなり、スプレーは吹き続けます。ブラシの設定でオフにできます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.22.0",
+    "Date": "2026-12-23",
+    "Changes": {
+      "en": [
+        "Everything is much smoother: only the part you touch is painted again, so strokes, dragged layers and sliders show in the window almost at once instead of after a wait.",
+        "Painting, moving what is painted, saving and drawing the 3D view no longer make the game stutter: they run in the background. While you turn the 3D view, its sharpness adapts to your computer.",
+        "Your character in the game is now updated when you let go of the brush or the mouse, not in the middle of a stroke.",
+        "3D view: lip colour no longer tints the whole face."
+      ],
+      "es": [
+        "Todo va mucho más fluido: solo se vuelve a pintar la parte que tocas, así que los trazos, las capas que arrastras y los deslizadores se ven en la ventana casi al momento, sin esperas.",
+        "Pintar, mover lo pintado, guardar y dibujar la vista 3D ya no dan tirones en el juego: se hacen en segundo plano. Mientras giras la vista 3D, su nitidez se adapta a tu ordenador.",
+        "Tu personaje en el juego se actualiza ahora al soltar el pincel o el ratón, no en mitad de un trazo.",
+        "Vista 3D: el color de los labios ya no tiñe toda la cara."
+      ],
+      "de": [
+        "Alles läuft viel flüssiger: Nur der berührte Teil wird neu gemalt, daher erscheinen Striche, gezogene Ebenen und Regler fast sofort im Fenster statt nach einer Wartezeit.",
+        "Malen, Gemaltes verschieben, Speichern und das Zeichnen der 3D-Ansicht lassen das Spiel nicht mehr ruckeln: Sie laufen im Hintergrund. Beim Drehen der 3D-Ansicht passt sich ihre Schärfe deinem Computer an.",
+        "Dein Charakter im Spiel wird jetzt aktualisiert, wenn du den Pinsel oder die Maus loslässt, nicht mitten im Strich.",
+        "3D-Ansicht: Die Lippenfarbe färbt nicht mehr das ganze Gesicht."
+      ],
+      "fr": [
+        "Tout est bien plus fluide : seule la partie touchée est repeinte, donc les traits, les calques déplacés et les curseurs apparaissent presque aussitôt dans la fenêtre, sans attente.",
+        "Peindre, déplacer ce qui est peint, enregistrer et dessiner la vue 3D ne saccadent plus le jeu : tout se fait en arrière-plan. Pendant que vous tournez la vue 3D, sa netteté s'adapte à votre ordinateur.",
+        "Votre personnage en jeu est maintenant mis à jour quand vous relâchez le pinceau ou la souris, pas au milieu d'un trait.",
+        "Vue 3D : la couleur des lèvres ne teinte plus tout le visage."
+      ],
+      "ja": [
+        "全体がとてもなめらかになりました。触れた部分だけを塗り直すため、ストローク、ドラッグ中のレイヤー、スライダーの変更が待ち時間なしでほぼすぐにウィンドウに表示されます。",
+        "ペイント、描いたものの移動、保存、3Dビューの描画をバックグラウンドで行うようになり、ゲームがカクつかなくなりました。3Dビューを回している間は、パソコンに合わせて鮮明さが変わります。",
+        "ゲーム内のキャラクターは、ストロークの途中ではなく、ブラシやマウスを離したときに更新されます。",
+        "3Dビュー：唇の色が顔全体に付かなくなりました。"
+      ]
+    }
+  },
+  {
+    "Version": "0.21.3",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "New plugin icon and a much shorter description in the plugin installer."
+      ],
+      "es": [
+        "Nuevo icono del plugin y una descripción mucho más corta en el instalador de plugins."
+      ],
+      "de": [
+        "Neues Plugin-Symbol und eine viel kürzere Beschreibung im Plugin-Installer."
+      ],
+      "fr": [
+        "Nouvelle icône du plugin et description bien plus courte dans l'installateur de plugins."
+      ],
+      "ja": [
+        "プラグインインストーラーのアイコンを新しくし、説明文を大幅に短くしました。"
+      ]
+    }
+  },
+  {
+    "Version": "0.21.2",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "Reading your body: if you wear a modded item that is a whole nude body, it is now read as it is on your character, with every part it adds. Before, the smallclothes under it were read, which may leave parts out.",
+        "The game's own legs, hands or feet no longer show as patches over a body mod that leaves a part out."
+      ],
+      "es": [
+        "Leer tu cuerpo: si llevas una prenda modificada que es un cuerpo desnudo entero, ahora se lee tal como la lleva tu personaje, con todas las partes que añade. Antes se leía la ropa interior de debajo, que puede dejar partes fuera.",
+        "Las piernas, manos o pies del propio juego ya no salen como parches sobre un mod de cuerpo al que le falta una parte."
+      ],
+      "de": [
+        "Körper einlesen: Trägst du ein gemoddetes Kleidungsstück, das ein ganzer nackter Körper ist, wird es jetzt so eingelesen, wie dein Charakter es trägt, mit allen zusätzlichen Teilen. Vorher wurde die Unterwäsche darunter gelesen, der Teile fehlen können.",
+        "Beine, Hände oder Füße des Spiels erscheinen nicht mehr als Flicken über einer Körper-Mod, der ein Teil fehlt."
+      ],
+      "fr": [
+        "Lecture du corps : si tu portes un objet moddé qui est un corps nu entier, il est maintenant lu tel que ton personnage le porte, avec toutes les parties qu'il ajoute. Avant, c'étaient les sous-vêtements en dessous, où des parties peuvent manquer.",
+        "Les jambes, mains ou pieds du jeu n'apparaissent plus en morceaux par-dessus un mod de corps auquel il manque une partie."
+      ],
+      "ja": [
+        "体の読み取り：全身の裸体になっているMOD装備を着ている場合、追加された部位も含めて、キャラクターが着ているとおりに読み取ります。以前はその下の下着を読み取っていたため、部位が欠けることがありました。",
+        "一部が欠けているボディMODの上に、ゲーム本来の脚・手・足がつぎはぎのように表示されなくなりました。"
+      ]
+    }
+  },
+  {
+    "Version": "0.21.1",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "Undo is more exact: separate small changes no longer undo together, and changing a painted layer's own colour or strength can be undone.",
+        "Groups: Delete, Ctrl+D and the group's menu work on the whole selected group.",
+        "Brush: it says when the layer is hidden, shows what you paint on, and a click on another layer selects it instead of moving it by accident.",
+        "A drag always ends cleanly, even if you close the window or change view halfway; keyboard shortcuts no longer act while you use a slider or a menu.",
+        "If saving or placing a layer isn't possible, the window now says why. A new project gets a free mod name, so it doesn't overwrite an earlier mod.",
+        "Clearer window: repeated and useless messages are gone."
+      ],
+      "es": [
+        "Deshacer es más exacto: los cambios pequeños hechos por separado ya no se deshacen juntos, y se puede deshacer el cambio del color o la intensidad propios de una capa pintada.",
+        "Grupos: Supr, Ctrl+D y el menú del grupo actúan sobre todo el grupo seleccionado.",
+        "Pincel: avisa si la capa está oculta, enseña lo que pintas y un clic en otra capa la selecciona en vez de moverla sin querer.",
+        "Arrastrar siempre termina bien, aunque cierres la ventana o cambies de vista a medias; los atajos de teclado ya no actúan mientras usas un deslizador o un menú.",
+        "Si no se puede guardar o colocar una capa, la ventana dice por qué. Un proyecto nuevo recibe un nombre de mod libre, así no sobrescribe un mod anterior.",
+        "Ventana más clara: fuera los mensajes repetidos e inútiles."
+      ],
+      "de": [
+        "Rückgängig ist genauer: Einzelne kleine Änderungen werden nicht mehr zusammen rückgängig gemacht, und Änderungen an der eigenen Farbe oder Stärke einer gemalten Ebene lassen sich rückgängig machen.",
+        "Gruppen: Entf, Strg+D und das Gruppenmenü wirken auf die ganze ausgewählte Gruppe.",
+        "Pinsel: Er meldet, wenn die Ebene ausgeblendet ist, zeigt, was du bemalst, und ein Klick auf eine andere Ebene wählt sie aus, statt sie versehentlich zu verschieben.",
+        "Ziehen endet immer sauber, auch wenn du mittendrin das Fenster schließt oder die Ansicht wechselst; Tastenkürzel wirken nicht mehr, während du einen Regler oder ein Menü benutzt.",
+        "Wenn Speichern oder Platzieren einer Ebene nicht möglich ist, sagt das Fenster jetzt, warum. Ein neues Projekt bekommt einen freien Mod-Namen und überschreibt so keinen früheren Mod.",
+        "Klareres Fenster: Wiederholte und überflüssige Meldungen sind weg."
+      ],
+      "fr": [
+        "Annuler est plus précis : de petits changements séparés ne s'annulent plus ensemble, et un changement de la couleur ou de l'intensité propre d'un calque peint peut être annulé.",
+        "Groupes : Suppr, Ctrl+D et le menu du groupe agissent sur tout le groupe sélectionné.",
+        "Pinceau : il signale si le calque est masqué, montre ce que tu peins, et un clic sur un autre calque le sélectionne au lieu de le déplacer par erreur.",
+        "Un glissement se termine toujours proprement, même si tu fermes la fenêtre ou changes de vue en cours de route ; les raccourcis clavier n'agissent plus pendant que tu utilises un curseur ou un menu.",
+        "Si l'enregistrement ou le placement d'un calque est impossible, la fenêtre dit pourquoi. Un nouveau projet reçoit un nom de mod libre et n'écrase donc pas un mod précédent.",
+        "Fenêtre plus claire : les messages répétés et inutiles ont disparu."
+      ],
+      "ja": [
+        "「元に戻す」がより正確に：別々に行った小さな変更がまとめて戻らなくなり、ペイントしたレイヤー固有の色や強さの変更も元に戻せます。",
+        "グループ：Delete、Ctrl+D、グループのメニューが、選択中のグループ全体に働きます。",
+        "ブラシ：レイヤーが非表示のときは知らせ、塗っている対象を表示します。別のレイヤーをクリックすると、誤って動かさずに選択します。",
+        "途中でウィンドウを閉じたり表示を切り替えたりしても、ドラッグが正しく終わります。スライダーやメニューの操作中はショートカットが働かなくなりました。",
+        "保存やレイヤーの配置ができないときは、理由を表示します。新しいプロジェクトには空いているMOD名が付き、以前のMODを上書きしません。",
+        "見やすいウィンドウ：繰り返しや不要なメッセージをなくしました。"
+      ]
+    }
+  },
+  {
+    "Version": "0.21.0",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "New transform panel: it is now outside the window, stuck to its right side, so it no longer covers the texture or the 3D view. Rotation and size have sliders, with − and + for small steps and a button to go back; Ctrl+click a slider to type the value.",
+        "Shrink: make a picture, a sticker or a painted scar thinner or thicker without changing its length. On what is painted, it follows the scar's own direction, even when it is slanted.",
+        "Bend: curve it into an arc, to one side or the other, up to almost a full circle. The two arrows beside “Shape” choose which side bends."
+      ],
+      "es": [
+        "Nuevo panel de transformar: ahora está fuera de la ventana, pegado a su lado derecho, y ya no tapa la textura ni la vista 3D. La rotación y el tamaño tienen deslizadores, con − y + para pasos pequeños y un botón para volver atrás; Ctrl+clic en un deslizador para escribir el valor.",
+        "Encoger: hace más fina o más gruesa una imagen, una calcomanía o una cicatriz pintada sin cambiar su largo. En lo pintado sigue la dirección de la propia cicatriz, aunque esté inclinada.",
+        "Doblar: la curva en forma de arco, hacia un lado o hacia el otro, hasta casi un círculo completo. Las dos flechas junto a «Forma» eligen qué lado se dobla."
+      ],
+      "de": [
+        "Neues Transformieren-Fenster: Es sitzt jetzt außerhalb des Fensters an dessen rechter Seite und verdeckt weder die Textur noch die 3D-Ansicht. Drehung und Größe haben Regler, mit − und + für kleine Schritte und einer Schaltfläche zum Zurücksetzen; Strg+Klick auf einen Regler, um den Wert einzutippen.",
+        "Schrumpfen: macht ein Bild, einen Sticker oder eine gemalte Narbe dünner oder dicker, ohne die Länge zu ändern. Bei Gemaltem folgt es der Richtung der Narbe, auch wenn sie schräg liegt.",
+        "Biegen: krümmt es zu einem Bogen, zur einen oder anderen Seite, bis fast zu einem vollen Kreis. Die zwei Pfeile neben „Form“ legen fest, welche Seite sich biegt."
+      ],
+      "fr": [
+        "Nouveau panneau de transformation : il est maintenant hors de la fenêtre, collé à son côté droit, et ne cache plus la texture ni la vue 3D. La rotation et la taille ont des curseurs, avec − et + pour les petits pas et un bouton pour revenir en arrière ; Ctrl+clic sur un curseur pour saisir la valeur.",
+        "Rétrécir : rend une image, un autocollant ou une cicatrice peinte plus fin ou plus épais sans changer sa longueur. Sur ce qui est peint, cela suit la direction de la cicatrice, même inclinée.",
+        "Courber : le courbe en arc, d'un côté ou de l'autre, jusqu'à presque un cercle complet. Les deux flèches à côté de « Forme » choisissent le côté qui se courbe."
+      ],
+      "ja": [
+        "新しい変形パネル：ウィンドウの外、右側に付くようになり、テクスチャや3Dビューを隠さなくなりました。回転とサイズはスライダーで変えられ、−と+で少しずつ調整、ボタンで元に戻せます。スライダーをCtrl+クリックすると数値を入力できます。",
+        "縮める：画像、ステッカー、描いた傷跡を、長さを変えずに細くしたり太くしたりできます。描いたものでは、斜めの傷でもその向きに沿って変わります。",
+        "曲げる：弧の形に、どちら側へも、ほぼ一周するまで曲げられます。「形」の横の2つの矢印で、曲げる方向を選びます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.20.1",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "3D brush: strokes, scars and picture tips now follow the curve of arms, legs and fingers instead of stretching towards the sides, and reach further round before they are cut.",
+        "Wrap: the band is centred on the limb whatever its mesh, is found on bodies with big triangles, matches between face and body at the neck, and is no longer cut at its corners when turned. Bands you already placed may shift slightly.",
+        "Moving what is painted: it keeps its size when you move or turn it round an arm or a leg.",
+        "Also fixed: a wrapped layer can be clicked on its sides and back; the brush and eraser no longer draw a line across a wrapped layer when they pass where its ends meet; the brush paints up to the edge of a skin with the mouse on the one beside it; and it works on models whose texture coordinates are past 1."
+      ],
+      "es": [
+        "Pincel 3D: los trazos, las cicatrices y las puntas de imagen siguen ahora la curva de brazos, piernas y dedos en vez de estirarse hacia los lados, y llegan más atrás antes de cortarse.",
+        "Envolver: la banda se centra en el miembro sea cual sea su malla, se encuentra en cuerpos con triángulos grandes, coincide entre cara y cuerpo en el cuello y ya no se corta en las esquinas al girarla. Las bandas que ya tenías pueden moverse un poco.",
+        "Mover lo pintado: conserva su tamaño al moverlo o girarlo alrededor de un brazo o una pierna.",
+        "También corregido: una capa envuelta se puede pulsar por los lados y por detrás; el pincel y el borrador ya no trazan una línea a través de ella al pasar por donde se juntan sus extremos; el pincel pinta hasta el borde de una piel con el ratón en la de al lado; y funciona en modelos con coordenadas de textura mayores que 1."
+      ],
+      "de": [
+        "3D-Pinsel: Striche, Narben und Bildspitzen folgen jetzt der Rundung von Armen, Beinen und Fingern, statt sich zu den Seiten hin zu dehnen, und reichen weiter herum, bevor sie abgeschnitten werden.",
+        "Umwickeln: Das Band sitzt unabhängig vom Netz mittig um das Körperteil, wird auch bei Körpern mit großen Dreiecken gefunden, passt am Hals zwischen Gesicht und Körper zusammen und wird gedreht nicht mehr an den Ecken abgeschnitten. Bereits platzierte Bänder können sich leicht verschieben.",
+        "Gemaltes verschieben: Es behält seine Größe, wenn du es um einen Arm oder ein Bein bewegst oder drehst.",
+        "Ebenfalls behoben: Eine umwickelte Ebene lässt sich an den Seiten und hinten anklicken; Pinsel und Radierer ziehen keine Linie mehr quer darüber, wo ihre Enden aufeinandertreffen; der Pinsel malt bis zum Rand einer Haut, auch wenn die Maus auf der benachbarten ist; und er funktioniert bei Modellen mit Texturkoordinaten über 1."
+      ],
+      "fr": [
+        "Pinceau 3D : les traits, les cicatrices et les pointes à image suivent maintenant la courbe des bras, des jambes et des doigts au lieu de s'étirer vers les côtés, et vont plus loin autour avant d'être coupés.",
+        "Enrouler : la bande est centrée sur le membre quel que soit son maillage, est trouvée sur les corps à grands triangles, coïncide entre visage et corps au niveau du cou et n'est plus coupée aux coins quand on la tourne. Les bandes déjà placées peuvent bouger légèrement.",
+        "Déplacer ce qui est peint : la taille est conservée quand tu le déplaces ou le tournes autour d'un bras ou d'une jambe.",
+        "Également corrigé : un calque enroulé se sélectionne aussi par les côtés et l'arrière ; le pinceau et la gomme ne tracent plus de ligne en travers là où ses extrémités se rejoignent ; le pinceau peint jusqu'au bord d'une peau avec la souris sur la peau voisine ; et il fonctionne sur les modèles dont les coordonnées de texture dépassent 1."
+      ],
+      "ja": [
+        "3Dブラシ：ストローク、傷跡、画像ブラシが腕・脚・指の曲面に沿うようになり、側面に向かって引き伸ばされなくなりました。途切れるまでに回り込める範囲も広がりました。",
+        "巻き付け：メッシュの作りに関係なく帯が手足の中心に合い、大きな三角形のボディでも認識され、首では顔と体の絵柄がつながり、回転しても角が切れなくなりました。配置済みの帯は少しずれることがあります。",
+        "描いたものの移動：腕や脚のまわりで動かしたり回したりしても大きさが変わらなくなりました。",
+        "その他の修正：巻き付けたレイヤーを側面や背面からもクリックできます。両端が合わさる部分を通ってもブラシや消しゴムが横切る線を描きません。隣の肌にマウスがあっても肌の端まで塗れます。テクスチャ座標が1を超えるモデルでも塗れます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.20.0",
+    "Date": "2026-12-22",
+    "Changes": {
+      "en": [
+        "Paint one side of the face: what you paint on a face no longer shows mirrored on the other side. It works with everything: brush, scars, relief, shine, pictures and stickers. Turn on mirror strokes (M) to paint both sides at once.",
+        "Your projects open as they were: paint is kept on both sides, and each flat picture on the face becomes two layers, one for each side, so you can delete either. Stickers placed in 3D on the face now stay on their side: tick Both sides on them to have them on the two.",
+        "When something is painted on the face, the preview and the saved mod also carry your face model (your sculpt's, if you use one). Save again if you change sculpt. To go back to the game's shared face, untick “Each side of the face on its own” under Skin."
+      ],
+      "es": [
+        "Pinta un solo lado de la cara: lo que pintas en la cara ya no sale en espejo en el otro lado. Funciona con todo: pincel, cicatrices, relieve, brillo, imágenes y calcomanías. Activa los trazos en espejo (M) para pintar los dos lados a la vez.",
+        "Tus proyectos se abren como estaban: la pintura se conserva en los dos lados, y cada imagen plana de la cara pasa a ser dos capas, una por lado, para que puedas borrar cualquiera. Las calcomanías puestas en 3D en la cara ahora se quedan en su lado: marca Ambos lados en ellas para tenerlas en los dos.",
+        "Si pintas algo en la cara, la vista previa y el mod guardado llevan también tu modelo de cara (el de tu sculpt, si usas uno). Guarda otra vez si cambias de sculpt. Para volver a la cara compartida del juego, desmarca «Cada lado de la cara por separado» en Piel."
+      ],
+      "de": [
+        "Eine Gesichtsseite bemalen: Was du auf ein Gesicht malst, erscheint nicht mehr gespiegelt auf der anderen Seite. Das gilt für alles: Pinsel, Narben, Relief, Glanz, Bilder und Sticker. Schalte gespiegelte Striche (M) ein, um beide Seiten zugleich zu bemalen.",
+        "Deine Projekte öffnen sich wie zuvor: Bemalung bleibt auf beiden Seiten, und jedes flache Bild auf dem Gesicht wird zu zwei Ebenen, eine pro Seite, sodass du jede davon löschen kannst. In 3D auf das Gesicht gesetzte Sticker bleiben jetzt auf ihrer Seite: Schalte für sie „Beide Seiten“ ein, um sie auf beiden zu haben.",
+        "Wenn etwas auf das Gesicht gemalt ist, enthalten die Vorschau und der gespeicherte Mod auch dein Gesichtsmodell (das deines Sculpts, falls du einen nutzt). Speichere erneut, wenn du den Sculpt wechselst. Um zum geteilten Gesicht des Spiels zurückzukehren, deaktiviere unter „Haut“ die Option „Jede Gesichtsseite für sich“."
+      ],
+      "fr": [
+        "Peins un seul côté du visage : ce que tu peins sur un visage n'apparaît plus en miroir de l'autre côté. Cela marche avec tout : pinceau, cicatrices, relief, brillance, images et autocollants. Active les traits en miroir (M) pour peindre les deux côtés à la fois.",
+        "Tes projets s'ouvrent comme avant : la peinture reste des deux côtés, et chaque image à plat sur le visage devient deux calques, un par côté, pour que tu puisses supprimer l'un ou l'autre. Les autocollants placés en 3D sur le visage restent maintenant de leur côté : active les deux côtés pour les avoir partout.",
+        "Quand quelque chose est peint sur le visage, l'aperçu et le mod enregistré contiennent aussi ton modèle de visage (celui de ton sculpt, si tu en utilises un). Enregistre à nouveau si tu changes de sculpt. Pour revenir au visage partagé du jeu, décoche « Chaque côté du visage séparément » dans la section Peau."
+      ],
+      "ja": [
+        "顔の片側だけに描けるようになりました：顔に描いたものが反対側に鏡写しで表示されなくなります。ブラシ、傷跡、凹凸、ツヤ、画像、ステッカーのすべてに対応します。両側を同時に描くにはミラーストローク（M）をオンにしてください。",
+        "既存のプロジェクトは以前の見た目のまま開きます。ペイントは両側に残り、顔に平らに置いた画像は左右それぞれ1枚ずつ、2つのレイヤーになるので、片方だけ削除できます。3Dで顔に置いたステッカーは置いた側だけに表示されます。両側に表示したい場合は、そのステッカーの両側表示をオンにしてください。",
+        "顔に何かを描くと、プレビューと保存したModに顔モデル（スカルプトを使っている場合はそのモデル）も含まれます。スカルプトを変えたら保存し直してください。ゲーム本来の左右共通の顔に戻すには、「スキン」にある「顔の左右を別々にする」のチェックを外してください。"
+      ]
+    }
+  },
+  {
+    "Version": "0.19.1",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "3D view: the line at the wrists, and at the other places where two pieces of skin meet, is smoothed out, so it no longer cuts through your design. Only the light of the view changes: your layers and saved mods stay the same."
+      ],
+      "es": [
+        "Vista 3D: la línea de las muñecas, y de las demás zonas donde se unen dos piezas de piel, se suaviza y ya no corta tu diseño. Solo cambia la luz de la vista: tus capas y los mods guardados siguen igual."
+      ],
+      "de": [
+        "3D-Ansicht: Die Linie an den Handgelenken und an anderen Stellen, an denen zwei Hautteile zusammentreffen, wird geglättet und schneidet nicht mehr durch dein Design. Nur das Licht der Ansicht ändert sich: Deine Ebenen und gespeicherten Mods bleiben gleich."
+      ],
+      "fr": [
+        "Vue 3D : la ligne aux poignets, et aux autres endroits où deux morceaux de peau se rejoignent, est adoucie et ne coupe plus ton motif. Seule la lumière de la vue change : tes calques et tes mods enregistrés restent identiques."
+      ],
+      "ja": [
+        "3Dビュー：手首など、肌のパーツ同士がつながる部分に見えていた線をなめらかにし、デザインが途切れて見えないようにしました。変わるのはビューの光の当たり方だけで、レイヤーや保存済みのModはそのままです。"
+      ]
+    }
+  },
+  {
+    "Version": "0.19.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Cybersigilism: 200 ready-made designs of sharp, thorny linework (spines, gothic crosses, wings, bands, crescents, curls, sparkles and chains) under the new Sigils button. Click one to add it as a black-ink tattoo, or as a scar: pale pink and raised on the skin's relief. It is a normal picture layer, so it can be moved, turned, scaled and tinted like any other."
+      ],
+      "es": [
+        "Cybersigilism: 200 diseños ya hechos de líneas afiladas y espinosas (columnas, cruces góticas, alas, brazaletes, medias lunas, espirales, destellos y cadenas) en el nuevo botón Sigilos. Haz clic en uno para añadirlo como tatuaje en tinta negra o como cicatriz: rosa pálido y levantada en el relieve de la piel. Es una capa de imagen normal, así que se mueve, gira, escala y tiñe como cualquier otra."
+      ],
+      "de": [
+        "Cybersigilism: 200 fertige Designs aus scharfen, dornigen Linien (Wirbelsäulen, gotische Kreuze, Flügel, Bänder, Sicheln, Spiralen, Funkeln und Ketten) unter der neuen Schaltfläche Sigille. Klicke eines an, um es als Tattoo in schwarzer Tinte hinzuzufügen oder als Narbe: blassrosa und auf dem Relief der Haut erhaben. Es ist eine normale Bildebene und lässt sich wie jede andere verschieben, drehen, skalieren und tönen."
+      ],
+      "fr": [
+        "Cybersigilism : 200 motifs prêts à l'emploi aux lignes acérées et épineuses (colonnes, croix gothiques, ailes, bracelets, croissants, volutes, éclats et chaînes) sous le nouveau bouton Sigils. Clique sur un motif pour l'ajouter en tatouage à l'encre noire ou en cicatrice : rose pâle et en relief sur la peau. C'est un calque d'image normal, qui se déplace, tourne, se redimensionne et se teinte comme les autres."
+      ],
+      "ja": [
+        "サイバーシジリズム：鋭くトゲのある線画の既製デザイン200種類（背骨、ゴシック十字、翼、バンド、三日月、渦巻き、きらめき、チェーン）を新しい「シジル」ボタンに追加しました。クリックすると黒インクのタトゥーとして、または淡いピンクで肌の凹凸に盛り上がった傷跡として追加されます。通常の画像レイヤーなので、ほかと同じように移動・回転・拡大縮小・色付けができます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.18.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Painted layers can now be transformed too: with a scar, glow, shine or paint layer selected, the transform buttons move, turn, flip and resize what is painted on it, on the body, so it crosses the texture's seams without cuts. A scar's colour, relief and shine move together, each step is worked out again from the painting as it was (it doesn't blur), and Ctrl+Z undoes it. For paint spread all over the body, paint each scar on its own layer to move it.",
+        "Flipping a turned layer now flips it as seen on screen."
+      ],
+      "es": [
+        "Ahora también se transforman las capas pintadas: con una capa de cicatriz, resplandor, brillo o pintura seleccionada, los botones de transformar mueven, giran, voltean y cambian el tamaño de lo pintado en ella, sobre el cuerpo, así pasa por las uniones de la textura sin cortes. El color, el relieve y el brillo de una cicatriz se mueven juntos, cada paso se calcula de nuevo desde la pintura como era (no se emborrona) y Ctrl+Z lo deshace. Si lo pintado está repartido por todo el cuerpo, pinta cada cicatriz en su propia capa para poder moverla.",
+        "Voltear una capa girada la voltea ahora tal como se ve en la pantalla."
+      ],
+      "de": [
+        "Gemalte Ebenen lassen sich jetzt auch transformieren: Ist eine Narben-, Leucht-, Glanz- oder Malebene ausgewählt, verschieben, drehen, spiegeln und skalieren die Transformieren-Schaltflächen das darauf Gemalte auf dem Körper, sodass es ohne Schnitte über die Nähte der Textur geht. Farbe, Relief und Glanz einer Narbe bewegen sich zusammen, jeder Schritt wird neu aus der ursprünglichen Malerei berechnet (sie verschwimmt nicht), und Strg+Z macht ihn rückgängig. Ist das Gemalte über den ganzen Körper verteilt, male jede Narbe auf eine eigene Ebene, um sie zu verschieben.",
+        "Das Spiegeln einer gedrehten Ebene spiegelt sie jetzt so, wie sie auf dem Bildschirm zu sehen ist."
+      ],
+      "fr": [
+        "Les calques peints se transforment aussi désormais : avec un calque de cicatrice, de lueur, de brillance ou de peinture sélectionné, les boutons de transformation déplacent, tournent, retournent et redimensionnent ce qui y est peint, sur le corps, pour qu'il passe les jointures de la texture sans coupure. La couleur, le relief et la brillance d'une cicatrice bougent ensemble, chaque pas est recalculé depuis la peinture d'origine (elle ne devient pas floue) et Ctrl+Z l'annule. Si la peinture est répartie sur tout le corps, peignez chaque cicatrice sur son propre calque pour pouvoir la déplacer.",
+        "Retourner un calque tourné le retourne désormais tel qu'il apparaît à l'écran."
+      ],
+      "ja": [
+        "ペイントレイヤーも変形できるようになりました：傷跡・グロー・ツヤ・ペイントのレイヤーを選択すると、変形ボタンで描いた内容を体の上で移動・回転・反転・サイズ変更でき、テクスチャの継ぎ目をまたいでも途切れません。傷跡の色・凹凸・ツヤは一緒に動き、各ステップは元の絵から計算し直すのでぼやけず、Ctrl+Z で元に戻せます。体中に描いている場合は、動かしたい傷跡をそれぞれ別のレイヤーに描いてください。",
+        "回転したレイヤーの反転が、画面で見たとおりに反転するようになりました。"
+      ]
+    }
+  },
+  {
+    "Version": "0.17.1",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "The transform buttons now show whenever a layer is selected, also with the brush or the eraser in hand. For a layer painted with the brush (scar, glow, shine), which can't be moved yet, they are greyed out with a note saying why."
+      ],
+      "es": [
+        "Los botones de transformar se ven ahora siempre que hay una capa seleccionada, también con el pincel o el borrador en la mano. En una capa pintada con el pincel (cicatriz, resplandor, brillo), que todavía no se puede mover, salen en gris con una nota que explica por qué."
+      ],
+      "de": [
+        "Die Transformieren-Schaltflächen erscheinen jetzt immer, wenn eine Ebene ausgewählt ist, auch mit Pinsel oder Radierer in der Hand. Bei einer mit dem Pinsel gemalten Ebene (Narbe, Leuchten, Glanz), die sich noch nicht verschieben lässt, sind sie ausgegraut, mit einem Hinweis, warum."
+      ],
+      "fr": [
+        "Les boutons de transformation s'affichent désormais dès qu'un calque est sélectionné, même avec le pinceau ou la gomme en main. Pour un calque peint au pinceau (cicatrice, lueur, brillance), qui ne peut pas encore être déplacé, ils sont grisés avec une note expliquant pourquoi."
+      ],
+      "ja": [
+        "変形ボタンは、ブラシや消しゴムを持っているときも含め、レイヤーを選択していれば常に表示されるようになりました。ブラシで描いたレイヤー（傷跡、グロー、ツヤ）はまだ移動できないため、理由の説明とともにグレー表示になります。"
+      ]
+    }
+  },
+  {
+    "Version": "0.17.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Transform buttons over the view, on the texture and in 3D: move, turn (15°, 90° or a typed angle), flip left to right or upside down, straighten, resize and back to the picture's proportions, for the selected layer. Held buttons repeat and Shift takes fine steps. Hide them with the arrow at their top."
+      ],
+      "es": [
+        "Botones de transformar sobre la vista, en la textura y en 3D: mover, girar (15°, 90° o un ángulo escrito), voltear de izquierda a derecha o de arriba abajo, enderezar, cambiar el tamaño y volver a las proporciones de la imagen, para la capa seleccionada. Mantenidos se repiten y con Mayús los pasos son finos. Se ocultan con la flecha de arriba."
+      ],
+      "de": [
+        "Transformieren-Schaltflächen über der Ansicht, auf der Textur und in 3D: verschieben, drehen (15°, 90° oder ein eingegebener Winkel), links–rechts oder auf den Kopf spiegeln, gerade ausrichten, Größe ändern und zurück zu den Proportionen des Bildes, für die ausgewählte Ebene. Gedrückt gehalten wiederholen sie sich, mit Umschalt in feinen Schritten. Mit dem Pfeil oben ausblenden."
+      ],
+      "fr": [
+        "Boutons de transformation sur la vue, sur la texture et en 3D : déplacer, tourner (15°, 90° ou un angle saisi), retourner de gauche à droite ou de haut en bas, redresser, redimensionner et revenir aux proportions de l'image, pour le calque sélectionné. Maintenus, ils se répètent ; avec Maj, les pas sont fins. Masquez-les avec la flèche du haut."
+      ],
+      "ja": [
+        "ビューの上に変形ボタンを追加（テクスチャと 3D の両方）：選択中のレイヤーを移動、回転（15°、90°、または角度を入力）、左右・上下反転、まっすぐに、サイズ変更、画像の縦横比に戻す。長押しで繰り返し、Shift で細かく動きます。上の矢印で隠せます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.16.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Brush and eraser in 3D without cuts: on a layer flat on the texture (a scar, a painted layer, a tattoo's eraser), each stroke in the 3D view now paints the skin under the brush, on every piece of the texture it touches. A scar across the middle of the chest, or from the torso down to the waist, is no longer cut at the seam, and picture tips stamped on the seam come out whole."
+      ],
+      "es": [
+        "Pincel y borrador en 3D sin cortes: en una capa plana sobre la textura (una cicatriz, una capa pintada, el borrador de un tatuaje), cada trazo en la vista 3D pinta ahora la piel que hay bajo el pincel, en todas las piezas de la textura que toca. Una cicatriz que cruza el centro del pecho, o que baja del torso a la cintura, ya no se corta en la unión, y las puntas de imagen estampadas sobre la unión salen enteras."
+      ],
+      "de": [
+        "Pinsel und Radierer in 3D ohne Schnitte: Auf einer flachen Ebene auf der Textur (eine Narbe, eine gemalte Ebene, der Radierer eines Tattoos) malt jeder Strich in der 3D-Ansicht jetzt die Haut unter dem Pinsel, auf jedem Teil der Textur, den er berührt. Eine Narbe quer über die Brustmitte oder vom Oberkörper bis zur Taille wird an der Naht nicht mehr abgeschnitten, und auf die Naht gestempelte Bildspitzen bleiben ganz."
+      ],
+      "fr": [
+        "Pinceau et gomme en 3D sans coupure : sur un calque à plat sur la texture (une cicatrice, un calque peint, la gomme d'un tatouage), chaque trait dans la vue 3D peint désormais la peau sous le pinceau, sur chaque morceau de la texture qu'il touche. Une cicatrice qui traverse le milieu du torse, ou qui descend du torse à la taille, n'est plus coupée à la jointure, et les pointes d'image tamponnées sur la jointure restent entières."
+      ],
+      "ja": [
+        "3D でのブラシと消しゴムが途切れなくなりました：テクスチャ上の平面レイヤー（傷跡、ペイントしたレイヤー、タトゥーの消しゴム）では、3D ビューでのストロークがブラシの下の肌を、触れているテクスチャのすべてのパーツに描きます。胸の中央を横切る傷跡や、胴からウエストへ続く傷跡が継ぎ目で切れなくなり、継ぎ目の上に押した画像ブラシも欠けずに描かれます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.15.1",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "The What's new window now looks the same in all the plugins of this repository (LinguaBridge and Mod Curator have it too)."
+      ],
+      "es": [
+        "La ventana de novedades es ahora la misma en todos los plugins de este repositorio (LinguaBridge y Mod Curator también la tienen)."
+      ],
+      "de": [
+        "Das Neuigkeiten-Fenster sieht jetzt in allen Plugins dieses Repositorys gleich aus (LinguaBridge und Mod Curator haben es auch)."
+      ],
+      "fr": [
+        "La fenêtre des nouveautés est désormais la même dans tous les plugins de ce dépôt (LinguaBridge et Mod Curator l'ont aussi)."
+      ],
+      "ja": [
+        "新機能のウィンドウが、このリポジトリのすべてのプラグインで同じになりました（LinguaBridge と Mod Curator にも追加）。"
+      ]
+    }
+  },
+  {
+    "Version": "0.15.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "What's new: after an update, a window shows what changed. If you skipped several updates, it shows all their changes together. Open it again any time from Settings › Help or with /bodystudio changelog."
+      ],
+      "es": [
+        "Novedades: después de una actualización, una ventana muestra lo que ha cambiado. Si te saltaste varias actualizaciones, muestra todos sus cambios juntos. Se vuelve a abrir cuando quieras desde Ajustes › Ayuda o con /bodystudio changelog."
+      ],
+      "de": [
+        "Neuigkeiten: Nach einem Update zeigt ein Fenster, was sich geändert hat. Hast du mehrere Updates übersprungen, zeigt es alle Änderungen zusammen. Jederzeit wieder über Einstellungen › Hilfe oder mit /bodystudio changelog."
+      ],
+      "fr": [
+        "Nouveautés : après une mise à jour, une fenêtre montre ce qui a changé. Si vous avez sauté plusieurs mises à jour, elle montre tous leurs changements ensemble. Rouvrez-la quand vous voulez depuis Réglages › Aide ou avec /bodystudio changelog."
+      ],
+      "ja": [
+        "新機能のお知らせ：アップデート後、変更点をウィンドウで表示します。複数のアップデートを飛ばした場合は、すべての変更点をまとめて表示します。設定 › ヘルプ、または /bodystudio changelog でいつでも開けます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.14.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Every effect is now its own group in the layer list: scars, glows, shines, matte and wet skin each get a folded row with a numbered name (Glow 1, Wet skin 1…) that you can rename.",
+        "The group panel shows each of its layers with its own eye, its own slider (colour strength, relief depth, shine or material strength) and a button to open that layer alone with all its settings.",
+        "Make your own groups: drag any layer onto a group's row, or right-click a layer › Put in a group › a group or New group. Take out of the group removes it again.",
+        "Grouping only keeps layers together: just a scar's own layers are painted by the same brush stroke. Anything else you put in its group is still painted on its own."
+      ],
+      "es": [
+        "Cada efecto es ahora su propio grupo en la lista de capas: cicatrices, resplandores, brillos, mate y piel mojada tienen cada uno una fila plegada con un nombre numerado (Resplandor 1, Piel mojada 1…) que puedes cambiar.",
+        "El panel del grupo muestra cada una de sus capas con su propio ojo, su propio deslizador (intensidad del color, profundidad del relieve, brillo o intensidad del material) y un botón para abrir esa capa sola con todos sus ajustes.",
+        "Haz tus propios grupos: arrastra cualquier capa a la fila de un grupo, o clic derecho en una capa › Meter en un grupo › un grupo o Grupo nuevo. Sacar del grupo la vuelve a sacar.",
+        "Agrupar solo mantiene las capas juntas: únicamente las capas de una cicatriz se pintan con el mismo trazo. Lo demás que metas en su grupo se sigue pintando por separado."
+      ],
+      "de": [
+        "Jeder Effekt ist jetzt eine eigene Gruppe in der Ebenenliste: Narben, Leuchten, Glanz, Matt und nasse Haut bekommen je eine eingeklappte Zeile mit nummeriertem Namen (Leuchten 1, Nasse Haut 1…), den du umbenennen kannst.",
+        "Das Gruppenfeld zeigt jede ihrer Ebenen mit eigenem Auge, eigenem Regler (Farbstärke, Relieftiefe, Glanz oder Materialstärke) und einem Knopf, um diese Ebene allein mit allen Einstellungen zu öffnen.",
+        "Eigene Gruppen: Ziehe eine beliebige Ebene auf die Zeile einer Gruppe, oder Rechtsklick auf eine Ebene › In eine Gruppe legen › eine Gruppe oder Neue Gruppe. Aus der Gruppe nehmen holt sie wieder heraus.",
+        "Gruppieren hält Ebenen nur zusammen: Nur die Ebenen einer Narbe werden mit demselben Pinselstrich gemalt. Alles andere in ihrer Gruppe wird weiterhin einzeln gemalt."
+      ],
+      "fr": [
+        "Chaque effet est désormais son propre groupe dans la liste des calques : cicatrices, lueurs, brillances, mat et peau mouillée ont chacun une ligne repliée avec un nom numéroté (Lueur 1, Peau mouillée 1…) que vous pouvez renommer.",
+        "Le panneau du groupe montre chacun de ses calques avec son œil, son curseur (intensité de la couleur, profondeur du relief, brillance ou intensité du matériau) et un bouton pour ouvrir ce calque seul avec tous ses réglages.",
+        "Créez vos propres groupes : faites glisser un calque sur la ligne d'un groupe, ou clic droit sur un calque › Mettre dans un groupe › un groupe ou Nouveau groupe. Sortir du groupe l'en retire.",
+        "Grouper garde seulement les calques ensemble : seuls les calques d'une cicatrice sont peints par le même coup de pinceau. Le reste que vous mettez dans son groupe est toujours peint séparément."
+      ],
+      "ja": [
+        "すべての効果がレイヤーリストでそれぞれのグループになりました。傷跡・グロー・ツヤ・マット・濡れ肌はそれぞれ番号付きの名前（グロー 1、濡れ肌 1…）の折りたたみ行になり、名前は変更できます。",
+        "グループのパネルには各レイヤーが表示され、それぞれに表示切り替え、スライダー（色の強さ・凹凸の深さ・ツヤ・素材の強さ）、そのレイヤーだけをすべての設定ごと開くボタンがあります。",
+        "自分でグループを作成：レイヤーをグループの行にドラッグするか、レイヤーを右クリック › グループに入れる › 既存のグループか新しいグループ。グループから出すで外せます。",
+        "グループはレイヤーをまとめるだけです。同じブラシのストロークで描かれるのは傷跡のレイヤー同士だけで、そのグループに入れた他のものは個別に描かれます。"
+      ]
+    }
+  },
+  {
+    "Version": "0.13.0",
+    "Date": "2026-12-21",
+    "Changes": {
+      "en": [
+        "Scars are one row in the layer list: their relief, colour and shine are grouped and folded, with a numbered name (Scar 1, Scar 2…) and a swatch of their colour. Change the colour, colour strength, relief depth and shine of the whole scar from its panel.",
+        "Copy and paste layers and groups (Ctrl+C / Ctrl+V, the right-click menu or the paste button above the list): into another project, on another character or after reading another body. With the same body mod they land in exactly the same place.",
+        "Save as PNG: any layer or group can be saved as pictures with a transparent background. A painted relief is saved as a normal map with only the scar, no flat background, ready to use on another body or in another program.",
+        "Colour on top: the Normal map and Shine views now show what your colour layers paint over them, so you can trace a tattoo, a photo of a wound or a scar's colour while painting its relief. Right-click it to change how strongly it shows.",
+        "Guides: a colour picture can be set as Only a guide to trace over. It shows over the texture in every view of the window, but is never painted on your skin, in the live preview or in the saved mod."
+      ],
+      "es": [
+        "Las cicatrices son una sola fila en la lista de capas: su relieve, color y brillo van agrupados y plegados, con un nombre numerado (Cicatriz 1, Cicatriz 2…) y una muestra de su color. Desde su panel cambias el color, la intensidad del color, la profundidad del relieve y el brillo de toda la cicatriz.",
+        "Copiar y pegar capas y grupos (Ctrl+C / Ctrl+V, el menú del clic derecho o el botón de pegar sobre la lista): en otro proyecto, en otro personaje o tras leer otro cuerpo. Con el mismo mod de cuerpo quedan exactamente en el mismo sitio.",
+        "Guardar como PNG: cualquier capa o grupo se guarda como imágenes con el fondo transparente. Un relieve pintado se guarda como normal map solo con la cicatriz, sin el fondo plano, listo para otro cuerpo u otro programa.",
+        "Color encima: las vistas Normal map y Brillo muestran ahora encima lo que pintan tus capas de color, para calcar un tatuaje, la foto de una herida o el color de una cicatriz mientras pintas su relieve. Con el clic derecho cambias su intensidad.",
+        "Guías: una imagen de color puede ser Solo una guía para calcar. Se ve sobre la textura en todas las vistas de la ventana, pero nunca se pinta en tu piel, ni en la vista previa ni en el mod guardado."
+      ],
+      "de": [
+        "Narben sind eine Zeile in der Ebenenliste: Relief, Farbe und Glanz sind gruppiert und eingeklappt, mit nummeriertem Namen (Narbe 1, Narbe 2…) und einem Farbmuster. Farbe, Farbstärke, Relieftiefe und Glanz der ganzen Narbe änderst du in ihrem Feld.",
+        "Ebenen und Gruppen kopieren und einfügen (Strg+C / Strg+V, das Rechtsklickmenü oder der Einfügen-Knopf über der Liste): in ein anderes Projekt, bei einem anderen Charakter oder nach dem Einlesen eines anderen Körpers. Mit demselben Körpermod landen sie genau an derselben Stelle.",
+        "Als PNG speichern: Jede Ebene oder Gruppe lässt sich als Bilder mit transparentem Hintergrund speichern. Ein gemaltes Relief wird als Normal Map nur mit der Narbe gespeichert, ohne flachen Hintergrund, bereit für einen anderen Körper oder ein anderes Programm.",
+        "Farbe darüber: Die Ansichten Normal Map und Glanz zeigen jetzt darüber, was deine Farbebenen malen, damit du ein Tattoo, das Foto einer Wunde oder die Farbe einer Narbe beim Malen des Reliefs nachzeichnen kannst. Rechtsklick ändert die Stärke.",
+        "Vorlagen: Ein Farbbild kann Nur eine Vorlage zum Nachzeichnen sein. Es erscheint in allen Ansichten des Fensters über der Textur, wird aber nie auf deine Haut, in die Vorschau oder in den gespeicherten Mod gemalt."
+      ],
+      "fr": [
+        "Les cicatrices sont une seule ligne dans la liste des calques : leur relief, couleur et brillance sont groupés et repliés, avec un nom numéroté (Cicatrice 1, Cicatrice 2…) et un aperçu de leur couleur. Changez la couleur, l'intensité de la couleur, la profondeur du relief et la brillance de toute la cicatrice depuis son panneau.",
+        "Copier et coller des calques et des groupes (Ctrl+C / Ctrl+V, le menu du clic droit ou le bouton coller au-dessus de la liste) : dans un autre projet, sur un autre personnage ou après avoir lu un autre corps. Avec le même mod de corps, ils arrivent exactement au même endroit.",
+        "Enregistrer en PNG : tout calque ou groupe s'enregistre en images à fond transparent. Un relief peint est enregistré en normal map avec seulement la cicatrice, sans le fond plat, prêt pour un autre corps ou un autre programme.",
+        "Couleur par-dessus : les vues Normal map et Brillance montrent désormais ce que peignent vos calques de couleur, pour décalquer un tatouage, la photo d'une blessure ou la couleur d'une cicatrice en peignant son relief. Clic droit pour changer son intensité.",
+        "Guides : une image de couleur peut être Seulement un guide à décalquer. Elle apparaît sur la texture dans toutes les vues de la fenêtre, mais n'est jamais peinte sur votre peau, dans l'aperçu ou dans le mod enregistré."
+      ],
+      "ja": [
+        "傷跡はレイヤーリストで1行になりました。凹凸・色・ツヤがまとめて折りたたまれ、番号付きの名前（傷跡 1、傷跡 2…）と色の見本が付きます。パネルから傷跡全体の色・色の強さ・凹凸の深さ・ツヤを変更できます。",
+        "レイヤーとグループのコピー＆貼り付け（Ctrl+C / Ctrl+V、右クリックメニュー、リスト上の貼り付けボタン）：別のプロジェクト、別のキャラクター、別の体を読み込んだ後にも使えます。同じボディMODならまったく同じ場所に貼られます。",
+        "PNGとして保存：どのレイヤーやグループも背景が透明な画像として保存できます。描いた凹凸は傷跡だけのノーマルマップ（平らな背景なし）として保存され、別の体や別のソフトでそのまま使えます。",
+        "カラーを重ねる：ノーマルマップとツヤの表示で、カラーレイヤーが描いた内容が上に重なって表示されます。凹凸を描きながらタトゥー、傷の写真、傷跡の色をなぞれます。右クリックで強さを変更できます。",
+        "ガイド：カラー画像を「なぞるためのガイドのみ」にできます。ウィンドウのすべての表示でテクスチャの上に表示されますが、肌・プレビュー・保存したMODには描かれません。"
+      ]
+    }
+  },
+  {
+    "Version": "0.12.1",
+    "Date": "2026-12-20",
+    "Changes": {
+      "en": ["A single click paints a dot with the brush again when Taper is on."],
+      "es": ["Un solo clic vuelve a pintar un punto con el pincel cuando Afinar puntas está activado."],
+      "de": ["Ein einzelner Klick malt wieder einen Punkt mit dem Pinsel, wenn Spitzen aktiv ist."],
+      "fr": ["Un simple clic peint de nouveau un point au pinceau quand Pointes effilées est activé."],
+      "ja": ["「入り抜き」がオンでも、1クリックでまたブラシの点が描けるようになりました。"]
+    }
+  },
+  {
+    "Version": "0.12.0",
+    "Date": "2026-12-20",
+    "Changes": {
+      "en": ["Paint one side of the face: the Face paint · one side skin (and Only this side of the face for stickers on the face) paints into your face paint, where each side of the face has its own place. Colour only; you need a face paint chosen in the character's look."],
+      "es": ["Pinta un solo lado de la cara: la piel Pintura facial · un lado (y Solo este lado de la cara en las calcomanías sobre la cara) pinta en tu pintura facial, donde cada lado de la cara tiene su sitio. Solo color; hace falta tener una pintura facial elegida en el aspecto del personaje."],
+      "de": ["Eine Gesichtshälfte bemalen: Die Haut Gesichtsbemalung · eine Seite (und Nur diese Gesichtsseite bei Aufklebern im Gesicht) malt in deine Gesichtsbemalung, wo jede Gesichtshälfte ihren eigenen Platz hat. Nur Farbe; im Aussehen des Charakters muss eine Gesichtsbemalung gewählt sein."],
+      "fr": ["Peignez un seul côté du visage : la peau Peinture faciale · un côté (et Seulement ce côté du visage pour les décalcomanies sur le visage) peint dans votre peinture faciale, où chaque côté du visage a sa place. Couleur seulement ; il faut une peinture faciale choisie dans l'apparence du personnage."],
+      "ja": ["顔の片側だけに描けます：「フェイスペイント・片側」スキン（顔のステッカーでは「顔のこちら側だけ」）は、左右それぞれに場所があるフェイスペイントに描きます。色のみ。キャラクターの外見でフェイスペイントを選んでおく必要があります。"]
+    }
+  }
+]
