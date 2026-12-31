@@ -42,6 +42,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public string Version { get; } = typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "?";
     public PenumbraIpc Penumbra { get; }
     public GlamourerIpc Glamourer { get; }
+    public CustomizePlusIpc CustomizePlus { get; }
     public Scanner Scanner { get; }
     public HairFixer Hair { get; }
     /// <summary>Changes to Glamourer designs (live, or with Glamourer closed for a moment for folders).</summary>
@@ -55,6 +56,8 @@ public sealed partial class Plugin : IDalamudPlugin
     /// <summary>Another collection's mods shown for now, for the pictures of designs in a linked folder.</summary>
     public CollectionOverlay Overlay { get; }
     public SyncWeight Sync { get; }
+    /// <summary>Saves a design as an .mcdf file to share.</summary>
+    public McdfExport Mcdf { get; }
     /// <summary>Guided tours and one-time tips.</summary>
     public TutorialService Tutorial { get; }
 
@@ -110,6 +113,7 @@ public sealed partial class Plugin : IDalamudPlugin
         PluginTheme.Use(Configuration.Theme);
         Penumbra = new PenumbraIpc(PluginInterface);
         Glamourer = new GlamourerIpc(PluginInterface);
+        CustomizePlus = new CustomizePlusIpc(PluginInterface);
         History = new ChangeHistory(System.IO.Path.Combine(PluginInterface.ConfigDirectory.FullName, "undo-history.json"));
         Hair = new HairFixer(this);
         Designs = new GlamourerBridge(this);
@@ -118,6 +122,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Overlay = new CollectionOverlay(this);
         Studio = new Studio(this);
         Sync = new SyncWeight(this);
+        Mcdf = new McdfExport(this);
         Scanner = new Scanner(this);
         Scanner.Completed += OnScanCompleted;
         Tutorial = new TutorialService(this);
@@ -168,6 +173,7 @@ public sealed partial class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw -= DrawWindows;
         PluginInterface.UiBuilder.Draw -= Thumbnails.Tick;
         PluginInterface.UiBuilder.Draw -= Studio.Tick;
+        Mcdf.Dispose();
         Studio.Dispose();
         Overlay.Clear();
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMain;

@@ -79,7 +79,7 @@ Finds what is messy or broken in Penumbra and Glamourer, explains it and offers 
 - **Organizes for you**: learns what you use each folder for and suggests where every mod and design goes.
 - **Spots problems**: duplicates, conflicts, broken mods or mods hidden by others, messy names and lost associations.
 - **Fixes pre-Dawntrail hair**, keeping a copy of the original files.
-- **Wardrobe**: your designs with pictures, to try on, compare and wear.
+- **Wardrobe**: your designs with pictures, to try on, compare, wear and share as `.mcdf`.
 - **Measures what you share** with Player Sync and Lightless, and which mods weigh the most.
 
 **Needs:** Penumbra, Glamourer or both · **Interface:** English, Spanish, German, French and Japanese · **[Full guide →](docs/modcurator.md)**

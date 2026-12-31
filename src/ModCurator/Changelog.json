@@ -1,5 +1,31 @@
 [
   {
+    "Version": "0.16.0",
+    "Date": "2026-12-31",
+    "Changes": {
+      "en": [
+        "Share a design as an .mcdf: every card of the wardrobe has a new button (a file with an arrow). It asks where to save it, puts the design on your character, waits until it has loaded and saves it with its mods, body profile (Customize+) and Penumbra changes in one file, which Lightless, Player Sync and Brio can open. “Back to my look” puts back what you wore.",
+        "Only files from your mods go in. As in Mare, animations and sounds are left out."
+      ],
+      "es": [
+        "Comparte un diseño como .mcdf: cada tarjeta del vestidor tiene un botón nuevo (un archivo con una flecha). Pregunta dónde guardarlo, pone el diseño a tu personaje, espera a que cargue y lo guarda con sus mods, su perfil de cuerpo (Customize+) y los cambios de Penumbra en un solo archivo, que abren Lightless, Player Sync y Brio. “Volver a mi aspecto” devuelve lo que llevabas.",
+        "Solo entran archivos de tus mods. Como en Mare, las animaciones y los sonidos se quedan fuera."
+      ],
+      "de": [
+        "Teile ein Design als .mcdf: Jede Karte der Garderobe hat einen neuen Knopf (Datei mit Pfeil). Er fragt nach dem Speicherort, zieht deinem Charakter das Design an, wartet, bis es geladen ist, und speichert es mit seinen Mods, dem Körperprofil (Customize+) und den Penumbra-Änderungen in einer Datei, die Lightless, Player Sync und Brio öffnen können. „Zurück zu meinem Look“ stellt wieder her, was du getragen hast.",
+        "Es kommen nur Dateien aus deinen Mods hinein. Wie bei Mare bleiben Animationen und Töne außen vor."
+      ],
+      "fr": [
+        "Partagez un design en .mcdf : chaque carte de la garde-robe a un nouveau bouton (un fichier avec une flèche). Il demande où l'enregistrer, met le design à votre personnage, attend qu'il soit chargé et l'enregistre avec ses mods, son profil de corps (Customize+) et les changements de Penumbra dans un seul fichier, que Lightless, Player Sync et Brio peuvent ouvrir. « Revenir à mon look » remet ce que vous portiez.",
+        "Seuls les fichiers de vos mods y entrent. Comme avec Mare, les animations et les sons sont laissés de côté."
+      ],
+      "ja": [
+        "デザインを.mcdfとして共有：ワードローブの各カードに新しいボタン（ファイルと矢印）が付きました。保存先を選ぶと、キャラクターにデザインを着せ、読み込みを待ってから、Mod、体型プロファイル（Customize+）、Penumbraの変更ごと1つのファイルに保存します。Lightless、Player Sync、Brioで開けます。「自分の見た目に戻す」で元の見た目に戻ります。",
+        "入るのは自分のModのファイルだけです。Mareと同じく、アニメーションと音声は含まれません。"
+      ]
+    }
+  },
+  {
     "Version": "0.15.1",
     "Date": "2026-12-25",
     "Changes": {

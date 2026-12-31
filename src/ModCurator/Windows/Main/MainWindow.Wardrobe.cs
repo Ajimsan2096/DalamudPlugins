@@ -470,7 +470,7 @@ public sealed partial class MainWindow
         ImGui.SameLine(0, S(18));
 
         // Pictures
-        if (PicturesBusy)
+        if (plugin.Studio.Busy || thumbs.Busy)
         {
             var (done, total) = plugin.Studio.Busy ? plugin.Studio.Progress : thumbs.Progress;
             done = Math.Max(0, done);
@@ -489,7 +489,7 @@ public sealed partial class MainWindow
         {
             var shown = ShownDesigns();
             var missing = shown.Where(d => !thumbs.Has(d.Id)).ToList();
-            using (ImRaii.Disabled(missing.Count == 0 || !Wardrobe.HasCharacter))
+            using (ImRaii.Disabled(PicturesBusy || missing.Count == 0 || !Wardrobe.HasCharacter))
                 if (IconTextButton(FontAwesomeIcon.Camera, TF("Missing pictures ({0})", "Fotos que faltan ({0})", missing.Count), "missingpics"))
                     StartPictures(missing);
             var picturesStart = ImGui.GetItemRectMin();
@@ -500,7 +500,7 @@ public sealed partial class MainWindow
                     "Se pone cada diseño (con sus mods), espera un momento y hace una foto de tu personaje. Al final vuelves a tu aspecto. Solo los diseños mostrados (la carpeta elegida a la izquierda).")
                   + "\n" + PicturesScope(missing.Count));
             ImGui.SameLine();
-            using (ImRaii.Disabled(shown.Count == 0 || !Wardrobe.HasCharacter))
+            using (ImRaii.Disabled(PicturesBusy || shown.Count == 0 || !Wardrobe.HasCharacter))
                 if (IconTextButton(FontAwesomeIcon.Redo, TF("Retake all ({0})", "Repetir todas ({0})", shown.Count), "retakeall"))
                     ImGui.OpenPopup("##retakeall");
             plugin.Tutorial.AnchorRect("wardrobe.pictures", picturesStart, ImGui.GetItemRectMax());
@@ -524,6 +524,7 @@ public sealed partial class MainWindow
                 }
             }
             ImGui.SameLine();
+            using (ImRaii.Disabled(PicturesBusy))
             using (ImRaii.PushFont(UiBuilder.IconFont))
                 if (ImGui.Button(FontAwesomeIcon.Camera.ToIconString() + "##picmenu"))
                     ImGui.OpenPopup("##picsettings");
@@ -636,7 +637,8 @@ public sealed partial class MainWindow
                   Math.Max(1, (int)Math.Ceiling(seconds / 60)));
     }
 
-    private bool PicturesBusy => plugin.Thumbnails.Busy || plugin.Studio.Busy;
+    /// <summary>Pictures are being taken, or your character is being dressed to save a design: its look must not change.</summary>
+    private bool PicturesBusy => plugin.Thumbnails.Busy || plugin.Studio.Busy || plugin.Mcdf.Dressing;
 
     /// <summary>Takes the pictures of these designs with the chosen method (the fitting room studio, or your character).</summary>
     private void StartPictures(List<DesignEntry> designs)
@@ -801,9 +803,10 @@ public sealed partial class MainWindow
         if (name != d.Name)
             Tooltip(d.Name);
 
-        // Wear (full width), then three equal icon buttons: try, edit, delete. Icons fit at any card size.
-        var third = MathF.Floor((w - style.ItemSpacing.X * 2) / 3);
-        var last = w - third * 2 - style.ItemSpacing.X * 2;
+        // Wear (full width), then four equal icon buttons: try, save as .mcdf, edit, delete. Icons fit at any card size.
+        var gap = MathF.Min(style.ItemSpacing.X, S(4));
+        var quarter = MathF.Floor((w - gap * 3) / 4);
+        var last = w - quarter * 3 - gap * 3;
         using var rounding = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, S(6));
         using (ImRaii.Disabled(PicturesBusy))
         {
@@ -814,17 +817,23 @@ public sealed partial class MainWindow
                       "Aplica el diseño y sus mods a tu personaje (el aplicar de Glamourer). En una carpeta vinculada a una colección, tu personaje pasa también a esa colección."));
 
             using (ImRaii.PushColor(ImGuiCol.Button, style.Colors[(int)ImGuiCol.ButtonActive], trying))
-                if (IconButton(trying ? FontAwesomeIcon.Undo : FontAwesomeIcon.Bolt, "try", third))
+                if (IconButton(trying ? FontAwesomeIcon.Undo : FontAwesomeIcon.Bolt, "try", quarter))
                     ToggleTry(d);
             Tooltip(trying ? T("Back to the look you had before trying designs on.", "Volver al aspecto que tenías antes de probarte diseños.")
                            : T("Try it on: your current look is kept and “Back to my look” puts it back.",
                                "Probártelo: se guarda tu aspecto actual y “Volver a mi aspecto” lo devuelve."));
         }
-        ImGui.SameLine();
-        if (IconButton(FontAwesomeIcon.Edit, "edit", third))
+        ImGui.SameLine(0, gap);
+        using (ImRaii.Disabled(PicturesBusy || plugin.Mcdf.Busy || !Wardrobe.HasCharacter))
+        using (ImRaii.PushColor(ImGuiCol.Text, Accent, plugin.Mcdf.Design == d.Id))
+            if (IconButton(FontAwesomeIcon.FileExport, "mcdf", quarter))
+                ExportMcdf(d);
+        Tooltip(McdfTooltip);
+        ImGui.SameLine(0, gap);
+        if (IconButton(FontAwesomeIcon.Edit, "edit", quarter))
             OpenInGlamourer(d);
         Tooltip(T("Edit: open it in Glamourer.", "Editar: abrirlo en Glamourer."));
-        ImGui.SameLine();
+        ImGui.SameLine(0, gap);
         using (ImRaii.Disabled(PicturesBusy))
             if (IconButton(FontAwesomeIcon.Trash, "delete", last))
                 PreviewDeleteDesigns(new[] { d });
@@ -840,8 +849,35 @@ public sealed partial class MainWindow
         using var colors = ImRaii.PushColor(ImGuiCol.Button, PluginTheme.Fill(bg, 0.8f))
             .Push(ImGuiCol.ButtonHovered, danger ? Red with { W = 0.35f } : Accent with { W = 0.30f })
             .Push(ImGuiCol.ButtonActive, danger ? Red with { W = 0.5f } : Accent with { W = 0.45f });
+        // No side padding: the icon stays whole in the smallest cards.
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(0, ImGui.GetStyle().FramePadding.Y));
         using var font = ImRaii.PushFont(UiBuilder.IconFont);
         return ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0));
+    }
+
+    private static string McdfTooltip =>
+        T("Save as .mcdf to share it: puts the design on, waits until it has loaded and saves it with its mods in one file (Lightless, Player Sync and Brio can open it). You choose where first. “Back to my look” puts back what you wore.",
+          "Guardar como .mcdf para compartirlo: te pone el diseño, espera a que cargue y lo guarda con sus mods en un archivo (lo abren Lightless, Player Sync y Brio). Antes eliges dónde. “Volver a mi aspecto” devuelve lo que llevabas.");
+
+    /// <summary>Asks where to save the design's .mcdf, then dresses your character with it and saves it.</summary>
+    private void ExportMcdf(DesignEntry d)
+    {
+        var folder = plugin.Configuration.McdfFolder;
+        var start = folder != null && System.IO.Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var name = string.Concat(d.Name.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim(' ', '.');
+        fileDialog.SaveFileDialog(TF("Save “{0}” to share it", "Guardar “{0}” para compartirlo", d.Name), McdfFile.Extension, name.Length == 0 ? "design" : name, McdfFile.Extension, (ok, file) =>
+        {
+            if (!ok || string.IsNullOrWhiteSpace(file))
+                return;
+            if (!file.EndsWith(McdfFile.Extension, StringComparison.OrdinalIgnoreCase))
+                file += McdfFile.Extension;
+            plugin.Configuration.McdfFolder = System.IO.Path.GetDirectoryName(file);
+            plugin.SaveConfig();
+            // Pictures may have started while the dialog was open.
+            var error = PicturesBusy ? T("Wait until the pictures are finished.", "Espera a que terminen las fotos.") : plugin.Mcdf.Start(d, file);
+            if (error != null)
+                SetStatus(error, true);
+        }, start, true);
     }
 
     private void ToggleTry(DesignEntry d)
@@ -906,6 +942,11 @@ public sealed partial class MainWindow
                 Tooltip(T("Uses what your character wears now as this design's picture (nothing is applied).",
                           "Usa lo que lleva ahora tu personaje como foto de este diseño (no se aplica nada)."));
         }
+        using (ImRaii.Disabled(PicturesBusy || plugin.Mcdf.Busy || !Wardrobe.HasCharacter))
+            if (ImGui.MenuItem(T("Save as .mcdf to share…", "Guardar como .mcdf para compartir…")))
+                ExportMcdf(d);
+        if (ImGui.IsItemHovered())
+            Tooltip(McdfTooltip);
         DrawAutomationMenu(d);
         using (ImRaii.Disabled(PicturesBusy))
             if (ImGui.MenuItem(T("Open in the fitting room", "Abrir en el probador")))

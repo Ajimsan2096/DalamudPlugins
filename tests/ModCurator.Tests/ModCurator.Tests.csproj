@@ -12,6 +12,7 @@
     <DalamudLibPath Condition="'$(DalamudLibPath)' == ''">$(HOME)/.xlcore/dalamud/Hooks/dev/</DalamudLibPath>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="K4os.Compression.LZ4.Legacy" Version="1.3.8" />
     <Compile Include="../../src/ModCurator/Data/**/*.cs" Link="Plugin/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../src/ModCurator/Analysis/**/*.cs" Link="Plugin/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../src/ModCurator/Config/*.cs" Link="Plugin/%(Filename)%(Extension)" />

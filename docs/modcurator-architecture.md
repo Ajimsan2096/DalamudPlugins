@@ -48,6 +48,9 @@ src/ModCurator/
 │                              (FFXIVClientStructs): puede romperse con un parche (queda el método "Mi personaje")
 │  ├─ SyncWeight.cs            Lo que compartes con plugins de sincronización (Player Sync, Lightless): pide a Penumbra
 │                              las rutas que usa tu personaje (GetGameObjectResourcePaths) y mide en segundo plano
+│  ├─ McdfExport.cs            Guardar un diseño como .mcdf: Wardrobe.Try, redibujar, esperar a que cargue, pedir a
+│                              Penumbra / Glamourer / Customize+ lo que lleva y escribirlo en segundo plano. El formato
+│                              (LZ4 «legacy», cabecera JSON y archivos) y qué archivos entran: Data/McdfFile.cs
 │  ├─ CollectionOverlay.cs     Fotos de carpetas vinculadas a una colección: Penumbra viste el probador con TU colección
 │  │                           (lo trata como tú) y las colecciones temporales no admiten ajustes de mods, así que pone
 │  │                           como ajustes temporales (con clave) las diferencias con la colección vinculada en tu

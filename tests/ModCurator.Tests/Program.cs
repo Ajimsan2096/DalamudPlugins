@@ -14,6 +14,7 @@ Run("Interface languages", LanguageTests.Run);
 Run("Folders linked to collections", CollectionTests.Run);
 Run("Glamourer automation", AutomationTests.Run);
 Run("Files from strangers", SecurityTests.Run);
+Run("Designs saved as .mcdf", McdfTests.Run);
 
 Console.WriteLine();
 Console.WriteLine(Assert.Failures == 0 ? "ALL PASS" : $"{Assert.Failures} FAILED");

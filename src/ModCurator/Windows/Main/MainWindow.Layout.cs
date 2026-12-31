@@ -504,6 +504,14 @@ public sealed partial class MainWindow
             var (done, total) = plugin.Studio.Busy ? plugin.Studio.Progress : plugin.Thumbnails.Progress;
             Bar(total == 0 ? 0 : (float)done / total, TF("Pictures {0}/{1}", "Fotos {0}/{1}", done, total));
         }
+        if (plugin.Mcdf.Busy)
+        {
+            Bar(plugin.Mcdf.Progress, plugin.Mcdf.Dressing ? T("Loading the design…", "Cargando el diseño…")
+                                                           : TF("Saving .mcdf {0}%", "Guardando .mcdf {0}%", (int)(plugin.Mcdf.Progress * 100)));
+            ImGui.SameLine();
+            if (ImGui.SmallButton(T("Stop", "Parar") + "##mcdfstop"))
+                plugin.Mcdf.Stop();
+        }
         if (plugin.Designs.Status is { } glamStatus)
         {
             ImGui.SameLine();

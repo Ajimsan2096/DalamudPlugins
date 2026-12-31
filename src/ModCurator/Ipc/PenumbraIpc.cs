@@ -51,6 +51,8 @@ public sealed class PenumbraIpc : IDisposable
     private readonly ICallGateSubscriber<Guid, string, string, int, int> removeTempModSettings;
     private readonly ICallGateSubscriber<int, int, object> redrawObject;
     private readonly ICallGateSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]> resourcePaths;
+    private readonly ICallGateSubscriber<string> playerMeta;
+    private readonly ICallGateSubscriber<nint, string, string, object> pathResolved;
     private readonly ICallGateSubscriber<string, object> modAdded;
     private readonly ICallGateSubscriber<string, object> modDeleted;
     private readonly ICallGateSubscriber<string, string, object> modMoved;
@@ -63,6 +65,16 @@ public sealed class PenumbraIpc : IDisposable
     public event Action? Changed;
     /// <summary>A mod was installed or created (its directory name).</summary>
     public event Action<string>? ModAdded;
+
+    /// <summary>
+    /// A game object loads a file: its address, the game path and the actual file. Very frequent, and it can come from
+    /// another thread: subscribe only while needed.
+    /// </summary>
+    public event Action<nint, string, string>? PathResolved
+    {
+        add => pathResolved.Subscribe(value!);
+        remove => pathResolved.Unsubscribe(value!);
+    }
 
     public PenumbraIpc(IDalamudPluginInterface pi)
     {
@@ -91,6 +103,8 @@ public sealed class PenumbraIpc : IDisposable
         removeTempModSettings = pi.GetIpcSubscriber<Guid, string, string, int, int>("Penumbra.RemoveTemporaryModSettings.V5");
         redrawObject = pi.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5");
         resourcePaths = pi.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>("Penumbra.GetGameObjectResourcePaths.V5");
+        playerMeta = pi.GetIpcSubscriber<string>("Penumbra.GetPlayerMetaManipulations");
+        pathResolved = pi.GetIpcSubscriber<nint, string, string, object>("Penumbra.GameObjectResourcePathResolved");
         modAdded = pi.GetIpcSubscriber<string, object>("Penumbra.ModAdded");
         modDeleted = pi.GetIpcSubscriber<string, object>("Penumbra.ModDeleted");
         modMoved = pi.GetIpcSubscriber<string, string, object>("Penumbra.ModMoved");
@@ -161,6 +175,10 @@ public sealed class PenumbraIpc : IDisposable
     /// </summary>
     public Dictionary<string, HashSet<string>>? ResourcePaths(ushort objectIndex) =>
         resourcePaths.InvokeFunc(new[] { objectIndex }) is { Length: > 0 } r ? r[0] : null;
+
+    /// <summary>The meta changes (sizes, visibility…) of the collection your character uses, as Penumbra's own text.</summary>
+    public string PlayerMetaManipulations() => playerMeta.InvokeFunc();
+
     public Dictionary<string, string> ModList() => modList.InvokeFunc();
 
     /// <summary>Full sort-order path ("Folder/Sub/Name"), or null if the mod is missing.</summary>

@@ -102,6 +102,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Collection each picture was taken with (design id → collection id; missing = your own collection).</summary>
     public Dictionary<Guid, Guid> PictureCollections { get; set; } = new();
 
+    /// <summary>Folder the last .mcdf was saved in (null: Documents).</summary>
+    public string? McdfFolder { get; set; }
+
     /// <summary>Wardrobe card width (1 = 150 px at 100 % scale).</summary>
     public float CardScale { get; set; } = 1f;
 
