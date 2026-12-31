@@ -88,6 +88,10 @@ public static class McdfTests
                 Check(reader.ReadBytes(1).Length == 0, "nothing after the last file");
             }
 
+            Check(McdfFile.FreePath(root, "look") == Path.Combine(root, "look (2).mcdf") && McdfFile.FreePath(root, "new") == Path.Combine(root, "new.mcdf"),
+                  "saving a folder never overwrites a file");
+            Check(McdfFile.NameFor("a/b ") == "a_b" && McdfFile.NameFor("..") == "design", "design names become file names");
+
             var stopped = Path.Combine(root, "stopped.mcdf");
             var cancel = new CancellationTokenSource();
             try

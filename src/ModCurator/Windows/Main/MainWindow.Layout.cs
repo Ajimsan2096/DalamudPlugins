@@ -506,7 +506,8 @@ public sealed partial class MainWindow
         }
         if (plugin.Mcdf.Busy)
         {
-            Bar(plugin.Mcdf.Progress, plugin.Mcdf.Dressing ? T("Loading the design…", "Cargando el diseño…")
+            Bar(plugin.Mcdf.Progress, plugin.Mcdf.Batch is var (n, all) ? TF("Saving .mcdf {0}/{1}", "Guardando .mcdf {0}/{1}", n, all)
+                                       : plugin.Mcdf.Dressing ? T("Loading the design…", "Cargando el diseño…")
                                                            : TF("Saving .mcdf {0}%", "Guardando .mcdf {0}%", (int)(plugin.Mcdf.Progress * 100)));
             ImGui.SameLine();
             if (ImGui.SmallButton(T("Stop", "Parar") + "##mcdfstop"))

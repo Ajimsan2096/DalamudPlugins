@@ -356,7 +356,7 @@ public sealed partial class MainWindow
         var height = ImGui.GetTextLineHeight() + S(10);
         using (ImRaii.PushColor(ImGuiCol.HeaderHovered, Accent with { W = 0.10f }).Push(ImGuiCol.HeaderActive, Accent with { W = 0.16f }))
         {
-            if (ImGui.Selectable($"##sec{n.Path}", false, ImGuiSelectableFlags.None, new Vector2(width, height)))
+            if (ImGui.Selectable($"##sec{n.Path}", false, ImGuiSelectableFlags.AllowItemOverlap, new Vector2(width, height)))
             {
                 if (!closedSections.Remove(n.Path))
                     closedSections.Add(n.Path);
@@ -365,7 +365,14 @@ public sealed partial class MainWindow
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
             SelectFolder(n.Path);
         FolderDropTarget(n.Path);
-        Tooltip(T("Click to fold. Right click: open this folder alone. Drop cards here to move them.", "Clic para plegar. Clic derecho: abrir solo esta carpeta. Suelta tarjetas aquí para moverlas."));
+        var after = ImGui.GetCursorScreenPos();
+        // The “save all” button sits on this row, after the name and the count, and has its own tooltip.
+        var count = n.Designs.Count.ToString();
+        var parts = label.Split('/');
+        var buttonX = p.X + S(4 + 18 + 22 + 10 + 12 + 8) + ImGui.CalcTextSize(string.Join("  ›  ", parts)).X + ImGui.CalcTextSize(count).X;
+        var mouse = ImGui.GetMousePos().X;
+        if (mouse < buttonX || mouse > buttonX + SaveAllWidth())
+            Tooltip(T("Click to fold. Right click: open this folder alone. Drop cards here to move them.", "Clic para plegar. Clic derecho: abrir solo esta carpeta. Suelta tarjetas aquí para moverlas."));
         var dl = ImGui.GetWindowDrawList();
         var y = p.Y + (height - ImGui.GetTextLineHeight()) / 2;
         var x = p.X + S(4);
@@ -376,7 +383,6 @@ public sealed partial class MainWindow
             dl.AddText(new Vector2(x, y), ImGui.GetColorU32(Accent), FontAwesomeIcon.FolderOpen.ToIconString());
             x += S(22);
         }
-        var parts = label.Split('/');
         for (var i = 0; i < parts.Length; i++)
         {
             var last = i == parts.Length - 1;
@@ -384,14 +390,17 @@ public sealed partial class MainWindow
             dl.AddText(new Vector2(x, y), ImGui.GetColorU32(last ? ImGui.GetStyle().Colors[(int)ImGuiCol.Text] : Muted), text);
             x += ImGui.CalcTextSize(text).X;
         }
-        var count = n.Designs.Count.ToString();
         var cs = ImGui.CalcTextSize(count);
         var pill = new Vector2(x + S(10), y - S(1));
         dl.AddRectFilled(pill, pill + cs + new Vector2(S(12), S(2)), ImGui.GetColorU32(Accent with { W = 0.18f }), S(8));
         dl.AddText(pill + new Vector2(S(6), S(1)), ImGui.GetColorU32(Accent), count);
+        ImGui.SetCursorScreenPos(new Vector2(buttonX, p.Y + (height - ImGui.GetFrameHeight()) / 2));
+        if (SaveAllButton(n.Path))
+            ExportFolder(label, n.Designs);
+        ImGui.SetCursorScreenPos(after);
         if (plugin.LinkedCollection(n.Path) is { } link)
         {
-            var lx = pill.X + cs.X + S(22);
+            var lx = buttonX + SaveAllWidth() + S(12);
             using (ImRaii.PushFont(UiBuilder.IconFont))
             {
                 dl.AddText(new Vector2(lx, y), ImGui.GetColorU32(PenumbraColor), FontAwesomeIcon.Link.ToIconString());
@@ -855,6 +864,63 @@ public sealed partial class MainWindow
         return ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0));
     }
 
+    private const string SaveAllLabel = ".mcdf";
+
+    private static float SaveAllWidth()
+    {
+        using var font = ImRaii.PushFont(UiBuilder.IconFont);
+        var icon = ImGui.CalcTextSize(FontAwesomeIcon.FileExport.ToIconString()).X;
+        font.Pop();
+        return icon + ImGui.CalcTextSize(SaveAllLabel).X + S(6 + 16);
+    }
+
+    /// <summary>The button of a folder's header that saves all its designs.</summary>
+    private bool SaveAllButton(string id)
+    {
+        var p = ImGui.GetCursorScreenPos();
+        var size = new Vector2(SaveAllWidth(), ImGui.GetFrameHeight());
+        bool clicked;
+        using (ImRaii.Disabled(PicturesBusy || plugin.Mcdf.Busy || !Wardrobe.HasCharacter))
+        {
+            using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, S(6)))
+                clicked = ImGui.Button($"##saveall{id}", size);
+            var dl = ImGui.GetWindowDrawList();
+            var color = ImGui.GetColorU32(ImGuiCol.Text);
+            var at = p + new Vector2(S(8), (size.Y - ImGui.GetTextLineHeight()) / 2);
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+            {
+                var icon = FontAwesomeIcon.FileExport.ToIconString();
+                dl.AddText(at, color, icon);
+                at.X += ImGui.CalcTextSize(icon).X + S(6);
+            }
+            dl.AddText(at, color, SaveAllLabel);
+        }
+        Tooltip(FolderMcdfTooltip);
+        return clicked;
+    }
+
+    private static string FolderMcdfTooltip =>
+        T("Save all the designs of this folder as .mcdf, one by one: you choose where, and your character puts on each design, waits until it has loaded and saves it in its own file. Your look comes back at the end. You can stop it at the bottom of the window.",
+          "Guardar todos los diseños de esta carpeta como .mcdf, uno a uno: eliges dónde, y tu personaje se pone cada diseño, espera a que cargue y lo guarda en su propio archivo. Al final vuelves a tu aspecto. Se puede parar en la parte de abajo de la ventana.");
+
+    /// <summary>Asks for a folder, then saves these designs in it one by one.</summary>
+    private void ExportFolder(string label, IEnumerable<DesignEntry> shown)
+    {
+        var designs = shown.ToList();
+        var last = plugin.Configuration.McdfFolder;
+        var start = last != null && System.IO.Directory.Exists(last) ? last : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        fileDialog.OpenFolderDialog(TF("Where to save the {0} designs of “{1}”", "Dónde guardar los {0} diseños de “{1}”", designs.Count, label), (ok, folder) =>
+        {
+            if (!ok || string.IsNullOrWhiteSpace(folder))
+                return;
+            plugin.Configuration.McdfFolder = folder;
+            plugin.SaveConfig();
+            var error = PicturesBusy ? T("Wait until the pictures are finished.", "Espera a que terminen las fotos.") : plugin.Mcdf.StartAll(designs, folder);
+            if (error != null)
+                SetStatus(error, true);
+        }, start, true);
+    }
+
     private static string McdfTooltip =>
         T("Save as .mcdf to share it: puts the design on, waits until it has loaded and saves it with its mods in one file (Lightless, Player Sync and Brio can open it). You choose where first. “Back to my look” puts back what you wore.",
           "Guardar como .mcdf para compartirlo: te pone el diseño, espera a que cargue y lo guarda con sus mods en un archivo (lo abren Lightless, Player Sync y Brio). Antes eliges dónde. “Volver a mi aspecto” devuelve lo que llevabas.");
@@ -864,8 +930,7 @@ public sealed partial class MainWindow
     {
         var folder = plugin.Configuration.McdfFolder;
         var start = folder != null && System.IO.Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        var name = string.Concat(d.Name.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim(' ', '.');
-        fileDialog.SaveFileDialog(TF("Save “{0}” to share it", "Guardar “{0}” para compartirlo", d.Name), McdfFile.Extension, name.Length == 0 ? "design" : name, McdfFile.Extension, (ok, file) =>
+        fileDialog.SaveFileDialog(TF("Save “{0}” to share it", "Guardar “{0}” para compartirlo", d.Name), McdfFile.Extension, McdfFile.NameFor(d.Name), McdfFile.Extension, (ok, file) =>
         {
             if (!ok || string.IsNullOrWhiteSpace(file))
                 return;

@@ -1,5 +1,26 @@
 [
   {
+    "Version": "0.17.0",
+    "Date": "2026-12-31",
+    "Changes": {
+      "en": [
+        "Save a whole folder of designs as .mcdf: the new button next to the folder's name, above its cards, saves them one by one, each in its own file, and puts your look back at the end. Right-click a folder on the left to include its subfolders."
+      ],
+      "es": [
+        "Guarda una carpeta entera de diseños como .mcdf: el botón nuevo junto al nombre de la carpeta, encima de sus tarjetas, los guarda uno a uno, cada uno en su archivo, y al final te devuelve tu aspecto. Con clic derecho en una carpeta de la izquierda entran también sus subcarpetas."
+      ],
+      "de": [
+        "Speichere einen ganzen Design-Ordner als .mcdf: Der neue Knopf neben dem Ordnernamen über den Karten speichert sie nacheinander, jedes in einer eigenen Datei, und stellt am Ende dein Aussehen wieder her. Mit Rechtsklick auf einen Ordner links kommen auch seine Unterordner mit."
+      ],
+      "fr": [
+        "Enregistrez tout un dossier de designs en .mcdf : le nouveau bouton à côté du nom du dossier, au-dessus de ses cartes, les enregistre un par un, chacun dans son fichier, et remet votre apparence à la fin. Un clic droit sur un dossier à gauche inclut aussi ses sous-dossiers."
+      ],
+      "ja": [
+        "フォルダー内のデザインをまとめて.mcdfとして保存：カードの上、フォルダー名の横にある新しいボタンで、1つずつ別々のファイルに保存し、最後に元の見た目に戻します。左のフォルダーを右クリックすると、サブフォルダーも含められます。"
+      ]
+    }
+  },
+  {
     "Version": "0.16.0",
     "Date": "2026-12-31",
     "Changes": {

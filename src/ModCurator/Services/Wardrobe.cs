@@ -150,6 +150,26 @@ public sealed class Wardrobe
         }
     }
 
+    /// <summary>
+    /// Puts the look saved before trying designs on back for a moment, keeping it saved: designs tried one after
+    /// another all start from it, not from the previous one. Returns an error, or null.
+    /// </summary>
+    public string? BackToSaved()
+    {
+        if (savedState is not { } state || savedIndex != TargetIndex)
+            return null;
+        try
+        {
+            var ec = plugin.Glamourer.ApplyState(state, savedIndex);
+            return ec is 0 or 1 ? null : GlamourerIpc.ErrorText(ec);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Debug(ex, "Glamourer.ApplyState failed");
+            return T("Glamourer is not available.", "Glamourer no está disponible.");
+        }
+    }
+
     /// <summary>Back to the game's own look (plus Glamourer automation).</summary>
     public string? Revert()
     {

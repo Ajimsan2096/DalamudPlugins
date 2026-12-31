@@ -190,6 +190,24 @@ public static class McdfFile
         return new Result(header.Files.Count, new FileInfo(path).Length, missing);
     }
 
+    /// <summary>A design's name as a file name (without extension).</summary>
+    public static string NameFor(string design)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var name = string.Concat(design.Select(c => invalid.Contains(c) ? '_' : c)).Trim(' ', '.');
+        return name.Length == 0 ? "design" : name;
+    }
+
+    /// <summary>A path for a design in a folder that is not taken: "Name.mcdf", "Name (2).mcdf"…</summary>
+    public static string FreePath(string folder, string design)
+    {
+        var name = NameFor(design);
+        var path = Path.Combine(folder, name + Extension);
+        for (var i = 2; File.Exists(path); i++)
+            path = Path.Combine(folder, $"{name} ({i}){Extension}");
+        return path;
+    }
+
     private static long SizeOf(string file)
     {
         var info = new FileInfo(file);

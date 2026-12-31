@@ -81,6 +81,15 @@ public sealed partial class MainWindow
     {
         ImGui.TextColored(Accent, folder);
         ImGui.Separator();
+        if (FindFolder(wardrobeTree, folder) is { Total: > 0 } node)
+        {
+            using (ImRaii.Disabled(PicturesBusy || plugin.Mcdf.Busy || !Wardrobe.HasCharacter))
+                if (ImGui.MenuItem(TF("Save its {0} designs as .mcdf…", "Guardar sus {0} diseños como .mcdf…", node.Total)))
+                    ExportFolder(folder, node.Designs.Concat(Descendants(node).SelectMany(c => c.Designs)));
+            if (ImGui.IsItemHovered())
+                Tooltip(FolderMcdfTooltip);
+            ImGui.Separator();
+        }
         ImGui.TextColored(Muted, T("Collection for its designs", "Colección para sus diseños"));
         var colls = PenumbraCollections();
         if (colls.Count == 0)

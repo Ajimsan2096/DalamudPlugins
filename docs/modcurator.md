@@ -151,6 +151,10 @@ The button with a file and an arrow on each card (also in its right-click menu) 
 character, waits until it has loaded and saves an `.mcdf` that Lightless, Player Sync and Brio can open: the look, its mods, the
 Customize+ profile you have on and Penumbra's meta changes. *Back to my look* puts back what you wore.
 
+To save a **whole folder**, use the `.mcdf` button next to the folder's name above its cards (or right-click the folder on the left,
+which includes its subfolders). You choose where, and the designs are saved one by one, each in its own file and each starting from
+the look you had; at the end your look is put back. Files already there are never overwritten.
+
 - The file has your **whole look** as it is at that moment: what the design doesn't change (hair, other gear) goes in as you wear it.
 - Only files inside your mod folder (or kept by other plugins) go in; if any is left out, it tells you. As in Mare, animations,
   sounds and effects that aren't from a weapon or gear are not included.

@@ -16,7 +16,7 @@ namespace ModCurator;
 /// <summary>
 /// Saves a design as an .mcdf to share: puts it on your character (as “Try it on”, so “Back to my look” still works),
 /// redraws it, waits until it has fully loaded, asks Penumbra, Glamourer and Customize+ what it is wearing and writes
-/// the file in the background.
+/// the file in the background. A whole folder goes one design after another, and your look comes back at the end.
 /// </summary>
 public sealed unsafe class McdfExport : IDisposable
 {
@@ -48,6 +48,17 @@ public sealed unsafe class McdfExport : IDisposable
     private CancellationTokenSource? cancel;
     private volatile float progress;
 
+    // A folder: its designs one by one.
+    private bool batch;
+    private bool stopped;
+    private readonly Queue<DesignEntry> queue = new();
+    private string folder = string.Empty;
+    private int total;
+    private int done;
+    private int saved;
+    private int incomplete;
+    private readonly List<string> failures = new();
+
     public McdfExport(Plugin plugin)
     {
         this.plugin = plugin;
@@ -55,10 +66,13 @@ public sealed unsafe class McdfExport : IDisposable
     }
 
     public bool Busy => stage != Stage.Idle;
-    /// <summary>Your character is being dressed: nothing else may change its look.</summary>
-    public bool Dressing => stage is Stage.Wearing or Stage.Loading;
+    /// <summary>Your character is being dressed (or will be, with a folder): nothing else may change its look.</summary>
+    public bool Dressing => batch || stage is Stage.Wearing or Stage.Loading;
     public Guid? Design => design?.Id;
-    public float Progress => stage == Stage.Writing ? progress : 0;
+    public float Progress => batch ? (done + ItemProgress) / Math.Max(1, total) : ItemProgress;
+    private float ItemProgress => stage == Stage.Writing ? progress : 0;
+    /// <summary>The design being saved (1…) and how many there are, while saving a folder.</summary>
+    public (int Number, int Total)? Batch => batch ? (Math.Min(done + 1, total), total) : null;
 
     /// <summary>An export ended: the text for the user and whether it is an error.</summary>
     public event Action<string, bool>? Finished;
@@ -68,6 +82,9 @@ public sealed unsafe class McdfExport : IDisposable
         Plugin.Framework.Update -= Tick;
         StopNoting();
         cancel?.Cancel();
+        // Unloaded in the middle of a folder: put your look back, as the end would have.
+        if (batch)
+            plugin.Wardrobe.EndTry();
         try
         {
             writing?.Wait(3000);
@@ -79,7 +96,28 @@ public sealed unsafe class McdfExport : IDisposable
     }
 
     /// <summary>Starts: changes your character to the design. Returns an error, or null.</summary>
-    public string? Start(DesignEntry d, string path)
+    public string? Start(DesignEntry d, string path) => CannotStart() ?? Dress(d, path);
+
+    /// <summary>
+    /// Saves these designs in a folder, one by one, each from the look you have now, which is put back at the end.
+    /// Files already there are kept. Returns an error, or null.
+    /// </summary>
+    public string? StartAll(IReadOnlyCollection<DesignEntry> designs, string target)
+    {
+        if (CannotStart() is { } error)
+            return error;
+        if (designs.Count == 0)
+            return T("There are no designs to save.", "No hay diseños que guardar.");
+        queue.Clear();
+        foreach (var d in designs)
+            queue.Enqueue(d);
+        failures.Clear();
+        (batch, stopped, folder, total, done, saved, incomplete) = (true, false, target, designs.Count, 0, 0, 0);
+        Next();
+        return null;
+    }
+
+    private string? CannotStart()
     {
         if (Busy)
             return T("Another design is being saved.", "Ya se está guardando otro diseño.");
@@ -89,6 +127,11 @@ public sealed unsafe class McdfExport : IDisposable
             return T("Leave group pose first.", "Sal antes de la pose de grupo.");
         if (plugin.Penumbra.Version() == null)
             return T("Penumbra is not available.", "Penumbra no está disponible.");
+        return null;
+    }
+
+    private string? Dress(DesignEntry d, string path)
+    {
         if (plugin.Wardrobe.Try(d.Id) is { } error)
             return error;
         design = d;
@@ -99,8 +142,46 @@ public sealed unsafe class McdfExport : IDisposable
         return null;
     }
 
+    /// <summary>The next design of the folder (one that can't be put on is noted and skipped), or the end.</summary>
+    private void Next()
+    {
+        while (!stopped && queue.Count > 0)
+        {
+            if (CannotStart() is { } blocked)
+            {
+                failures.Add(blocked);
+                break;
+            }
+            var d = queue.Dequeue();
+            var error = plugin.Wardrobe.BackToSaved() ?? Dress(d, McdfFile.FreePath(folder, d.Name));
+            if (error == null)
+                return;
+            failures.Add($"{d.Name}: {error}");
+            done++;
+        }
+        EndBatch();
+    }
+
+    private void EndBatch()
+    {
+        batch = false;
+        queue.Clear();
+        var back = plugin.Wardrobe.EndTry();
+        var text = TF("{0} of {1} designs saved as .mcdf in “{2}”.", "{0} de {1} diseños guardados como .mcdf en “{2}”.", saved, total, Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)));
+        if (stopped)
+            text = T("Export stopped.", "Exportación parada.") + " " + text;
+        text += " " + (back ?? T("Your previous look is back.", "Vuelves a tener tu aspecto de antes."));
+        if (incomplete > 0)
+            text += " " + TF("In {0} of them some files were left out (missing, or outside your mod folder).",
+                             "En {0} de ellos se quedaron fuera algunos archivos (no existen, o están fuera de tu carpeta de mods).", incomplete);
+        if (failures.Count > 0)
+            text += "\n" + string.Join("\n", failures.Take(4)) + (failures.Count > 4 ? "\n…" : string.Empty);
+        Finished?.Invoke(text, back != null || failures.Count > 0);
+    }
+
     public void Stop()
     {
+        stopped = true;
         if (stage == Stage.Writing)
             cancel?.Cancel();
         else if (Busy)
@@ -243,8 +324,11 @@ public sealed unsafe class McdfExport : IDisposable
                       design?.Name ?? string.Empty, Path.GetFileName(file), r.Files, FolderStats.Size(r.Bytes));
         var left = r.Missing + rejected;
         if (left > 0)
+        {
+            incomplete++;
             text += " " + TF("{0} files were left out (missing, or outside your mod folder), so something may not look right.",
                              "{0} archivos se quedaron fuera (no existen, o están fuera de tu carpeta de mods), así que algo puede no verse bien.", left);
+        }
         End(text, false);
     }
 
@@ -255,8 +339,19 @@ public sealed unsafe class McdfExport : IDisposable
         cancel?.Dispose();
         cancel = null;
         writing = null;
+        var name = design?.Name ?? string.Empty;
         design = null;
         stage = Stage.Idle;
+        if (batch)
+        {
+            done++;
+            if (!error)
+                saved++;
+            else if (!stopped)
+                failures.Add($"{name}: {text}");
+            Next();
+            return;
+        }
         Finished?.Invoke(text, error);
     }
 }

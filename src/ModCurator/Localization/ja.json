@@ -1154,5 +1154,12 @@
  "Save as .mcdf to share it: puts the design on, waits until it has loaded and saves it with its mods in one file (Lightless, Player Sync and Brio can open it). You choose where first. “Back to my look” puts back what you wore.": ".mcdfとして保存して共有：デザインを着用し、読み込みが終わるのを待って、Modごと1つのファイルに保存します（Lightless、Player Sync、Brioで開けます）。保存先は最初に選びます。「自分の見た目に戻す」で元の見た目に戻ります。",
  "Save “{0}” to share it": "「{0}」を共有用に保存",
  "Wait until the pictures are finished.": "撮影が終わるまでお待ちください。",
- "Save as .mcdf to share…": "共有用に.mcdfとして保存…"
+ "Save as .mcdf to share…": "共有用に.mcdfとして保存…",
+ "There are no designs to save.": "保存するデザインがありません。",
+ "{0} of {1} designs saved as .mcdf in “{2}”.": "{1}個中{0}個のデザインを「{2}」に.mcdfとして保存しました。",
+ "In {0} of them some files were left out (missing, or outside your mod folder).": "そのうち{0}個では一部のファイルを除外しました（存在しないか、Modフォルダーの外にあります）。",
+ "Saving .mcdf {0}/{1}": ".mcdfを保存中 {0}/{1}",
+ "Save all the designs of this folder as .mcdf, one by one: you choose where, and your character puts on each design, waits until it has loaded and saves it in its own file. Your look comes back at the end. You can stop it at the bottom of the window.": "このフォルダーの全デザインを1つずつ.mcdfとして保存します。保存先を選ぶと、キャラクターが各デザインを着用し、読み込みを待って、それぞれ別のファイルに保存します。最後に元の見た目に戻ります。ウィンドウ下部で中止できます。",
+ "Where to save the {0} designs of “{1}”": "「{1}」のデザイン{0}個の保存先",
+ "Save its {0} designs as .mcdf…": "{0}個のデザインを.mcdfとして保存…"
 }

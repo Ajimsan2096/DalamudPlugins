@@ -1154,5 +1154,12 @@
  "Save as .mcdf to share it: puts the design on, waits until it has loaded and saves it with its mods in one file (Lightless, Player Sync and Brio can open it). You choose where first. “Back to my look” puts back what you wore.": "Enregistrer en .mcdf pour le partager : met le design, attend qu'il soit chargé et l'enregistre avec ses mods dans un seul fichier (Lightless, Player Sync et Brio peuvent l'ouvrir). Vous choisissez d'abord où. « Revenir à mon look » remet ce que vous portiez.",
  "Save “{0}” to share it": "Enregistrer « {0} » pour le partager",
  "Wait until the pictures are finished.": "Attendez que les photos soient terminées.",
- "Save as .mcdf to share…": "Enregistrer en .mcdf pour partager…"
+ "Save as .mcdf to share…": "Enregistrer en .mcdf pour partager…",
+ "There are no designs to save.": "Il n'y a aucun design à enregistrer.",
+ "{0} of {1} designs saved as .mcdf in “{2}”.": "{0} designs sur {1} enregistrés en .mcdf dans « {2} ».",
+ "In {0} of them some files were left out (missing, or outside your mod folder).": "Pour {0} d'entre eux, des fichiers ont été laissés de côté (introuvables ou hors de votre dossier de mods).",
+ "Saving .mcdf {0}/{1}": "Enregistrement .mcdf {0}/{1}",
+ "Save all the designs of this folder as .mcdf, one by one: you choose where, and your character puts on each design, waits until it has loaded and saves it in its own file. Your look comes back at the end. You can stop it at the bottom of the window.": "Enregistrer tous les designs de ce dossier en .mcdf, un par un : vous choisissez où, et votre personnage met chaque design, attend qu'il soit chargé et l'enregistre dans son propre fichier. Votre apparence revient à la fin. Vous pouvez arrêter en bas de la fenêtre.",
+ "Where to save the {0} designs of “{1}”": "Où enregistrer les {0} designs de « {1} »",
+ "Save its {0} designs as .mcdf…": "Enregistrer ses {0} designs en .mcdf…"
 }
