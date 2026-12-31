@@ -44,7 +44,7 @@
     "Author": "Ajimsan2096",
     "Name": "Mod Curator",
     "InternalName": "ModCurator",
-    "AssemblyVersion": "0.16.0.0",
+    "AssemblyVersion": "0.17.0.0",
     "Description": "Finds what makes Penumbra and Glamourer hard to maintain and fixes it: loose or misfiled mods, duplicates, noisy names, broken mod associations, pre-Dawntrail hair and more. Every change is previewed first and can be undone. Guided tours show every part and button.\n\nAlso a wardrobe of your designs with pictures (folders can use their own Penumbra collection), and how heavy your look is for Player Sync and Lightless.\n\nEnglish, Spanish, German, French and Japanese.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -74,9 +74,9 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/ModCurator/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/ModCurator/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798712388,
+    "LastUpdate": 1798713361,
     "DownloadCount": 0,
-    "Changelog": "- Share a design as an .mcdf: every card of the wardrobe has a new button (a file with an arrow). It asks where to save it, puts the design on your character, waits until it has loaded and saves it with its mods, body profile (Customize+) and Penumbra changes in one file, which Lightless, Player Sync and Brio can open. \u201cBack to my look\u201d puts back what you wore.\n- Only files from your mods go in. As in Mare, animations and sounds are left out."
+    "Changelog": "- Save a whole folder of designs as .mcdf: the new button next to the folder's name, above its cards, saves them one by one, each in its own file, and puts your look back at the end. Right-click a folder on the left to include its subfolders."
   },
   {
     "Author": "Ajimsan2096",
