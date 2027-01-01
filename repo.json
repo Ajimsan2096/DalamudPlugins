@@ -82,7 +82,7 @@
     "Author": "Ajimsan2096",
     "Name": "Body Studio",
     "InternalName": "SkinStudio",
-    "AssemblyVersion": "1.5.0.0",
+    "AssemblyVersion": "1.6.0.0",
     "Description": "Paint tattoos, scars, make-up and relief on your character's skin, on the texture or directly on a 3D view of your body.\n\n- Use your own pictures and normal maps, or paint with a brush.\n- Write in any language, with thousands of fonts and effects.\n- See it live on your character.\n- Save it as a Penumbra mod.\n\nWorks with vanilla and modded bodies and faces. Needs Penumbra.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Ajimsan2096/DalamudPlugins",
@@ -110,8 +110,8 @@
     "DownloadLinkTesting": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/Ajimsan2096/DalamudPlugins/main/plugins/SkinStudio/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1798839693,
+    "LastUpdate": 1798840429,
     "DownloadCount": 0,
-    "Changelog": "- New colour picker wherever you choose a colour: the brush, a layer's tint, a scar or group, every colour of a text, the light of a glow, the colour to remove and the cursor. Click the colour to open the colour wheel, with RGB or HSV sliders, opacity where there is one, and the colour it had, to go back to it. The hexadecimal code is always beside the colour: type or paste one."
+    "Changelog": "- Eyedropper beside every colour: click it, then click anywhere to take the exact colour of that pixel, with a loupe to aim. On the texture and the 3D body it reads the colour of the skin as it is painted, without lights or lines; it also works on the game and its windows. Press I to take the colour to paint with. Esc or a right click cancels."
   }
 ]
