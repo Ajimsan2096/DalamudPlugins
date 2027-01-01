@@ -42,11 +42,7 @@ internal sealed partial class MainWindow
                   "Hace transparente un color de la imagen: el fondo blanco (o negro) de un tatuaje."));
         if (l.RemoveColor)
         {
-            var key = l.KeyColor;
-            if (ImGui.ColorEdit3(T("Colour to remove", "Color a quitar"), ref key, ImGuiColorEditFlags.NoInputs))
-                l.KeyColor = key;
-            TrackEdit();
-            ImGui.SameLine();
+            LayerColour(T("Colour to remove", "Color a quitar"), l.KeyColor, v => l.KeyColor = v);
             if (ImGui.SmallButton(T("White", "Blanco")))
                 Edit(() => l.KeyColor = Vector3.One);
             ImGui.SameLine();

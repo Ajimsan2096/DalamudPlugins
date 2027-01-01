@@ -231,9 +231,10 @@ internal sealed partial class MainWindow
             case LayerKind.Color:
             {
                 var c = l.PaintValue ?? Cfg.BrushColor;
-                if (ImGui.ColorEdit4(Field(T("Colour", "Color")), ref c, ImGuiColorEditFlags.DisplayHex | ImGuiColorEditFlags.AlphaPreviewHalf | ImGuiColorEditFlags.AlphaBar))
-                    SetPaintValue(l, c);
-                TrackPaintValue(l);
+                if (l.PaintValue != null)
+                    LayerColour(T("Colour", "Color"), c, true, v => SetPaintValue(l, v));
+                else
+                    SettingColour(T("Colour", "Color"), c, true, v => SetPaintValue(l, v));
                 Tooltip(T("The colour the brush paints. Alt+click on the layer picks a colour from it.",
                           "El color que pinta el pincel. Alt+clic sobre la capa toma un color de ella."));
                 break;

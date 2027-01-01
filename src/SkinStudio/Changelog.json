@@ -1,5 +1,26 @@
 [
   {
+    "Version": "1.5.0",
+    "Date": "2027-01-01",
+    "Changes": {
+      "en": [
+        "New colour picker wherever you choose a colour: the brush, a layer's tint, a scar or group, every colour of a text, the light of a glow, the colour to remove and the cursor. Click the colour to open the colour wheel, with RGB or HSV sliders, opacity where there is one, and the colour it had, to go back to it. The hexadecimal code is always beside the colour: type or paste one."
+      ],
+      "es": [
+        "Nuevo selector de color en todos los sitios donde eliges uno: el pincel, el tinte de una capa, una cicatriz o grupo, todos los colores de un texto, la luz de un brillo, el color a quitar y el cursor. Haz clic en el color para abrir el círculo cromático, con deslizadores RGB o HSV, la opacidad donde la hay y el color que tenía, para volver a él. El código hexadecimal está siempre junto al color: escribe o pega uno."
+      ],
+      "de": [
+        "Neue Farbauswahl überall, wo du eine Farbe wählst: Pinsel, Tönung einer Ebene, Narbe oder Gruppe, alle Farben eines Textes, das Licht eines Leuchtens, die zu entfernende Farbe und der Cursor. Klicke auf die Farbe, um den Farbkreis zu öffnen, mit RGB- oder HSV-Reglern, Deckkraft, wo es sie gibt, und der vorherigen Farbe, um zu ihr zurückzukehren. Der Hexadezimalcode steht immer neben der Farbe: Tippe oder füge einen ein."
+      ],
+      "fr": [
+        "Nouveau sélecteur de couleur partout où tu en choisis une : le pinceau, la teinte d'un calque, une cicatrice ou un groupe, toutes les couleurs d'un texte, la lumière d'une lueur, la couleur à retirer et le curseur. Clique sur la couleur pour ouvrir le cercle chromatique, avec des curseurs RGB ou HSV, l'opacité quand il y en a une et la couleur d'avant, pour y revenir. Le code hexadécimal est toujours à côté de la couleur : écris-en ou colles-en un."
+      ],
+      "ja": [
+        "色を選ぶすべての場所に新しいカラーピッカー：ブラシ、レイヤーの色合い、傷跡やグループ、テキストのすべての色、発光の光、取り除く色、カーソル。色をクリックすると色相環が開き、RGBまたはHSVのスライダー、不透明度（ある場合）、元の色に戻すボタンが使えます。16進コードは常に色の横にあり、入力や貼り付けができます。"
+      ]
+    }
+  },
+  {
     "Version": "1.4.6",
     "Date": "2026-12-31",
     "Changes": {

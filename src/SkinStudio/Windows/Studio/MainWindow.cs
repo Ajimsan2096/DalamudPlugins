@@ -117,6 +117,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     public override void OnClose()
     {
         FinishDrags();
+        SettleColour(true);
         SettlePainted();
         // The copies made ahead for the next stroke are as big as what is painted.
         Ws.Strokes.Prepare(Array.Empty<RgbaImage>());
@@ -137,6 +138,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     /// <summary>What has to be done once per frame, whether the main window or only the face editor is showing.</summary>
     private void PrepareFrame()
     {
+        SettleColour();
         Ws.Seen();
         if (AnyMouseDown)
             Ws.Painter.Hold();

@@ -259,15 +259,13 @@ internal sealed partial class MainWindow
         if (together && members.FirstOrDefault(l => l.Kind == LayerKind.Color && l.Painted && l.LinkId.Length > 0) is { } colour)
         {
             var c = GroupColour(members) ?? Vector4.One;
-            var rgb = new Vector3(c.X, c.Y, c.Z);
-            if (ImGui.ColorEdit3(Field(T("Colour", "Color")), ref rgb, ImGuiColorEditFlags.DisplayHex))
+            LayerColour(T("Colour", "Color"), Rgb(c), rgb =>
             {
                 colour.TintMode = TintMode.Replace;
                 colour.Tint = new Vector4(rgb, 1f);
                 if (colour.PaintValue is { } p)
                     colour.PaintValue = new Vector4(rgb, p.W);
-            }
-            TrackEdit();
+            });
             Tooltip(T("The colour of the whole group: what is already painted and what the brush paints next.",
                       "El color de todo el grupo: lo que ya está pintado y lo que el pincel pinte después."));
         }

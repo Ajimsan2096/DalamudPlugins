@@ -58,6 +58,7 @@ Run("Erasing a tattoo from the skin", CleanSkinTests.Run);
 Run("Repainting only what changes", LiveTests.Run);
 Run("The brush held down", PainterTests.Run);
 Run("Colours that read on light and dark looks", ThemeTests.Run);
+Run("Choosing a colour: wheel, sliders and code", ColourTests.Run);
 Run("What's new after an update", ChangelogTests.Run);
 Run("Bringing a design to another body", BodyMoveTests.Run);
 Run("Text: letters, lines and directions", TextTests.RunLayout);

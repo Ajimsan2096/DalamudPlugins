@@ -1555,5 +1555,10 @@
   "Scar text": "傷跡のテキスト",
   "Letters as a scar: a name, a date or a word with the scar's colour and raised on the skin's relief. Write it, pick a font and place it like any text.": "傷跡としての文字：名前、日付、言葉を傷跡の色で、肌の凹凸に盛り上げて描きます。書いてフォントを選び、ほかのテキストと同じように配置します。",
   "Write it as text": "テキストで書く",
-  "Adds a text with this scar's colour and relief (raised or sunk, as the brush is set): letters, a name or a date as a scar.": "この傷跡の色と凹凸（ブラシの設定どおり盛り上げるか凹ませる）でテキストを追加します。文字、名前、日付を傷跡にできます。"
+  "Adds a text with this scar's colour and relief (raised or sunk, as the brush is set): letters, a name or a date as a scar.": "この傷跡の色と凹凸（ブラシの設定どおり盛り上げるか凹ませる）でテキストを追加します。文字、名前、日付を傷跡にできます。",
+  "The colour it had. Click to go back to it.": "元の色。クリックすると戻ります。",
+  "The colour chosen now.": "いま選んでいる色。",
+  "The hexadecimal code of the colour. Paste one here, with or without #.": "色の16進コード。#の有無を問わず、ここに貼り付けられます。",
+  "Red, green and blue.": "赤・緑・青。",
+  "Hue, saturation and brightness.": "色相・彩度・明るさ。"
 }

@@ -93,11 +93,11 @@ internal sealed partial class MainWindow
         Tooltip(T("Doesn't paint the picture on the skin: only the light is seen, which stands out in the dark.",
                   "No pinta la imagen en la piel: solo se ve la luz, que destaca a oscuras."));
 
-        var colour = l.GlowColour;
-        if (ImGui.ColorEdit3(Field(T("Light colour", "Color de la luz")), ref colour))
+        LayerColour(T("Light colour", "Color de la luz"), l.GlowColour, v =>
+        {
             foreach (var x in SameLight(l))
-                x.GlowColour = colour;
-        TrackEdit();
+                x.GlowColour = v;
+        });
         Tooltip(OneLight);
         SliderEdit(T("Brightness", "Luminosidad"), l.GlowPower, Layer.GlowPowerMin, Layer.GlowPowerMax, "%.2f", v =>
         {

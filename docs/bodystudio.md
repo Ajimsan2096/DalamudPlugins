@@ -105,6 +105,8 @@ picture. What you erase is saved with the layer and inside the mod.
   of the chest or goes from the torso down to the waist isn't cut at the seam.
 - **Settings**: size from 0.1 px, softness, strength and *Taper*. Brushes thinner than a pixel paint a fainter one-pixel line, for
   scars and fine stitches. *Taper* narrows each stroke to a point at both ends, like a cut.
+- **Colour**: click it for the colour wheel, with RGB or HSV sliders and opacity, or type or paste its hexadecimal code beside it. It is
+  the same wherever you choose a colour: tints, scars, texts, light and the cursor.
 - **Cursor**: the circle and the cross are neon green so they stand out on skin. Another colour: *Settings › Views › Brush*.
 - **Ready-made *Scar* layer**: it comes with its brush set up (*Fine scar*: colour, size, softness and taper already chosen). In the
   *Brush* tab, one click changes it to *Wide scar* or *Fresh cut* (sunken and dark red).

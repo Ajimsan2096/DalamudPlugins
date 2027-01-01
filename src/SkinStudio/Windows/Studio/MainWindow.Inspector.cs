@@ -341,10 +341,7 @@ internal sealed partial class MainWindow
                     l.Tint = Cfg.BrushColor with { W = 1f };
             });
         var reset = l.Tint != Vector4.One || l.TintMode != TintMode.Multiply;
-        var tint = l.Tint;
-        if (ImGui.ColorEdit4(Field(T("Tint", "Tinte"), reset ? Ui.IconButtonWidth(FontAwesomeIcon.Times) + S(4) : 0), ref tint, ImGuiColorEditFlags.AlphaPreviewHalf | ImGuiColorEditFlags.DisplayHex))
-            l.Tint = tint;
-        TrackEdit();
+        LayerColour(T("Tint", "Tinte"), l.Tint, true, v => l.Tint = v, reset ? Ui.IconButtonWidth(FontAwesomeIcon.Times) + S(4) : 0);
         Tooltip(l.TintMode == TintMode.Replace
             ? T("The colour the whole layer is painted in.", "El color con el que se pinta toda la capa.")
             : T("Multiplies the layer's colours: it colours white and light parts; dark parts stay dark. For any colour (black too), choose “One colour”.",

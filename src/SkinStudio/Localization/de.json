@@ -1555,5 +1555,10 @@
   "Scar text": "Narben-Text",
   "Letters as a scar: a name, a date or a word with the scar's colour and raised on the skin's relief. Write it, pick a font and place it like any text.": "Buchstaben als Narbe: ein Name, ein Datum oder ein Wort in der Farbe der Narbe und erhaben im Relief der Haut. Schreib es, wähle eine Schrift und platziere es wie jeden Text.",
   "Write it as text": "Als Text schreiben",
-  "Adds a text with this scar's colour and relief (raised or sunk, as the brush is set): letters, a name or a date as a scar.": "Fügt einen Text mit der Farbe und dem Relief dieser Narbe hinzu (erhaben oder vertieft, wie der Pinsel eingestellt ist): Buchstaben, ein Name oder ein Datum als Narbe."
+  "Adds a text with this scar's colour and relief (raised or sunk, as the brush is set): letters, a name or a date as a scar.": "Fügt einen Text mit der Farbe und dem Relief dieser Narbe hinzu (erhaben oder vertieft, wie der Pinsel eingestellt ist): Buchstaben, ein Name oder ein Datum als Narbe.",
+  "The colour it had. Click to go back to it.": "Die Farbe, die es hatte. Klicke, um zu ihr zurückzukehren.",
+  "The colour chosen now.": "Die jetzt gewählte Farbe.",
+  "The hexadecimal code of the colour. Paste one here, with or without #.": "Der Hexadezimalcode der Farbe. Füge hier einen ein, mit oder ohne #.",
+  "Red, green and blue.": "Rot, Grün und Blau.",
+  "Hue, saturation and brightness.": "Farbton, Sättigung und Helligkeit."
 }

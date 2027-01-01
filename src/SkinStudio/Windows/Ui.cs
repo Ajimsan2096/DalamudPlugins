@@ -302,8 +302,9 @@ internal static partial class Ui
         ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, S(5)).Push(ImGuiStyleVar.GrabRounding, S(5)).Push(ImGuiStyleVar.GrabMinSize, S(12))
               .Push(ImGuiStyleVar.FramePadding, S(6, 4)).Push(ImGuiStyleVar.ItemInnerSpacing, S(5, 4)).Push(ImGuiStyleVar.FrameBorderSize, 0f);
 
-    /// <summary>A slider with a thin line and its value beside it, where the knob never covers it. Same width and same item as ImGui's.</summary>
-    public static bool Slider(string id, ref float value, float min, float max, string format, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
+    /// <summary>A slider with a thin line and its value beside it, where the knob never covers it. Same width and same item as ImGui's.
+    /// <paramref name="track"/>: the colour of the line at each place, from 0 to 1.</summary>
+    public static bool Slider(string id, ref float value, float min, float max, string format, ImGuiSliderFlags flags = ImGuiSliderFlags.None, Func<float, Vector3>? track = null)
     {
         var full = ImGui.CalcItemWidth();
         var text = Math.Max(ImGui.CalcTextSize(Written(min, format)).X, ImGui.CalcTextSize(Written(max, format)).X);
@@ -331,8 +332,24 @@ internal static partial class Ui
         var y = (a.Y + b.Y) / 2;
         var x = Along(value);
         var rest = min < 0 && max > 0 ? Along(0) : from;
-        dl.AddLine(new Vector2(from, y), new Vector2(to, y), Tone(0.20f), S(3));
-        dl.AddLine(new Vector2(Math.Min(x, rest), y), new Vector2(Math.Max(x, rest), y), ImGui.GetColorU32(Accent with { W = 0.85f }), S(3));
+        if (track == null)
+        {
+            dl.AddLine(new Vector2(from, y), new Vector2(to, y), Tone(0.20f), S(3));
+            dl.AddLine(new Vector2(Math.Min(x, rest), y), new Vector2(Math.Max(x, rest), y), ImGui.GetColorU32(Accent with { W = 0.85f }), S(3));
+        }
+        else
+        {
+            // Six pieces: the hue changes its slope at each of them.
+            const int pieces = 6;
+            uint At(int i) => ImGui.ColorConvertFloat4ToU32(new Vector4(track((float)i / pieces), 1));
+            for (var i = 0; i < pieces; i++)
+            {
+                uint left = At(i), right = At(i + 1);
+                dl.AddRectFilledMultiColor(new Vector2(from + (to - from) * i / pieces, y - S(4)), new Vector2(from + (to - from) * (i + 1) / pieces, y + S(4)), left, right, right, left);
+            }
+            dl.AddRect(new Vector2(from, y - S(4)), new Vector2(to, y + S(4)), Tone(0.35f));
+            dl.AddCircleFilled(new Vector2(x, y), S(lit ? 8f : 7f), 0xFF202020);
+        }
         dl.AddCircleFilled(new Vector2(x, y), S(lit ? 6.5f : 5.5f), ImGui.GetColorU32(ImGuiCol.Text));
         var written = Written(value, format);
         dl.AddText(new Vector2(a.X + full - ImGui.CalcTextSize(written).X, y - ImGui.GetTextLineHeight() / 2), ImGui.GetColorU32(ImGuiCol.Text), written);

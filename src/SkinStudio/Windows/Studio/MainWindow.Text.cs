@@ -206,9 +206,7 @@ internal sealed partial class MainWindow
 
     private void LookColour(Layer l, string label, Vector3 value, Func<TextLook, Vector3, TextLook> set, string tip = "")
     {
-        if (ImGui.ColorEdit3(Field(label), ref value, ImGuiColorEditFlags.DisplayHex))
-            l.Text = l.Text! with { Look = set(l.Text.Look, value) };
-        TrackEdit();
+        LayerColour(label, value, v => l.Text = l.Text! with { Look = set(l.Text.Look, v) });
         Tooltip(tip);
     }
 

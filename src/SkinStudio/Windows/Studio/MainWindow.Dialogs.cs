@@ -200,11 +200,8 @@ internal sealed partial class MainWindow
     private void DrawCursorColor()
     {
         var reset = Cfg.BrushCursorColor != Configuration.DefaultBrushCursorColor;
-        var colour = Cfg.BrushCursorColor;
-        if (ImGui.ColorEdit3(Field(T("Cursor colour", "Color del cursor"), reset ? Ui.IconButtonWidth(FontAwesomeIcon.Undo) + S(4) : 0), ref colour, ImGuiColorEditFlags.DisplayHex))
-            Cfg.BrushCursorColor = colour;
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            plugin.SaveConfig();
+        SettingColour(T("Cursor colour", "Color del cursor"), new Vector4(Cfg.BrushCursorColor, 1), false, v => Cfg.BrushCursorColor = Rgb(v),
+                      reset ? Ui.IconButtonWidth(FontAwesomeIcon.Undo) + S(4) : 0);
         Ui.Tooltip(T("The circle and the cross that show where the brush is. Choose one that stands out on your character's skin.",
                      "El círculo y la cruz que muestran dónde está el pincel. Elige uno que destaque sobre la piel de tu personaje."));
         if (!reset)
