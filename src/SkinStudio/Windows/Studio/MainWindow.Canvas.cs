@@ -161,6 +161,7 @@ internal sealed partial class MainWindow
 
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##canvasInput", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
+        CanPickHere(origin, avail, (p, from) => CanvasColour(group, tex, p, from));
         HandleInput(group);
         var help = tool != Tool.Move
             ? Ed.Selected is not { Image: not null, Mode: PlacementMode.Uv } painted || painted.GroupKey != group.Key

@@ -250,6 +250,7 @@ internal sealed partial class MainWindow
             (T("Alt + drag (3D)", "Alt + arrastrar (3D)"), T("Move the sticker without sticking it to the skin", "Mover la calcomanía sin pegarla a la piel")),
             ("V / E / B", T("Move · Eraser · Brush", "Mover · Borrador · Pincel")),
             ("S / R", T("Smudge · Blur", "Difuminar · Desenfocar")),
+            ("I", T("Eyedropper: pick the colour to paint with", "Cuentagotas: tomar el color con el que pintar")),
             ("T", T("Write: a new text, or the selected one", "Escribir: un texto nuevo, o el seleccionado")),
             ("+ / −    ] / [", T("Brush size", "Tamaño del pincel")),
             ("M", T("Mirror strokes (the other side too)", "Trazos en espejo (también el otro lado)")),

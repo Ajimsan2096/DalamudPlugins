@@ -1560,5 +1560,9 @@
   "The colour chosen now.": "Die jetzt gewählte Farbe.",
   "The hexadecimal code of the colour. Paste one here, with or without #.": "Der Hexadezimalcode der Farbe. Füge hier einen ein, mit oder ohne #.",
   "Red, green and blue.": "Rot, Grün und Blau.",
-  "Hue, saturation and brightness.": "Farbton, Sättigung und Helligkeit."
+  "Hue, saturation and brightness.": "Farbton, Sättigung und Helligkeit.",
+  "Eyedropper: takes the exact colour of what you click, in the texture, on the body, in the game or in any window of it.": "Pipette: nimmt die genaue Farbe der Stelle, auf die du klickst, in der Textur, am Körper, im Spiel oder in einem seiner Fenster.",
+  "The colour could not be read there.": "Die Farbe konnte dort nicht gelesen werden.",
+  "Click: take it · Esc: cancel": "Klick: übernehmen · Esc: abbrechen",
+  "Eyedropper: pick the colour to paint with": "Pipette: die Farbe zum Malen aufnehmen"
 }

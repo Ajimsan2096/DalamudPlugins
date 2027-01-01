@@ -49,6 +49,7 @@ internal sealed partial class MainWindow
             DrawPanels(place);
         if (place == null)
             mainFocused = false;
+        DrawEyedropper();
     }
 
     private void TransformControls(Layer l)

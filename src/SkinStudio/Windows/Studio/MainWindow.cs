@@ -118,6 +118,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     {
         FinishDrags();
         SettleColour(true);
+        StopPicking();
         SettlePainted();
         // The copies made ahead for the next stroke are as big as what is painted.
         Ws.Strokes.Prepare(Array.Empty<RgbaImage>());

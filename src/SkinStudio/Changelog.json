@@ -1,5 +1,26 @@
 [
   {
+    "Version": "1.6.0",
+    "Date": "2027-01-01",
+    "Changes": {
+      "en": [
+        "Eyedropper beside every colour: click it, then click anywhere to take the exact colour of that pixel, with a loupe to aim. On the texture and the 3D body it reads the colour of the skin as it is painted, without lights or lines; it also works on the game and its windows. Press I to take the colour to paint with. Esc or a right click cancels."
+      ],
+      "es": [
+        "Cuentagotas junto a cada color: haz clic en él y luego en cualquier sitio para tomar el color exacto de ese píxel, con una lupa para apuntar. En la textura y en el cuerpo 3D lee el color de la piel tal como está pintada, sin luces ni líneas; también funciona sobre el juego y sus ventanas. Pulsa I para tomar el color con el que pintar. Esc o clic derecho lo cancela."
+      ],
+      "de": [
+        "Pipette neben jeder Farbe: Klicke darauf und dann irgendwohin, um die genaue Farbe dieses Pixels zu übernehmen, mit einer Lupe zum Zielen. Auf der Textur und am 3D-Körper liest sie die Farbe der Haut, wie sie gemalt ist, ohne Licht und Linien; sie funktioniert auch im Spiel und in seinen Fenstern. Mit I nimmst du die Farbe zum Malen auf. Esc oder Rechtsklick bricht ab."
+      ],
+      "fr": [
+        "Pipette à côté de chaque couleur : clique dessus, puis n'importe où, pour prendre la couleur exacte de ce pixel, avec une loupe pour viser. Sur la texture et le corps 3D, elle lit la couleur de la peau telle qu'elle est peinte, sans lumières ni lignes ; elle marche aussi sur le jeu et ses fenêtres. Appuie sur I pour prendre la couleur avec laquelle peindre. Échap ou un clic droit annule."
+      ],
+      "ja": [
+        "すべての色の横にスポイト：クリックしてから好きな場所をクリックすると、そのピクセルの正確な色を取れます。狙いやすい拡大鏡付き。テクスチャと3Dの体では、光や線を除いた、塗られたままの肌の色を読み取ります。ゲーム画面やそのウィンドウでも使えます。Iキーで塗る色を取れます。Escまたは右クリックでキャンセル。"
+      ]
+    }
+  },
+  {
     "Version": "1.5.0",
     "Date": "2027-01-01",
     "Changes": {

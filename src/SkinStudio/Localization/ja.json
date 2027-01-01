@@ -1560,5 +1560,9 @@
   "The colour chosen now.": "いま選んでいる色。",
   "The hexadecimal code of the colour. Paste one here, with or without #.": "色の16進コード。#の有無を問わず、ここに貼り付けられます。",
   "Red, green and blue.": "赤・緑・青。",
-  "Hue, saturation and brightness.": "色相・彩度・明るさ。"
+  "Hue, saturation and brightness.": "色相・彩度・明るさ。",
+  "Eyedropper: takes the exact colour of what you click, in the texture, on the body, in the game or in any window of it.": "スポイト：クリックした場所の正確な色を取ります。テクスチャ、体、ゲーム画面、ゲーム内のどのウィンドウでも使えます。",
+  "The colour could not be read there.": "そこの色を読み取れませんでした。",
+  "Click: take it · Esc: cancel": "クリック：取る · Esc：キャンセル",
+  "Eyedropper: pick the colour to paint with": "スポイト：塗る色を取る"
 }

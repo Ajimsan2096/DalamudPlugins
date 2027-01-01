@@ -1,4 +1,5 @@
 using System.Numerics;
+using DalamudPlugins.Shared.Textures;
 using SkinStudio.Core;
 using static SkinStudio.Tests.Assert;
 
@@ -29,5 +30,11 @@ public static class ColourTests
         Check(ColourMath.TryHex("00FF0000", now, false, out var clear) && clear == new Vector4(0, 1, 0, 0), "a code with opacity sets it");
         Check(!ColourMath.TryHex("F0F", now, false, out _) && ColourMath.TryHex("F0F", now, true, out var pink) && pink == new Vector4(1, 0, 1, 0.25f), "a short code counts only when it is finished");
         Check(!ColourMath.TryHex("", now, true, out _) && !ColourMath.TryHex("12345", now, true, out _) && !ColourMath.TryHex("GG0000", now, true, out var kept) && kept == now, "what is not a code changes nothing");
+
+        var img = new RgbaImage { Width = 2, Height = 2, Pixels = new byte[] { 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 128, 9, 9, 9, 0 } };
+        Check(Eyedropper.At(img, new(0.49f, 0.49f)) == Vector3.UnitX && Eyedropper.At(img, new(0.5f, 0.1f)) == Vector3.UnitY && Eyedropper.At(img, new(0.1f, 0.99f)) == Vector3.UnitZ,
+              "the eyedropper takes one pixel, without mixing it with the next");
+        Check(Eyedropper.At(img, new(0.9f, 0.9f)) == null && Eyedropper.At(img, new(1f, 0)) == null && Eyedropper.At(img, new(-0.1f, 0)) == null, "there is no colour where it is clear or out of the picture");
+        Check(Eyedropper.Square(50, 50, 11, 100, 100) == (45, 45) && Eyedropper.Square(0, 99, 11, 100, 100) == (0, 89), "the pixels of the loupe stay on the screen at its edges");
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using SkinStudio.Core;
 using static SkinStudio.Text;
@@ -21,11 +22,11 @@ internal sealed partial class MainWindow
     private string hexTyped = string.Empty;
 
     /// <summary>A colour of a layer: every change of it can be undone.</summary>
-    private void LayerColour(string label, Vector4 value, bool alpha, Action<Vector4> set, float reserve = 0) =>
-        ColourField(label, value, alpha, set, Ed.Begin, Ed.Live, Ed.End, reserve);
+    private void LayerColour(string label, Vector4 value, bool alpha, Action<Vector4> set, float reserve = 0, Layer? from = null) =>
+        ColourField(label, value, alpha, set, Ed.Begin, Ed.Live, Ed.End, reserve, from);
 
-    private void LayerColour(string label, Vector3 value, Action<Vector3> set) =>
-        LayerColour(label, new Vector4(value, 1), false, v => set(Rgb(v)));
+    private void LayerColour(string label, Vector3 value, Action<Vector3> set, Layer? from = null) =>
+        LayerColour(label, new Vector4(value, 1), false, v => set(Rgb(v)), from: from);
 
     /// <summary>A colour of the settings.</summary>
     private void SettingColour(string label, Vector4 value, bool alpha, Action<Vector4> set, float reserve = 0) =>
@@ -33,8 +34,8 @@ internal sealed partial class MainWindow
 
     private static Vector3 Rgb(Vector4 v) => new(v.X, v.Y, v.Z);
 
-    /// <summary>The colour and its hexadecimal code in a row; the colour opens the wheel and the sliders.</summary>
-    private void ColourField(string label, Vector4 value, bool alpha, Action<Vector4> set, Action? begin, Action? live, Action done, float reserve)
+    /// <summary>The eyedropper, the colour and its hexadecimal code in a row; the colour opens the wheel and the sliders.</summary>
+    private void ColourField(string label, Vector4 value, bool alpha, Action<Vector4> set, Action? begin, Action? live, Action done, float reserve, Layer? from = null)
     {
         void Change(Vector4 v)
         {
@@ -50,10 +51,20 @@ internal sealed partial class MainWindow
         }
 
         using var id = ImRaii.PushId(Field(label, reserve));
-        var width = ImGui.CalcItemWidth();
+        var width = ImGui.CalcItemWidth() - Ui.IconButtonWidth(FontAwesomeIcon.EyeDropper) - S(4);
+        void Pick() => StartPicking(c =>
+        {
+            SettleColour(true);
+            begin?.Invoke();
+            set(new Vector4(c, value.W));
+            done();
+        }, from);
+        DropperButton(Pick);
+        ImGui.SameLine(0, S(4));
+        // What comes after goes with this group: a tip of the whole field, or a button beside it.
         using (ImRaii.Group())
         {
-            var swatch = new Vector2(ImGui.GetFrameHeight() * 1.6f, ImGui.GetFrameHeight());
+            var swatch = new Vector2(ImGui.GetFrameHeight() * 1.2f, ImGui.GetFrameHeight());
             if (ImGui.ColorButton("##swatch", value, Look(alpha), swatch))
             {
                 pickedBefore = value;
@@ -72,7 +83,7 @@ internal sealed partial class MainWindow
         if (!popup)
             return;
         Ui.CloseOnEscape();
-        DrawPicker(() => value, alpha, Change);
+        DrawPicker(() => value, alpha, Change, Pick);
     }
 
     private static ImGuiColorEditFlags Look(bool alpha) =>
@@ -93,7 +104,7 @@ internal sealed partial class MainWindow
             change(colour);
     }
 
-    private void DrawPicker(Func<Vector4> now, bool alpha, Action<Vector4> change)
+    private void DrawPicker(Func<Vector4> now, bool alpha, Action<Vector4> change, Action pick)
     {
         if (Rgb(now()) != pickedRgb)
         {
@@ -122,14 +133,20 @@ internal sealed partial class MainWindow
         ImGui.ColorButton("##now", now(), Look(alpha), half);
         Tooltip(T("The colour chosen now.", "El color elegido ahora."));
         ImGui.SameLine(0, S(8));
-        HexBox(now(), alpha, width - half.X * 2 - S(8), change);
+        HexBox(now(), alpha, width - half.X * 2 - S(8 + 4) - Ui.IconButtonWidth(FontAwesomeIcon.EyeDropper), change);
         Tooltip(T("The hexadecimal code of the colour. Paste one here, with or without #.", "El código hexadecimal del color. Pega uno aquí, con o sin #."));
+        ImGui.SameLine(0, S(4));
+        DropperButton(() =>
+        {
+            ImGui.CloseCurrentPopup();
+            pick();
+        });
 
         // As wide as the wheel: in a popup, the room there is depends on what is drawn in it.
         using (ImRaii.Child("##modes", new Vector2(width, ImGui.GetFrameHeight()), false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoBackground))
         {
             var mode = pickByHsv ? 1 : 0;
-            if (Ui.Segmented("mode", new (Dalamud.Interface.FontAwesomeIcon?, string, string?)[]
+            if (Ui.Segmented("mode", new (FontAwesomeIcon?, string, string?)[]
                 {
                     (null, "RGB", T("Red, green and blue.", "Rojo, verde y azul.")),
                     (null, "HSV", T("Hue, saturation and brightness.", "Tono, saturación y brillo.")),

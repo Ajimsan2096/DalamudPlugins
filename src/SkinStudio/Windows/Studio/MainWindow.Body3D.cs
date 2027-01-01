@@ -229,6 +229,7 @@ internal sealed partial class MainWindow
         DrawCameraControls(origin, avail);
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##body3d", Vector2.Max(avail, Vector2.One), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle);
+        CanPickHere(origin, avail, (p, from) => BodyColour(p, origin, avail, from));
         HandleInput3D(origin, avail, scale, w, h);
 
         if (frame == null || Ws.Painter.Late || renderTask is { IsCompleted: false } && Environment.TickCount64 - requestedAt > 400)

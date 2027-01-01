@@ -35,6 +35,7 @@ program. Interface in English, Spanish, German, French and Japanese. It used to 
 | E · B · V | Eraser · brush · move |
 | S · R | Smudge · blur |
 | + and −, or ] and [ | Brush size |
+| I | Eyedropper: pick the colour to paint with |
 | T | Write: a new text, or the selected one |
 | M | Mirrored strokes |
 | G | Show or hide the UV layout on the texture |
@@ -107,6 +108,8 @@ picture. What you erase is saved with the layer and inside the mod.
   scars and fine stitches. *Taper* narrows each stroke to a point at both ends, like a cut.
 - **Colour**: click it for the colour wheel, with RGB or HSV sliders and opacity, or type or paste its hexadecimal code beside it. It is
   the same wherever you choose a colour: tints, scars, texts, light and the cursor.
+- **Eyedropper** (I, or the button beside any colour): click anywhere to take the exact colour of that pixel; a loupe helps you aim. On
+  the texture and the 3D body it reads the skin as it is painted, without lights or lines. It also works on the game and its windows.
 - **Cursor**: the circle and the cross are neon green so they stand out on skin. Another colour: *Settings › Views › Brush*.
 - **Ready-made *Scar* layer**: it comes with its brush set up (*Fine scar*: colour, size, softness and taper already chosen). In the
   *Brush* tab, one click changes it to *Wide scar* or *Fresh cut* (sunken and dark red).
